@@ -63,7 +63,7 @@ blocks are where the value lives.
 
 ## How this reference is organised
 
-The language is split into **20 chapters + 2 appendices**, one Markdown file each.
+The language is split into **20 chapters + 3 appendices**, one Markdown file each.
 Grouping is *logical* (by concept), not chronological.
 
 | # | File | Scope |
@@ -90,6 +90,7 @@ Grouping is *logical* (by concept), not chronological.
 | 20 | [20-memory-management.md](20-memory-management.md) | Stack/heap, `New`/`Dispose`/`GetMem`, lifetime, ARC history, weak/unsafe references |
 | A | [A-version-history.md](A-version-history.md) | Appendix: version → year → codename → key language additions |
 | B | [B-lexical-grammar.md](B-lexical-grammar.md) | Appendix: lexical structure — token list, reserved words vs. directives, literal grammar, comments/whitespace, and the shared EBNF productions referenced by every chapter |
+| C | [C-diagnostics.md](C-diagnostics.md) | Appendix: every hint and warning of dcc 37.0 - number, text, `{$WARN}` identifier, default, class, probe - and an index of the error codes the chapters cite |
 
 ---
 
@@ -204,6 +205,7 @@ sources) and corrected where dcc disagrees.
 - [x] Parser-oriented template (Grammar + Semantics/parsing notes), EBNF legend
 - [x] Appendix A — version history
 - [x] Appendix B — lexical grammar & shared EBNF productions
+- [x] Appendix C - hints, warnings & the error-code index
 - [x] Chapter 01 — program structure & compilation
 - [x] Chapter 02 — fundamental & simple types
 - [x] Chapter 03 — variables & constants
