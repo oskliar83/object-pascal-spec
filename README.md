@@ -68,7 +68,7 @@ Grouping is *logical* (by concept), not chronological.
 
 | # | File | Scope |
 |---|------|-------|
-| 01 | [01-program-structure.md](01-program-structure.md) | Units, programs, namespaces, comments, identifiers, keywords, compiler directives, conditional compilation, include files |
+| 01 | [01-program-structure.md](01-program-structure.md) | Units, programs, namespaces, comments, identifiers, keywords, compiler directives, conditional compilation, include files, the hint and warning settings (`{$WARN}`, `{$WARNINGS}`, `{$HINTS}`, `{$MESSAGE}`, the project properties - 1.3.6) |
 | 02 | [02-fundamental-types.md](02-fundamental-types.md) | Ordinal, integer, char, boolean, real, enumerated, subrange, set types, type aliases |
 | 03 | [03-variables-constants.md](03-variables-constants.md) | Variables, inline variables, type inference, constants, typed constants, scope & lifetime |
 | 04 | [04-expressions-operators.md](04-expressions-operators.md) | Operators, precedence, type casts & conversions, intrinsic routines |
