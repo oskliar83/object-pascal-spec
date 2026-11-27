@@ -239,6 +239,44 @@ virtual method while remaining polymorphic.
   more, a procedure over a function - and an overload set without the
   signature is `E2137 Method 'Ov' not found in base class`. dcc64 37.0,
   2026-11-21 (local/probe-park/sa4-classes sem S7, S10, tests CD; bigflat).
+- ⚠️ *`H2365 Override method TB.foo should match case of ancestor
+  TA.Foo`:* an `override` whose name is spelled in another letter case
+  than the method that INTRODUCED the slot - the declaration its chain of
+  overrides ends in. An override takes that spelling for everything below
+  it: with `TA.Foo; virtual`, `TB.foo; override` (the hint) and
+  `TC.FOO; override`, TC's hint reads `ancestor TB.Foo`, `TC.Foo;
+  override` over `TB.foo` is silent and `TD.foo` below it is `ancestor
+  TC.Foo`. The class named is the nearest one declaring the method
+  overridden (found by signature, above); a generic is named as declared
+  (`TH.gm ... ancestor TG<T>.Gm`, `TI<T>.GM`), nothing takes a unit.
+  Every `override` is checked - class methods, functions, constructors,
+  destructors (`destroy; override`: `ancestor TObject.Destroy`), each
+  overload, the override of a `message` method. Nothing else is: the
+  heading of the implementation (`procedure TB.FOO`), an `inherited foo`
+  call, a method implementing an interface's (`bar` for `IFoo.Bar`,
+  `QUERYINTERFACE`), an accessor named in a property (`read GETX`; 2367
+  is not reproduced). Reported at the line of the NAME; the hints state is
+  read at the first token after the binding directives - `v4; {$HINTS OFF}
+  override {$HINTS ON};` and `override {OFF}; {ON}` hint, `override;
+  {OFF} final; {ON}` and `override; {OFF}` before the class's `end` do
+  not (12.2.3 has the rule of that token). dcc64 37.0, 2026-11-27 (PasTree
+  local/warnings/probe-b2 e01-e03).
+- ⚠️ *`H2269 Overriding virtual method 'TV.Pub' has lower visibility
+  (protected) than base class 'TU' (public)`:* reported only for a class
+  declared in the INTERFACE section of a unit - a class of a program or of
+  an implementation section, overriding the same methods, is silent (which
+  is why "visibility is not checked" above holds for a program). An
+  `override` standing in a lower visibility LEVEL than the method it
+  overrides, the nearest one: the levels are `strict private` / `private`,
+  `strict protected` / `protected`, `public` / `published` - `strict
+  protected` over `protected` and `public` over `published` are silent,
+  `private` over `strict protected` is not. Raising the visibility is
+  silent. The words are the sections' own (`strict protected`); the method
+  takes its outer types (`TOu.TIn.Pub`, `TGD<T>.M`), the base class is
+  named as W1010 names it (`TG<Integer>`, 12.2.3). The RTL's count:
+  `destructor Destroy; override` in a `protected` section of a
+  TPersistent is `than base class 'TPersistent' (public)`. Line and state
+  as H2365. dcc64 37.0, 2026-11-27 (probe-b2 h01, h04, h07).
 - A call through a base-typed reference dispatches to the most-derived `override`.
 - ⚠️ *Which slot an `override` joins - the chain a "find overrides" tool
   walks* (dcc64 37.0, probed 2026-10-10, `probe-b19` Q1, Q2):
@@ -306,6 +344,70 @@ function Create(X: Integer): TThing; reintroduce; overload;
 - `reintroduce` on a method that hides nothing (no ancestor member of that
   name) is accepted silently - no error, no hint (dcc64 37.0, 2026-10-30,
   spec audit g4, local/probe-park/spec-audit/g4 IOvr.dpr, `TB.Fresh`).
+- ⚠️ *What it silences: `W1010 Method 'M' hides virtual method of
+  base type 'TA'`* (`HIDDEN_VIRTUAL`). A METHOD declared in a class with
+  neither `reintroduce` nor `override` - a procedure, function,
+  constructor, destructor, class or `static` method, a generic method;
+  plain or with `virtual`, `dynamic`, `abstract`, `overload`,
+  `message`, `inline` - is checked against the member its name finds in
+  the ancestors. dcc64 37.0, 2026-11-27 (PasTree local/warnings/probe-b2
+  a01-a24):
+  - *The lookup is the member lookup from the ancestor* (3.3.2): nearest
+    class first, a class helper in scope for a class before that class's
+    own members (15.3.3), and only VISIBLE members - a `strict private`
+    one, and a `private` one of another unit, are passed over and the
+    search goes on above them (`TC.V` over a private non-virtual `TB.V`
+    of another unit is W1010 for `TA`'s). The helper is not an oversight
+    of the probe: a helper for TA declaring `M` - a method or a function
+    of another shape - silences `TC = class(TA) procedure M;` over the
+    virtual `TA.M`, for the classes declared after the helper, in its
+    unit or one using it; a helper for a class in between applies only
+    below that class.
+  - *The nearest member found decides.* Not a method (a field, property,
+    constant, nested type): silent. A method declared WITHOUT `overload`:
+    W1010 when it is virtual - `virtual`, `dynamic` or `override`,
+    `abstract` or `final` or neither - whatever the two parameter lists
+    are (`P1(X: string)` over `P1(X: Integer); virtual`, a function over
+    a procedure, a class method over an instance one); silent when it is
+    not: a plain method, a `message` method, one declared `reintroduce`
+    (the virtual above it is hidden already).
+  - *A method declared WITH `overload`*: the overload set is searched, up
+    the ancestry as a call would (through every `overload` declaration to
+    the first one without, 6.2), for the declaration with the same
+    parameter TYPES - a mode, the result and class-ness do not count:
+    `Y(const X: Integer)`, `function R(X: Integer): Integer` and `class
+    procedure S(X: Integer)` match `(X: Integer)`. W1010 when that one is
+    virtual; silent when it is not, and when none matches: `R(X: Char)`
+    over `R(X: Integer); overload; virtual` is silent with or without its
+    own `overload`, `TC.W(X: Char)` over `TB.W(X: string); overload` and
+    `TA.W(X: Integer); virtual` too, while `TC.W(X: Integer)` is W1010
+    for TA. The declaration's own `overload` changes nothing: over a
+    virtual declared without `overload` it warns whatever its parameters.
+  - One message per declaration (two overloads matching two virtual ones:
+    two), naming the class that declares the hidden method - the nearest
+    override's, not the introducer's.
+  - Not checked: a `class constructor` / `class destructor`, a method of
+    an interface, a helper or a record. In an `object` type a plain
+    redeclaration of a virtual method is E2037 and a `virtual` one the
+    override (12.2.1).
+  - *The base type's name*: a plain class by its own name with its outer
+    types and no unit (`TOuter.TIn`, `TObject`); an instance of a generic
+    with its arguments written out and no blank (`TG<Integer>`,
+    `TG2<string,TRec>`, `TG<TG<Integer>>`, `TG<TArray<Integer>>`, the
+    open `TG<T>`), where the generic and each argument take their unit's
+    name unless that is the unit being compiled or System:
+    `a21u.TUG<a21u.TURec>`, `a21u.TUG<TRec>`, `a21u.TUG<T>`,
+    `TG<a21u.TUOuter.TIn>`. An alias is named by what it stands for
+    (`UnicodeString`: `string`).
+  - *Reported at* the line of the parameter list's `(`, the name's
+    without one. *The state is read at the first token after the heading's
+    `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`,
+    `override` or `message`* (with its `;`) - the token dcc holds when
+    those directives are done: `procedure V3 {OFF}; {ON}` and `V1; {OFF}
+    virtual; {ON}` warn, `V5; {OFF} inline; {ON}`, `V3; virtual; {OFF}
+    abstract; {ON}` and `V2; {OFF}` before the class's `end` do not.
+- `W1009` is the same question for a PROPERTY declared over an inherited
+  member that is not a property (13.1.1).
 - ⚠️ *Plain redefinition of a NON-virtual ancestor method needs no keyword at
   all, and is static shadowing rather than late binding* (dcc-verified, dcc32
   37.0) — distinct from the `reintroduce`-for-hiding-a-virtual case above. If
@@ -371,9 +473,46 @@ procedure Speak; virtual; abstract;
   of 'TBase' containing abstract method 'TBase.Go'` — a **warning**, not an
   error, so the build still succeeds and the instance is created. Only
   actually *calling* the abstract method on such an instance raises
-  `EAbstractError` (RTL runtime error 210 if unhandled) — the warning fires
-  once per unoverridden abstract method, at the construct site; the exception
+  `EAbstractError` (RTL runtime error 210 if unhandled) - the exception
   fires only if and when that method is invoked.
+- ⚠️ *W1020 exactly* (`CONSTRUCTING_ABSTRACT`; dcc64 37.0, 2026-11-27,
+  PasTree local/warnings/probe-b2 d01-d06):
+  - *The call*: a constructor called through a TYPE's name - `TA.Create`,
+    with arguments (`TA.Make(1)`), through the unit (`U.TA.Create`), an
+    alias, a generic instance, in parentheses (`(TA).Create`), a nested
+    class by its bare name inside its outer class - wherever an expression
+    stands (an argument, `Exit(TA.Create)`, a `with`, an anonymous
+    method, the class's own class function). Silent: a class reference
+    (`C.Create`, `TAClass(TA).Create`, a typed constant of a metaclass),
+    bare `Create` and `Self.Create` in a class method, `inherited
+    Create`, `T.Create` on a type parameter, an instance's `A.Create`, a
+    class function that is not a constructor.
+  - *The methods*: every class from the one constructed up to the root, in
+    that order, each one's abstract methods in declaration order. One is
+    reported when the member its NAME finds from the class constructed -
+    the nearest class declaring the name, a helper in scope before the
+    class, visibility NOT considered, and of an overloaded name the FIRST
+    declaration there - is an abstract method. So the test is the name's,
+    not the slot's: an abstract method overridden by another abstract one
+    is reported for both (`TC.Ab2` and `TA.Ab2`); one hidden by a
+    property, by a `reintroduce`d plain method (a `strict private` one
+    too), by a helper's method of the name, or by an overload set whose
+    first declaration is not abstract, is NOT reported although nothing
+    overrides it; an override of one of two abstract overloads silences
+    both; two abstract overloads are two identical rows. A private abstract
+    method of another unit's class is reported.
+  - A `class abstract` takes no part (below).
+  - *The names*: the class constructed and the abstract method's class, a
+    plain one by its name with its outer types (`TOu.TIn`, `TOu.TIn.Ab`),
+    an alias by what it names, an instance of a generic in E2362's form
+    with the unit in braces and qualified arguments:
+    `'{d02}TGn<System.Integer>'` ... `'{d02}TGn<System.Integer>.Ab'`
+    (11.2.1) - not W1010's form.
+  - *Reported at the line of the token AFTER the call*, its arguments
+    included, and the state is read at that token: `X := TA.Make(` ...
+    `1));` is reported on the last line, `A := TA.Create {OFF}; {ON}`
+    and `TA.Create {OFF}.Free {ON};` are silent, `A := TA. {OFF} Create
+    {ON};` is not. Two calls on a line are two rows.
 - ⚠️ *`abstract` as a class-level directive (`class abstract(Ancestor)` —
   the `ClassHeader`/`ClassType` grammar's `[ "abstract" | "sealed" ]`/
   `[ Abstract ]` option) is documentation only — it does NOT block

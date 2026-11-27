@@ -73,8 +73,8 @@ for the six runs of each (default, `-W-`, `-H-`, `-W+id`, `-W-id`,
 
 Counts: 130 table entries - 88 with an identifier (1000-1079, 1201-1208) and
 42 of the 2xxx range (8 of those are errors or I/O failures, C.4); by class 82
-source, 4 flow, 25 codegen/linker/build, 19 obsolete; 70 reproduced as a hint
-or warning, 4 only as errors, 56 not reproduced.
+source, 4 flow, 25 codegen/linker/build, 19 obsolete; 71 reproduced as a hint
+or warning, 4 only as errors, 55 not reproduced.
 
 ---
 
@@ -322,13 +322,13 @@ Open: a shape that compiles with W1008 alone.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [12.2.3](12-inheritance-polymorphism.md), [13.1.1](13-properties-events.md) |
+| **Governed by** | [13.1.1](13-properties-events.md), [12.2.3](12-inheritance-polymorphism.md) |
 
-A PROPERTY declared in a class with the name of a member of an ancestor that
-is a method or a field (`property M` over an inherited method `M`, `property
-F` over an inherited field `F`, `property V` over a virtual method). Silent in
-the probes: a field over a method, a field over a property, a method over a
-field, a property over a property, a nested type or constant over a method.
+A PROPERTY declared with a type whose name finds a visible inherited member
+that is not a property - a field, class var, constant, nested type or method.
+Every other pair is silent. The rule, the lookup (a helper in scope first,
+invisible members passed over) and the position are
+[13.1.1](13-properties-events.md).
 
 ```pascal
 type
@@ -340,10 +340,7 @@ type
   end;
 ```
 
-Open: `reintroduce` does not apply to a property - how the warning is silenced
-other than by the id; class properties; helpers.
-
-*Probes:* w1009a, y1009b.
+*Probes:* w1009a, y1009b; PasTree probe-b2 b01-b07.
 
 ### C.2.11 W1010 Method '%s' hides virtual method of base type '%s'
 
@@ -354,12 +351,14 @@ other than by the id; class properties; helpers.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [12.2.1](12-inheritance-polymorphism.md), [12.2.3](12-inheritance-polymorphism.md) |
+| **Governed by** | [12.2.3](12-inheritance-polymorphism.md), [12.2.1](12-inheritance-polymorphism.md) |
 
-A method declared without `override` or `reintroduce` in a class whose
-ancestor has a visible virtual or dynamic method of the same name. Reported at
-the declaring line; the second slot names the ancestor that declares the
-virtual.
+A method declared without `override` or `reintroduce` whose name finds, as
+the nearest visible member of the ancestors, a virtual or dynamic method - by
+name alone when that method is not overloaded, by its parameter types when it
+is. The second slot names the class declaring it. The whole rule - helpers,
+visibility, overloads, the type's name, the position - is
+[12.2.3](12-inheritance-polymorphism.md).
 
 ```pascal
 type
@@ -371,10 +370,7 @@ type
   end;
 ```
 
-Open: `overload` with a different parameter list, a private virtual of an
-ancestor in another unit, interface and helper methods.
-
-*Probes:* w1010.
+*Probes:* w1010; PasTree probe-b2 a01-a24.
 
 ### C.2.12 W1011 Text after final 'END.' - ignored by compiler
 
@@ -604,9 +600,11 @@ end;
 | **Repro** | verified |
 | **Governed by** | [12.2.4](12-inheritance-polymorphism.md), [11.3.1](11-classes.md) |
 
-A constructor call through a class NAME whose class has an abstract method
-that no class down to it overrides. Slots: the class constructed, then the
-class and method that are abstract.
+A constructor call through a class NAME - not a class reference, `inherited`,
+`Self` or a type parameter - one row per abstract method the class's NAME
+lookup still finds abstract. Slots: the class constructed, then the class and
+method that are abstract. Reported at the token after the call. The rule is
+[12.2.4](12-inheritance-polymorphism.md).
 
 ```pascal
 type
@@ -618,10 +616,7 @@ begin
 end.
 ```
 
-Open: one message per abstract method or one per call; construction through a
-class reference (not knowable); generic type arguments.
-
-*Probes:* w1020.
+*Probes:* w1020; PasTree probe-b2 d01-d06.
 
 ### C.2.22 W1021 Comparison always evaluates to False
 
@@ -813,12 +808,15 @@ not probed.
 | **Repro** | verified |
 | **Governed by** | [11.3.1](11-classes.md) |
 
-Under C++ output only (`-JPHNE` and its kin): two constructors of one class
-with identical parameter lists and different names, which C++ cannot tell
-apart. Reported at the implementation of the later one. Silent without C++
-output.
+Two constructors of one class or record with identical parameter lists and
+different names, or a second destructor, in a type of a unit's INTERFACE
+section - with or without C++ output (the first probes sat in a program,
+which is silent). Reported when the unit is complete, on the line after the
+file's last. The rule is [11.3.1](11-classes.md).
 
 ```pascal
+unit U;
+interface
 type
   TA = class
     constructor Create(A: Integer);
@@ -826,9 +824,9 @@ type
   end;
 ```
 
-dcc repeats the line five times for one declaration.
+Under `-JPHNE` dcc repeats the line five times.
 
-*Probes:* w1029, w1029b.
+*Probes:* w1029, w1029b; PasTree probe-b2 g01-g05.
 
 ### C.2.31 W1030 Invalid compiler directive: '%s'
 
@@ -1340,18 +1338,20 @@ ERROR raises the warning only; `-H-` removes the hint, `-W-` the warning.
 | **Repro** | verified |
 | **Governed by** | [13.2.1](13-properties-events.md), [19.1.1](19-rtti-attributes.md) |
 
-A class with a `published` section that is not compiled in the `{$M+}` state
-and whose ancestors are not either. 13.2.1 states the rule.
+A class with a `published` section whose `{$M}` flag is off and whose
+ancestors have no RTTI either. Reported once, at the first `published`.
+[13.2.1](13-properties-events.md) states the rule, the token whose `{$M}`
+state is the class's flag, and the name (a generic by its arity).
 
 ```pascal
 type
   TA = class
-  published
+  published          // W1055 PUBLISHED caused RTTI ($M+) to be added to type 'TA'
     procedure M;
-  end;   // W1055 PUBLISHED caused RTTI ($M+) to be added to type 'TA'
+  end;
 ```
 
-*Probes:* w1055.
+*Probes:* w1055; PasTree probe-b2 c01-c09.
 
 ### C.2.57 W1056 %s%s%s
 
@@ -2152,10 +2152,16 @@ Decidable from references. Open: inline variables, variables used only in
 | **Governed by** | [13.2.1](13-properties-events.md) |
 
 A published method with a parameter or result type RTTI cannot describe. Not
-reproduced (Real48, record pointer, untyped var, open array of const, Pointer
-result, static array result).
+reproduced. Tried, in a program and in a unit's interface section, under
+`{$M+}`, `{$METHODINFO ON}`, an explicit `{$RTTI}` and `-JPHNE`:
+parameters of Real48, Comp, Extended, a record pointer, `Pointer`,
+`PPointer`, `PAnsiChar`, an untyped `var` / `const` / `out`, `array of
+const`, an open array, a plain procedural type, a metaclass, a set, an
+`object`, `TArray<Integer>`; results of `Pointer`, a static array, a
+record; `stdcall`, `cdecl`, `safecall`, `pascal`. A file parameter is
+`E2002`, an `object` under C++ output `E1025`.
 
-*Probes:* h2218, z2218.
+*Probes:* h2218, z2218; PasTree probe-b2 h02, h03, h05, h06, h08.
 
 ### C.4.6 H2219 Private symbol '%s' declared but never used
 
@@ -2249,22 +2255,38 @@ end.
 
 *Probes:* h2243.
 
-### C.4.10 x2269 Overriding virtual method '%s.%s' has lower visibility (%s) than base ...
+### C.4.10 H2269 Overriding virtual method '%s.%s' has lower visibility (%s) than base ...
 
 | | |
 |---|---|
 | **Text** | `Overriding virtual method '%s.%s' has lower visibility (%s) than base class '%s' (%s)` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | not a hint or warning in the probes |
+| **Default** | on |
 | **Class** | source |
-| **Repro** | not reproduced |
+| **Repro** | verified |
 | **Governed by** | [12.2.1](12-inheritance-polymorphism.md), [11.2.1](11-classes.md) |
 
-An override declared with lower visibility than the method it overrides. Not
-reproduced: private and strict private overrides of public, protected and
-published methods were silent, in one unit and across units.
+An `override` in a lower visibility level than the method it overrides - for
+a class of a unit's INTERFACE section only; the first probes sat in a program
+and in implementation sections, which are silent. Three levels: private,
+protected, public (each with its `strict` / `published` twin). The rule is
+[12.2.1](12-inheritance-polymorphism.md).
 
-*Probes:* h2269, z2269.
+```pascal
+unit U;
+interface
+type
+  TA = class
+  public
+    procedure M; virtual;
+  end;
+  TB = class(TA)
+  protected
+    procedure M; override;   // H2269 Overriding virtual method 'TB.M' has lower visibility (protected) than base class 'TA' (public)
+  end;
+```
+
+*Probes:* h2269, z2269; PasTree probe-b2 h01, h04, h07.
 
 ### C.4.11 H2365 Override method %s.%s should match case of ancestor %s.%s
 
@@ -2277,7 +2299,10 @@ published methods were silent, in one unit and across units.
 | **Repro** | verified |
 | **Governed by** | [12.2.1](12-inheritance-polymorphism.md), [B.3](B-lexical-grammar.md) |
 
-An `override` whose name differs in letter case from the ancestor's method.
+An `override` whose name differs in letter case from the method that
+introduced the slot; the ancestor named is the nearest declaring class, with
+the introducer's spelling. The rule is
+[12.2.1](12-inheritance-polymorphism.md).
 
 ```pascal
 type
@@ -2287,10 +2312,11 @@ type
   end;
 ```
 
-A property accessor named in another case (`read getx` for `GetX`) is silent -
-2367 was not reproduced.
+A property accessor named in another case (`read getx` for `GetX`), an
+implementation heading, an `inherited` call and an interface's method
+implemented in another case are silent - 2367 was not reproduced.
 
-*Probes:* h2365.
+*Probes:* h2365; PasTree probe-b2 e01-e03.
 
 ### C.4.12 x2367 Case of property accessor method %s.%s should be %s.%s
 
@@ -2521,20 +2547,23 @@ A transition hint of an old release; the access is `E2362` in dcc 37.0.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [16.1.1](16-generics.md), [16.2.1](16-generics.md) |
+| **Governed by** | [16.2.1](16-generics.md), [16.1.1](16-generics.md) |
 
-A member of a generic type declared with the name of one of the type's own
-type parameters: a nested type `T` in `TG<T>`. A field named T is `E2004`
-instead; a generic method re-using T as its own parameter was silent.
+A TYPE PARAMETER of a generic method or of a nested generic type named like a
+type parameter of a generic type around it. Not a member: a nested type,
+constant, method or parameter named T is silent, a field or property T is
+`E2004` (the first reading of the probe took the hint of `procedure
+M<T>` for the nested `type T` above it). The rule is
+[16.2.1](16-generics.md).
 
 ```pascal
 type
   TG<T> = class
-    type T = Integer;   // H2509 Identifier 'T' conflicts with type parameters of container type
+    procedure M<T>(X: T);   // H2509 Identifier 'T' conflicts with type parameters of container type
   end;
 ```
 
-*Probes:* h2509.
+*Probes:* h2509; PasTree probe-b2 f01-f05.
 
 ### C.4.26 x2566 Field '%s.%s' contains Unicode string data but has odd offset
 

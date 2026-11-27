@@ -229,6 +229,20 @@ function Max<T>(const A, B: T): T;
 
 **Semantics & parsing notes**
 
+- ⚠️ *`H2509 Identifier 'T' conflicts with type parameters of
+  container type`:* a type parameter of a generic METHOD, or of a generic
+  type NESTED in a type (a class, record, interface, array, procedural or
+  reference type), named like a type parameter of a generic type around
+  it - at any depth, in a class or a record, compared without case and
+  printed as the inner one is written (`G3<t>` in `TG<T, U>`: `'t'`).
+  The inner parameter hides the outer one; the hint is all there is. It
+  is not about members: a nested type, a constant, a method or a
+  parameter named `T` in `TG<T>` is silent, and a field, class var or
+  property `T` is `E2004 Identifier redeclared`. Reported at the inner
+  parameter's own token, where the state is read too (`procedure G4<
+  {$HINTS OFF} T {$HINTS ON} >;` is silent, `G5<T {OFF} > {ON};` is
+  not); dcc repeats the row once per enclosing type. dcc64 37.0,
+  2026-11-27 (PasTree local/warnings/probe-b2 f01-f05).
 - Type arguments may be **explicit** (`Max<Integer>(a, b)`) or **inferred** from
   the value arguments (`Max(a, b)`) — see 16.5.
 - ⚠️ *A generic method with no required parameters is CALLED without

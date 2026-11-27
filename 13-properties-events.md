@@ -129,6 +129,26 @@ type
   36.0, 2026-09-09) with a five-class chain. An editor treating the two forms
   alike either misses uses on rename (bare) or merges two unrelated properties
   (typed).
+- ⚠️ *`W1009 Redeclaration of 'M' hides a member in the base class`*
+  (`HIDING_MEMBER`): a property declared WITH a type - a class property,
+  an array or indexed one too - whose name finds in the ancestors, by the
+  lookup W1010 uses (12.2.3: nearest ancestor first, a helper in scope
+  before the class, a `strict private` member and another unit's
+  `private` one passed over), a member that is NOT a property: a field, a
+  class var, a constant, a nested type, a method of any kind, a
+  constructor. A property found - in the ancestor or in its helper - is
+  silent, and so is every other declaration over an inherited member: a
+  field over a method, a method over a field (W1010 is for a virtual one
+  only), a constant, class var or nested type over anything. Nothing but
+  the identifier silences it - `reintroduce` is not a property's
+  directive. In a class, an interface (`property N` in `IB =
+  interface(IA)` over IA's method, over `QueryInterface`) and an
+  `object` type; not in a helper. The state is read at the token after
+  the property's NAME (`property M3 {OFF} : {ON} Integer` is silent, the
+  `[` of an array property likewise); the line is the `:`'s when it
+  stands on the line of the word `property`, and the line AFTER the
+  `:`'s when it does not. dcc64 37.0, 2026-11-27 (PasTree
+  local/warnings/probe-b2 b01-b07).
 - *AST:* `PropertyDecl { name, type, reader?, writer?, index?, … }`.
 
 ### 13.1.2 Array properties
@@ -458,6 +478,38 @@ Inspector / streaming system.
   reachable afterwards through old-style RTTI, e.g. `TypInfo.GetPropValue`).
   Published property types are still restricted; the resolver enforces the
   allowed-type set.
+- ⚠️ *W1055 exactly* (`TYPEINFO_IMPLICITLY_ADDED`; dcc64 37.0,
+  2026-11-27, PasTree local/warnings/probe-b2 c01-c09):
+  - a CLASS with a `published` section word - an empty section too -
+    whose own `{$M}` flag is off and none of whose ancestors has RTTI.
+    Once per class, at its first `published`: the line of that word, the
+    state read at the token after it. A record and an `object` cannot
+    have the section (`E2184 PUBLISHED section valid only in class
+    types`); a helper's is silent.
+  - *A class has RTTI* when its flag is on, when it has a `published`
+    section itself - the class W1055 was reported for: `T6 = class(T1)`
+    with a `published` section of its own is silent - or when an ancestor
+    has. Of the RTL, `TPersistent`'s descendants are silent,
+    `Exception`'s and `TInterfacedObject`'s are not.
+  - *The flag is the `{$M}` (`{$TYPEINFO}`) state at the first token
+    after the word `class` - or at the second, when the first is an
+    identifier* (a visibility word, `abstract`, `sealed`, a field's
+    name: dcc reads one token further to tell them apart). `T = {$M+}
+    class {$M-} published ...` and `{$M+} T {$M-} = class` warn, `T =
+    class {$M+} procedure {$M-} X; published` does not, `T = class {$M+}
+    published {$M-} procedure M;` warns and `T = class private {$M+} FX
+    {$M-}: Integer; published` does not; with a heritage the token is the
+    `(`: `class {$M+} ( {$M-} TObject)` has the flag, `class( {$M+}
+    TObject {$M-} )` has not. Nothing later in the body counts (`{$M+}`
+    before the class's `end` gives its descendants nothing). A forward
+    declaration `T = class;` fixes the flag at its `;`, and the
+    completing declaration does not read it again: forward under
+    `{$M+}`, completed under `{$M-}` - silent; the reverse - W1055.
+  - *The name* is the type's with its outer types, a generic by its ARITY:
+    `TOu.TN`, ``TG`1``, ``TG`2.TNG`1``.
+  - The default visibility follows the same notion of RTTI (11.2.1): after
+    `T1 = class published procedure M; end`, `T2 = class(T1) F: Integer;`
+    is `E2217 Published field 'F' not a class or interface type`.
 - ⚠️ *The restriction is narrower than the classic "ordinal, string, set,
   class, method pointer" list.* dcc64 37.0 publishes properties of every
   ordinal and real type (`Int64`, `Char`, `Double`, `Currency`, `Extended`),

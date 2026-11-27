@@ -398,6 +398,9 @@ type
   class or interface type`, and so is `TQ = class(TP) G: Integer; end`
   declared after `{$M-}`. dcc64 37.0, 2026-10-30 (spec audit g4,
   local/probe-park/spec-audit/g4 CDefVis.dpr). Run-time evidence: 13.2.1.
+  "Compiled under" is one token's state, and a class that took a
+  `published` section without it (W1055) counts for its descendants like
+  one that was: both rules are 13.2.1's (PasTree probe-b2 c07, c08).
 - `strict` is a **directive** (B.4.2) preceding `private`/`protected` - only
   those: `strict public` and `strict published` are `E2375 PRIVATE or
   PROTECTED expected` (dcc64 37.0, 2026-10-30, spec audit g4,
@@ -538,6 +541,29 @@ end;
 - Fields are zero-filled **before** the constructor body runs. If the constructor
   raises, the **destructor is called automatically** on the partially built object
   (ch.18 interaction).
+- ⚠️ *`W1029 Duplicate constructor 'TA.CreateB' with identical
+  parameters will be inaccessible from C++`* (`DUPLICATE_CTOR_DTOR`) is
+  reported WITHOUT C++ output too - for the types of a unit's interface
+  section. A class or a record (a nested one as `TOu.TIn.N2`), not
+  generic, a constructor of which has the parameter list of an EARLIER
+  constructor of the same type under another name: the same count, and
+  parameter by parameter the same type - by identity, `Longint` is
+  `Integer`, two open arrays of one element type are one - and the same
+  mode (value, `const`, `var` and `out` are four). Parameter names and
+  default values do not count (`C7(A: Integer; B: Integer = 0)` and
+  `C8(A, B: Integer)`), nor does visibility (two private ones). Every
+  later one is reported; an inherited constructor, a `class constructor`
+  and the overloads of one name take no part. Destructors likewise: every
+  destructor of the type after its first is `Duplicate destructor`
+  (`destructor Destroy; override` after a `destructor Done`). Silent: a
+  program's types, the implementation section's, a generic's. The rows
+  come when the unit is complete: all on one line, the line after the
+  one the file ends on (a file of 25 lines ending in a line break: line
+  27), and the state is read at the unit's final `end.` - a `{$WARN
+  DUPLICATE_CTOR_DTOR OFF}` that still holds there silences them, one
+  around the declarations or the implementations alone does not. Under
+  `-JPHNE` dcc prints every row five times. dcc64 37.0, 2026-11-27
+  (PasTree local/warnings/probe-b2 g01-g05).
 - ⚠️ *Calling `inherited Create` is OPTIONAL for constructors, not compulsory*
   (dcc-verified, dcc32 37.0: a descendant constructor that never calls
   `inherited Create` compiles cleanly, with no error or hint, and runs
