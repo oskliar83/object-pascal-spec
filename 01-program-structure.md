@@ -1315,10 +1315,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   `MISSING_POPOPT` = W1079 in number order, then `XML_*` = W1201-W1208). A
   hint `H2xxx` has none and answers to `{$HINTS}` alone. Most identifiers
   start on; off by default are `UNSAFE_TYPE`, `UNSAFE_CODE`, `UNSAFE_CAST`,
-  `EXPLICIT_STRING_CAST`, `EXPLICIT_STRING_CAST_LOSS`, `IMMUTABLE_STRINGS`,
-  `UNSAFE_VOID_POINTER`, `IMPLICIT_INTEGER_CAST_LOSS`,
-  `IMPLICIT_CONVERSION_LOSS`, `COMBINING_SIGNED_UNSIGNED64` (P14: W1047 only
-  after `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`).
+  `EXPLICIT_STRING_CAST`, `EXPLICIT_STRING_CAST_LOSS`,
+  `LOST_EXTENDED_PRECISION`, `IMMUTABLE_STRINGS`, `UNSAFE_VOID_POINTER`,
+  `IMPLICIT_INTEGER_CAST_LOSS`, `IMPLICIT_CONVERSION_LOSS`,
+  `POINTER_CAST_NARROWER`, `POINTER_CAST_MIGRATION` (P14: W1047 only after
+  `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`; the others in Appendix C).
 - *Scope: the unit, linearly* - exactly the option state of 1.3.1. A
   directive holds from where it is written to the end of the unit, through
   routine and class ends; one written in an include holds in the includer
@@ -1367,7 +1368,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   `DCC_<ID>` = `error` into `-W^ID` and, for the other two values, only what
   differs from the identifier's default: `false` into `-W-ID` for one on by
   default, `true` into `-W+ID` for one off by default (`DCC_SYMBOL_DEPRECATED`
-  = `true` and `DCC_UNSAFE_CODE` = `false` pass nothing). The values are case-insensitive
+  = `true` and `DCC_UNSAFE_CODE` = `false` pass nothing). The default is the
+  task's own table, which is wrong for one identifier:
+  `COMBINING_SIGNED_UNSIGNED64` is on in the compiler and off in the table,
+  so its `true` passes `-W+COMBINING_SIGNED_UNSIGNED64` and its `false`
+  passes nothing - the property cannot switch W1073 off. The values are case-insensitive
   (`False`, `ERROR`); the `-W^` comes before the per-id switches. One
   property is misnamed in `CodeGear.Delphi.Targets`: the identifier
   `CVT_WIDENING_STRING_LOST` is read from `DCC_WIDENING_STRING_LOST`, and
