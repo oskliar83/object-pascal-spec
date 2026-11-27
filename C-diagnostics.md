@@ -810,9 +810,11 @@ not probed.
 
 Two constructors of one class or record with identical parameter lists and
 different names, or a second destructor, in a type of a unit's INTERFACE
-section - with or without C++ output (the first probes sat in a program,
-which is silent). Reported when the unit is complete, on the line after the
-file's last. The rule is [11.3.1](11-classes.md).
+section. dcc64 reports it with or without C++ output; dcc32 and the
+compilers of the other platforms under C++ output alone (the first probes
+sat in a program, which is silent everywhere). Reported when the unit is
+complete, on the line after the file's last. The rule is
+[11.3.1](11-classes.md).
 
 ```pascal
 unit U;
@@ -2269,8 +2271,9 @@ end.
 An `override` in a lower visibility level than the method it overrides - for
 a class of a unit's INTERFACE section only; the first probes sat in a program
 and in implementation sections, which are silent. Three levels: private,
-protected, public (each with its `strict` / `published` twin). The rule is
-[12.2.1](12-inheritance-polymorphism.md).
+protected, public (each with its `strict` / `published` twin). The "base
+class" of the text is the class's direct ancestor, not the method's
+declarer. The rule is [12.2.1](12-inheritance-polymorphism.md).
 
 ```pascal
 unit U;

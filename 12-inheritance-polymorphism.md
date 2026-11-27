@@ -271,12 +271,25 @@ virtual method while remaining polymorphic.
   `strict protected` / `protected`, `public` / `published` - `strict
   protected` over `protected` and `public` over `published` are silent,
   `private` over `strict protected` is not. Raising the visibility is
-  silent. The words are the sections' own (`strict protected`); the method
-  takes its outer types (`TOu.TIn.Pub`, `TGD<T>.M`), the base class is
-  named as W1010 names it (`TG<Integer>`, 12.2.3). The RTL's count:
-  `destructor Destroy; override` in a `protected` section of a
-  TPersistent is `than base class 'TPersistent' (public)`. Line and state
-  as H2365. dcc64 37.0, 2026-11-27 (probe-b2 h01, h04, h07).
+  silent. The method overridden is found by signature, so an override of
+  ANOTHER overload in a class between does not count (a `protected`
+  `GetText: string; override` under a public `GetText(Buf, A, B);
+  override` of the class above is judged against the `GetText` it
+  overrides). *The wording is not the pair's:* the method's own class with
+  its outer types (`TOu.TIn.Pub`, `TGD<T>.M`) and the SLOT's spelling
+  (`procedure n; override`: `'TC.N'`); its section's own words
+  (`strict protected`); as "base class" the class's DIRECT ancestor,
+  whoever declares the method, named as W1010 names a type
+  (`TG<Integer>`, 12.2.3) - `TC = class(TMid)` overriding `TA.M`
+  through a `TMid` that does not declare M is `than base class
+  'TMid'`; and in the last parentheses the visibility of the method
+  overridden. The RTL's count: `destructor Destroy; override` in a
+  `protected` section of a TPersistent is `than base class
+  'TPersistent' (public)`. Reported at the line of the name - but, when
+  H2365 is reported for the same method, at the line of the token after
+  its binding directives (the next declaration's, the class's `end`).
+  State as H2365. dcc64 37.0, 2026-11-27 (probe-b2 h01, h04, h07,
+  k02, k03).
 - A call through a base-typed reference dispatches to the most-derived `override`.
 - ⚠️ *Which slot an `override` joins - the chain a "find overrides" tool
   walks* (dcc64 37.0, probed 2026-10-10, `probe-b19` Q1, Q2):
@@ -383,11 +396,20 @@ function Create(X: Integer): TThing; reintroduce; overload;
     `TA.W(X: Integer); virtual` too, while `TC.W(X: Integer)` is W1010
     for TA. The declaration's own `overload` changes nothing: over a
     virtual declared without `overload` it warns whatever its parameters.
+    An `override` is "declared with `overload`" when the method it
+    overrides is - it need not repeat the word, and the RTL does not:
+    with `TA.E(X: Integer); overload; virtual` and `TB.E(X: Integer);
+    override`, `TC = class(TB) procedure E(X: Char); overload;` is
+    silent, `E(X: string); overload` is W1010 for TA's and `E(X:
+    Integer); overload` for TB's; over `TB.G(X: Integer); override` of a
+    `TA.G` declared without `overload`, `TC.G(X: Char); overload` is
+    W1010 for TB (probe-b2 k01).
   - One message per declaration (two overloads matching two virtual ones:
     two), naming the class that declares the hidden method - the nearest
-    override's, not the introducer's.
+    override's, not the introducer's - and the method as THAT declaration
+    spells it: `procedure m;` over `M; virtual` is `Method 'M' hides`.
   - Not checked: a `class constructor` / `class destructor`, a method of
-    an interface, a helper or a record. In an `object` type a plain
+    an interface, a helper or a record (its operators too). In an `object` type a plain
     redeclaration of a virtual method is E2037 and a `virtual` one the
     override (12.2.1).
   - *The base type's name*: a plain class by its own name with its outer
@@ -399,8 +421,8 @@ function Create(X: Integer): TThing; reintroduce; overload;
     `a21u.TUG<a21u.TURec>`, `a21u.TUG<TRec>`, `a21u.TUG<T>`,
     `TG<a21u.TUOuter.TIn>`. An alias is named by what it stands for
     (`UnicodeString`: `string`).
-  - *Reported at* the line of the parameter list's `(`, the name's
-    without one. *The state is read at the first token after the heading's
+  - *Reported at* the line of the method's name. *The state is read at
+    the first token after the heading's
     `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`,
     `override` or `message`* (with its `;`) - the token dcc holds when
     those directives are done: `procedure V3 {OFF}; {ON}` and `V1; {OFF}

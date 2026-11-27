@@ -543,8 +543,11 @@ end;
   (ch.18 interaction).
 - ⚠️ *`W1029 Duplicate constructor 'TA.CreateB' with identical
   parameters will be inaccessible from C++`* (`DUPLICATE_CTOR_DTOR`) is
-  reported WITHOUT C++ output too - for the types of a unit's interface
-  section. A class or a record (a nested one as `TOu.TIn.N2`), not
+  reported by dcc64 WITHOUT C++ output - for the types of a unit's
+  interface section. The one message of this group the compilers differ
+  in: dcc32, dccosx64, dccaarm64, dcciosarm64 and dccosxarm64 are silent
+  on the same units and say it under C++ output alone (dcc32 `-JPHNE`,
+  every row twice). A class or a record (a nested one as `TOu.TIn.N2`), not
   generic, a constructor of which has the parameter list of an EARLIER
   constructor of the same type under another name: the same count, and
   parameter by parameter the same type - by identity, `Longint` is
@@ -562,8 +565,13 @@ end;
   27), and the state is read at the unit's final `end.` - a `{$WARN
   DUPLICATE_CTOR_DTOR OFF}` that still holds there silences them, one
   around the declarations or the implementations alone does not. Under
-  `-JPHNE` dcc prints every row five times. dcc64 37.0, 2026-11-27
-  (PasTree local/warnings/probe-b2 g01-g05).
+  `-JPHNE` dcc64 prints every row five times. A virtual constructor, an
+  overloaded one and a `reintroduce`d one are compared like any other
+  (`CreateBase(AOwner: TComponent; ASave: Boolean = True)` and
+  `Create(AOwner: TComponent; AShow: Boolean); reintroduce; overload` are
+  a pair; a `const X: string` and a `const X: JsonString` of an alias
+  too). dcc64 37.0 and the compilers named, 2026-11-27 (PasTree
+  local/warnings/probe-b2 g01-g06, cc32.js).
 - ⚠️ *Calling `inherited Create` is OPTIONAL for constructors, not compulsory*
   (dcc-verified, dcc32 37.0: a descendant constructor that never calls
   `inherited Create` compiles cleanly, with no error or hint, and runs

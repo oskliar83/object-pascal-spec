@@ -143,12 +143,12 @@ type
   the identifier silences it - `reintroduce` is not a property's
   directive. In a class, an interface (`property N` in `IB =
   interface(IA)` over IA's method, over `QueryInterface`) and an
-  `object` type; not in a helper. The state is read at the token after
-  the property's NAME (`property M3 {OFF} : {ON} Integer` is silent, the
-  `[` of an array property likewise); the line is the `:`'s when it
-  stands on the line of the word `property`, and the line AFTER the
-  `:`'s when it does not. dcc64 37.0, 2026-11-27 (PasTree
-  local/warnings/probe-b2 b01-b07).
+  `object` type; not in a helper. The name is the property's own
+  spelling (`property meth` over `Meth`: `'meth'`). Reported at the
+  `:` before the property's type, where the state is read too:
+  `property M3 {OFF} : {ON} Integer` is silent, `property N5 {OFF} [
+  {ON} I: Integer]: Integer` and `property {OFF} M2 {ON} : Integer` are
+  not. dcc64 37.0, 2026-11-27 (PasTree local/warnings/probe-b2 b01-b08).
 - *AST:* `PropertyDecl { name, type, reader?, writer?, index?, … }`.
 
 ### 13.1.2 Array properties
