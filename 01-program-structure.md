@@ -1343,7 +1343,7 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not (P13) |
   | W1035, W1036 (return value undefined, variable not initialized), H2164, H2077 (variable never used, value never used) | the function's `end`, the use, the declaration, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the declaration alone or the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |
   | H2219 (private symbol never used) | the member | twice: off at the member's declaration silences that member, off at the unit's final `end.` silences all of them (UE) |
-  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied |
+  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 (P16) |
 
   The rule behind the first rows is the one-token lookahead of 1.3.1's
   "Read at": a message the parser raises when it has finished a construct
@@ -1364,9 +1364,10 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   under `-W-X` or `-W^X` (P7, P8).
 - *The project file.* MSBuild's DCC task turns `DCC_Hints` = `false` into
   `-H-`, `DCC_Warnings` = `false` into `-W-` and `error` into `-W^`, and each
-  `DCC_<ID>` = `false` into `-W-ID`, `error` into `-W^ID`, `true` into
-  `-W+ID` only where the identifier is off by default (a `true` for a
-  default-on one passes nothing). The values are case-insensitive
+  `DCC_<ID>` = `error` into `-W^ID` and, for the other two values, only what
+  differs from the identifier's default: `false` into `-W-ID` for one on by
+  default, `true` into `-W+ID` for one off by default (`DCC_SYMBOL_DEPRECATED`
+  = `true` and `DCC_UNSAFE_CODE` = `false` pass nothing). The values are case-insensitive
   (`False`, `ERROR`); the `-W^` comes before the per-id switches. One
   property is misnamed in `CodeGear.Delphi.Targets`: the identifier
   `CVT_WIDENING_STRING_LOST` is read from `DCC_WIDENING_STRING_LOST`, and
