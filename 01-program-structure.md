@@ -670,7 +670,7 @@ the RTL):
 | Switches | `{$X+}`/`{$X-}`, long `{$OPTIMIZATION ON}` | option state (stacked; see `{$PUSHOPT}`) |
 | Conditionals | `{$IFDEF}` `{$IF}` `{$IFOPT}` `{$ELSE(IF)}` `{$ENDIF}` `{$DEFINE}` `{$UNDEF}` | include/exclude token ranges (1.3.2) |
 | Inclusion & linking | `{$I file}` / `{$INCLUDE}`, `{$L file.obj}` / `{$LINK}`, `{$R res}` / `{$RESOURCE}` | splice source / link object files / bind resources |
-| Warnings & messages | `{$WARN ident ON\|OFF\|ERROR}`, `{$WARNINGS}`, `{$HINTS}`, `{$MESSAGE HINT\|WARN\|ERROR 'txt'}` | diagnostics control |
+| Warnings & messages | `{$WARN ident ON\|OFF\|ERROR\|DEFAULT}`, `{$WARNINGS ON\|OFF\|ERROR}`, `{$HINTS ON\|OFF}`, `{$MESSAGE HINT\|WARN\|ERROR\|FATAL 'txt'}` | diagnostics control (1.3.6) |
 | Packaging | `{$WEAKPACKAGEUNIT}`, `{$DENYPACKAGEUNIT}`, `{$IMPLICITBUILD}` | package/BPL behaviour |
 | C++Builder interop | `{$HPPEMIT}`, `{$EXTERNALSYM}`, `{$NODEFINE}`, `{$OBJTYPENAME}` | .hpp header generation only (System.pas alone has ~340) — safe to skip |
 | IDE-only | `{$REGION 'x'}` / `{$ENDREGION}` | code folding; no compile effect |
@@ -1246,3 +1246,158 @@ code.
   local/probe-park/spec-audit/g1 VerSym.dpr). The pre-pass must seed these per
   target so `{$IF}` evaluates correctly.
 - Cross-reference [Appendix A](A-version-history.md) for the version↔number map.
+
+### 1.3.6 Hints, warnings & `{$MESSAGE}`
+
+| | |
+|---|---|
+| **Introduced** | `{$WARNINGS}`/`{$HINTS}` D2; `{$WARN}`/`{$MESSAGE}` D6; `ERROR` state D2009; `{$PUSHOPT}` covers them 13.0 |
+| **Deprecated** | — |
+| **Status** | ✅ Current |
+
+Which hints (`H`) and warnings (`W`) the compiler reports, and which of the
+warnings it raises to errors. The messages themselves are listed in
+[Appendix C](C-diagnostics.md); this section is the machinery every one of
+them goes through.
+
+**Grammar**
+
+```ebnf
+WarnDirective     = "{$WARN" WarnId ( "ON" | "OFF" | "ERROR" | "DEFAULT" ) "}" ;
+WarningsDirective = "{$WARNINGS" ( "ON" | "OFF" | "ERROR" ) "}" ;
+HintsDirective    = "{$HINTS" ( "ON" | "OFF" ) "}" ;
+MessageDirective  = "{$MESSAGE" [ "HINT" | "WARN" | "ERROR" | "FATAL" ] StringLiteral "}" ;
+```
+
+**Semantics & parsing notes**
+
+Everything below is probed, dcc64 37.0 (dcc32 37.0 where said), 2026-11-27,
+PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
+
+- *Three states, two levels.* There is one state for all hints (on / off),
+  one for all warnings (on / off / error), and one per warning identifier
+  (on / off / error). A warning is reported when the warnings state is not
+  off AND its identifier's state is not off; it is reported as an ERROR when
+  either of the two is `error`. So `{$WARNINGS OFF}` silences a warning its
+  own `{$WARN X ON}` or `{$WARN X ERROR}` names (the per-id state is kept:
+  after `{$WARNINGS ON}` the `ERROR` is back), `{$WARNINGS ON}` does not
+  bring back one switched off by `{$WARN X OFF}`, and under
+  `{$WARNINGS ERROR}` a `{$WARN X ON}` is still an error and a
+  `{$WARN X OFF}` still silent (P3, the same under dcc32). Hints and
+  warnings are independent: a hint is reported under `{$WARNINGS OFF}`, a
+  warning under `{$HINTS OFF}`, and `{$WARNINGS ERROR}` leaves a hint a hint
+  (P5, P9).
+- *A warning raised to an error keeps its number and changes its letter*:
+  `E1000 Symbol 'Old' is deprecated`, `E1074`, `E1078`, `E1011`, `E1054`. It
+  is an error in every respect - the unit does not compile (`F2063 Could not
+  compile used unit` in its importer), and the compile goes on to the next
+  message as after any error.
+- *The forms.* The identifier and the state word are case-insensitive, any
+  blanks separate them, `(*$WARN ...*)` is the same directive. There is no
+  `+` / `-` form: `{$WARN X +}`, `{$WARN X+}`, `{$WARNINGS -}`, `{$HINTS +}`
+  are `E1030 Invalid compiler directive: 'WARN'` (`'WARNINGS'`, `'HINTS'`),
+  and so is a missing or unknown state word (`{$WARN X}`, `{$WARN X MAYBE}`,
+  `{$WARN X TRUE}`, `{$HINTS}`, `{$HINTS ERROR}`, `{$WARNINGS DEFAULT}`,
+  `{$HINTS DEFAULT}`). An unknown identifier is E1030 naming it:
+  `{$WARN NO_SUCH_ID OFF}` - `E1030 Invalid compiler directive:
+  'NO_SUCH_ID'`; a message number is not an identifier (`{$WARN 1000 OFF}`,
+  `{$WARN W1000 OFF}`: E1030 `'1000'`, `'W1000'`); `{$WARN}` alone is E1030
+  `''`. A directive E1030 rejects changes nothing. Text after the state
+  word is ignored, a comma included: `{$WARN A OFF,B OFF}` switches A alone,
+  `{$HINTS OFF,WARNINGS OFF}` the hints alone, `{$WARNINGS OFF junk}` is
+  `{$WARNINGS OFF}` (P1, P2, P13, P15).
+- *`DEFAULT` is the state the unit started in* for that identifier - the
+  command line's, not the compiler's built-in one: under
+  `-W-SYMBOL_DEPRECATED` a `{$WARN SYMBOL_DEPRECATED DEFAULT}` is off, under
+  `-W^SYMBOL_DEPRECATED` an error (P8).
+- *Only warnings have identifiers* (Appendix C lists them with their
+  numbers; the compiler's table runs `SYMBOL_DEPRECATED` = W1000 ...
+  `MISSING_POPOPT` = W1079 in number order, then `XML_*` = W1201-W1208). A
+  hint `H2xxx` has none and answers to `{$HINTS}` alone. Most identifiers
+  start on; off by default are `UNSAFE_TYPE`, `UNSAFE_CODE`, `UNSAFE_CAST`,
+  `EXPLICIT_STRING_CAST`, `EXPLICIT_STRING_CAST_LOSS`, `IMMUTABLE_STRINGS`,
+  `UNSAFE_VOID_POINTER`, `IMPLICIT_INTEGER_CAST_LOSS`,
+  `IMPLICIT_CONVERSION_LOSS`, `COMBINING_SIGNED_UNSIGNED64` (P14: W1047 only
+  after `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`).
+- *Scope: the unit, linearly* - exactly the option state of 1.3.1. A
+  directive holds from where it is written to the end of the unit, through
+  routine and class ends; one written in an include holds in the includer
+  after it (UC + off.inc); one written in the program file does not reach
+  the units it uses, whether before or after its `uses` (P7: `{$WARN
+  SYMBOL_DEPRECATED OFF}{$HINTS OFF}` at the top of the .dpr silence the
+  .dpr's own messages only); a unit's last state does not reach the next
+  unit compiled (UA ends in `{$WARNINGS OFF}{$HINTS OFF}`, UB reports).
+  Every unit starts from the command line's state.
+- *`{$PUSHOPT}` / `{$POPOPT}` (1.3.4) save and restore all three*: the hints
+  state, the warnings state and every identifier's (P9: `{$PUSHOPT}{$WARN X
+  OFF}...{$POPOPT}`, the same with `{$WARNINGS OFF}`, with `{$HINTS OFF}`,
+  and nested with `ERROR` outside and `OFF` inside).
+- ⚠️ *Which position's state decides is per message.* The directive
+  state is read where the compiler raises the message, and that is not the
+  line the message names:
+
+  | Message | Reported at | State read at |
+  |---|---|---|
+  | W1000 / W1002 (deprecated, platform symbol) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not (P5, P6) |
+  | W1024 / W1023 (combining, comparing signed and unsigned) | the line | the token after the right operand: `I + C {ON} > 0` and `I + {ON} C` warn, `I + C > 0 {ON} then` does not; `I > C {ON} then` warns, `I > C then {ON}` does not (UD) |
+  | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not (P13) |
+  | W1035, W1036 (return value undefined, variable not initialized), H2164, H2077 (variable never used, value never used) | the function's `end`, the use, the declaration, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the declaration alone or the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |
+  | H2219 (private symbol never used) | the member | twice: off at the member's declaration silences that member, off at the unit's final `end.` silences all of them (UE) |
+  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied |
+
+  The rule behind the first rows is the one-token lookahead of 1.3.1's
+  "Read at": a message the parser raises when it has finished a construct
+  sees the state as of the token after it; a message of the flow analysis
+  that runs when a routine is complete sees the state after its `end`.
+  Appendix C records the position for each message.
+- *After the unit's first error the routine-end messages stop*: a W1035 or
+  H2164 of a routine after an `E2003` is not reported, the ones of the
+  routines before it are; a parse-time warning (W1000) and `{$MESSAGE}`
+  still are (UD, P9).
+- *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
+  / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
+  identifier off / on / error, the identifier case-insensitive, an unknown
+  one `F1030 Invalid compiler directive: 'NOSUCH'`. The two levels are the
+  source's: after `-W-` a `-W+ID` reports nothing in either order. The
+  command line is every unit's start state and a source directive overrides
+  it from its position on: `{$WARNINGS ON}` under `-W-`, `{$WARN X ON}`
+  under `-W-X` or `-W^X` (P7, P8).
+- *The project file.* MSBuild's DCC task turns `DCC_Hints` = `false` into
+  `-H-`, `DCC_Warnings` = `false` into `-W-` and `error` into `-W^`, and each
+  `DCC_<ID>` = `false` into `-W-ID`, `error` into `-W^ID`, `true` into
+  `-W+ID` only where the identifier is off by default (a `true` for a
+  default-on one passes nothing). The values are case-insensitive
+  (`False`, `ERROR`); the `-W^` comes before the per-id switches. One
+  property is misnamed in `CodeGear.Delphi.Targets`: the identifier
+  `CVT_WIDENING_STRING_LOST` is read from `DCC_WIDENING_STRING_LOST`, and
+  `DCC_CVT_WIDENING_STRING_LOST` is ignored. Identifiers with no property
+  at all (`RLINK_WARNING`, `NON_PORTABLE_TYPECAST`, `UNSAFE_VOID_POINTER`,
+  `LOST_EXTENDED_PRECISION`, `LNKDFM_NOTFOUND`, `MOBILE_DELPHI`,
+  `OVERLOADING_ARRAY_PROPERTY`, `POINTER_CAST_NARROWER`,
+  `POINTER_CAST_MIGRATION`, `POPOPT_WITH_NO_MATCHING`, `MISSING_POPOPT`)
+  are reachable from the source and `DCC_AdditionalSwitches` alone. Any
+  other value fails the build before dcc runs (`DCC_Hints` = `junk`:
+  MSB4030) (M1.dproj, msbuild 37.0).
+- *`{$MESSAGE}`.* With no kind word or with `HINT` it is `H1054 <text>`,
+  with `WARN` `W1054 <text>`, with `ERROR` `E1054 <text>` (the compile goes
+  on), with `FATAL` `F1054 <text>` (it stops). The kind word is
+  case-insensitive and needs no blank before the quote (`{$MESSAGE
+  WARN'x'}`); `WARNING` is `E1030 Invalid compiler directive: 'WARNING'`, a
+  missing or unquoted text E1030 `'MESSAGE'`. The text is one string
+  literal (`'it''s'` prints `it's`); what follows it is ignored (`'a' 'b'`
+  and `'a' + 'b'` print `a`). Its identifier is `MESSAGE_DIRECTIVE`, which
+  governs BOTH letters when off - `{$WARN MESSAGE_DIRECTIVE OFF}` silences
+  the hint form too - while `ERROR` (and `{$WARNINGS ERROR}`) raises the
+  `WARN` form alone to E1054 and leaves the hint a hint. The hint form
+  also answers to `{$HINTS OFF}`, the `WARN` form to `{$WARNINGS OFF}`,
+  each not to the other's (P9, P15).
+- *W1074 switched off is W1025.* Under `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
+  OFF}` an unknown attribute is `W1025 Unsupported language feature:
+  'custom attribute'` instead, which answers to `UNSUPPORTED_CONSTRUCT`
+  (off: silent, error: E1025) and to `{$WARNINGS OFF}` (P11, P13).
+- A tool that reproduces the compiler's hints and warnings therefore keeps,
+  per unit, the start state from the project and a journal of the live
+  directives in preprocessing order (the `{$PUSHOPT}` stack with it), and
+  asks it by position - the position being the message's own row above
+  (PasTree: `PasTree.Warnings`, `TPasPreprocessed.WarnAt`, tests
+  WarningsSmoke).
