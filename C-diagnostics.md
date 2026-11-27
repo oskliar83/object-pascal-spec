@@ -104,8 +104,13 @@ begin
 end.
 ```
 
-Open: uses inside the declaring unit, uses from a deprecated routine, members
-reached through an instance, overload groups where only one is deprecated.
+The whole rule - which uses, the members of a deprecated type, the
+declaring unit, the places that silence it, overloads, the second message of
+a dispatched call - is [2.5.2](02-fundamental-types.md).
+
+Open: nothing in the rule; a deprecated class operator, a `for ... in`
+enumerator and a name in a `{$IF}` are reported by dcc and listed there as
+not reproduced by PasTree.
 
 *Probes:* w1000, zsrc.
 
@@ -122,15 +127,17 @@ reached through an instance, overload groups where only one is deprecated.
 
 A use of a symbol declared with the `library` hint directive. The directive is
 the DECLARATION's where it follows a type (`T = procedure library;` marks T).
-`procedure F; library;` does not parse (E2029) - after a routine header
-`library` is not accepted in the probed positions.
+`procedure F; library;` does not parse (E2029) - a standalone routine's
+heading does not take the word (it opens a library), while a METHOD's
+does (`procedure LibM; virtual; library;`), and so do a type, a field, a
+constant and a variable (`LibK = 1 library;`, `LibV: Integer library;`,
+`end library;`). The rule of the use is [2.5.2](02-fundamental-types.md).
 
 ```pascal
 type T = procedure library;
 var X: T;   // W1001 Symbol 'T' is specific to a library
 ```
 
-Open: the positions where `library` is accepted as a hint.
 
 *Probes:* y1001, w1001, x1001b.
 
@@ -157,7 +164,8 @@ end.
 
 The RTL carries many (`faReadOnly`, `GetMemoryManagerState`, `external ...
 index` reports `Symbol 'INDEX'`), so this is the id projects switch off most
-often.
+often. Every target compiler reports it alike. The rule of the use is
+[2.5.2](02-fundamental-types.md).
 
 *Probes:* w1002.
 
@@ -172,7 +180,8 @@ often.
 | **Repro** | verified |
 | **Governed by** | [2.5.2](02-fundamental-types.md), [6.5.1](06-routines.md) |
 
-A use of a symbol declared with the `experimental` hint directive.
+A use of a symbol declared with the `experimental` hint directive; the rule
+of the use is [2.5.2](02-fundamental-types.md).
 
 ```pascal
 procedure F; experimental;
@@ -196,7 +205,9 @@ end.
 | **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
 
 A `uses` entry naming a unit whose heading carries `library`. Reported at the
-`uses` clause of the using module.
+entry, for every entry of every using module; the rule - which entries, the
+name printed, the line and the state read - is
+[1.2.1](01-program-structure.md).
 
 ```pascal
 unit u library;   // in u.pas
@@ -216,7 +227,8 @@ uses u;           // W1004 Unit 'u' is specific to a library
 | **Repro** | verified |
 | **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
 
-A `uses` entry naming a unit whose heading carries `platform`.
+A `uses` entry naming a unit whose heading carries `platform`
+([1.2.1](01-program-structure.md)).
 
 ```pascal
 unit u platform;
@@ -243,8 +255,8 @@ unit u deprecated;
 uses u;   // W1006 Unit 'u' is deprecated
 ```
 
-Open: whether a `deprecated 'text'` on a unit heading is echoed (the format
-string has no slot for it).
+A `deprecated 'text'` on the heading is accepted and never printed. The
+rule is [1.2.1](01-program-structure.md).
 
 *Probes:* w1006.
 
@@ -259,7 +271,8 @@ string has no slot for it).
 | **Repro** | verified |
 | **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
 
-A `uses` entry naming a unit whose heading carries `experimental`.
+A `uses` entry naming a unit whose heading carries `experimental`
+([1.2.1](01-program-structure.md)).
 
 ```pascal
 unit u experimental;

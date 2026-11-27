@@ -688,7 +688,9 @@ type
 | **Deprecated** | — (these *produce* deprecation) |
 | **Status** | ✅ Current |
 
-Declarations may carry hint directives that the compiler reports on use.
+Declarations may carry hint directives that the compiler reports on use -
+types, and every other declaration that takes one; this section holds the
+rule of the use for all of them.
 
 **Grammar**
 
@@ -710,6 +712,161 @@ type
 - Relevant to this reference's own **Deprecated** field: this is the mechanism by
   which the compiler marks something deprecated.
 - *AST:* attach `hints[]` to the declaration node.
+
+Everything below is the rule of the four warnings a hint directive causes -
+W1000 (`deprecated`), W1001 (`library`), W1002 (`platform`), W1003
+(`experimental`), [C.2.1-C.2.4](C-diagnostics.md) - and applies to every
+declaration that takes one, not to types alone (variables and constants 3.1,
+routines 6.5.1, fields and methods 11.x, a unit's heading 1.2.1). Probed,
+dcc64 37.0 (dcc32, dccosx64, dccaarm64 where said), 2026-11-27, PasTree
+local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
+
+- *What is marked.* The symbol the directive is written on. Several
+  directives mark it with each (`procedure P; deprecated; platform;`,
+  `platform deprecated 'x'` with no `;` between, `C = 1 platform deprecated`):
+  a use reports one message per directive, in the order of the numbers. A
+  word repeated is accepted for `platform` (`platform; platform;` - one
+  message) and refused for `deprecated` (`deprecated 'a'; deprecated 'b'` -
+  `E1030 Invalid compiler directive: 'DEPRECATED'`). An enumeration VALUE
+  takes none (`(eA deprecated, eB)` is E2029), a property takes none
+  (13.1.5). After a hint directive a method takes no other directive but
+  `abstract`: `virtual; deprecated; abstract;` compiles, `deprecated;
+  virtual;` and `virtual; abstract; deprecated;` are `E2169 Field definition
+  not allowed after methods or properties` (the word is read as the next
+  field) [c04, c07, c08, c09, c06, c03].
+- *The members of a marked type are marked with it* - for a class, an
+  interface, an `object`, a class helper and a record helper: `C.M`, `C.F`,
+  `C.Prop`, `TOld.ClassProc`, `TOld.NestedConst`, `Intf.M` report the MEMBER
+  (`W1000 Symbol 'M' is deprecated`, without the type's text). Not for a
+  record: `R.F`, `R.M` and `TRec.Const` of a `record ... end deprecated`
+  report nothing for the member. Only the members the type declares itself -
+  an inherited one reached through it is the ancestor's (`TOld.Create`,
+  `C.BaseMethod` are silent for the member) - and one level: a type nested
+  in the marked type is marked (`TOld.TNested` reports `TNested`), the
+  nested type's own members are not. A class that already has a member
+  marked with the directive cannot take it: `end deprecated;` after a
+  `procedure N; deprecated;` member is E1030. An alias of a marked type is
+  a symbol of its own and is not marked (`TAlias = TOld;` reports `TOld` at
+  that line and nothing where `TAlias` is used); its members still are,
+  being the class's (`TAlias.OwnProc`). An enumeration's values are not
+  marked by the type (`oeA` of a deprecated enumeration is silent, `TOldEnum.oeA`
+  reports the type) [a03, b01, c01, e08, a05, a15, e06].
+- *An implementation heading's directive.* A standalone routine's
+  implementation heading may write one the interface declaration does not
+  (`procedure C; platform;` in the implementation): the symbol is marked
+  from that heading on - a use above it in the unit is silent, a use below
+  it and every importer's reports - and joins the declaration's own
+  (`deprecated` in the interface, `platform` on the heading: both). A
+  `deprecated 'text'` on both keeps the interface's text. A METHOD's
+  implementation heading (`procedure TC.M; deprecated;`) does not mark the
+  method - `C.M` is silent everywhere - and only silences its own body, see
+  the context rule [c10, c13, g03, a12].
+- *A use is every place the name is bound* (3.3.2), read after overload
+  resolution - the routine a call's arguments chose, the one of a
+  procedural target's signature for a name with no call (`P := Ov`, `P :=
+  @Ov`), the one a call with no argument takes for a bare `Ov;`. In a type
+  position (a variable's, field's, parameter's or result's type, an
+  ancestor, `class of`, `^T`, `set of`, `array of`, an alias's right side, a
+  generic argument or constraint, an `on` handler's type, an attribute -
+  with or without its `Attribute` suffix, reported by the class's name), in
+  an expression (a call, a value, `@P`, a cast, `is` / `as`, `SizeOf`,
+  `TypeInfo`, `Low`, `NameOf`, `absolute V`, an `exports` entry), in a
+  constant expression (a constant's value, an array bound, a subrange, a
+  case label, a default parameter value, a property's `index` / `default`,
+  an attribute's argument, a record constant's field label for a marked
+  field), in a property's `read` / `write` / `stored` specifier (at the
+  property's declaration - a use of the PROPERTY then says nothing about
+  its accessors, and neither does an implicit default-property index),
+  after `inherited` (named or bare), and for the INTERFACE's method named
+  in a resolution clause (`function I.M = Impl;` reports a marked `I.M`).
+  A `with` changes nothing. A generic type is named with its arity
+  (`'TOldG`1'`); `TG<TOld>` reports `TOld` [a01, a02, a05, a10, b05, c05,
+  e06, u07, a04].
+- ⚠️ *The declaration's own name is no use, and in the declaring unit a
+  directive holds from the END of its declaration.* A class naming itself
+  in its members, a forward class used before its completion (`TFwd =
+  class;` ... `F: TFwd;` ... `TFwd = class ... end deprecated;`), a
+  routine's heading: silent. After the declaration the unit's own uses
+  report like anyone's, the name segments of an implementation heading
+  excepted (`procedure TOld.M(A: TOld)` reports the parameter's type, not
+  the qualifier). One exception to the order: the target of a pointer type
+  declared BEFORE the marked type (`PF = ^TFwd2;` above `TFwd2 = class ...
+  end deprecated`) is reported - dcc resolves it at the end of the type
+  section [a03, a12].
+- ⚠️ *A type named through its unit is reported in a type position and not
+  in an expression.* `var X: U.TOld;`, `class(U.TOldC)`, `array of U.TOld`,
+  `on U.EOld do`, `[U.OldAttribute]` report; `U.TOld(I)`, `C is U.TOldC`,
+  `SizeOf(U.TOld)`, `TypeInfo(U.TOld)`, `U.TOldC.Create`,
+  `TList<U.TOld>.Create` and the `U.TOldC` of `U.TOldC.Make` do not (the
+  member `Make` still does). A routine, a variable or a constant named
+  through its unit reports as without it. This is the compiler's gap, not a
+  rule to rely on [c01, e01, e02].
+- ⚠️ *The place silences its own kind.* A message of a kind is not reported
+  inside the body - local declarations and statements, nested routines and
+  anonymous methods included, the heading excluded - of
+  - a standalone (unit-level or nested) routine marked with that kind:
+    `OldA` calling `OldB`, or itself;
+  - a method of a type marked with that kind (a record counts here), and a
+    method whose own IMPLEMENTATION heading writes the directive;
+  and nowhere in a unit whose heading carries the kind (1.2.1). The
+  directive on a method's declaration in the class does NOT silence its
+  body: `procedure TC.OldM` (declared `deprecated` in a class that is not)
+  reports the `OldF` it reads and its own recursive call. The kinds are
+  independent - a `deprecated` routine reports the `platform` symbols it
+  uses, and the reverse [a03, b02, c02, g03, u05].
+- ⚠️ *Messages dcc raises where no name stands.* They are the uses the
+  compiler makes itself; each is at parity only as far as stated.
+  - *A dispatched call is reported a second time.* A call of a marked
+    `virtual` / `dynamic` instance method - not a class method, not a
+    constructor, not after `inherited`, not one declared `overload` - is
+    reported at the name and once more at the line of the `end` closing the
+    routine, anonymous method or main block it stands in, one message per
+    call. A property read or written through such an accessor is silent at
+    the use and reported there too (`C.P := C.P + 1` over a virtual
+    deprecated `GetP` / `SetP`: both at the `end`). That second message
+    answers to the state after the `end` (1.3.6), not to the one at the call
+    [a02, a15, c03, e03, c14, g02].
+  - *An `override` of a marked method is reported at the override's name* -
+    `procedure V1; override;` over `procedure V1; virtual; deprecated;`, the
+    text included - unless the ancestor declares the method `overload`
+    (then no override of the set reports, whichever it overrides). The
+    override itself is not marked: a call through the descendant is silent
+    [a02, a15, e06, g02].
+  - *A class's method bound to an interface's.* A class that lists an
+    interface binds each of the interface's methods (the base interfaces'
+    too) to a method of its own or of an ancestor, by name and signature or
+    by a resolution clause; when that method is marked it is reported at
+    the class's line, and once more at the line of the token ending the
+    type section (not for an `overload`). Both answer to the state at that
+    token - a class under `{$WARN SYMBOL_DEPRECATED OFF}` is reported when
+    the section's end is past the `ON`. A descendant does not repeat its
+    ancestor's interfaces. The interface's own marked method implemented by
+    an unmarked one reports nothing [f01, e07, a02].
+  - *Not at parity in PasTree* (docs/coverage.md): a marked class operator
+    (`A + B`, an `Implicit` / `Explicit` conversion - dcc names it
+    `'&op_Addition'`, `'&op_Implicit'`, ...), the `GetEnumerator` /
+    `MoveNext` / `Current` of a `for ... in`, a name in a `{$IF}`
+    expression (`{$IF Declared(OldProc)}` reports), and the abstract method
+    W1020 names (`TC.Create` over a marked abstract method reports it)
+    [b04, a16, c11, c12].
+- *Where and under which state.* The message stands on the line of the
+  name. dcc prints a use in a type position, a member named through its
+  type (`TC.OldClassM`) and an operator twice - the same line and text; a
+  tool compares rows, not counts. The state read is the token after the
+  name (1.3.6). The state at the DECLARATION is irrelevant: a symbol
+  declared under `{$WARN SYMBOL_DEPRECATED OFF}` or `ERROR` warns where it
+  is used like any other. The text is `Symbol '<name>' is deprecated`, with
+  `: '<text>'` when the directive writes one - the literal's value (`'it''s'`
+  prints `it's`), an empty one included (`deprecated ''` prints `: ''`); the
+  name is the bare declared name, never qualified. Every target compiler
+  reports `platform` alike - dcc32, dcc64, dccosx64, dccaarm64 [a11, a13,
+  c04, e01].
+- *From a compiled unit.* A `.dcu` carries the directives of every symbol,
+  of the unit heading, the members' share of their type's, and one written
+  on an implementation heading alone: a program compiled against the `.dcu`
+  gets the rows it gets from the source. One loss: `deprecated ''` is
+  stored as `deprecated`, and dcc itself then prints no text [b07, c04
+  with the sources removed, local/warnings/probe-b1/dcuonly.sh].
 
 ---
 

@@ -208,6 +208,8 @@ end.
   (`SpikeData` in `SpikeData.pas`) gets `var SpikeData: TSpikeData;` - an
   E2004 nothing warns about until the build. A checker must report E2004 for
   such a declaration rather than let it hide the unit identifier.
+- *Hint directives on the heading* (`unit U deprecated;`) and the warning a
+  `uses` entry then gets: 1.2.1.
 - *AST:* `Unit { name, interfaceDecls, implDecls, init?, final? }`.
 
 ### 1.1.3 Library & package files
@@ -358,6 +360,35 @@ uses
   Winapi.Qos. A resolver that treats either as a redeclaration produces
   false E2004. The module's OWN name is the exception - redeclaring it is E2004
   (§1.1.2).
+- ⚠️ *A unit's heading may carry hint directives, and a `uses` entry
+  naming such a unit is their use*: W1006 `Unit '%s' is deprecated`, W1004
+  `... is specific to a library`, W1005 `... is specific to a platform`,
+  W1007 `... is experimental` ([C.2.5-C.2.8](C-diagnostics.md)). Probed,
+  dcc64 37.0, 2026-11-27, PasTree local/warnings/probe-b1 (u01-u10, e04,
+  e05).
+  - *The heading.* `unit U deprecated;`, any of the four words, several
+    with no `;` between (`unit U platform deprecated 'text' platform;`);
+    a second run after the `;` is `E2029 'INTERFACE' expected`. A
+    `deprecated 'text'` is accepted and never printed. A program or library
+    heading takes none (1.1.1).
+  - *Every entry, one message per directive.* The interface's `uses`, the
+    implementation's, a program's and a library's, with or without `in
+    '...'`; each using module reports its own entry, whoever else uses the
+    unit. Nothing else is a use: a name qualified by the unit (`U.Foo`)
+    adds no message, and the unit's symbols are not marked by its heading.
+  - *The name printed is the unit's own heading's*, in its spelling and in
+    full: `uses U02B in 'u02b.pas'` over `unit u02b` prints `'u02b'`, a
+    dotted unit its dotted name (`'ns.u06a'`).
+  - *Line and state.* The message stands on the line of the token AFTER the
+    unit's name - the name's own line in `U,` and `U in 'f.pas',`, the
+    next line when the `,` / `;` / `in` starts it - and answers to the
+    state AT the name: `{$WARN UNIT_DEPRECATED OFF} U {$WARN UNIT_DEPRECATED
+    ON},` is silent, `U {OFF}, {ON}` reports.
+  - *A unit carrying a kind is silent about that kind inside*: no W1006 for
+    the deprecated units a deprecated unit uses, no W1000 for the deprecated
+    symbols it uses (2.5.2); the other kinds report.
+  - A `.dcu` keeps the heading's directives (and the heading's spelling of
+    the name): the entry reports the same without the source.
 - *AST:* ordered `uses[]` per section, each `{ qualifiedName, path? }`.
 
 ### 1.2.2 Dotted (namespaced) unit names
@@ -1339,7 +1370,10 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
 
   | Message | Reported at | State read at |
   |---|---|---|
-  | W1000 / W1002 (deprecated, platform symbol) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not (P5, P6) |
+  | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.2) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not (P5, P6) |
+  | the same four, for a dispatched call's second message and a property's virtual accessor (2.5.2) | the `end` closing the routine | the token after that `end`: `C.V; {OFF} end {ON};` reports, `C.V; end {OFF};` does not, and an `{OFF} C.V; {ON}` around the call does not silence it (probe-b1 c03, e03) |
+  | the same four, for a class's method bound to an interface's (2.5.2) | the class's line, and the token ending the type section | that token, for both (probe-b1 f01) |
+  | W1004 - W1007 (a `uses` entry of a unit with a hint directive, 1.2.1) | the token after the unit's name | the unit's name: `{OFF} U {ON},` is silent, `U {OFF}, {ON}` reports (probe-b1 u03, u04, u09) |
   | W1024 / W1023 (combining, comparing signed and unsigned) | the line | the token after the right operand: `I + C {ON} > 0` and `I + {ON} C` warn, `I + C > 0 {ON} then` does not; `I > C {ON} then` warns, `I > C then {ON}` does not (UD) |
   | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not (P13) |
   | W1035, W1036 (return value undefined, variable not initialized), H2164, H2077 (variable never used, value never used) | the function's `end`, the use, the declaration, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the declaration alone or the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |

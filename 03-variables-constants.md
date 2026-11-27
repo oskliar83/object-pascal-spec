@@ -761,7 +761,10 @@ Where a name is visible and how long its storage lives.
 | **Deprecated** | — |
 | **Status** | ✅ Current |
 
-Which declaration an UNQUALIFIED identifier means. The rules for single
+Which declaration an UNQUALIFIED identifier means. (What a binding then
+reports when the declaration carries a hint directive - `deprecated`,
+`platform` - is 2.5.2: the use is the binding, after overload resolution.)
+The rules for single
 constructs live in their chapters; this section is the order they fit into,
 and the general approach behind it - the one place to read before changing
 a resolver. Every step below is dcc-verified (dcc64 37.0) unless it says

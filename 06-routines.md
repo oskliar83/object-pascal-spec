@@ -1440,7 +1440,12 @@ function Area(C: TCircle): Double; overload;
     Char` go to string and AnsiString, the zero-based one to PChar as well,
     `array[0..2] of AnsiChar` to string, AnsiString and PAnsiChar - each
     below `array of Char` (`array of AnsiChar`), string above PChar; none
-    reaches Pointer, Variant or TArray<Char>. A dynamic `TArray<Char>` is no
+    reaches Pointer, Variant or TArray<Char>. The pointer is the element's
+    own and never the other's: between `F(P: PAnsiChar)` and `F(P:
+    PWideChar)` an `array[0..9] of Char` takes the second and an `array
+    [0..9] of AnsiChar` the first, whichever is declared first (`StrLen(Buf)`,
+    `StrPas(Buf)` over a Char buffer are the PWideChar overloads - dcc64
+    37.0, 2026-11-27, PasTree local/warnings/probe-b1 g01). A dynamic `TArray<Char>` is no
     string (`E2250` for string, PChar), though it goes to Pointer and
     Variant.
   - *a single VARIABLE of the element type* (6.2.6) ranks just below its
