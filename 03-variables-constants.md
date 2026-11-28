@@ -758,6 +758,125 @@ Where a name is visible and how long its storage lives.
 - *Resolution order* for an unqualified identifier: see §3.3.2 - the whole
   order in one place. The parser builds scopes; resolution is a separate
   pass, but it depends on **declaration position** for inline vars.
+- *A variable never used - `H2164 Variable '%s' is declared but never used
+  in '%s'`* (dcc64 / dcc32 37.0, 2026-11-28, PasTree local/warnings/probe-b6;
+  appendix [C.4.4](C-diagnostics.md)). The question dcc asks is not "is the
+  name written anywhere" but "does the code generated for the routine name
+  the variable", after the compiler has folded what it folds:
+  - **Which variables.** A routine's `var` section, an inline `var` (3.1.3),
+    a unit's `implementation`-section `var`, a program's or library's `var`
+    (a1, c1, g1). Never: a parameter, `Result`, a unit's `interface`
+    variable, a `threadvar` (3.1.5), a typed constant, a variable declared
+    `absolute` (3.1.4 - and its target counts as used by that declaration
+    alone: `X: Integer; Y: Integer absolute X;` with no statement is silent
+    for both, a2 P8), an initialized variable of a unit or program (3.1.2:
+    data, g1), a `for` loop's own inline counter or element, an `on E:`
+    handler's variable, a variable of a record type that declares
+    `Initialize`, `Finalize` or `Assign` (9.4.1: its storage is set up by
+    code, i1 P2). An inline `var` is judged only when it has NO initializer
+    (with one it is assigned - `H2077`) and its type is not managed: `var S:
+    string;`, an interface, a dynamic array, a `Variant`, a method
+    reference, a record or array holding one are silent, where the same
+    declaration in a `var` section is reported (i1 P1; the inline form is
+    initialized at its statement, which is code naming it).
+  - **What is a use.** Any occurrence in code that is generated: a read, a
+    write (`V := 1` alone is `H2077 Value assigned to 'V' never used`, never
+    H2164 - the border between the two messages is "named in generated code
+    at all"), `@V`, a `var` / `out` / `const` / untyped argument, a field or
+    method reached through it, the control variable of a `for`, a name in an
+    `asm` statement, a use in a nested routine or an anonymous method even
+    when that routine is never called (c1 Outer2), a use only inside a
+    routine that is itself never called (b1, c1).
+  - **What is not.** (a) An argument of an intrinsic the compiler answers
+    itself: `SizeOf(V)` with any designator (`SizeOf(V.X)`, `SizeOf(V[0])`,
+    `SizeOf(P^)`), `Low(V)` for every type, `High(V)` and `Length(V)` where
+    the answer is a constant - a static array, a `ShortString`'s `High`, an
+    ordinal - but not for a dynamic array or a long string, where they read
+    the variable; `IsManagedType(V)`, `GetTypeKind(V)`, `NameOf(V)`,
+    `{$IF Declared(V)}` (b1 U07-U22, b2 U01-U12, U50-U53). (b) Code a
+    constant condition removes: the branch `if False then` / `if True then
+    .. else` does not take, a `while False do` body, a `for` over an empty
+    constant range (`H2135`), the operand a constant `and` / `or` never
+    reaches (`if False and (V = 1)`, `if True or V`), and the condition
+    itself; the constant may be a literal, a true constant, `not`, a
+    comparison of constants (`SizeOf(Char) = 1`, `1 > 2`), a `case` over a
+    constant selector (b1 U24, U27, b2 U14-U23, U36-U39). Code after `Exit`
+    is NOT removed (`Exit; V := 1` is H2077). (c) `Assert(V = 0)` under
+    `{$C-}`, `Initialize(V)` / `Finalize(V)` of a type that needs none
+    (`H2243`). (d) The target of a `with` whose body reads no member through
+    it: `with V do GX := 1`, `with V do ;`, and for `with V, W do X := 1`
+    the target that X is not a member of - a `with` over a variable computes
+    nothing by itself. `with V[I] do`, `with P^ do`, `with V.Create do` do
+    compute (wi1, x_wi1). (e) Text in a branch `{$IFDEF}` drops.
+  - **Routines written in assembler** (`procedure P; var V: Integer; asm ..
+    end;`, 6.10) report nothing; a Pascal body with an `asm` statement
+    reports the locals the statement does not name (dcc32, asm32).
+  - **Where and under what name.** The row stands at the variable's name;
+    an inline variable's at the token that ends its body - the `end` of the
+    routine or anonymous method, a program's final `end`, for a unit's
+    initialization part the word `finalization` (or the final `end`), for
+    the finalization part the final `end` - several rows on that one line,
+    in declaration order (c1, i1). The second `%s` is the routine: its own
+    name for a standalone or nested routine (`Inner`, never `Outer.Inner`);
+    `TType.Method` with every enclosing type for a method (`TObj.TInner.IM`;
+    an operator by its name, `TRec.Implicit`; a class constructor
+    `TGen2<A,B>.Create`); a generic method with its parameters and no space
+    (`TObj.CG<U,W>`) - and with the CONSTRAINTS its declaration in the type
+    writes, in H2219's form (11.2.1): `TU.M1<T:class>`,
+    `TU.M2<T:TBase;U:record>`, `TU.M5<T:System.Classes.TComponent>`, where
+    the implementation heading says only `TU.M1<T>` - while a generic
+    TYPE's parameters are names alone (`TG<T: class>` is `n02.TG<T>.GM`);
+    the unit's name first when a TYPE of the path is generic
+    (`c01.TGen<T>.GM`, `n01.TGen<T>.TInner.IG<Q>`,
+    `n02.TG<T>.GN<U:record>`); an anonymous method `Routine.[N]`, N its
+    ordinal among the anonymous methods of the same body, a nested one
+    `Routine.[2][0]`, and where the method or its type is generic the unit
+    first, each generic type by its arity and every type parameter of the
+    path after the method's name: `n01.TGen`1.GM<T>.[0]`,
+    `n01.TGen2`2.GM<A,B>.[0]`, `n02.TU.M1<T>.[0]`; the unit's or program's
+    name for their own variables and for the initialization part or main
+    block; the literal `Finalization` for a finalization part (c1, n1, n2).
+  - **Settings.** Read once per routine, at the token after the final `end`
+    of the OUTERMOST routine - a nested routine's and an anonymous method's
+    rows answer to the state after the enclosing routine's `end`, not their
+    own (s1 A5, A6, v1 Q1-Q3); for a unit's own variables and its
+    initialization / finalization parts at the unit's closing `end` when it
+    has such a part, else at the `.` after it; for a program's variables
+    and main block at its closing `end` (s3-s12, v1, v2). A `{$HINTS OFF}`
+    around the declaration alone changes nothing.
+  - **After an error.** dcc stops saying H2164 once the unit has an error:
+    routines that end before the first error's line are reported, the
+    routine holding it and every later one are not, nor the unit's own
+    variables (e1, e2). A unit that failed also ends the program's
+    compilation (`F2063`), so nothing is said of the program's routines.
+  - **Object files.** A unit variable an object file linked with `{$L}`
+    names is used by that file; nothing in the source shows it (a library
+    unit of the frozen client declares nine tables only its object files
+    read: no row).
+  - ⚠️ **dcc32's limit.** The 32-bit compiler says H2164 of at most the
+    first 31 variables its code generator numbers in a routine, and again
+    from the 128th on - `var V1..V300: Integer` unused reports V1-V31 and
+    V128-V300 (a12, a13). The numbers go first to what is used and may live
+    in a register - `Self` (two for a constructor, none for a `static`
+    method), every parameter, a function's `Result` unless it is a record,
+    each used local of a simple type (ordinal, pointer, class, floating
+    point) whose address is not taken and that is not passed by reference -
+    and then to the unused locals in declaration order, whatever their type;
+    a used string, record, array, interface, variant does not take one
+    (k01: 30 shapes, 909 rows). The code generator's own temporaries are
+    numbered with the used ones: one for the bound of a `for` that is no
+    literal (shared by every such loop of the routine), one for anonymous
+    methods, one per `with` target that is no plain variable, one per
+    default array property reached by `[ ]` whose getter is expanded
+    inline (`L[I]` of a `TList<T>`), one per `Length` / `High` of a string
+    or dynamic array and one more from the second on; a non-inline call, a
+    `case`, a `try`, a string concatenation, an interface temporary take
+    none (x_k02: 31 shapes, 1,739 rows). That list is what was probed, not
+    the whole of it: in one routine of the Studio's samples, dense with
+    inline helper calls, dcc32 is silent about an unused record variable
+    that the count above still places 23rd (dcc64 reports it). dcc64 has
+    no such limit. A checker that targets Win32 parity must model it; one
+    that wants the true answer must not.
 - *AST:* no dedicated node; scope tables are built from declaration nodes.
 
 ### 3.3.2 Name resolution order

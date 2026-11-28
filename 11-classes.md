@@ -505,6 +505,71 @@ type
   nothing (`strict` newline `private`, `strict {c} protected`). dcc64 37.0,
   2026-10-31 (PasTree audit E1-06, local/probe-park/specfu/E1-06 S1-S7).
   Disambiguation is purely positional.
+- *A private member never used - `H2219 Private symbol '%s' declared but
+  never used`* (dcc64 / dcc32 37.0, 2026-11-28, PasTree
+  local/warnings/probe-b6; appendix [C.4.6](C-diagnostics.md)). Unlike
+  H2164 (3.3.1) this is decided where names are BOUND, not on generated
+  code: a member is used when any name in the unit resolves to it.
+  - **Which members.** Of a `private` or `strict private` section of a
+    class, a record, an `object`, a class or record helper, generic or not,
+    in either section of a unit or in a program: a field (each name of `F7,
+    F8: Integer` by itself), a `class var`, a method of any kind - instance,
+    class, `static`, constructor, destructor, `virtual`, `dynamic`,
+    `abstract` - a property, a class property (h1). Never: a nested constant
+    or type (their own private members are judged in turn), a `class
+    constructor` / `class destructor`, a method with a `message` directive,
+    an `override` (h3: `procedure AfterConstruction; override;` in a
+    private section is H2269's alone), the `Initialize` / `Finalize`
+    operators; `protected` and wider members, and an interface's.
+  - **What is a use.** A name bound to the member anywhere in the unit: in
+    its own type's methods, in another type's or a unit-level routine's
+    (`A.FUsedByOther`, a non-strict private member being visible to the
+    whole unit), in the initialization part, in a property's `read` /
+    `write` / `stored` specifier (so a field read only by an unused private
+    property is silent while the property is reported), in a method
+    resolution clause (`procedure I.M = Impl`), in a record constant's
+    field list (`(FA: 1)`), in `@TA.M`, as an event handler assigned. The
+    code need not run or even survive: a use inside an unused private
+    method counts, the method's own recursive call counts (`procedure
+    TA.Recur; begin Recur; end;` is silent), a use in `if False then` and
+    inside `SizeOf(F)` counts - none of 3.3.1's folding applies (h2).
+  - **Uses with no name.** (a) A method that implements an interface the
+    class lists - or that a DESCENDANT declared in the unit lists, the
+    method being found from there - is used by that list (h2 IM / GetV, h3
+    DescIM). (b) A member of a `private` section whose name a descendant in
+    the same unit declares a METHOD or a PROPERTY under is used by that
+    declaration: the compiler looks the name up in the ancestors (the
+    lookup behind W1010, 12.2.3) and finds it. So a private virtual method
+    overridden below is silent, and so is `procedure M1;` or a field `FC`
+    under a descendant's `procedure M1;` / `procedure FC;` / `property
+    M1..`. A descendant's FIELD of the same name does not look up, and a
+    `strict private` member is not found: both stay reported; a same-named
+    member of an unrelated class or of a helper changes nothing (h4). (c) A
+    class operator used through its operator symbol (`R := 5`, `R + R`, `R
+    = R2`) is used; one never applied is reported (`Implicit`, `Assign`).
+  - ⚠️ **Not uses.** A default array property reached by `[ ]` alone
+    (`Self[I]` with `property Items[..]; default;` private is still
+    `H2219 .. 'Items'`, h3); an attribute on the member; the implementation
+    heading of the method itself.
+  - **Overloads** are judged one by one: `OvB(1)` uses `OvB(A: Integer)`
+    and leaves `OvB(A: string)` reported (h2).
+  - **The name in the message** is the member's; a generic method's with
+    its type parameters and their constraints, no spaces: `G1<U>`,
+    `G5<U,V>`, `G2<U:class>`, `G5<U,V:TA>`, `G4<U:constructor;V:record>`,
+    `class` / `record` and `constructor` before the types
+    (`G6<U:constructor,TBase>` for `<U: TBase, constructor>`), a constraint
+    type of another unit qualified by that unit - the unit System itself
+    apart (`GetList<T:Lib.Schema.TObj>`, `M5<T:System.Classes.TComponent>`,
+    `G8<U:IInterface>`) (h4, n2). H2164 names a generic method the same
+    way (3.3.1).
+  - **Where and settings.** At the member's name. The state is read twice:
+    at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1
+    {ON};` are silent; off around the type, the `;` or the word `procedure`
+    alone is not), and at the unit's final `.` - `end {OFF} .` silences
+    every H2219 of the unit, `{OFF} end {ON} .` and `end. {OFF}` do not
+    (s1, s3-s5).
+  - **After an error** H2219 is still said, of every member - it is not a
+    routine-end message (e1, e2).
 - *AST:* tag each member with `{ visibility, strict }`.
 
 ---

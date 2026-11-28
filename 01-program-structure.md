@@ -1388,8 +1388,9 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not (p03) |
   | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns (p03) |
   | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not (P13) |
-  | W1035, W1036 (return value undefined, variable not initialized), H2164, H2077 (variable never used, value never used) | the function's `end`, the use, the declaration, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the declaration alone or the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |
-  | H2219 (private symbol never used) | the member | twice: off at the member's declaration silences that member, off at the unit's final `end.` silences all of them (UE) |
+  | W1035, W1036 (return value undefined, variable not initialized), H2077 (value never used) | the function's `end`, the use, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |
+  | H2164 (variable never used, 3.3.1) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) (probe-b6 s01-s12, v01, v02) |
+  | H2219 (private symbol never used, 11.2.1) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none (probe-b6 s01, s03-s05) |
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 (P16) |
 
   The rule behind the first rows is the one-token lookahead of 1.3.1's
@@ -1398,9 +1399,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   that runs when a routine is complete sees the state after its `end`.
   Appendix C records the position for each message.
 - *After the unit's first error the routine-end messages stop*: a W1035 or
-  H2164 of a routine after an `E2003` is not reported, the ones of the
-  routines before it are; a parse-time warning (W1000) and `{$MESSAGE}`
-  still are (UD, P9).
+  H2164 of a routine after an `E2003` is not reported - of the routine
+  holding the error, of every later one and of the unit's own variables -
+  the ones of the routines before it are; a parse-time warning (W1000),
+  `{$MESSAGE}` and H2219 (decided where names are bound, 11.2.1) still
+  are (UD, P9; probe-b6 e01, e02).
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown

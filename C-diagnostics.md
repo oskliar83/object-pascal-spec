@@ -2169,23 +2169,26 @@ position.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [3.1.1](03-variables-constants.md) |
+| **Governed by** | [3.3.1](03-variables-constants.md), [1.3.6](01-program-structure.md) |
 
-A local variable that the routine never references at all. Reported at the
-declaration; the second slot is the routine (the program name for the main
-block's variables). A variable that is only assigned takes H2077 instead.
+A variable of a routine, of a unit's implementation section or of a program
+that the generated code never names. The rule - which variables, what is a
+use after the compiler's folding, the routine's name in the second slot, the
+position, dcc32's limit of 31 - is 3.3.1; the token whose state decides is
+1.3.6's. A variable that is only assigned takes H2077 instead; one read
+before any assignment W1036.
 
 ```pascal
 procedure Q;
 var I: Integer;   // H2164 Variable 'I' is declared but never used in 'Q'
+    J: Integer;   // H2164 too: SizeOf is answered by the compiler
 begin
+  Writeln(SizeOf(J));
 end;
 ```
 
-Decidable from references. Open: inline variables, variables used only in
-`asm`, unit-level variables (silent), parameters (silent).
-
-*Probes:* h2164.
+*Probes:* h2164; PasTree local/warnings/probe-b6 (a, b, c, e, g, i, k, n, s,
+v, wi, asm32).
 
 ### C.4.5 H2218 Published method '%s' contains an unpublishable type
 
@@ -2219,24 +2222,29 @@ record; `stdcall`, `cdecl`, `safecall`, `pascal`. A file parameter is
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [11.2.1](11-classes.md) |
+| **Governed by** | [11.2.1](11-classes.md), [1.3.6](01-program-structure.md) |
 
-A `private` or `strict private` field, method or class variable of a class
-that nothing in the unit references. Reported at the member. Nested constants
-and types of the private sections were silent.
+A field, class variable, method or property of a `private` or `strict
+private` section - of a class, record, object or helper - that no name in
+the unit is bound to. Nested constants and types, class constructors,
+message methods and overrides are never reported; a method an interface of
+the class names, and a private member whose name a descendant in the unit
+declares a method or property under, count as used. The rule and the name
+printed for a generic method are 11.2.1; the two tokens whose state decides
+are 1.3.6's.
 
 ```pascal
 type
   TA = class
   private
     F: Integer;   // H2219 Private symbol 'F' declared but never used
+    G: Integer;   // silent: read by P, itself reported
+    property P: Integer read G;   // H2219 Private symbol 'P' ...
   end;
 ```
 
-Open: records, properties, members used only by another unused private member,
-published accessors.
-
-*Probes:* h2219.
+*Probes:* h2219; PasTree local/warnings/probe-b6 (h01-h04, s01-s05, e01,
+e02).
 
 ### C.4.7 H2235 Package '%s' does not use or export '%s.%s'
 
