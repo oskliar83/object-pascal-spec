@@ -318,6 +318,31 @@ typed by its value instead (3.2.1).
   `I mod 0` and `I div (2 - 2)` of a variable `I` are E2098 too; `/` never
   is (`I / 0`, `D / 0`, `1.0 / 0` compile). dcc64 37.0, 2026-11-21
   (local/probe-park/sa4-const T1, T2, P1, G1).
+  *With a UInt64 operand the type the fold computes in follows W1073's
+  rule.* Two UInt64 operands, a UInt64 beside another unsigned operand, or
+  beside a constant read by its value that is one of Cardinal's values (it
+  adapts), compute in UInt64, and only a result outside `0 ..
+  High(UInt64)` is E2099: `UInt64(High(Int64)) + 1`, `UInt64(High(Int64))
+  * 2`, `UInt64(High(Int64)) * 2 + 1`, `UInt64(High(Int64)) +
+  UInt64(High(Int64))`, `UInt64(High(Int64)) + High(Cardinal)`, `+
+  4294967295`, `+ Byte(1)`, `Cardinal(5) + UInt64(High(Int64))`,
+  `UInt64(-1) - 1` and `$8000000000000000 + 1` compile; `UInt64(High(Int64))
+  * 2 + 2`, `UInt64(High(Int64)) * 3`, `High(UInt64) + 1`, `UInt64(-1) +
+  1`, `UInt64(4294967296) * UInt64(4294967296)`, `UInt64(5) - 6`,
+  `UInt64(0) - 1` and `7 - UInt64(8)` are E2099. Beside a signed operand
+  or a constant that does not adapt - a negative one, one past
+  High(Cardinal) - the pair is the W1073 mix and computes in Int64, the
+  UInt64 operand read as one: `UInt64(High(Int64)) + High(Int64)`, `+
+  Int64(1)`, `+ Integer(1)`, `+ High(ShortInt)`, `+ Length('abc')`, `+
+  4294967296` and `High(Int64) + UInt64(1)` are W1073 with E2099, while
+  `UInt64(5) + (-6)`, `UInt64(5) * (-1)`, `UInt64(5) - Integer(6)` and
+  `UInt64(1) - 5000000000` fold to a negative Int64 with no E2099 - into a
+  UInt64 target that value is E1012 (2.6.1), into an Int64 it compiles
+  (`I64 := UInt64(5) + (-6)`). Unary `-` of a UInt64 constant is E2099
+  (`-UInt64(5)`) except of 2^63, which is Low(Int64). `NativeUInt` is
+  the target's: `NativeUInt(High(Int64)) + 1` compiles on Win64 and is
+  E2099 on Win32, where the cast cuts to 32 bits. dcc64 and dcc32 37.0,
+  2026-11-28 (local/warnings/probe-b4 x_u1, x_u2).
   The same through named constants (`KB = 5`, `KC = 4294967295`, `KMin =
   -2147483648`): `KC + KC`, `KC * 2`, `0 - KC`, `2147483647 + KB`, `KMin -
   1`, `-KMin` and `KMin div -1` (Integer), `-Low(Int64)` and `High(Int64) *
