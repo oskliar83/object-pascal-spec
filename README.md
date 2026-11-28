@@ -72,7 +72,7 @@ Grouping is *logical* (by concept), not chronological.
 | 02 | [02-fundamental-types.md](02-fundamental-types.md) | Ordinal, integer, char, boolean, real, enumerated, subrange, set types, type aliases |
 | 03 | [03-variables-constants.md](03-variables-constants.md) | Variables, inline variables, type inference, constants, typed constants, scope & lifetime |
 | 04 | [04-expressions-operators.md](04-expressions-operators.md) | Operators, precedence, type casts & conversions, intrinsic routines |
-| 05 | [05-statements.md](05-statements.md) | **(EXEMPLAR — fully populated)** if, inline-if/ternary, case, for, for-in, while, repeat, with, goto, break/continue |
+| 05 | [05-statements.md](05-statements.md) | **(EXEMPLAR — fully populated)** if, inline-if/ternary, case, for, for-in, while, repeat, with, goto, break/continue; the flow analysis of a body (5.8: H2077, W1035, W1036, W1037) |
 | 06 | [06-routines.md](06-routines.md) | Procedures/functions, parameters, overloading, default params, inlining, calling conventions, procedural types, external, `noreturn` |
 | 07 | [07-strings.md](07-strings.md) | String types, Unicode, char, string literals (incl. multiline), helpers, encodings |
 | 08 | [08-arrays.md](08-arrays.md) | Static, dynamic, multidimensional, open arrays, `array of const` |

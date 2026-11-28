@@ -966,11 +966,15 @@ implementation sections, routine bodies, with and without `-JPHNE`).
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Governed by** | [6.1.1](06-routines.md), [5.6.3](05-statements.md) |
+| **Governed by** | [5.8.5](05-statements.md), [6.8](06-routines.md) |
 
-A function with a path to its end on which `Result` (or the function name) is
-not assigned. Reported at the function's closing `end`. dcc's data-flow
-decides it.
+A function with a way to an exit - its end, an `Exit` with no value - on
+which `Result` (or the function name) is not assigned, or that reads
+`Result` before assigning it. Reported at the token after the function's
+closing `end`. The rule is [5.8](05-statements.md): which result types
+(the simple ones; never a string, a record, a method pointer), which ways
+count (not one ending in `raise` or a `noreturn` call), a `case` over
+every value of an enumeration (it still warns).
 
 ```pascal
 function G(B: Boolean): Integer;
@@ -979,10 +983,7 @@ begin
 end;   // W1035 Return value of function 'G' might be undefined
 ```
 
-Open: managed result types (silent in dcc), `Exit`, `raise`, `noreturn`
-callees, loops, `try` blocks, `asm` bodies.
-
-*Probes:* w1035.
+*Probes:* w1035; PasTree local/warnings/probe-b8 c01, a04, a06.
 
 ### C.2.37 W1036 Variable '%s' might not have been initialized
 
@@ -993,10 +994,15 @@ callees, loops, `try` blocks, `asm` bodies.
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Governed by** | [3.1.1](03-variables-constants.md), [3.3.1](03-variables-constants.md) |
+| **Governed by** | [5.8.4](05-statements.md), [5.8.1](05-statements.md) |
 
-A read of a local variable on a path where it has not been assigned. Reported
-at the read. dcc's data-flow decides it; managed types and globals are exempt.
+A read of a variable on a way where it has not been assigned. One row per
+variable, at the line its first such reading statement begins on. The rule
+is [5.8](05-statements.md): the variables judged (locals of a simple type;
+a unit's or program's variable used in one initialization / finalization /
+main part only; never one whose address is taken anywhere in the body), the
+ways through `if` / `case` / loops / `try`, the row at the routine's
+`end` line for a `case` over every value of an enumeration.
 
 ```pascal
 procedure Q;
@@ -1006,10 +1012,7 @@ begin
 end;
 ```
 
-Open: `var`/`out` arguments as definitions, records and arrays, inline
-variables, loops.
-
-*Probes:* w1036.
+*Probes:* w1036; PasTree local/warnings/probe-b8 a01 - a06, f01, f02.
 
 ### C.2.38 W1037 FOR-Loop variable '%s' may be undefined after loop
 
@@ -1020,18 +1023,19 @@ variables, loops.
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Governed by** | [5.5.1](05-statements.md) |
+| **Governed by** | [5.8.6](05-statements.md), [5.5.1](05-statements.md) |
 
 A read of a `for` control variable after its loop, with no assignment in
-between.
+between and no `Break` in the loop's body ([5.8.6](05-statements.md): an
+`Exit`, a `Continue` and an inner loop's `Break` do not silence it; the
+element variable of a `for .. in` takes W1036 instead).
 
 ```pascal
 for I := 1 to 3 do ;
 Writeln(I);   // W1037 FOR-Loop variable 'I' may be undefined after loop
 ```
 
-Open: a loop left by `Break` or `Exit` (the value is then defined; dcc's
-verdict not probed).
+*Probes:* PasTree local/warnings/probe-b8 a03, a05 W07 - W21.
 
 *Probes:* w1037.
 
@@ -2102,12 +2106,16 @@ parameter, [9.4.1](09-records.md)).
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Governed by** | [5.1.1](05-statements.md), [3.3.1](03-variables-constants.md) |
+| **Governed by** | [5.8.3](05-statements.md), [3.3.1](03-variables-constants.md) |
 
-An assignment to a local variable (or value parameter) whose value no path
-reads before the next assignment or the end of the routine. Reported at the
-assignment. dcc's data-flow decides it; program-level variables assigned in
-the main block take it too.
+A store to a local variable, a value parameter or Result whose value no way
+reads before the next store or the end of the body. One row per dead store,
+at the line it begins on; Result is named by the function. The rule is
+[5.8](05-statements.md): the variables judged (simple types only; program
+and unit variables used in one part), the cascade through a removed store's
+right side and where it stops, the in-place stores (`Inc(V)`, `V := V +
+X`) that do not read their own variable, the stores in code no way
+reaches.
 
 ```pascal
 procedure Q;
@@ -2117,10 +2125,7 @@ begin
 end;
 ```
 
-Open: managed types (exempt), `var` arguments, `Result`, loops,
-`try`/`finally`, captured variables.
-
-*Probes:* h2077.
+*Probes:* h2077; PasTree local/warnings/probe-b8 b01 - b05, a07.
 
 ### C.4.2 H2135 FOR or WHILE loop executes zero times - deleted
 

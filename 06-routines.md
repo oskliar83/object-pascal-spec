@@ -2632,6 +2632,15 @@ procedure Fatal(const Msg: string); noreturn;
   checked: a `procedure Bad; noreturn;` whose body is empty, and so returns,
   compiles without a diagnostic, and a FUNCTION may carry it too. dcc64 37.0,
   2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3 NoRet.dpr).
+- *What the flow analysis makes of it* (5.8.2, 5.8.3; dcc64 / dcc32 37.0,
+  2026-11-29, PasTree local/warnings/probe-b8 a03, a07): after the call
+  nothing is reached - no W1036 for what follows, no W1035 for a way that
+  ends in it - and a store before it is dead unless a handler reads it. An
+  overloaded noreturn routine named without arguments (`RaiseLastOSError;`)
+  is one when every overload carries the directive. The RTL's own: `Abort`,
+  `RaiseLastOSError`, `OutOfMemoryError`, `ConvertError`, `System.Error`,
+  `RunErrorAt`, `ErrorAt`, `EndThread`, `VarCastError`, `VarInvalidOp`
+  and the intrinsics `Halt`, `RunError`.
 - *AST:* flag `noReturn: true` on the routine node.
 
 ---
