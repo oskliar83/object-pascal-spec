@@ -112,6 +112,16 @@ type
   directions, no cast needed (`G := C` and `F := G` with `G: Pointer`, `C:
   PInteger`, `F: ^Byte` compile). `nil` (reserved word, §B.4.1) is a literal
   valid for any pointer/class/interface/procedural type.
+- ⚠️ *The literal 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
+  An integer constant written with literals alone that folds to 0 (`0`,
+  `(0)`, `0 + 0`, `1 - 1`, `300 - 300`) goes to the untyped Pointer, to
+  every typed pointer and to PChar, at every place a value goes to a
+  target - `P := 0`, `PI := 0`, `PC := 0`, an argument (`PP(0, 0)`
+  reports each), a result, an initializer - and each is W1013, at the token
+  after the constant. A named `K0 = 0`, `Integer(0)` and any other
+  integer are `E2010`; `Pointer(0)` and `nil` say nothing; a class, an
+  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+  lit, litarg, n3).
 - ⚠️ *Typed pointers are NOMINAL under the default `{$T-}`* (like arrays,
   8.1.1): every `^T` written in the source is its own type. `PInt2 = ^Integer`
   and System's `PInteger` are `E2010 Incompatible types: 'PInteger' and

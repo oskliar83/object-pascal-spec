@@ -472,6 +472,23 @@ type
   `TDay`; dcc's E2010 prints `Enumeration`, but `P(High(TES))` takes
   `P(X: TE)` - dcc64 37.0, 2026-10-30, spec audit g2 D1.dpr); of an integer
   subrange `Integer` - the step rule of 4.11.4, which owns these result types.
+- ⚠️ *The HOST of an integer subrange* is the first of ShortInt, Byte,
+  SmallInt, Word, Integer, Cardinal, Int64 that holds its bounds: `0..127`
+  a ShortInt, `0..128` and `0..255` a Byte, `0..256` and `-1..255` a
+  SmallInt, `0..32768` a Word, `0..65536` and `-1..65535` an Integer,
+  `0..3000000000` a Cardinal, `0..5000000000` an Int64. The host gives the
+  variable its size and its signedness, and the sign and range warnings
+  read it, not the base type: beside an operand of another sign a subrange
+  mixes as its host does (4.2.1, 4.5: a `0..128` is unsigned as a Byte is,
+  a `0..300` is neither unsigned nor able to be negative and never mixes),
+  a comparison with a constant is decided against the HOST's values (4.5),
+  and a value going to it is measured by the host's size and the
+  subrange's own bounds (2.6.1, W1071 / W1072). A builtin type is its own
+  host; `NativeInt` / `NativeUInt` are Integer / Cardinal on Win32 and
+  Int64 / UInt64 on Win64, and every rule that reads a host differs between
+  the two compilers there and nowhere else. dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+  cmp_*, op_*, assign: 43 operand types against each other under every
+  operator, on both compilers).
 - *AST:* `Subrange { lo, hi, baseType }`.
 
 ---
@@ -939,7 +956,8 @@ Three distinct relations the semantic layer must implement: **type identity**
     Only a too-large or too-small value into `Integer`, `Cardinal` or `Int64`
     is `W1012` and compiles: `I := 3000000000`, `I := $FFFFFFFF`, `I :=
     -2147483649`, `I := 5000000000`, `C := 5000000000`, `I64 :=
-    18446744073709551615`, a named `const KC = 3000000000` alike. A cast
+    18446744073709551615`, a named `const KC = 3000000000` alike (the
+    exact split is the next note's). A cast
     silences both (`B := Byte(300)` compiles, truncating), and a non-constant
     operand anywhere does too (`B := A + 300`). dcc64 and dcc32 37.0,
     2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2 A5.dpr, A6.dpr,
@@ -975,6 +993,63 @@ Three distinct relations the semantic layer must implement: **type identity**
     constant argument of an overloaded routine against the parameter of
     the overload chosen (`PO(300)` for `PO(B: Byte)` beside `PO(S:
     string)`, E1 line 25).
+  - ⚠️ *E1012 or W1012: by the constant's own size and the target's host*
+    (2.2.5), which the note above states only for the common cases. A
+    constant outside the target's range is judged so (dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+    lit, lit0, litarg, litconstarg, tconst, ivar, defpar, litinl, litres,
+    litexit, litfor, litopen: 76 constants into 43 targets at each site, the
+    same verdicts at every one and on both compilers):
+    - a constant whose own type is 64-bit - its value is below
+      -2147483648 or above 4294967295, or a cast or an intrinsic says so
+      (`Int64(-1)`, `Trunc(X)`, `High(Int64)`) - is `E1012` for a target
+      whose host is under 4 bytes and for a UInt64 (a negative value), and
+      `W1012` for every other target: `C := -2147483649`, `C :=
+      Int64(-1)` and `X5G := Int64(-1)` of a `0..5000000000` are W1012,
+      `B := 5000000000` and `U64 := Int64(-1)` E1012. A UInt64 value above
+      High(Int64) is W1012 for an Int64 (`I64 := $FFFFFFFFFFFFFFFF`) -
+      except 9223372036854775808, which goes to an Int64 unsaid;
+    - a constant of 32 bits or less is `E1012`, but for one case: a
+      CARDINAL value (2147483648 .. 4294967295) going to a target of a
+      SIGNED host that holds the value read as an Integer is `W1012` -
+      `I := $FFFFFFFF`, `I := 3000000000`, and also `Sh := $FFFFFFFF`,
+      `Sm := 4294967295` and `SN := $FFFFFFFF` of a `-5..5` (-1 fits
+      them), while `Sh := $80000000`, `B := $FFFFFFFF`, `Su :=
+      $FFFFFFFF` of a `0..9` and `RMI := 2147483648` of a
+      `0..2147483647` are E1012.
+    The W1012 stands at the token after the constant (the `;`, `,`, `)`,
+    `:` or `do` that follows it), where its state is read (1.3.6).
+  - ⚠️ *A value for an integer target that does not hold its range is
+    silent by default and `W1071` / `W1072` on request*
+    (`IMPLICIT_INTEGER_CAST_LOSS`, `IMPLICIT_CONVERSION_LOSS`, both off).
+    The source's values - a variable's type, a subrange's own bounds, an
+    operator's by what it computes in (4.2.1: `B + B2` is 0 ..
+    High(Integer), `Sh + Sh` all of Integer, `B + C` a Cardinal) - are
+    measured against the target's: held, nothing; else `W1072 Implicit
+    conversion may lose significant digits` when the source's host is
+    LARGER than the target's, and `W1071 Implicit integer cast with
+    potential data loss` when it is not (`Sh := B`, `C := I`, `U64 :=
+    Sh`, `I64 := U64`, `Su := Sh` for a `0..9`, `X3 := W` for a
+    `0..300`: W1071; `B := I`, `Sh := Sm`, `C := I64`, `Su := Sm`:
+    W1072). `Sh := Su`, `I := RMI`, `C := B + B2` are silent. The same at
+    every place a value goes to a target: an assignment, a value or
+    `const` argument, an element for an open array, `Result :=`,
+    `Exit(V)`, an initialized inline variable, both bounds of a `for`,
+    a field, a property's setter - not an index, a cast, `Inc` / `Dec`,
+    `SetLength`, `Copy`. A constant never (its range is E1012 / W1012's);
+    a typed constant is a variable. An enumeration's value for a subrange
+    of it is W1071 alike (`ES := E`, `ES := Succ(ES)`).
+    The names: a type by its own name, a builtin by its canonical one
+    (`NativeInt` is 'Int64' or 'Integer', `DWORD` 'Cardinal'); the value
+    of an operator, and of `Length`, `High`, `Ord`, `Abs`, `Succ`,
+    `Pred`, `Trunc`, `Round`, `Sqr`, `Hi`, `Lo`, by what it computes
+    in - 'signed 32-bit integer', 'unsigned 32-bit integer', 'signed 64-bit
+    integer', 'unsigned 64-bit integer', and for `Ord` of a character or
+    an enumeration 'unsigned 16-bit integer', 'signed 8-bit integer'; `not
+    X` keeps X's name. One quirk: the value of `+ - * div mod or xor`
+    over a UInt64 and a signed operand (the W1073 mix of 4.2.1) reports
+    no loss at all (`B := Sh + U64` is the W1073 alone). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+    assign, valarg, constarg, result, exit, inl, openarr, forv, opl_*, n2).
+    The row stands at the token after the value.
   - ⚠️ *Assignment-compatibility IS the implicit conversion of a lone value
     parameter of a routine that is not overloaded.* `d := v` and `F(v)`
     against `procedure F(A: T)` compile for the same pairs - 2,870 of

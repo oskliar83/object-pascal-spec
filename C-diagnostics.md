@@ -405,14 +405,17 @@ The rule is stated in full in 1.1.1.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.6.1](02-fundamental-types.md) |
+| **Governed by** | [2.6.1](02-fundamental-types.md), [5.3.2](05-statements.md) |
 
-A constant that does not fit the ordinal target but whose target is a 32-bit
-or 64-bit integer: `I := 3000000000` for an Integer. The same constant against
-a narrower target (`B := 256`, an array index, a subrange, a set element, a
-value parameter) is the ERROR `E1012` with the same text, which no setting
-changes: `-W-BOUNDS_ERROR` and `{$WARNINGS OFF}` leave it standing. The id
-governs only the warning.
+A constant outside its ordinal target that dcc lets through: by the
+constant's own size and the target's host - a 64-bit constant into a target
+of 4 bytes or more that is no UInt64 (`I := 5000000000`, `C :=
+-2147483649`, `C := Int64(-1)`), a Cardinal value into a signed target
+that holds it read as an Integer (`I := 3000000000`, `Sh := $FFFFFFFF`).
+Every other constant outside its target is the ERROR `E1012` with the same
+text, which no setting changes: `-W-BOUNDS_ERROR` and `{$WARNINGS OFF}`
+leave it standing. The id governs only the warning. A `case` label over a
+64-bit selector is W1012 when it lies outside Integer (5.3.2).
 
 ```pascal
 var I: Integer;
@@ -421,10 +424,14 @@ begin
 end.
 ```
 
-2.6.1 states which targets take the warning and which the error; 5.3.2 and
-5.5.1 apply it to case labels and loop bounds.
+2.6.1 states the split and the sites (the same at every place a constant
+goes to a target); the row stands at the token after the constant.
 
-*Probes:* x1012w, w1012a, w1012b.
+Not settled: a constant expression folded with a UInt64 intermediate
+(`dI64 := 18446744073709551615 + 0` is W1012 in dcc - the folding's own).
+
+*Probes:* x1012w, w1012a, w1012b; probe-b4 lit, litarg, tconst, litcase, p1,
+p2, n3.
 
 ### C.2.14 W1013 Constant 0 converted to NIL
 
@@ -437,10 +444,11 @@ end.
 | **Repro** | verified |
 | **Governed by** | [10.1.2](10-pointers-files.md), [2.6.1](02-fundamental-types.md) |
 
-The integer constant `0` where a pointer is expected: assigned to a `Pointer`
-or `PChar` variable, or passed for a `Pointer` value parameter. For a class,
-an interface or a procedural-type target it is E2010; in a comparison (`P =
-0`) E2015.
+An integer constant written with literals alone that folds to 0, where a
+pointer is expected: assigned to a `Pointer`, a typed pointer or a `PChar`,
+or passed for such a parameter. For a class, an interface or a
+procedural-type target it is E2010, and so is a named constant `K0 = 0`; in
+a comparison (`P = 0`) E2015.
 
 ```pascal
 var Q: Pointer;
@@ -449,9 +457,9 @@ begin
 end.
 ```
 
-Open: typed pointers, dynamic arrays, a constant expression that folds to 0.
+10.1.2 states the rule; the row stands at the token after the constant.
 
-*Probes:* w1013a.
+*Probes:* w1013a; probe-b4 lit, litarg, n3, p1, p2.
 
 ### C.2.15 W1014 String constant truncated to fit STRING[%ld]
 
@@ -543,26 +551,24 @@ Not emitted by dcc 37.0: under `{$J-}` an assignment to a typed constant is
 | **Repro** | verified |
 | **Governed by** | [5.3.2](05-statements.md) |
 
-A case label that is a valid constant of the selector's base type but lies
-outside the selector's SUBRANGE (`case R of 20:` for `R: 1..10`; an
-enumeration value outside an enumeration subrange). It is reported together
-with `E1012` on the same line, so the program does not compile; a label
-outside a `Byte` selector is E1012 alone, one beyond 32 bits against an
-Integer selector is W1012 alone.
+A case label outside a selector that is a SUBRANGE (`case R of 20:` for
+`R: 1..10`; an enumeration value outside an enumeration subrange). It
+comes beside `E1012` on the same line, so that program does not compile; a
+label outside a whole `Byte` selector is E1012 alone. The one shape that
+compiles: a 64-bit label over a subrange of a 4-byte host, W1012 for its
+size and W1018 when its low 32 bits lie outside the subrange.
 
 ```pascal
-type TR = 1..10;
-var R: TR;
+type TX = 0..3000000000;
+var X: TX;
 begin
-  case R of
-    20: ;   // E1012 and W1018 Case label outside of range of case expression
+  case X of
+    9223372036854775807: ;   // W1012 and W1018 Case label outside of range of case expression
   end;
 end.
 ```
 
-Open: a shape with W1018 and no E1012.
-
-*Probes:* x1018b, w1018.
+*Probes:* x1018b, w1018; probe-b4 litcase, litcaser, x18.
 
 ### C.2.20 W1019 For loop control variable must be simple local variable
 
@@ -630,9 +636,11 @@ end.
 | **Repro** | verified |
 | **Governed by** | [4.5](04-expressions-operators.md) |
 
-A comparison of an ordinal expression with a constant outside the range of its
-type that can only be False: `B > 255`, `B < 0`, `B = 300` for a Byte, `C < 0`
-for a Cardinal.
+A comparison of an integer operand with a constant that is False for every
+value of the operand's host type: `B > 255`, `B < 0`, `B = 300` for a
+Byte, `C < 0` for a Cardinal, `I > MaxInt`. The host, not the subrange
+(`Su > 9` of a `0..9` is silent, `Su > 127` warns); never with a 64-bit
+operand, an enumeration, a character or a Boolean.
 
 ```pascal
 var B: Byte;
@@ -641,10 +649,14 @@ begin
 end.
 ```
 
-Open: subrange and enumeration operands, constants on the left, 64-bit
-operands.
+4.5 states the rule (the host's values, the constant on either side, typed
+constants, operators' values); the row stands at the token after the right
+operand.
 
-*Probes:* w1021.
+Not settled: two constants compared, and a constant written with a sign at
+the very left of the comparison.
+
+*Probes:* w1021; probe-b4 lcmp_*, rcmp_*, bcmp_lt, a1, n3.
 
 ### C.2.23 W1022 Comparison always evaluates to True
 
@@ -657,7 +669,8 @@ operands.
 | **Repro** | verified |
 | **Governed by** | [4.5](04-expressions-operators.md) |
 
-The same test deciding True: `B >= 0`, `B <= 255`, `B <> 300`, `C >= 0`.
+The same test deciding True: `B >= 0`, `B <= 255`, `B <> 300`, `C >= 0`,
+`I >= Low(Integer)`, `X3 >= 0` of a `0..300`.
 
 ```pascal
 var C: Cardinal;
@@ -666,7 +679,7 @@ begin
 end.
 ```
 
-*Probes:* w1022.
+*Probes:* w1022; probe-b4 lcmp_*, rcmp_*, a1, n3.
 
 ### C.2.24 W1023 Comparing signed and unsigned types - widened both operands
 
@@ -679,8 +692,11 @@ end.
 | **Repro** | verified |
 | **Governed by** | [4.5](04-expressions-operators.md), [4.2.1](04-expressions-operators.md) |
 
-A relational operator whose operands are a signed and an unsigned integer of
-the same 32-bit width (`Integer` with `Cardinal`): both are widened to Int64.
+A comparison (any of the six) whose operands are an unsigned host and an
+operand that can be negative in a host no larger: `Integer` with
+`Cardinal`, but also `ShortInt` with `Byte`, `SmallInt` with `Word`,
+`SmallInt` with `Cardinal` - not `SmallInt` with `Byte` or `Integer`
+with `Word`, and nothing with a 64-bit operand.
 
 ```pascal
 var I: Integer; C: Cardinal;
@@ -689,10 +705,12 @@ begin
 end.
 ```
 
-Open: constants that fit both types (silent in dcc), narrower mixed operands,
-NativeInt/NativeUInt per target.
+4.5 states the rule: subranges by their host, operators by what they
+compute in, constants that adapt, NativeInt / NativeUInt per target. The
+row stands at the token after the right operand.
 
-*Probes:* w1023.
+*Probes:* w1023; probe-b4 cmp_* (43 types against each other, six
+operators, dcc64 and dcc32), lcmp_*, rcmp_*, n1.
 
 ### C.2.25 W1024 Combining signed and unsigned types - widened both operands
 
@@ -705,8 +723,10 @@ NativeInt/NativeUInt per target.
 | **Repro** | verified |
 | **Governed by** | [4.2.1](04-expressions-operators.md) |
 
-An arithmetic or bitwise operator over a signed and an unsigned 32-bit
-integer: the result is Int64. 4.2.1 states the result types.
+`+ - * div mod` over a 4-byte unsigned host and an operand of 4 bytes or
+less that can be negative (the result is Int64); `or` / `xor` over an
+unsigned host and an operand that can be negative in a host no larger (the
+comparison's rule: `Sh or B` too). `and` and the shifts never.
 
 ```pascal
 var I: Integer; C: Cardinal; L: Int64;
@@ -715,7 +735,12 @@ begin
 end.
 ```
 
-*Probes:* w1024.
+4.2.1 states the rule and the result types; the row stands at the token
+after the right operand.
+
+Not settled: two constants folded (`-1 + 4294967295` is W1024).
+
+*Probes:* w1024; probe-b4 op_*, lop_*, rop_*, n1.
 
 ### C.2.26 W1025 Unsupported language feature: '%s'
 
@@ -1697,21 +1722,24 @@ dcc64 37.0 with the id on.
 | **Default** | off |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.2.1](02-fundamental-types.md), [2.6.1](02-fundamental-types.md) |
+| **Governed by** | [2.6.1](02-fundamental-types.md) |
 
-Off by default. With the id on: an implicit conversion between integer types
-of the SAME size and different signedness - `Integer` to `Cardinal`,
-`Cardinal` to `Integer`, `Int64` to `UInt64` and back, `Byte` to `ShortInt` -
-in an assignment or an argument.
+Off by default. With the id on: a value going to an integer target that
+does not hold its range, from a host NO LARGER than the target's -
+`Integer` to `Cardinal` and back, `Int64` to `UInt64` and back, `Byte`
+to `ShortInt`, `ShortInt` to `UInt64`, a ShortInt to a `0..9` - at an
+assignment, an argument, a result, an initializer, a `for` bound. Also an
+enumeration's value for a subrange of it.
 
 ```pascal
 {$WARN IMPLICIT_INTEGER_CAST_LOSS ON}
 C := I;   // W1071 Implicit integer cast with potential data loss from 'Integer' to 'Cardinal'
 ```
 
-Despite the name the narrowing case is W1072.
+2.6.1 states the rule, the sites and the names. Despite the name the
+narrowing case is W1072.
 
-*Probes:* w1071, y1071.
+*Probes:* w1071, y1071; probe-b4 assign, valarg, result, forv, opl_*, n2.
 
 ### C.2.73 W1072 Implicit conversion may lose significant digits from '%s' to '%s'
 
@@ -1722,24 +1750,24 @@ Despite the name the narrowing case is W1072.
 | **Default** | off |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.2.1](02-fundamental-types.md), [2.6.1](02-fundamental-types.md) |
+| **Governed by** | [2.6.1](02-fundamental-types.md) |
 
-Off by default. With the id on: an implicit conversion of an integer to a
-NARROWER integer type - `Integer` to `Byte`, `Int64` to `Integer`, `Cardinal`
-to `Word`, `UInt64` to `Cardinal` - in an assignment or an argument. An
-operator expression is named by its computed type: `B := I + 1` reports `from
-'signed 32-bit integer' to 'Byte'`. Integer to real and real to narrower real
-conversions were silent.
+Off by default. With the id on: a value going to an integer target that
+does not hold its range, from a host LARGER than the target's - `Integer`
+to `Byte`, `Int64` to `Integer`, `Cardinal` to `Word`, `UInt64` to
+`Cardinal`. An operator's value is named by what it computes in: `B := I +
+1` reports `from 'signed 32-bit integer' to 'Byte'`, and so does `B := I
+and $FF` (no mask is read). Integer to real and real to narrower real
+conversions are silent.
 
 ```pascal
 {$WARN IMPLICIT_CONVERSION_LOSS ON}
 B := I;   // W1072 Implicit conversion may lose significant digits from 'Integer' to 'Byte'
 ```
 
-Open: masks such as `I and $FF` (reported in the probe), constants,
-`NativeInt` per target.
+2.6.1 states the rule, the sites and the names.
 
-*Probes:* y1072, w1072, y1072c.
+*Probes:* y1072, w1072, y1072c; probe-b4 assign, valarg, result, opl_*, n2.
 
 ### C.2.74 W1073 Combining signed type and unsigned 64-bit type - treated as an unsigne...
 
@@ -1752,9 +1780,10 @@ Open: masks such as `I and $FF` (reported in the probe), constants,
 | **Repro** | verified |
 | **Governed by** | [4.2.1](04-expressions-operators.md) |
 
-An operator over a signed integer and a `UInt64`: the result is unsigned. On
-by default in the compiler, although the MSBuild option table gives `false` as
-its default.
+`+ - * div mod` over a `UInt64` and an operand that can be negative or
+whose host is Int64: the result is unsigned. Not `or` / `xor` / `and`, and
+not a comparison. On by default in the compiler, although the MSBuild
+option table gives `false` as its default.
 
 ```pascal
 var L: Int64; U: UInt64;
@@ -1763,9 +1792,11 @@ begin
 end.
 ```
 
-4.2.1 states the result type.
+4.2.1 states the rule (a constant that needs 64 bits is a signed operand:
+`U + 4294967296` warns) and the result type; the row stands at the token
+after the right operand.
 
-*Probes:* w1073.
+*Probes:* w1073; probe-b4 op_*, opu_*, lop_*, rop_*, n1.
 
 ### C.2.75 W1074 Unknown custom attribute%s%s%s
 

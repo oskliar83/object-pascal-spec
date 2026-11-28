@@ -338,6 +338,42 @@ typed by its value instead (3.2.1).
   `-W` and `-Sh` Integer, `-U64` UInt64. A 64-bit operand gives Int64,
   UInt64 whenever an unsigned operand is 64-bit (`I64 + U64`, `U64 +
   I64`).
+- ⚠️ *What the mix reports: `W1024` and `W1073`.* Over operands read by
+  their HOST (2.2.5) and by whether they can be negative (a signed host
+  whose range reaches below 0; an operator's value by the range above -
+  `B + B2`, `B * 2`, `W shr 1` cannot, `B - B2`, `I shr 1`, `I and
+  $FF`, `Length(S)`, `Abs(I)` can):
+  - `+ - * div mod`: `W1024 Combining signed and unsigned types - widened
+    both operands` when a 4-byte unsigned host meets an operand of 4 bytes
+    or less that can be negative (`C + I`, `C + Sh`, `XG * SN` of a
+    `0..3000000000` and a `-5..5`; not `B + Sh`, `W + I` - they compute
+    in Integer - and not `C + RMI` of a `0..2147483647`); `W1073
+    Combining signed type and unsigned 64-bit type - treated as an unsigned
+    type` when a UInt64 meets an operand that can be negative or whose
+    host is Int64 (`U64 + I`, `U64 + I64`, `U64 + X5G` of a
+    `0..5000000000`; not `U64 + C`, `U64 + Su`);
+  - `or`, `xor`: W1024 by the COMPARISON's rule (4.5) - one host unsigned,
+    the other operand able to be negative in a host no larger (`Sh or B`,
+    `Sm xor W`, `I or C`; not `Sm or B`, `I or W`) - and nothing with a
+    64-bit operand (`U64 or I` is silent);
+  - `and`, `shl`, `shr`: never.
+  A constant read by its value (the bullet above) takes the other operand's
+  host when that holds it and then mixes with nothing (`C + 5`, `U64 +
+  3000000000`); one that does not fit keeps the ladder's type for its value
+  and mixes as a variable of it (`C + (-1)`: a ShortInt that is negative,
+  W1024; `I + 3000000000`: a Cardinal, W1024; `Sh or 128`: a Byte,
+  W1024) - and a constant whose value needs 64 bits never adapts: `U64 +
+  4294967296`, `U64 + 9223372036854775807` and `U64 + K5G` are a signed
+  64-bit operand beside a UInt64, W1073, where `U64 + 4294967295` is
+  silent. A typed constant (a cast, `High(T)`, `Length`, `Ord`) mixes by
+  its type whatever its value: `C + Integer(5)` and `C + High(ShortInt)`
+  are W1024, `U64 + Int64(5)` W1073. Both rows stand at the token after
+  the operator's RIGHT operand (1.3.6). One reading is dcc's own and not
+  this rule's: a constant written with a sign or a `not` at the very LEFT
+  of the expression (`-2147483648 + C`, `not 0 + C` are silent, `C +
+  (-2147483648)` and `C + (not 0)` W1024). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+  op_*, opu_*, lop_*, rop_*: 43 operand types and 76 constants under the
+  ten operators, both compilers; n1).
 - *A shift is its LEFT operand's type,* at least Integer, whatever the
   count: `C shl 2` and `C shl I` Cardinal, `I shl I64` Integer, `B shl
   I64` Integer, `I64 shl 2` Int64.
@@ -542,6 +578,47 @@ Hi := Value shr 8;
   (`B < 0`, `B > 255` of a Byte, `C < 0` of a Cardinal) or `W1022 Comparison
   always evaluates to True` (`B >= 0`). dcc64 and dcc32 37.0, 2026-10-30
   (spec audit g2, local/probe-park/spec-audit/g2 A1.dpr, A4.dpr, A5.dpr).
+- ⚠️ *`W1023`: one host unsigned, the other operand able to be negative in
+  a host NO LARGER* - under all six operators alike, and for operands of
+  every width up to 32 bits, not the 32-bit pair alone. Hosts are 2.2.5's:
+  `Sh < B`, `Sh < W`, `Sm < W`, `Sm < C`, `I < C`, `SN < B` of a
+  `-5..5`, `RN255 < W` of a `-1..255` are W1023; `Sm < B`, `I < B`, `I <
+  W` are silent (the signed host holds the unsigned one), and so is every
+  subrange that cannot be negative in a signed host (`Su < C` of a
+  `0..9`, `X3 < W` of a `0..300`, `RMI < C` of a `0..2147483647`).
+  A 64-bit operand on either side silences the comparison altogether -
+  no W1023 and no W1021 / W1022 (`I64 < U64`, `U64 < 0`, `I < U64`, `B <
+  5000000000` say nothing; on Win32 `NI < NU` is `I < C`). An operator's
+  value is read by what it computes in (4.2.1): `(B + B2) < C` is silent
+  and `(B - B2) < C`, `(I shr 1) < C`, `(I and $FF) < C`, `Length(S) <
+  C`, `Ord(Ch) < Sm` (a Word) are W1023. A constant adapts as in 4.2.1:
+  one the other operand's host holds mixes with nothing, one it does not
+  hold is its value's ladder type - `B < -1` (a ShortInt), `Sh < 128` (a
+  Byte), `Sm < 32768` (a Word), `I < 3000000000` (a Cardinal) are W1023,
+  `Sh < 256` and `B < -129` (a SmallInt) are not - and a typed one mixes
+  by its type (`C < Integer(5)`, `Sh < High(Byte)`).
+- ⚠️ *`W1021` / `W1022`: the constant decides the comparison for every
+  value of the other operand's HOST* (2.2.5) - not of its subrange, and
+  whether or not the constant itself lies in the range: `B >= 0` and `B
+  <= 255` are W1022, `B < 0`, `B > 255`, `B = 256` W1021, `B <> 256`
+  W1022, `I > MaxInt` W1021, `Su > 9` of a `0..9` silent and `Su > 127`
+  W1021. One correction to the host's values: a subrange with no negative
+  value in a SmallInt or Integer host starts at 0 (`X3 >= 0` of a
+  `0..300` is W1022, `X3 > 32767` W1021, `K1 < 0` of a `1000..2000`
+  W1021), while one in a ShortInt host keeps -128 .. 127 (`Su >= 0` is
+  silent); an operator's value follows (`(B + B2) >= 0` W1022, `(B and
+  $F) > 255` W1021, `Length(S) >= 0` and `Abs(I) < 0` silent). The
+  constant may stand on either side (`0 <= B`, `256 > B`) and may be
+  typed (`B < Integer(-1)` is W1021); an enumeration, a character and a
+  Boolean are never judged (`E >= e0`, `Ch >= #0` are silent). With a
+  W1023 on the same comparison both are reported (`B < -1`: W1021 and
+  W1023). All three rows stand at the token after the right operand
+  (1.3.6). Not this rule's: two constants compared (dcc judges each
+  against the other's ladder type: `K5 < 300` of `K5 = 5` is W1022), and
+  a constant written with a sign at the very left (`-1 < Sh` is W1023).
+  dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4 cmp_*, lcmp_*, rcmp_*, bcmp_*, ccmp_*:
+  the six operators over 43 operand types and 76 constants, both
+  compilers; a1, n1, n3).
 
 ---
 

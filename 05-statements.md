@@ -310,6 +310,22 @@ end;
   the labels to 32 bits for an Int64 / UInt64 case, not compare full values.
   dcc64 / dcc32 37.0, 2026-10-30 (spec audit g3,
   local/probe-park/spec-audit/g3 CaseLbl.dpr, CaseI64.dpr, CaseI64b.dpr).
+- ⚠️ *A label against the selector, in full* (dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
+  litcase, litcaser, x18). A label is judged as the same constant assigned
+  to the selector's type is (2.6.1: E1012 or W1012 by the constant's size
+  and the selector's host), with two differences. Over a selector of a
+  64-bit host - Int64, UInt64, a `0..5000000000` - the label is checked
+  against INTEGER, never the selector: one outside -2147483648 ..
+  2147483647 is `W1012`, a negative label over a UInt64 says nothing, and
+  nothing is an error. And `W1018 Case label outside of range of case
+  expression` is added where the selector is a SUBRANGE: beside the E1012
+  of a label outside it (`case R of 20:` for `1..10`, `case ES of e3:`
+  for an enumeration's `e1..e2`, `5..20:` alike - not over a whole Byte
+  or ShortInt, which is the E1012 alone), and beside the W1012 of a 64-bit
+  label over a subrange of a 4-byte host when the label cut to 32 bits
+  lies outside it (`case XG of 9223372036854775807:` for a
+  `0..3000000000`: its low 32 bits are 4294967295; `4294967296` cuts to
+  0 and is the W1012 alone). Both rows stand at the token after the label.
 - *`else` vs `otherwise`:* the standard keyword is `else`; some dialects accept
   `otherwise` — Delphi uses `else`.
 - ⚠️ *case-`else` vs `if`-`else`:* an `else` right after a branch whose
