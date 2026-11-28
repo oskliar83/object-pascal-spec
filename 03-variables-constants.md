@@ -154,6 +154,13 @@ end;
 
 **Semantics & parsing notes**
 
+- *A `+` over string constants infers `string`*, whatever its operands were
+  typed: `var X := 'a' + sLineBreak`, `var X := AnsiString('a') + 'b'` and
+  `var X := KA + 'x'` (`KA = AnsiString('abc')`) are `string` variables, and
+  so is one initialized from a constant declared as such a sum - where the
+  constant alone keeps its type: `var X := sLineBreak`, `var X := KA` and
+  `var X := AnsiString('a')` are AnsiStrings, `var X := KAC` an AnsiChar
+  (seen through 7.3.2's W1057 at `U := X`). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 r01).
 - ⚠️ *Two different initializer tokens:* a classic section `VarDecl` uses `= ConstExpr`
   (constant, compile-time); an inline `var` statement uses `:= Expression` (runtime,
   any expression). Parse them differently based on context (statement position ⇒

@@ -604,6 +604,42 @@ Both := S1 * S2;
 **Semantics & parsing notes**
 
 - `+` on string operands concatenates; mixed `Char`/`string` is allowed.
+- ⚠️ *The common type, and what converting to it reports* (W1057 / W1058,
+  7.3.2's classes; the same for `+` and for a comparison). Both operands are
+  brought to one string type; each operand that is not of it converts, with
+  7.3.2's row, and the value of a `+` then converts to whatever it is
+  assigned or passed to as a value of that type:
+
+  | operands | common type | rows |
+  |---|---|---|
+  | both Unicode (`string`, `Char`, `PChar`, `WideString`) | `string`; `WideString` only for two WideStrings | none |
+  | one Unicode, one 1-byte | `WideString` beside a WideString, else `string` | the 1-byte operand: `W1057 from '<its name>' to 'string'` (`'WideString'`) |
+  | two short values whose capacities sum to 255 or less (`string[N]`, `AnsiChar` as 1) | `ShortString` | none |
+  | two 1-byte operands otherwise | anything short (`ShortString`, `string[N]`, `AnsiChar`, `PAnsiChar`) first becomes an `AnsiString`, silently; then the LEFT operand's type | none |
+  | ... of two code pages (7.3.2; `RawByteString` meets every one) | `string` | both operands: `W1057 from '<name>' to 'string'`, the promoted one named `'AnsiString'` |
+  | a Variant beside anything but a pointer | the Variant | none |
+  | a `Char` beside a `PAnsiChar` | `AnsiString` | the Char: `W1058 from 'string' to 'ShortString'` |
+  | a Variant beside a `PChar` / `PAnsiChar` | `AnsiString` | the Variant: `W1058 from 'Variant' to 'ShortString'`; in a concatenation a PChar too: `W1058 from 'string' to 'AnsiString'` |
+
+  So `U := A + A2` is one row (the AnsiString value to `string`), `U := A +
+  U8` two (each operand to `string`), `A := A2 + U` two (`'AnsiString' to
+  'string'`, then `'string' to 'AnsiString'` with potential data loss) and
+  `if A = U` one. A chain is read pair by pair, left to right. Two pointers
+  compared are addresses, no text.
+  **A constant operand** takes the other operand's string type and reports
+  only what that cannot hold - `A + #$4E2D` is `W1062` and stays an
+  AnsiString, `AC = #$100` `W1061` - with these of its own: beside an
+  `AnsiChar` a plain literal makes the value a `string` with no row
+  (`AC + 'ab'`, `AC + #13#10`), an AnsiChar constant a `ShortString`
+  (`AC + #$E9`, `AC + AnsiChar('a')`, and two of them joined: `K1 + K2 + AC`
+  for `K1 = #255`); beside a `PAnsiChar` one character makes an AnsiString
+  and a longer literal a `string`; beside a short string the value is a
+  ShortString while the capacity and the literal's length sum to 255 or less.
+  **Position:** every row of an operator stands at the token after its RIGHT
+  operand, where the state is read too (1.3.6): `U := A {OFF} + {ON} U2;`
+  still warns.
+  dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3: mx/catU, catA, catU8, catSS, catRB, catWS, catV, cmp, lt -
+  256 pairs each - litcat, litcatA, litcmp, r04, p01, p02).
 - Comparison is ordinal by code unit (case-sensitive); locale-aware comparison is
   an RTL concern, not a language operator.
 
@@ -886,6 +922,34 @@ Btn := TButton(Sender);     // unchecked reference cast
   by its value: `F(Integer(5))` takes `F(X: Integer)` beside `F(X:
   ShortInt)`, `[Integer(5)]` takes `TArray<Integer>` over `array of const`
   (3.2.1; dcc64 37.0, 2026-11-02, PasTree local/const-intrinsics-2026-11).
+- *String casts and their warnings.* A cast between the string classes of
+  7.3.2 is the conversion made explicit, and reports nothing unless asked:
+  `EXPLICIT_STRING_CAST` (W1059) and `EXPLICIT_STRING_CAST_LOSS` (W1060) are
+  off by default. With them on, the cast's own matrix - narrower than the
+  implicit one:
+
+  | cast | of | row |
+  |---|---|---|
+  | `string(X)`, `WideString(X)` | a long or short 1-byte string, `AnsiChar`, `PAnsiChar` | `W1059 Explicit string cast from '<source>' to 'string'` |
+  | `AnsiString(X)`, a `type AnsiString(N)`, `RawByteString(X)` | `string`, `WideString`, `Char`, `PChar`, a Variant | `W1060 Explicit string cast with potential data loss from '<source>' to '<the type>'` |
+  | `UTF8String(X)` | the same | `W1059` - UTF-8 loses nothing |
+  | `ShortString(X)`, `TS5(X)` | the same (a `PChar` too, silent when implicit) | `W1060`, the type named as written (`'TS5'`) |
+  | `Variant(X)`, `OleVariant(X)` | a 1-byte string, `AnsiChar` | `W1059 ... to 'Variant'` |
+  | a 1-byte string type | another 1-byte string, whatever the code pages | silent - a cast re-labels, it does not convert |
+  | any | a static array of characters | silent |
+
+  The value of a cast is of the cast's type and converts on as one:
+  `A := UTF8String(A2)` is the implicit pair of 7.3.2 (`'UTF8String' to
+  'string'`, `'string' to 'AnsiString'`). A cast of a CONSTANT is a
+  constant: `AnsiString(#$4E2D)` is `W1062` alone.
+  `W1044 Suspicious typecast of <source> to <pointer>` (names unquoted) is
+  a string cast to the pointer of the OTHER character width: `PChar(X)` of a
+  long 1-byte string (`AnsiString`, a code-page string, `RawByteString`,
+  `UTF8String`: `... of TCy to PWideChar`), `PAnsiChar(X)` of a `string` or
+  a `WideString` - an operator's value too (`PAnsiChar(U + U2)`). Silent:
+  a short string either way, the matching width, a pointer, `Pointer(S)`,
+  a constant. All three are reported at the token after the cast's `)`,
+  where the state is read (1.3.6). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 mx/cast, castx, c02, p03).
 - *AST:* `TypeCastExpr { targetType, expr }`.
 
 ---

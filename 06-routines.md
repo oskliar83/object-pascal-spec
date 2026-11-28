@@ -961,6 +961,19 @@ function Area(C: TCircle): Double; overload;
     local/type-conv-2026-11/n1 (N1Fam.pas): 12,194 numeric and 2,530 string
     calls per compiler, 306 Variant calls across the two families, 2,366
     named and literal real constants, 1,191 calls of a lone parameter.
+- *Character arrays and cast-typed character constants among string
+  overloads.* A static array of characters goes to the string of its OWN
+  character: beside `UpperCase(const S: string)` and System.AnsiStrings'
+  `UpperCase(const S: AnsiString)` an `array[0..N] of Char` takes the
+  `string` one (so do `Trim`, `ExcludeTrailingPathDelimiter`, `StrPas`), an
+  array of `AnsiChar` the AnsiString one. A character constant typed by a
+  cast - `AnsiChar('/')`, a constant declared so - takes the overload of its
+  own type when nothing else decides (`G(KAC)` for `G(C: AnsiChar)` beside
+  `G(C: Char)`), but another argument outvotes it: `F(U, KAC)` for a
+  `string` U takes `F(const A: string; C: Char)` over `F(const A:
+  AnsiString; C: AnsiChar)`, with two such constants too - it fits either
+  character type as a literal does. (Seen through the conversions of the
+  chosen overload, 7.3.2.) dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 r02, r03, c01).
 - ⚠️ Overload resolution interacts with **default parameters** and **distinct type
   aliases** (ch.02) — both can change which candidate wins.
 - ⚠️ *One type under two predefined names is an EXACT match, not a merely

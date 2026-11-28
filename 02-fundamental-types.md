@@ -222,6 +222,18 @@ CharType = "Char" | "AnsiChar" | "WideChar" ;
 - ⚠️ *Version-sensitive aliasing:* before Delphi 2009 `Char = AnsiChar` (1 byte);
   from 2009 `Char = WideChar` (2 bytes). A spec-accurate parser targeting multiple
   versions must resolve `Char` per target version.
+- *A character constant for an `AnsiChar`* is narrowed at compile time:
+  `W1061 Narrowing given WideChar constant (#$4E2D) to AnsiChar lost
+  information` where the compiler's code page (7.3.2) does not hold it as
+  one byte - an assignment, a typed constant, a field of a constant record,
+  a `case` label over an AnsiChar selector, a comparison (`AC = #$100`), an
+  element of a character set constructor, `A[1] := #$100`. The four hex
+  digits are the character's. `#$80..#$FF` are AnsiChar constants already
+  (WideChars under `{$HIGHCHARUNICODE ON}`, and then `#$E9` for an AnsiChar
+  is W1061 where the code page lacks U+00E9); the other way,
+  `W1063 Widening given AnsiChar constant (#$E9) to WideChar lost
+  information`, is said only where the compiler code page is multi-byte and
+  the byte no character of it (7.3.2). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 mx/lit, idxlit, litcmp, s07).
 - A single-quote 1-char literal is `Char`-compatible (B.6.1) - in
   parentheses too, and an inline `if` whose branches are each such a
   literal or a Char value: `Ch := ('x')`, `Ch := if B then 'a' else 'b'`,
@@ -596,6 +608,20 @@ end;
     The integer rule holds for every integer spelling: `set of
     0..%111111111` (binary, 511) is `E2028` like `set of 0..511`. Probed
     on dcc32 and dcc64 37.0, 2026-10-12, the same answers.
+- *W1050, where.* `WideChar reduced to byte char in set expressions` is
+  said (a) of a set TYPE whose base is `Char` / `WideChar`, a subrange of it
+  or of character literals - `set of Char`, `set of TSub` for `TSub =
+  'a'..'z'`, a variable's `set of Char` written in place - at the type; and
+  (b) of `X in S` whose LEFT operand is a WideChar value: a `Char` variable,
+  `U[1]` of a string, `Char(AC)`, a character literal (`'a' in [C]`) -
+  whatever the right operand is (a constructor, a `set of AnsiChar`
+  variable or constant, `['a'..'z'] + ['0'..'9']`), an empty `[]` excepted.
+  Silent: an `AnsiChar` on the left (`AC in [C]`, `A[1] in [...]`,
+  `AnsiChar(C) in [...]`), `Ord(C) in [1, 2]`, a constructor assigned
+  (`S := ['a', C]`), `case C of`. A constant element of the constructor
+  that is no byte character is `W1061` (2.2.3) whatever the left operand:
+  `AC in [#$4E2D]`. Reported at the token after the right operand (1.3.6).
+  dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s07, p03).
 - Set *values* are written with the set-constructor `[ … ]` (B.9), which collides
   syntactically with array indexing — disambiguated by position.
 - Operators: `+` (union), `-` (difference), `*` (intersection), `in`,

@@ -112,6 +112,16 @@ type TName = string[20];   // ShortString of capacity 20
   with `W1014 String constant truncated to fit STRING[5]`. dcc64 37.0,
   2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3 ShortS.dpr,
   StrConv.dpr).
+- *W1014, where.* Wherever a constant is converted to a `string[N]` (7.3.2's
+  sites): an assignment, a value or `const` argument, a default parameter
+  value, `Result :=` and `Exit('...')`, a typed constant, an initialized
+  variable, an element of a constant array and a field of a constant
+  record. The constant is any constant expression - a literal, a true
+  constant (`S := K5`), a folded `+` (`K3 + 'x'`, `'ab' + 'cd'`), escapes
+  (`#65#66#67#68`) - and N the capacity of the target as declared (a
+  variable's own `string[2]` written in place: `STRING[2]`). Silent: a
+  constant that fits, a cast `TS3('abcdef')`, `S + 'abcdef'` (no constant),
+  a comparison. dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s09, s06).
 
 ### 7.1.4 `WideString`
 
@@ -261,6 +271,14 @@ C := S[0];      // first char when zero-based
   A: TS5` parameter's `A[7]`, and ShortString's 0..255 (`SS[256]` is
   E1012, `SS[255]` compiles). dcc64 37.0, 2026-11-26 (PasTree
   local/sa10-2026-11/probes/e E4).
+- *`W1068 Modifying strings in place may not be supported in the future`*
+  (`IMMUTABLE_STRINGS`, off by default): an element of a LONG string as the
+  target of a write - `S[I] := C` of a `string`, a `WideString`, an
+  `AnsiString` or a code-page string (a field's, an array element's, a
+  `var` parameter's, `Result[1]`), the element passed for a `var` / `out`
+  parameter, `Inc(S[1])`. Silent: a short string's element, a `PChar`'s, a
+  static array's, `PChar(S)[0] := C`, `Read(S[1])`. For the assignment the
+  state is read at the token after `:=` (1.3.6). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s08, p03).
 - ⚠️ *`S.Chars[i]` (the record-helper property, §7.4.1) is a separate, ALWAYS
   0-based, read-only path — unaffected by `{$ZEROBASEDSTRINGS}`.* `S[1]` under
   the default directive and `S.Chars[0]` name the same character; flip
@@ -350,6 +368,8 @@ the code page changes; the character and pointer types are stricter.
   | `Char` := `string`, `Char` := `'ab'` | `E2010 Incompatible types: 'Char' and 'string'` |
   | `AnsiChar` := `Char`, `Char` := `AnsiChar` (variables) | `E2010 Incompatible types: 'AnsiChar' and 'Char'` - two character VARIABLES never convert; a one-character constant fits either |
   | `string[5]` := a longer literal | `W1014 String constant truncated to fit STRING[5]` |
+  | `string` := a static array of `AnsiChar`; `AnsiString` := a static array of `Char` | `W1057 Implicit string cast from 'AnsiChar' to 'string'`; `W1058 ... from 'Char' to 'AnsiString'` - an array is named by its character |
+  | `ShortString` := `PChar` | silent (a `Char` is `W1058 ... from 'string' to 'ShortString'`) |
 
 - A `var` parameter takes none of these: `AnsiString` for `var S: string` is
   `E2033` (6.2.2).
@@ -358,9 +378,97 @@ the code page changes; the character and pointer types are stricter.
   Ansi kinds first for an Ansi one, PChar after WideString for a literal -
   is ranked in 6.3.1 (*Numbers, Variant and strings*).
 - *For a checker:* the W1057/W1058 pair is the code-page change, so it is
-  decided by the two types alone (never by the value); none of the
+  decided by the two types alone (never by a variable's value); none of the
   string-to-string rows above is an error, while every character or pointer
-  mismatch above is a hard `E2010`.
+  mismatch above is a hard `E2010`. The bullets below are the whole rule.
+- ⚠️ *W1057 / W1058, the rule.* Every value and every target is one of these
+  classes: **Unicode** - `string` / `UnicodeString`, `WideString`, `Char`,
+  `PChar`, a static array of `Char`; **1-byte** - a long string with a code
+  page (`AnsiString`, a `type AnsiString(N)`, `UTF8String`,
+  `RawByteString`, a distinct `type AnsiString`), a short string
+  (`ShortString`, `string[N]`), `AnsiChar`, `PAnsiChar`, a static array of
+  `AnsiChar`; a `Variant` / `OleVariant`. A conversion of a VALUE (not a
+  constant - below) is reported so:
+
+  | target | source | rows |
+  |---|---|---|
+  | `string`, `WideString` | any 1-byte class | `W1057 from '<source>' to 'string'` (`'WideString'`) |
+  | a long 1-byte string | a Unicode class, a Variant | `W1058 from '<source>' to '<target>'`; `W1057` when the target's code page is UTF-8 (65001) |
+  | a long 1-byte string | a long 1-byte string of ANOTHER code page | two rows, the conversion goes through `string`: `W1057 from '<source>' to 'string'`, then `W1058 from 'string' to '<target>'` (`W1057` for a UTF-8 target) |
+  | a long 1-byte string | a short string, `AnsiChar`, `PAnsiChar`, an `AnsiChar` array | silent, whatever the code page |
+  | a short string | `string`, `WideString`, a Variant | `W1058 from '<source>' to 'ShortString'` |
+  | a short string | `Char` | `W1058 from 'string' to 'ShortString'` - the Char goes through a string |
+  | a short string | `PChar`; every 1-byte class, UTF-8 included | silent |
+  | a Variant | anything | silent |
+
+  **The code page** of `AnsiString` and of a distinct `type AnsiString` is
+  the COMPILER's - `--codepage:N` (`DCC_CodePage`), with no switch the
+  system's ANSI code page - so the same program differs by machine:
+  `TCy := A` for `TCy = type AnsiString(1251)` is silent where the compiler
+  code page is 1251 and the two rows elsewhere; under `--codepage:65001`
+  `U8 := A` is silent and `A := C1252` two rows. `RawByteString` meets every
+  code page, both ways. A tool that knows no code page must take the
+  system's, as dcc does.
+  **The names.** A source is named by its own type - an alias by the type it
+  names (`TMyAnsi = AnsiString`: `'AnsiString'`), a distinct type by its own
+  name (`TS5 = string[5]`: `'TS5'`, `type string`: `'TDS'`, a character
+  subrange `'TSub'`), with its unit when another unit declares it
+  (`'NU.TUnitAnsi'`; System's never), a `string[N]` written in place
+  `'ShortString'`, `UnicodeString` `'string'`, `PChar` `'PWideChar'`,
+  `WideChar` `'Char'`, a static array of Char `'Char'` and of AnsiChar
+  `'AnsiChar'`. A TARGET is named by its kind where that is Unicode or
+  short - `'string'` (a `type string` too), `'WideString'`,
+  `'ShortString'` (a `TS5` too) - and by its own name where it is a long
+  1-byte string (`'TCy'`, `'NU.TUnitCy'`, `'UTF8String'`).
+  **The sites** all share the one matrix: an assignment, a value or `const`
+  argument (a `var` / `out` one converts nothing - E2033), an element of a
+  `[...]` for an open array (each element; `array of const` and `array of
+  Variant` take theirs as they are), a function's `Result :=` and
+  `Exit(V)`, a typed constant, an initialized variable, a field of a
+  constant record or array, a default parameter value, an inline `var X: T
+  := V`, a property written or read, a for-in element (`for U in
+  TArray<AnsiString>`; `for U in A` is `'AnsiChar' to 'string'`), a generic
+  instance's members by its arguments (`TList<AnsiString>.Add(U)`), an
+  argument of an indexed property, and the leg of a user conversion
+  (`RA := U` through `Implicit(const S: AnsiString)`). An overloaded call
+  reports the conversions of the CHOSEN overload alone (6.3.1).
+  **Operators** - 4.7. **Position** - 1.3.6: the row stands at the token after
+  the converted expression, and the state is read there.
+  dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3: mx/assign, valarg,
+  constarg, openarr, result, exit, inl, tconst, defpar - 484 pairs each, one
+  matrix; n01, s01 - s06, c01, p01, p02; the client-free library units of
+  gate-b3/real).
+- ⚠️ *Constants convert at compile time, and are judged by their
+  characters.* A string or character constant - a literal, a true constant,
+  a `+` of them, a constant cast (`AnsiString('abc')`, System's
+  `sLineBreak`) - is no value of the table above: where it fits it is
+  silent whatever its type (`U := AnsiChar('a')`, `A := 'abc'`,
+  `S := sLineBreak`). What is reported is what the target cannot hold:
+
+  | target | constant | rows |
+  |---|---|---|
+  | `AnsiString`, a `type AnsiString(N)` | holds a character the target's code page lacks (`#$4E2D`; `#$416` under 1252) | `W1058 from 'Char' to '<target>'` (`'string'` for two characters or more) and `W1062 Narrowing given wide string constant lost information` |
+  | `UTF8String` | any | silent |
+  | `RawByteString` | any character above `#$FF`, or a 1-byte constant of two characters or more | `W1058`, whatever it holds; `W1062` beside it when the compiler code page lacks a character |
+  | a short string | a character the compiler code page lacks | `W1062` alone |
+  | `AnsiChar` (an assignment, a case label, an element of a set constructor) | one it lacks as one byte | `W1061 Narrowing given WideChar constant (#$4E2D) to AnsiChar lost information` |
+  | `PAnsiChar`, an array of `AnsiChar` | a character it lacks | `W1062` |
+  | a `string[N]` | longer than N | `W1014 String constant truncated to fit STRING[N]` (7.1.3) |
+
+  A `#` escape in `#$80..#$FF` is an **AnsiChar** of the compiler code page
+  (under `{$HIGHCHARUNICODE ON}` a WideChar, and then narrowed like any
+  other): alone it is its byte in every 1-byte target (`TCy := #$E9` is
+  silent), in a literal of two characters or more it is read through the
+  compiler code page (`TCy := 'a'#$E9` under 1252: W1058 + W1062). In a
+  **multi-byte** compiler code page (`--codepage:65001`, 932) such a
+  constant that is no text of it - a lone lead byte, `#$E9` - stays 1-byte:
+  `U := #$E9` is `W1057 from 'AnsiChar' to 'string'`, `C := #$E9`
+  `W1063 Widening given AnsiChar constant (#$E9) to WideChar lost
+  information`, a Char array `W1064 Widening given AnsiString constant lost
+  information`; in a single-byte code page neither is ever said. A typed
+  constant (`const K: AnsiString = 'x'`) and a `resourcestring` are
+  variables of their type for all of this. dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3: mx/lit, litarg, tconst, ivar, defpar under code pages
+  1252, 1251, 932, 65001 and `{$HIGHCHARUNICODE ON}`; r01, r04, s06, s07).
 - dcc64 37.0, 2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3
   StrConv.dpr).
 

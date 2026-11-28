@@ -465,7 +465,8 @@ Open: typed pointers, dynamic arrays, a constant expression that folds to 0.
 | **Governed by** | [7.1.3](07-strings.md) |
 
 A string constant longer than the `string[N]` it initializes or is assigned
-to. The slot is N.
+to. The slot is N. 7.1.3 lists the sites (every place a constant converts to
+the type) and what counts as the constant (a folded `+`, a true constant).
 
 ```pascal
 var S: string[3];
@@ -1399,8 +1400,13 @@ begin
 end.
 ```
 
-7.3.2 states which conversions are implicit. Open: constants (silent),
-`PAnsiChar`, concatenation operands, `Char` plus AnsiString.
+7.3.2 states the rule - the classes, the matrix, the names, the sites, the
+compiler code page two 1-byte strings are compared by, constants - and 4.7
+the operands of `+` and of a comparison; the row stands at the token after
+the converted expression (1.3.6). Open: the operands of a record's own
+operators and the elements of a `[...]` for a dynamic array were probed (they
+convert like arguments) but not every intrinsic was (`Insert`, `Str`,
+`Val`, `Concat` are in 7.3.2's probes).
 
 *Probes:* w1057.
 
@@ -1425,7 +1431,8 @@ begin
 end.
 ```
 
-Also reported for a wide constant narrowed to an AnsiString, beside W1062.
+Also reported for a wide constant narrowed to an AnsiString, beside W1062
+(7.3.2's constant table). A UTF-8 target is W1057, not this.
 
 *Probes:* w1058.
 
@@ -1441,6 +1448,7 @@ Also reported for a wide constant narrowed to an AnsiString, beside W1062.
 | **Governed by** | [7.3.2](07-strings.md), [4.10](04-expressions-operators.md) |
 
 Off by default. With the id on: an explicit cast `string(A)` of an AnsiString.
+4.10 has the cast's own matrix (a 1-byte string to another is silent).
 
 ```pascal
 {$WARN EXPLICIT_STRING_CAST ON}
@@ -1492,7 +1500,8 @@ begin
 end.
 ```
 
-The verdict depends on the compiler host's ANSI code page (or `--codepage`).
+The verdict depends on the compiler host's ANSI code page (or `--codepage`):
+2.2.3, 7.3.2.
 
 *Probes:* w1061, x1018b.
 
@@ -1517,7 +1526,9 @@ begin
 end.
 ```
 
-Code-page dependent like W1061.
+Code-page dependent like W1061. Alone (no W1058) for a short string, a
+PAnsiChar, an array of AnsiChar, an explicit cast and a constant operand of
+`+` or a comparison (7.3.2, 4.7).
 
 *Probes:* w1062.
 
@@ -1533,9 +1544,9 @@ Code-page dependent like W1061.
 | **Governed by** | [2.2.3](02-fundamental-types.md), [7.3.2](07-strings.md) |
 
 An `AnsiChar` constant that is not a valid character of the source code page,
-widened to a `WideChar`. Reproduced only with a double-byte code page: under
-`--codepage:932` the lead byte `AnsiChar(#$81)` assigned to a WideChar warns;
-under the Western code page of the probe machine the same program is silent.
+widened to a `WideChar`. Reproduced only with a multi-byte compiler code page (`--codepage:932`,
+`65001`): a lone lead byte `#$E9` for a `Char` warns; under a single-byte
+code page the same program is silent (7.3.2).
 
 ```pascal
 var W: WideChar;
@@ -1552,13 +1563,15 @@ end.
 |---|---|
 | **Text** | `Widening given AnsiString constant lost information` |
 | **`$WARN` id** | `CVT_WIDENING_STRING_LOST` (`DCC_WIDENING_STRING_LOST`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on |
 | **Class** | source |
-| **Repro** | not reproduced |
+| **Repro** | verified |
 | **Governed by** | [7.3.2](07-strings.md) |
 
-The string form of W1063. Not reproduced: AnsiString constants with invalid
-lead bytes under `--codepage:932` gave only W1057.
+The string form of W1063: a 1-byte constant that is no text of a multi-byte
+compiler code page, for a static array of `Char` - `SCA := #$E9` under
+`--codepage:932` or `65001` (the same constant for a `string` is W1057
+from `'AnsiChar'`). Never in a single-byte code page.
 
 The MSBuild property drops the prefix: `DCC_WIDENING_STRING_LOST` for the id
 `CVT_WIDENING_STRING_LOST`.
@@ -1633,7 +1646,8 @@ a missing `{$R x.dfm}` is E1026.
 | **Governed by** | [7.2](07-strings.md) |
 
 Off by default. With the id on: an assignment to a character of a string
-through an index.
+through an index, the element for a `var` parameter, `Inc(S[1])` - long
+strings only (7.2.1).
 
 ```pascal
 {$WARN IMMUTABLE_STRINGS ON}
