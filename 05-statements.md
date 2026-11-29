@@ -1515,6 +1515,19 @@ end;                        // W1035 Return value of function 'Pick' might be un
   for casts, `is` and string operations are numbered too and are not all
   probed: a routine with 22 simple locals, Self and two parameters had lost
   locals to them.
+  The limit is the compiler's own and no rule of the language: what dcc
+  does not say of a variable past it is as true as what it says of one
+  among the 31. Compile the same body with the other variables taken out -
+  their declarations and their statements blanked, a window of 12 at a
+  time, every line number kept - and dcc says the row: over the three
+  matrices the whole programs give 457, 657 and 272 rows and the windows
+  add 409, 300 and 1 (the `F_res31` above gets its W1035), the same for
+  both compilers. **PasTree does not keep the limit**: every variable of
+  every body is judged, whatever the body's size, and it reports the union
+  (866, 957, 273 rows). This is a deliberate departure from parity - a row
+  dcc lacks only because of the limit is wanted, not a difference - and a
+  comparison with dcc's output has to prove such a row the same way, by
+  cutting the body down until the variable is among the judged.
 - *A body with a label, or with an `asm` statement, is analyzed too* (the
   32-bit compiler; b02 T42 - T44); a routine written in assembler is not.
 

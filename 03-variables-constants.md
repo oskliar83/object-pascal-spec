@@ -877,7 +877,12 @@ Where a name is visible and how long its storage lives.
     inline helper calls, dcc32 is silent about an unused record variable
     that the count above still places 23rd (dcc64 reports it). dcc64 has
     no such limit. A checker that targets Win32 parity must model it; one
-    that wants the true answer must not.
+    that wants the true answer must not. **PasTree does not model it**: an
+    unused variable is unused on either platform, so for Win32 it says what
+    dcc64 says of the same source - over the four probes the limit cuts
+    (a01, a12, a13, k01) dcc32's 1,488 rows and exactly the 616 dcc64 adds,
+    dcc32 saying none that dcc64 lacks. A deliberate departure from parity,
+    as the flow analysis's (5.8.1).
 - *AST:* no dedicated node; scope tables are built from declaration nodes.
 
 ### 3.3.2 Name resolution order
