@@ -1377,9 +1377,11 @@ end;                        // W1035 Return value of function 'Pick' might be un
     used` at the declaration - `var S := 'a'` declares a Char; b02 T17, b03
     U45 - U49);
   - a variable of a unit's `implementation` section, or of a program, **every
-    name of which stands in that one body** - an initialization part, a
-    finalization part, the main block; one a routine names, or two of those
-    parts, is never judged (a03 G2, a06 Impl1 - Impl4);
+    name of which stands in that one body** - an initialization part or the
+    main block; one a routine names, or two parts, is never judged (a03 G2,
+    a06 Impl1 - Impl4), and neither is one named in the **finalization** part
+    alone (`finalization U1 := U1;` is silent where the same line in the
+    initialization part is H2077 - t01u; the RTL's own idiom, Vcl.Controls);
   - the variable of an `on E: T do` handler takes H2077 (a05 W33).
 - *Never judged*: a set, a record, a static array, a string of any kind, an
   interface, a `Variant`, a dynamic array, a method reference, a file (a01);
@@ -1450,6 +1452,15 @@ end;                        // W1035 Return value of function 'Pick' might be un
   `Abort`, `RaiseLastOSError`, `System.Error`, a user's), `Assert(False)`*
   under `{$C+}`: nothing follows. An overloaded noreturn routine named with
   no arguments (`RaiseLastOSError;`) is one when every overload is.
+  ⚠️ *Inside a `try` statement a noreturn CALL ends the flow only where it
+  is a statement of the try block itself* (`try Fatal; finally .. end`).
+  Nested deeper - the branch of an `if` - the code after the statement it
+  sits in is read as reached: `try if C then Result := 1 else Fatal;
+  finally .. end; end;` is W1035, a `Result := 0` before that `try` is not
+  a dead store, and a variable assigned in the other branch is W1036 at the
+  routine's `end` line (t01 E01, E02, E05 - E07, E13; the RTL's own
+  Datasnap.Provider relies on it). A `raise` statement in the same place
+  does end it (E03, E04).
 - ⚠️ *`Exit` leaves the body - but the statements after it in its own list
   are read as code it runs into*: in `V := 1; Exit; Use(V);` the store is
   not dead, and in `Exit; Use(W);` the read of the never-assigned `W` is
