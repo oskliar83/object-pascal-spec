@@ -1,4 +1,4 @@
-# 10 — Pointers & File Types
+# 10 - Pointers & File Types
 
 Typed and untyped pointers (and the dual role of `^`), plus the legacy `file`
 types. Pointer *operators* (`@`, `^`, pointer math) are in
@@ -22,7 +22,7 @@ FileType    = "file" [ "of" TypeRef ] ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A pointer to a value of a specific type.
@@ -72,7 +72,7 @@ type
   - a later USE of the name as a type (`var V: TG`, before or after the
     later declaration) is `E2007 Constant or type identifier expected`.
   dcc64 37.0, 2026-11-20.
-- ⚠️ *Indexing a pointer to an array works WITHOUT the `^`* — `P: ^TSomeArray;
+- ⚠️ *Indexing a pointer to an array works WITHOUT the `^`* - `P: ^TSomeArray;
   ... P[I]` is legal and means `P^[I]`, dcc-verified both as an expression and
   as a `with` target, no `{$POINTERMATH}` required (that directive only
   extends the same courtesy to `PInteger`/`PByte`/... and other non-array
@@ -94,7 +94,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `Pointer` is the generic untyped pointer; `nil` is the null pointer literal.
@@ -169,7 +169,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `New`/`Dispose` (typed), `GetMem`/`FreeMem`/`ReallocMem` (raw) manage heap
@@ -260,7 +260,7 @@ the next.
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — (legacy I/O; prefer streams) |
+| **Deprecated** | - (legacy I/O; prefer streams) |
 | **Status** | ⚠️ Legacy |
 
 Classic Pascal file types: `file of T` (typed records), `TextFile`/`Text` (line

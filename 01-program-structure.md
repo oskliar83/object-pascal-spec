@@ -1,8 +1,8 @@
-# 01 — Program Structure & Compilation
+# 01 - Program Structure & Compilation
 
 The outermost grammar: how source files are shaped (programs, units, packages),
-how units import each other and scope names, and how compiler directives —
-especially conditional compilation and includes — alter the token stream the
+how units import each other and scope names, and how compiler directives -
+especially conditional compilation and includes - alter the token stream the
 parser sees.
 
 > ⚠️ This chapter governs the **directive pre-pass**. A correct parser cannot
@@ -33,7 +33,7 @@ Package    = "package" QualifiedIdent ";" [ RequiresClause ] [ ContainsClause ] 
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The main entry-point file (`.dpr`). Its `Block` body is the program's startup
@@ -68,7 +68,7 @@ end.
   `program P(Foo); begin Foo := 1; end.` is E2003, and
   `program P(Input); var Input: Integer;` compiles. A `library` takes none
   (`library L(A);` is E2029 `';' expected but '(' found`).
-- ⚠️ The file ends with `end.` — the trailing **`.`** terminates the compilation
+- ⚠️ The file ends with `end.` - the trailing **`.`** terminates the compilation
   unit; tokens after it are ignored. Not even lexed for errors: a change
   note after `end.` with an apostrophe (`don't`) is no E2052, only `W1011
   Text after final 'END.' - ignored by compiler` - in a unit as in a
@@ -102,7 +102,7 @@ end.
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A reusable compilation unit (`.pas`) with a public `interface` and a private
@@ -166,7 +166,7 @@ end.
   tool that reprints a unit keeps the word as written (dcc64/dcc32 37.0,
   probed 2026-09-29).
 - ⚠️ *The unit's declared name must match its file name* (dotted names too:
-  `unit MyProject.Unit1;` must live in `MyProject.Unit1.pas`) — dcc-verified,
+  `unit MyProject.Unit1;` must live in `MyProject.Unit1.pas`) - dcc-verified,
   dcc32 37.0: a file `Foo.pas` containing `unit Bar;` fails with
   `E1038 Unit identifier 'Bar' does not match file name`, and any program that
   `uses` it fails to build at all (`F1027`/`F2063 Could not compile used
@@ -207,7 +207,7 @@ end.
 | | |
 |---|---|
 | **Introduced** | `library` D1; `package` D3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `library` builds a shared library (DLL/.so/.dylib); `package` is a Delphi-specific
@@ -228,7 +228,7 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
 - `exports` (reserved word) lists routines exposed from a library, with directive
   modifiers `index`/`name` (directives, B.4.2).
 - ⚠️ *`exports` is also legal inside a **unit*** (interface or implementation
-  section) — the entries take effect when the unit is linked into a library. The
+  section) - the entries take effect when the unit is linked into a library. The
   RTL uses this (`System.Internal.MachExceptions.pas`). The parser must accept
   `ExportsClause` as a declaration in units, not only in library files.
 - *Entry clauses (dcc64 37.0, probed 2026-10-01):* `index`, `name` and `resident` come in THAT order only, each at most once - `Q name 'a' index 3`, `Q resident name 'a'`, a repeated `name` / `index` / `resident` are all E2029 (", or ; expected"). `name` and `index` take any constant expression (`name 'a' + 'b'`, a named constant); an overload is picked by a parameter list - `P(A: Integer) name 'a'` (parameter NAMES are required: `P(Integer)` is E2067) - and the same routine may be exported twice under two names. An entry may be a bare `Q;`.
@@ -249,7 +249,7 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
   lookup (`E2202 Required package 'Nope.Sub.Pkg' not found`, reported as
   Fatal), while a string there is `E2029 Identifier expected but string
   constant found` (dcc64 37.0, 2026-10-30); `contains` names
-  units and — like a program's `uses` — may bind each to a source path with
+  units and - like a program's `uses` - may bind each to a source path with
   `in 'path'` (dcc-verified: the RTL's own BuildWinRTL.dpk,
   `System.SysUtils in 'sys\System.SysUtils.pas'`). A `.dpk`'s contains-list is
   therefore a full uses-like dependency graph, analyzable like a program's.
@@ -264,7 +264,7 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / D1; `in 'file'` form D-early |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Imports other units; may appear once in the `interface` and once in the
@@ -377,7 +377,7 @@ uses
 | | |
 |---|---|
 | **Introduced** | Delphi XE2 (namespaces); concept earlier on .NET |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Unit names may be dotted (`System.SysUtils`); the leading segments form a
@@ -385,7 +385,7 @@ Unit names may be dotted (`System.SysUtils`); the leading segments form a
 
 **Semantics & parsing notes**
 
-- ⚠️ A dotted name is **one unit identifier**, not member access — `System.Classes`
+- ⚠️ A dotted name is **one unit identifier**, not member access - `System.Classes`
   is the unit `System.Classes`, parsed as a `QualifiedIdent` in `uses`/qualified
   references. Disambiguate `unit.scope.symbol` references by trying the longest
   matching unit name first.
@@ -394,12 +394,12 @@ Unit names may be dotted (`System.SysUtils`); the leading segments form a
   the dotted name.
 - *Unit aliases* (dcc `-A` / project setting `DCC_UnitAlias`, e.g.
   `WinTypes=Winapi.Windows`) rewrite a `uses` name to a different real unit
-  BEFORE any file/namespace resolution runs — a whole-name match, applied at
+  BEFORE any file/namespace resolution runs - a whole-name match, applied at
   most once (aliases do not chain). Distinct from unit scope names: an alias
   changes WHICH unit a name means; a unit scope name only supplies a missing
   namespace prefix for a name that would otherwise be ambiguous/unqualified.
 - ⚠️ A unit scope name is tried against the name **as spelled, dotted or not**
-  — it is not restricted to unqualified names. `uses Generics.Collections` with
+  - it is not restricted to unqualified names. `uses Generics.Collections` with
   `-NSSystem` resolves to `System.Generics.Collections` (dcc-verified).
 - Prefixes are tried only **after** the as-spelled lookup fails, so a dotted
   name that does name a real unit (`Vcl.Forms`) is never captured by a prefix.
@@ -454,11 +454,11 @@ with `lib\win64\release` on `-U`:
 #### Where the default lists come from
 
 ⚠️ **The compiler has no built-in unit scope names or aliases.** They come from
-the project template, not from dcc — verified: `dcc32 --no-config` on a program
+the project template, not from dcc - verified: `dcc32 --no-config` on a program
 whose only import is `System` fails with `F1027 Unit not found: 'System'`. A
 bare `.dpr`/`.dpk` compiled without them finds no legacy unqualified import.
 
-The IDE builds both lists in two groups — a platform-neutral base plus a
+The IDE builds both lists in two groups - a platform-neutral base plus a
 Windows-conditioned group that comes first (unit scope names as written into a
 new project's `.dproj`; aliases in `CodeGear.Common.Targets`):
 
@@ -469,7 +469,7 @@ new project's `.dproj`; aliases in `CodeGear.Common.Targets`):
 
 The two settings differ in how a project's own entry combines with the default:
 
-- `DCC_Namespace` **replaces** — the project states the whole list (its own
+- `DCC_Namespace` **replaces** - the project states the whole list (its own
   `.dproj` text appends `$(DCC_Namespace)`, so what the project writes is what
   the compiler gets).
 - `DCC_UnitAlias` is **prepended** to the defaults, not substituted. The default
@@ -480,7 +480,7 @@ The two settings differ in how a project's own entry combines with the default:
 | | |
 |---|---|
 | **Introduced** | Pascal; expanded with namespaces XE2 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A reference may be qualified `Unit.Symbol` (or `Namespace.Unit.Symbol`) to
@@ -538,7 +538,7 @@ disambiguate.
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal (`System`); `SysInit` early 32-bit Delphi |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Every unit's interface scope is seeded with **two** units it never names in a
@@ -547,9 +547,9 @@ Every unit's interface scope is seeded with **two** units it never names in a
 **Semantics & parsing notes**
 
 - `System` is the well-known case (every RTL/VCL identifier not otherwise
-  qualified — `TObject`, `Integer`, `sLineBreak`, ... — resolves through it).
+  qualified - `TObject`, `Integer`, `sLineBreak`, ... - resolves through it).
   Less obvious: `SysInit` gets the exact same treatment, silently, for a
-  smaller set of linker/startup globals — `HInstance`, `ModuleIsLib`,
+  smaller set of linker/startup globals - `HInstance`, `ModuleIsLib`,
   `ModuleIsPackage`, `DllProc`, and a few more (`rtl/sys/SysInit.pas`). RTL
   code (`System.Classes.pas`'s `InternalReadComponentRes`, among others)
   reads `HInstance` bare with no `uses SysInit` anywhere in the file.
@@ -559,7 +559,7 @@ Every unit's interface scope is seeded with **two** units it never names in a
   compile error - `E2004 Identifier redeclared` - the same failure
   for both.
 - Neither unit implicitly uses itself, and `SysInit` does not implicitly gain
-  `System` some OTHER way than every other unit does — it has no `uses`
+  `System` some OTHER way than every other unit does - it has no `uses`
   clause of its own and relies on the same blanket `System` seeding.
 - Both are last-resort scopes: a name that no local scope and no `uses`
   entry declares is looked up in `System` first, then in `SysInit`, before
@@ -579,7 +579,7 @@ Every unit's interface scope is seeded with **two** units it never names in a
   `System.WideStrings` does). So the `System` qualifier's namespace is the
   unit's interface PLUS the compiler-provided names, not just what
   `System.pas` textually declares.
-- *AST:* no node — this is pure resolver seeding, invisible in the parse
+- *AST:* no node - this is pure resolver seeding, invisible in the parse
   tree; a `uses[]` list never gains a `System`/`SysInit` entry.
 
 ---
@@ -591,7 +591,7 @@ Every unit's interface scope is seeded with **two** units it never names in a
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Short toggles (`{$X+}`/`{$X-}` or long `{$OPTIMIZATION ON}`) and parameter
@@ -609,7 +609,7 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
 - Many switches change **semantics** the type-checker depends on:
   `{$BOOLEVAL}` (short-circuit, ch.04), `{$WRITEABLECONST}`/`{$J}` (ch.03),
   `{$SCOPEDENUMS}` (ch.02), `{$POINTERMATH}`/`{$TYPEDADDRESS}` (ch.04),
-  `{$M}`/RTTI, `{$ALIGN}`/packing (ch.09), and `{$MINENUMSIZE n}`/`{$Z}` —
+  `{$M}`/RTTI, `{$ALIGN}`/packing (ch.09), and `{$MINENUMSIZE n}`/`{$Z}` -
   ⚠️ the latter changes the **storage size of enumerated types** (interop headers
   set `{$MINENUMSIZE 4}`). Track current switch state as a stack keyed by source
   position.
@@ -675,7 +675,7 @@ the RTL):
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal; `{$IF}`/`{$ELSEIF}` expression form Delphi 6/2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Includes or excludes regions of source based on defined symbols or constant
@@ -726,7 +726,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   is one identifier. The Kelvin sign and the long s still match neither `k`
   nor `s`.
 - `{$IFOPT X+}`/`{$IFOPT X-}` tests the current **state of a switch directive**
-  (e.g. `{$IFOPT R-}` = "if range checking is off") — ties the conditional
+  (e.g. `{$IFOPT R-}` = "if range checking is off") - ties the conditional
   pre-pass to the switch-state stack of 1.3.1. Used in the RTL (`System.pas`,
   `System.Variants`).
 - ⚠️ *`{$IF}` terminator rules & `{$LEGACYIFEND}`:* historically `{$IF}` had to be
@@ -800,10 +800,10 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 - ⚠️ *`{$DEFINE}`/`{$UNDEF}` (and switch changes) are LOCAL to the unit being
   compiled*: every unit starts from the project's symbols and switches.
 - ⚠️ *Undocumented dcc tolerances* (all shipped in `System.ObjAuto.pas`,
-  verified against RTL 13.0 — a conforming parser must accept them):
-  1. **Multiple `{$ELSE}` in one chain** — `{$IF}…{$ELSE}…{$ELSE OTHERCPU}…{$ENDIF}`
+  verified against RTL 13.0 - a conforming parser must accept them):
+  1. **Multiple `{$ELSE}` in one chain** - `{$IF}…{$ELSE}…{$ELSE OTHERCPU}…{$ENDIF}`
      compiles; each `$ELSE` activates iff no earlier branch was taken.
-  2. **Trailing junk after a `{$IF}` expression** is ignored —
+  2. **Trailing junk after a `{$IF}` expression** is ignored -
      `{$IF SizeOf(Extended) >= 10)}` (stray `)`) compiles. The rule is
      "the first complete expression decides": `{$IF Defined(A) Defined(B)
      and Defined(C)}` (a missing `and`) is `Defined(A)`,
@@ -812,11 +812,11 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
      An operator left without its right operand is not junk: `{$IF not
      Defined(X) or}` is E2015 (probed, dcc64 37.0).
   3. Trailing text after `{$ELSE}`/`{$ENDIF}`/`{$IFEND}` is an ignored
-     comment (`{$ENDIF OTHERCPU}`, `{$ELSE !CPUX86}`) — widely used.
+     comment (`{$ENDIF OTHERCPU}`, `{$ELSE !CPUX86}`) - widely used.
 - ⚠️ *`{$IF}` sees unit constants:* the compiler evaluates `$IF` with
   visibility of constants/enums (`{$IF Ord(soBeginning) = STREAM_SEEK_SET}`,
   `Xml.adomxmldom.pas`), by the rules below.
-- ⚠️ *What "visible to `{$IF}`" actually means — position, not existence.* The
+- ⚠️ *What "visible to `{$IF}`" actually means - position, not existence.* The
   expression is evaluated against the symbol table **as of that point in the
   file**, so a constant is only usable if it is declared *textually above* the
   directive. All three of these read as UNRESOLVED even though the name exists
@@ -837,7 +837,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   37.0, 2026-10-31. Only an **untyped** constant
   resolves: a `var`, a **typed** constant (`const C: Integer = 7`), a function
   and a type name all fail to resolve too. Qualified constants DO resolve
-  normally (`{$IF UConst.QC > 1}`, `{$IF System.MaxInt > 1}`) — but a qualified
+  normally (`{$IF UConst.QC > 1}`, `{$IF System.MaxInt > 1}`) - but a qualified
   name whose unit is known and whose member is not is a hard **E2003**, not a
   fallback.
 - ⚠️ *A qualifier in `{$IF}` is a unit's name exactly as in code (1.2.3)* -
@@ -851,7 +851,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   `System.CompilerVersion` is the compiler's value like the bare name
   (System.pas declares it `0.0`, dcc assigns it), `System.RTLVersion`
   System's constant. Probed dcc64 37.0, 2026-10-14.
-- ⚠️ *An unresolvable name does not evaluate to False — the verdict depends on
+- ⚠️ *An unresolvable name does not evaluate to False - the verdict depends on
   where it sits, and one case ABORTS the whole expression:*
 
   | shape | verdict |
@@ -876,19 +876,19 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 
   The True cases are an **abort**, not a value: the verdict propagates to the
   top of the directive and the rest of the expression is discarded. All four of
-  these take the TRUE branch —
+  these take the TRUE branch -
 
   ```pascal
   {$IF not (X > 1)}        {$IF not not (X > 1)}
   {$IF ((X > 1))}          {$IF (X > 1) and False}
   ```
 
-  — so `X > 1` and `not (X > 1)` are True *simultaneously*. Short-circuit still
+  - so `X > 1` and `not (X > 1)` are True *simultaneously*. Short-circuit still
   protects, because dcc evaluates strictly left to right and never reaches the
   name: `{$IF False and (X > 1)}`, `{$IF Defined(NOPE) and (X > 1)}` and
   `{$IF Declared(X) and (X > 1)}` are all False.
 
-  The False cases are not a value either — they are an error token, silently
+  The False cases are not a value either - they are an error token, silently
   swallowed at the top of the directive but a hard **E2015 Operator not
   applicable** the moment it has to feed `and`/`or`: `{$IF X >= '1.0'}`
   compiles and is False, `{$IF (X >= '1.0') and True}` does not compile.
@@ -986,7 +986,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   literal fold too: `const S = 'abc'` gives `Length(S) = 3`, and
   `Length('xy')` is 2. `Length(TArr)`, a type name, is E2029 (probed dcc64
   37.0, 2026-10-14).
-- ⚠️ *`SizeOf` of an unresolvable type is `4`* — a real value, not an abort, so
+- ⚠️ *`SizeOf` of an unresolvable type is `4`* - a real value, not an abort, so
   `{$IF SizeOf(TNoSuchType) <> 32}` is True while `{$IF SizeOf(TNoSuchType) = 32}`
   is False. `Declared(X)`/`Defined(X)` likewise answer a plain False and never
   abort, which is what makes the `{$IF not Declared(X)}` fallback idiom work at
@@ -1082,7 +1082,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `{$INCLUDE file}` / `{$I file}` splices another file's source at that point.
@@ -1095,7 +1095,7 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
 
 **Semantics & parsing notes**
 
-- ⚠️ Textual inclusion happens **before parsing** — the included tokens become part
+- ⚠️ Textual inclusion happens **before parsing** - the included tokens become part
   of the current unit's stream. Track an include stack for accurate source
   positions/diagnostics. ⚠️ dcc has no insertion form:
   `{$I %DATE%}` names a file, and without one is `F1026 File not
@@ -1134,7 +1134,7 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Save and restore the current set of switch-directive options as a stack.
@@ -1166,7 +1166,7 @@ Save and restore the current set of switch-directive options as a stack.
 | | |
 |---|---|
 | **Introduced** | `VERxxx` Turbo; `CompilerVersion`/`RTLVersion` consts Delphi 6+ |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Predefined symbols/constants used in `{$IF}`/`{$IFDEF}` to gate version-specific
@@ -1198,7 +1198,7 @@ code.
 | | |
 |---|---|
 | **Introduced** | `{$WARNINGS}`/`{$HINTS}` D2; `{$WARN}`/`{$MESSAGE}` D6; `ERROR` state D2009; `{$PUSHOPT}` covers them 13.0 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Which hints (`H`) and warnings (`W`) the compiler reports, and which of the

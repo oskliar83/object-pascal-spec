@@ -1,4 +1,4 @@
-# 06 — Procedures & Functions
+# 06 - Procedures & Functions
 
 Routine declarations, the full parameter-passing model (the part with the most
 parser-relevant detail), overloading, inlining, calling conventions, procedural
@@ -25,7 +25,7 @@ FormalParam  = [ AttributeGroup ] [ ParamModifier ]
 AttrName     = [ AttributeGroup ] Ident ;
                (* [Ref] may precede or follow the modifier, and may precede
                   EACH name in the list: "const [REF] CLSID, [REF] IID: TGUID"
-                  (Datasnap.DSIntf.pas) — see §6.2.3 / ch.19 §19.3.3 *)
+                  (Datasnap.DSIntf.pas) - see §6.2.3 / ch.19 §19.3.3 *)
 ParamModifier = "var" | "const" | "out" ;
 ```
 
@@ -38,7 +38,7 @@ ParamModifier = "var" | "const" | "out" ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `procedure` (no result) and `function` (returns a value via the implicit
@@ -62,7 +62,7 @@ begin Result := A + B; end;
   the **function name** (`Add := …`) is the classic-Pascal equivalent and still
   legal - the routine name is an alias of `Result` inside
   the body. `Exit(value)` also sets it (ch.05 §5.6.3).
-- ⚠️ *Assigning `Result` does NOT terminate the function* — unlike C's `return`,
+- ⚠️ *Assigning `Result` does NOT terminate the function* - unlike C's `return`,
   it is an ordinary assignment to an ordinary local variable, and execution falls
   through to whatever statement follows. Only `Exit`/`Exit(value)` (ch.05 §5.6.3)
   or falling off the end of the block actually returns: a function that does
@@ -70,7 +70,7 @@ begin Result := A + B; end;
   between, runs them all and returns `2` - the last write, not the first - to
   its caller (dcc32 37.0).
 - A function whose `Result` is never assigned returns an undefined value (managed
-  types excepted) — a hint/warning, not a parse error.
+  types excepted) - a hint/warning, not a parse error.
 - *AST:* `Routine { kind, name, params[], resultType?, directives[], body? }`.
   The name of an implementation header is dotted (`ImplName`) and the header
   may drop both the parameter list and the result type (6.1.2), so `function
@@ -83,11 +83,11 @@ begin Result := A + B; end;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `forward` declares a routine's signature now and defines its body later in the
-same unit — enabling mutual recursion.
+same unit - enabling mutual recursion.
 
 **Grammar**
 
@@ -99,7 +99,7 @@ ForwardOrExternal = "forward" ";" | ExternalDecl ;
 
 - The later definition may omit the parameter list (it is taken from the forward
   declaration). `interface`-section routine headers are implicitly forward (ch.01).
-- ⚠️ *Applies equally to a QUALIFIED method implementation* — `procedure
+- ⚠️ *Applies equally to a QUALIFIED method implementation* - `procedure
   TFoo.Bar;` may drop the parameter list of a class-declared `procedure
   Bar(AParam: Integer);` exactly like a plain forward-declared global routine
   (dcc-verified: `Vcl.CheckLst.pas`'s `TCustomCheckListBox.ToggleClickCheck`
@@ -137,7 +137,7 @@ ForwardOrExternal = "forward" ";" | ExternalDecl ;
 ## 6.2 Parameters
 
 > The parameter modifier determines **how the argument is bound** (by value, by
-> reference, read-only) — central to both semantics and codegen. The parser
+> reference, read-only) - central to both semantics and codegen. The parser
 > records the modifier; the type-checker enforces lvalue/const rules.
 
 > ⚠️ **The order in which actual-parameter expressions are evaluated is
@@ -167,10 +167,10 @@ ForwardOrExternal = "forward" ";" | ExternalDecl ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-No modifier — the argument is **copied**; modifications inside don't affect the
+No modifier - the argument is **copied**; modifications inside don't affect the
 caller.
 
 ```pascal
@@ -187,7 +187,7 @@ procedure P(X: Integer);   // X is a local copy
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Pass by reference; the callee reads and writes the caller's variable.
@@ -199,11 +199,11 @@ procedure Swap(var A, B: Integer);
 **Semantics & parsing notes**
 
 - ⚠️ The argument **must be an assignable lvalue** of the *exact* type (no implicit
-  conversion) — enforce in the type-checker.
+  conversion) - enforce in the type-checker.
 - ⚠️ *"Assignable lvalue" here is narrower than an assignment-statement LHS*
   (ch.05 §5.1.1): a genuine addressable variable/field/array-element/dereference
   qualifies, but a literal constant, an arbitrary expression, a function-call
-  result, and — critically — a **property**, even one with a `write` specifier,
+  result, and - critically - a **property**, even one with a `write` specifier,
   do **not**. A property lowers to a setter *call*, which has no address to hand
   the callee, so it cannot bind to `var`/`out` even though `Foo.Val := X` is a
   perfectly legal assignment. (dcc-verified, dcc32 37.0, all four rejected
@@ -254,7 +254,7 @@ procedure Swap(var A, B: Integer);
 | | |
 |---|---|
 | **Introduced** | `const` Delphi 1; `[Ref]` attribute ~XE2 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `const` = read-only parameter; the compiler may pass by reference for efficiency.
@@ -316,7 +316,7 @@ procedure Draw(const [Ref] R: TRect);      // guaranteed by-reference
   (`[Ref] const X` / `const [Ref] X`). The RTL uses it heavily in COM/DirectX
   headers (`const [Ref] ppResources: ID3D11Resource`).
 - ⚠️ *Not Delphi:* FreePascal's `constref` keyword is the FPC equivalent of
-  `const [Ref]` — it is **not accepted by the Delphi compiler** (the D13 sources
+  `const [Ref]` - it is **not accepted by the Delphi compiler** (the D13 sources
   contain it only inside `{$IFDEF FPC…}` branches). A
   Delphi parser must reject it. dcc reads the word as a value parameter's
   NAME: `procedure P(constref X: Integer)` is one `E2067 Missing parameter
@@ -328,7 +328,7 @@ procedure Draw(const [Ref] R: TRect);      // guaranteed by-reference
 | | |
 |---|---|
 | **Introduced** | Delphi 3 (COM-era) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 By-reference output parameter; the incoming value is not used (managed types are
@@ -358,7 +358,7 @@ procedure GetSize(out W, H: Integer);
 | | |
 |---|---|
 | **Introduced** | Delphi 4 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A trailing value parameter may specify a default constant, making it optional.
@@ -413,7 +413,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
   (dcc64 37.0). So `(A: T = X)` - one name, a type, a default - and `(A, T:
   X)` - two names and a type - are both valid and both three identifiers: a
   tree that keeps them as sibling nodes must mark where the names end (3.1.1).
-- Interacts with overloading (6.3) — ambiguous calls are a semantic error.
+- Interacts with overloading (6.3) - ambiguous calls are a semantic error.
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*
   (dcc32 36.0 and 37.0, 2026-09-16; the DocWiki only
   states that empty slots such as `SomeFunction(,,X)` are illegal): `H(1, 2,)`
@@ -433,15 +433,15 @@ procedure Show(Msg: string; Modal: Boolean = True);
   whatever they are (`[1]`, `[X]` and `[XS]` for true constants X, XS),
   and `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` (dcc64
   37.0, 2026-11-20).
-  For dynamic arrays, any other value — an array-literal constructor or a typed
-  constant of the same array type — is rejected outright, because it is not
+  For dynamic arrays, any other value - an array-literal constructor or a typed
+  constant of the same array type - is rejected outright, because it is not
   accepted as a constant expression in this position. (dcc-verified, dcc32
   37.0: `A: TArray<Integer> = nil` compiles; `A: TArray<Integer> = DefArr` (a
   typed constant of the same array type) and `A: TArray<Integer> = [1, 2, 3]`
   (an array-literal default) both fail `E2026 Constant expression expected`.)
   For interfaces, `A: IInterface = nil` likewise compiles; an interface
   reference has no other form of compile-time constant expression to write.
-- ⚠️ *Record-typed parameters cannot have a default value at all* — not even one
+- ⚠️ *Record-typed parameters cannot have a default value at all* - not even one
   naming a constant of the same record type. (dcc-verified, dcc32 37.0:
   `R: TPoint2 = Origin`, with `Origin` a typed constant of type `TPoint2`, is
   `E2268 Parameters of this type cannot have default values`.)
@@ -451,7 +451,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
 | | |
 |---|---|
 | **Introduced** | open arrays Delphi 1; `array of const` Delphi 1/2 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `array of T` as a parameter type accepts arrays of any length; `array of const`
@@ -483,7 +483,7 @@ procedure Log(const Fmt: string; const Args: array of const);
 **Semantics & parsing notes**
 
 - ⚠️ *`array of T` as a parameter ≠ a dynamic array type.* It is an **open array
-  parameter** — distinct grammar and ABI (passes a pointer + high bound). Use
+  parameter** - distinct grammar and ABI (passes a pointer + high bound). Use
   `Low`/`High`/`Length` inside. Distinguish from a named dynamic-array type
   argument.
 - `array of const` builds a `TVarRec` array; the literal `[a, 'b', 3]` at the call
@@ -663,7 +663,7 @@ procedure Log(const Fmt: string; const Args: array of const);
 | | |
 |---|---|
 | **Introduced** | Pascal/Turbo |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ⚠️ Legacy |
 
 A `var`/`const`/`out` parameter with **no type** accepts any type.
@@ -713,7 +713,7 @@ procedure FillZero(var Buf; Count: Integer);
 | | |
 |---|---|
 | **Introduced** | Delphi 4 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Multiple routines may share a name if marked `overload` and distinguished by
@@ -926,7 +926,7 @@ function Area(C: TCircle): Double; overload;
   character type as a literal does. (Seen through the conversions of the
   chosen overload, 7.3.2.) dcc64 and dcc32 37.0, 2026-11-28.
 - ⚠️ Overload resolution interacts with **default parameters** and **distinct type
-  aliases** (ch.02) — both can change which candidate wins.
+  aliases** (ch.02) - both can change which candidate wins.
 - ⚠️ *One type under two predefined names is an EXACT match, not a merely
   compatible one.* `Integer` / `LongInt`, `Cardinal` / `LongWord`, `Char` /
   `WideChar`, `string` / `UnicodeString`, `PChar` / `PWideChar`, and
@@ -1574,12 +1574,12 @@ function Area(C: TCircle): Double; overload;
     E2037), and overloads cannot differ in the modes alone: `P(var A:
     Integer); overload;` beside `P(A: Integer); overload;` is E2037 at the
     second declaration (dcc64 37.0, 2026-10-11).
-- ⚠️ *Across an ANCESTOR — including an ancestor INTERFACE — the set spans the
+- ⚠️ *Across an ANCESTOR - including an ancestor INTERFACE - the set spans the
   hierarchy only when the declarations carry `overload`.* dcc-verified both
   ways: with `IBase` declaring `Take(const A: TSpot)` and `IMore =
   interface(IBase)` declaring `Take(const A: TArray<TSpot>)`, `M.Take(S)`
   compiles when both are marked `overload` and is `E2010 Incompatible types`
-  when neither is — the derived declaration simply HIDES the ancestor's, and
+  when neither is - the derived declaration simply HIDES the ancestor's, and
   the argument never gets a second candidate to fit.
   - So where a
     base interface declares the single-item method and the derived one adds the
@@ -1871,11 +1871,11 @@ function Area(C: TCircle): Double; overload;
   order. dcc64 37.0, 2026-11-14.
 - ⚠️ *Return type is never part of overload resolution.* Two routines with
   identical parameter lists that differ only in result type are not distinct
-  overloads — the second declaration collides with the first rather than
+  overloads - the second declaration collides with the first rather than
   extending an overload set. (dcc-verified, dcc32 37.0:
   `function F(X: Integer): Integer; overload;` followed by
   `function F(X: Integer): string; overload;` fails with
-  `E2004 Identifier redeclared: 'F'` — the *same* diagnostic dcc32 gives for a
+  `E2004 Identifier redeclared: 'F'` - the *same* diagnostic dcc32 gives for a
   plain non-overloaded re-declaration, not an overload-specific error; dcc64
   37.0 the same, 2026-10-30.) An
   overload's identity is its parameter-type signature only.
@@ -1949,8 +1949,8 @@ function Area(C: TCircle): Double; overload;
     unmarked - `S(X: string); overload;` after it is E2267, before it the
     override is E2254.
 - ⚠️ *An anonymous-method literal argument removes every candidate it cannot
-  convert to* — an `of object` or plain procedural parameter, or a
-  `reference to` of another signature — so `Make(TNotifyEvent)` beside
+  convert to* - an `of object` or plain procedural parameter, or a
+  `reference to` of another signature - so `Make(TNotifyEvent)` beside
   `Make(TProc)` is not a tie for `Make(procedure begin end)`: dcc calls the
   `TProc` one in either declaration order. The rule is in
   [17.2.1](17-anonymous-methods.md#1721-inline-procedurefunction-literals).
@@ -1965,7 +1965,7 @@ function Area(C: TCircle): Double; overload;
 | | |
 |---|---|
 | **Introduced** | Delphi 2005 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Requests the compiler expand the routine body at the call site.
@@ -1976,20 +1976,20 @@ function Min(A, B: Integer): Integer; inline;
 
 The `{$INLINE ON | OFF | AUTO}` compiler directive controls whether the `inline`
 hint above is honored at each call site that is in scope when the directive is
-active (it is a compile-time switch, not per-routine — its setting at the CALL
+active (it is a compile-time switch, not per-routine - its setting at the CALL
 SITE governs, and it can be toggled between calls in the same file):
 
-- `ON` (the default) — a call to a routine marked `inline` is expanded in place;
+- `ON` (the default) - a call to a routine marked `inline` is expanded in place;
   a call to a routine WITHOUT the hint is compiled as a normal call.
-- `OFF` — the `inline` hint is ignored everywhere it is in effect; every call
+- `OFF` - the `inline` hint is ignored everywhere it is in effect; every call
   compiles as a normal call, even to a routine marked `inline`.
-- `AUTO` — the compiler may inline **even routines with no explicit `inline`
+- `AUTO` - the compiler may inline **even routines with no explicit `inline`
   hint**, at its own discretion, in addition to honoring explicit hints.
 
 **Semantics & parsing notes**
 
 - `inline` is a **directive** here (note: it is *also* a reserved word in some
-  lists — Delphi treats it as a directive in this position). It is a *hint*; the
+  lists - Delphi treats it as a directive in this position). It is a *hint*; the
   compiler may decline.
 - ⚠️ *`{$INLINE ON}`, `{$INLINE OFF}` and `{$INLINE AUTO}` produce different
   code*, not just accepted syntax (dcc32 37.0, a program with the one call
@@ -2001,7 +2001,7 @@ SITE governs, and it can be toggled between calls in the same file):
   unmarked routine's call exactly as `inline` + `ON` does, with no `inline`
   directive present at all.
 - ⚠️ *Cross-unit inlining requires the CALLER'S unit to transitively `uses` every
-  unit the inline body itself references* — dcc32 does not pull in a hidden
+  unit the inline body itself references* - dcc32 does not pull in a hidden
   dependency just to honor the hint; instead it silently degrades to a normal
   (non-inlined) call and, with `{$HINTS ON}`, emits an explicit compiler Hint
   naming the missing unit. (dcc32 37.0: unit `UnitA2` has
@@ -2045,7 +2045,7 @@ SITE governs, and it can be toggled between calls in the same file):
 | | |
 |---|---|
 | **Introduced** | Delphi 1+ (`register` default); `winapi` later alias |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Directives controlling argument passing/cleanup ABI.
@@ -2111,7 +2111,7 @@ CallDirective = CallConv | "far" | "near" | "varargs" | "overload"
 | | |
 |---|---|
 | **Introduced** | Pascal/D1; `of object` D1; `reference to` Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Types whose values are routines: plain pointers, method pointers (`of object`),
@@ -2147,7 +2147,7 @@ type
 - ⚠️ Three distinct runtime shapes: a **plain** pointer (code address), a **method
   pointer** (`of object` = code + `Self`, 8/16 bytes), and a **reference** (an
   interface-backed closure that can capture locals). Keep the kind on the type
-  node — assignment compatibility differs across them.
+  node - assignment compatibility differs across them.
 - ⚠️ *Compatibility is by signature and kind, not by name.* A routine, a
   method or a procedural value goes to a procedural type whose signature
   matches its own: the same number of parameters, each of the same mode and
@@ -2163,11 +2163,11 @@ type
   its signature, never the reverse (17.1.1). A `var` parameter wants the
   identical type (E2033). The ranking among them for an overloaded call is
   6.3.1's procedural-types bullet. dcc64 37.0, 2026-11-06.
-- ⚠️ *Writing the NAME of a procedural value in a value position CALLS it* — the
+- ⚠️ *Writing the NAME of a procedural value in a value position CALLS it* - the
   classic Pascal rule, and the one that decides what `.Member` after it means.
   With `ValueFunc: TFunc<IValue>` (that is, `reference to function: IValue`),
   `ValueFunc.GetValue` means `ValueFunc().GetValue`, so `GetValue` is IValue's
-  member and not the closure's — `System.Bindings.Outputs` does exactly this.
+  member and not the closure's - `System.Bindings.Outputs` does exactly this.
   `@ValueFunc` is how the value itself is named instead.
 
   The same rule applies to an OVERLOADED routine's bare name: it means the
@@ -2252,13 +2252,13 @@ type
   Two shapes are NOT called this way: a
   procedural type with a parameter the CALLER must supply, and a `procedure`
   type, which has no result to take a member from. The same
-  rule seen from the other side is why a guard may be procedural — `if
+  rule seen from the other side is why a guard may be procedural - `if
   AShouldStop then` on a `reference to function: Boolean` is legal because the
   guard's type is the RESULT (ch.05).
   - ⚠️ *"Must supply" and not "declares none":* a parameter with a DEFAULT is
     supplied by the compiler, so a type whose parameters are all defaulted is
     called by writing its name like any other. dcc-verified in both directions
-    on `TF = function(A: Integer = 0): TStyler` — `F.Color` compiles, and the
+    on `TF = function(A: Integer = 0): TStyler` - `F.Color` compiles, and the
     same line against `function(A: Integer): TStyler` is `E2035 Not enough
     actual parameters`. The test is whether any parameter
     lacks a default, not whether a parameter list is present. (A global
@@ -2316,7 +2316,7 @@ type
 | | |
 |---|---|
 | **Introduced** | `external` D1; `delayed` Delphi XE2; `varargs` D-early |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Binds a routine to an external library function instead of a Pascal body.
@@ -2339,20 +2339,20 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
 
 **Semantics & parsing notes**
 
-- An `external` routine has **no `Block`** — the body is the OS/library symbol.
+- An `external` routine has **no `Block`** - the body is the OS/library symbol.
 - `name`/`index` (directives) select the imported symbol; `delayed` defers load
   until first call. `varargs` (with `cdecl`) allows C-style variadic calls.
 - ⚠️ *A `delayed` import's DLL/symbol lookup happens at the FIRST CALL, not at
-  process load* — if the library or symbol cannot be resolved at that point,
+  process load* - if the library or symbol cannot be resolved at that point,
   dcc32 raises `EExternalException` right there (an ordinary, catchable
   exception), rather than failing to load the executable at all. (dcc-verified,
   dcc32 37.0: `procedure NoSuchProc; external 'NoSuchLib_ZZZ.dll' name
-  'NoSuchSymbolZZZ' delayed;` compiles cleanly — with a `W1002` warning that
-  `delayed` is platform-specific — and calling `NoSuchProc` for the first time
+  'NoSuchSymbolZZZ' delayed;` compiles cleanly - with a `W1002` warning that
+  `delayed` is platform-specific - and calling `NoSuchProc` for the first time
   raises `EExternalException` with message `External exception C06D007E`,
   caught by an ordinary `except on E: Exception` handler around the call.)
 - `dependency` (directive) lists additional libraries the import needs at link
-  time — used mainly by the mobile/posix toolchains
+  time - used mainly by the mobile/posix toolchains
   (`external libc name 'dlopen' dependency 'dl'`).
 - *Clauses (dcc64 37.0 and the Android / macOS compilers):* `name` and `index` may both be given, and the clauses
   may come in ANY order - `external 'k' index 3 name 'Q'`, `external 'k' delayed name 'Q'` and `external 'k' name 'Q'
@@ -2377,7 +2377,7 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Marks a routine that never returns to its caller (always raises/halts), enabling
@@ -2409,7 +2409,7 @@ procedure Fatal(const Msg: string); noreturn;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A routine may be declared inside another routine's `Block`, with access to the
@@ -2462,7 +2462,7 @@ begin Inner; end;
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / Delphi 1; x64 support XE2; not supported on ARM targets 🧪 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current (Intel targets only) |
 
 Embeds assembler instructions, either as a **statement** inside a normal body
@@ -2496,13 +2496,13 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Lexer mode switch:* the content between `asm` and its matching `end` is
-  **not Object Pascal** — it is BASM (built-in assembler) with its own lexical
+  **not Object Pascal** - it is BASM (built-in assembler) with its own lexical
   rules: `@@Label:` local labels, register names, `$`-hex and Intel-style `0FFh`
   hex, `//` and `{ }` comments still valid. A parser should treat the body as an
   opaque token stream: scan for the closing `end` at nesting level 0, honouring
   string/comment boundaries. Do **not** try to parse it as Pascal.
 - ⚠️ *Closing-`end` detection must treat `@` as a word character:* BASM labels
-  may be NAMED `END` — `JS @@END` / `@@END:` ship in Vcl.Graphics.pas — so the
+  may be NAMED `END` - `JS @@END` / `@@END:` ship in Vcl.Graphics.pas - so the
   scan for the closing `end` must require the preceding character to be neither
   an identifier character **nor `@`**. BASM also accepts double-quoted strings
   (`CMP AL,"'"`, System.SysUtils.pas).

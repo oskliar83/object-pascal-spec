@@ -1,4 +1,4 @@
-# 18 — Exceptions
+# 18 - Exceptions
 
 Structured exception handling: `try…except`, `try…finally`, `raise`, exception
 filters, re-raising, and nested/inner exceptions.
@@ -37,7 +37,7 @@ recovery (dcc64 37.0, 2026-11-22).
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Executes guarded statements; if an exception is raised, control transfers to the
@@ -65,7 +65,7 @@ end;
   not allowed before 'ELSE'`, also when S is an `if` without `else`, and
   `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
   37.0, 2026-10-10).
-- ⚠️ `try` blocks **cannot** have both `except` and `finally` directly — nest them
+- ⚠️ `try` blocks **cannot** have both `except` and `finally` directly - nest them
   (`try try … finally … end except … end`). Reject a single `try` with both parts.
   dcc reads the statement list after `except` up to `end` and fails at the
   `finally`: `try S except T finally U end` is `E2029 'END' expected but
@@ -96,7 +96,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Typed handlers selected by the exception's class; an optional identifier binds
@@ -156,11 +156,11 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-The `finally` part **always** runs — on normal completion, on exception, or on
-early `Exit`/`Break` — for guaranteed cleanup.
+The `finally` part **always** runs - on normal completion, on exception, or on
+early `Exit`/`Break` - for guaranteed cleanup.
 
 **Example**
 
@@ -175,7 +175,7 @@ end;
 
 **Semantics & parsing notes**
 
-- ⚠️ `finally` does **not** swallow the exception — it runs, then the exception
+- ⚠️ `finally` does **not** swallow the exception - it runs, then the exception
   continues propagating unless the block itself raises/exits. Distinguish from
   `except`.
 - ⚠️ *No `Exit`, `Break` or `Continue` may leave a `finally` part:* each is
@@ -214,7 +214,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1; `RaiseOuterException`/inner 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `raise E` throws an exception object; a **bare** `raise` inside a handler
@@ -237,7 +237,7 @@ raise E at ReturnAddress;           // raise at a specific address
 
 **Semantics & parsing notes**
 
-- ⚠️ *Bare `raise`* is only valid **inside an exception handler** — it re-throws the
+- ⚠️ *Bare `raise`* is only valid **inside an exception handler** - it re-throws the
   in-flight exception, preserving its original stack trace. Outside a handler it is
   an error: `E2145 Re-raising an exception only allowed in exception handler`.
 - ⚠️ *What "inside a handler" means* is **lexical**, and the deciding scope is the
@@ -246,9 +246,9 @@ raise E at ReturnAddress;           // raise at a specific address
   established (dcc32 37.0):
 
   ```pascal
-  try except try finally raise; end; end;   // error — nearest part is `finally`
-  try finally try except raise; end; end;   // legal — nearest part is `except`
-  try except try raise; except end; end;    // error — nearest part is a try block
+  try except try finally raise; end; end;   // error - nearest part is `finally`
+  try finally try except raise; end; end;   // legal - nearest part is `except`
+  try except try raise; except end; end;    // error - nearest part is a try block
   try try except raise; end; finally end;   // legal
   ```
 
@@ -281,7 +281,7 @@ raise E at ReturnAddress;           // raise at a specific address
   ```
 
   dcc64 37.0, 2026-10-29.
-- `raise` **transfers ownership** of the exception object to the RTL — do not free
+- `raise` **transfers ownership** of the exception object to the RTL - do not free
   the raised instance.
 - ⚠️ *The raised expression must be a class INSTANCE:* `raise 5`, an
   interface, a record, a class reference (the common slip `raise Exception;`)
@@ -307,7 +307,7 @@ raise E at ReturnAddress;           // raise at a specific address
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 All catchable exceptions derive from `Exception` (RTL); `on E: Exception` catches
@@ -320,7 +320,7 @@ the broadest meaningful set.
   outside normal handling: `raise TObject.Create` compiles, is not caught by
   `on E: Exception`, and is caught by `on E: TObject` and by the except
   part's `else` (dcc64 37.0, 2026-10-30).
-- *Not parsing* — a convention for the types of `on … do` handlers.
+- *Not parsing* - a convention for the types of `on … do` handlers.
 
 ---
 
@@ -331,7 +331,7 @@ the broadest meaningful set.
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Raising a new exception while handling another preserves the original as the
@@ -350,13 +350,13 @@ end;
 
 **Semantics & parsing notes**
 
-- This is an RTL mechanism (method calls), not new syntax — included because it
+- This is an RTL mechanism (method calls), not new syntax - included because it
   changes the *semantics* of nested raises (chaining vs. replacing). No parser
   impact beyond ordinary calls.
 - The compiler tracks the "current exception" per thread so nested `try` blocks and
   bare `raise` behave correctly.
 - ⚠️ *`BaseException` is the FIRST (innermost) exception of the chain, distinct from
-  `InnerException` once the chain is more than one level deep* — `InnerException`
+  `InnerException` once the chain is more than one level deep* - `InnerException`
   is only the immediately-preceding exception. With a single nesting they happen to
   be the same object; with two or more they diverge (dcc-verified, dcc32 37.0):
 
@@ -376,9 +376,9 @@ end;
   ```
 - ⚠️ *`Exception.ToString` concatenates the whole chain's messages*, one per line
   (`sLineBreak`-joined, outermost first), rather than just the current exception's
-  `Message` — for the chain above, `E.ToString` is `'A third'` + LF + `'Another'` +
+  `Message` - for the chain above, `E.ToString` is `'A third'` + LF + `'Another'` +
   LF + `'Hello'` (dcc-verified). With no chaining, `ToString` equals `Message`.
-- *AST:* not new syntax — `BaseException`/`ToString` are RTL members reached
+- *AST:* not new syntax - `BaseException`/`ToString` are RTL members reached
   through ordinary member access on an `Exception`-typed expression.
 
 ### 18.5.2 Intercepting a raise: `Exception.RaisingException`
@@ -386,12 +386,12 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 (alongside inner-exception chaining) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `Exception.RaisingException(P: PExceptionRecord)` is a `virtual` hook invoked on the
 exception object right after it is constructed but **before** the `raise` actually
-transfers control — overriding it gives a single post-creation function that runs
+transfers control - overriding it gives a single post-creation function that runs
 regardless of which constructor was used.
 
 **Example**
@@ -412,16 +412,16 @@ end;
 
 **Semantics & parsing notes**
 
-- ⚠️ *Fires before the handler, not at construction* — the marker code in an
+- ⚠️ *Fires before the handler, not at construction* - the marker code in an
   overridden `RaisingException` runs strictly between `raise`'s object-construction
   step and the stack search for a handler; ordinary `Create` does not trigger it
   (dcc-verified: overriding `RaisingException` and calling `raise
   ECustomException.Create(...)` prints the override's output before the enclosing
   `except` block's own code runs).
-- The base-class implementation calls the internal `SetInnerException` — an
+- The base-class implementation calls the internal `SetInnerException` - an
   override that skips `inherited` breaks inner-exception chaining (18.5.1) for that
   exception type.
-- Not new syntax — an ordinary virtual method override; included here because it
+- Not new syntax - an ordinary virtual method override; included here because it
   changes exception-raising *semantics* (a guaranteed post-construction/pre-raise
   hook point), not because it affects parsing.
 
@@ -434,12 +434,12 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 If a constructor raises before returning, the runtime immediately invokes the
 destructor on the **partially-initialized** object before the exception continues
-propagating — the object is never silently discarded without cleanup. The same
+propagating - the object is never silently discarded without cleanup. The same
 non-resumption rule extends to `AfterConstruction`/`BeforeDestruction`: if
 `AfterConstruction` raises, `BeforeDestruction` and the regular destructor still run.
 
@@ -464,7 +464,7 @@ end;
 
 destructor TObjectWithList.Destroy;
 begin
-  if Assigned(FStringList) then      // ⚠️ mandatory guard — see notes
+  if Assigned(FStringList) then      // ⚠️ mandatory guard - see notes
     FreeAndNil(FStringList);
   inherited;
 end;
@@ -475,19 +475,19 @@ end;
 - ⚠️ *A destructor must never assume the constructor ran to completion.* Every
   sub-object/resource field a destructor touches needs an `Assigned` (or
   equivalent) guard, because `Destroy` runs even when `Create` raised partway
-  through — the destructor here can be reached with `FStringList` still `nil`
+  through - the destructor here can be reached with `FStringList` still `nil`
   (dcc-verified, dcc32 37.0: a constructor that sets one field, raises, then
-  would have set a second field — the destructor is still entered and observes
+  would have set a second field - the destructor is still entered and observes
   the first field set and the second unset).
 - The caller never calls `Free` on an object whose `Create` raised: `raise`
   already triggered `Destroy` for it, and the assignment (`Obj := TFoo.Create`)
   never completes, so there is no reachable reference to free again. This is why
-  the standard idiom creates the object *outside* a `try…finally` — construction
+  the standard idiom creates the object *outside* a `try…finally` - construction
   is self-protecting; only post-construction use needs the `finally Obj.Free`.
 - ⚠️ *Extends to the pseudo-hooks:* if an override of `AfterConstruction` raises,
   `BeforeDestruction` and `Destroy` both still run on the object (dcc-verified:
   overriding `AfterConstruction` to raise, with `BeforeDestruction` overridden to
-  emit a marker — the marker fires, and the exception then propagates out of
+  emit a marker - the marker fires, and the exception then propagates out of
   `Create` normally). `AfterConstruction`/`BeforeDestruction` are TObject's
   C++-compatibility pseudo-constructor/pseudo-destructor pair; this is not new
   syntax, but the same lifecycle guarantee applies to them as to `Create`/`Destroy`.
@@ -496,5 +496,5 @@ end;
   unwinding a failed construction, not written at the call site. See
   [ch.11](11-classes.md) for the general `Create`/`Destroy`/`AfterConstruction`/
   `BeforeDestruction` lifecycle model.
-- *AST:* not new syntax — no parser impact; this is a runtime/codegen guarantee
+- *AST:* not new syntax - no parser impact; this is a runtime/codegen guarantee
   attached to every constructor call.

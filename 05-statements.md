@@ -1,4 +1,4 @@
-# 05 — Statements & Control Flow
+# 05 - Statements & Control Flow
 
 Statements are the executable units inside a routine body, between `begin` and
 `end`. Shared non-terminals
@@ -51,7 +51,7 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Assigns the value of an expression to a variable, field, property, or
@@ -75,11 +75,11 @@ PNode^.Value := 1;
 
 - *No compound assignment:* Object Pascal has **no** `+=`, `-=`, `++`, etc. `:=`
   is the only assignment operator. Do not add those to the grammar.
-- *LHS class:* the `Designator` must be assignable — a variable, `var`/`out`
+- *LHS class:* the `Designator` must be assignable - a variable, `var`/`out`
   parameter, field, indexed/array element, dereference, or a **property with a
   write specifier**. Assigning to a read-only property is a semantic error.
 - *Property dispatch:* if the LHS resolves to a property, lower to the setter
-  call/field-store named by its `write` clause — the AST should record that the
+  call/field-store named by its `write` clause - the AST should record that the
   target is a property so later passes can expand it.
 - ⚠️ *This "assignable" class is NOT the same set that qualifies as a `var`-parameter
   argument*: a property with a `write` specifier is a valid `:=` LHS but is
@@ -97,7 +97,7 @@ PNode^.Value := 1;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Invokes a procedure, function (discarding the result), or method as a statement.
@@ -119,7 +119,7 @@ Obj.Method;
 
 **Semantics & parsing notes**
 
-- ⚠️ *Key ambiguity — call vs. reference:* because a zero-arg call needs **no
+- ⚠️ *Key ambiguity - call vs. reference:* because a zero-arg call needs **no
   parentheses**, a bare `Designator` that names a routine is **ambiguous**
   between *calling* it and *referencing it as a procedural value*. Resolution is
   **context-sensitive**: in a context expecting a procedural/method-pointer type
@@ -131,7 +131,7 @@ Obj.Method;
   Integer` is `E2008 Incompatible types`). dcc64 37.0, 2026-10-30.
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
-  no arg list) — relevant for the reference-vs-call decision.
+  no arg list) - relevant for the reference-vs-call decision.
 
 ---
 
@@ -142,7 +142,7 @@ Obj.Method;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Groups several statements into one, wherever a single statement is expected.
@@ -193,7 +193,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Executes a branch based on a Boolean expression.
@@ -215,7 +215,7 @@ else
 
 **Semantics & parsing notes**
 
-- ⚠️ *Dangling `else`:* the grammar is ambiguous; resolve with the standard rule —
+- ⚠️ *Dangling `else`:* the grammar is ambiguous; resolve with the standard rule -
   an `else` binds to the **nearest** preceding `if` that has no `else`.
   The rule holds where a `case` or an `except` part could take the `else` too:
   in `case X of 1: if A then B else C end` and in `except on E: T do if A then
@@ -241,7 +241,7 @@ else
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Selects one branch by matching an ordinal selector against constant labels/ranges.
@@ -331,10 +331,10 @@ end;
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-An **expression** that yields one of two values based on a condition — the
+An **expression** that yields one of two values based on a condition - the
 Object Pascal equivalent of `?:`.
 
 **Grammar**
@@ -353,7 +353,7 @@ Caption := if Connected then 'Online' else 'Offline';
 **Semantics & parsing notes**
 
 - ⚠️ *Statement vs. expression:* the leading token `if` is shared with the
-  `if`-*statement* (5.3.1). Disambiguate by **parse context** — in an expression
+  `if`-*statement* (5.3.1). Disambiguate by **parse context** - in an expression
   position (RHS of `:=`, actual parameter, etc.) parse `InlineIfExpr`; in
   statement position parse `IfStmt`.
 - *Mandatory `else`:* unlike the statement form, `else` is **required** (an
@@ -392,7 +392,7 @@ Caption := if Connected then 'Online' else 'Offline';
   2.5`), and so is a Currency branch with an integer one; with two VARIABLES
   an Integer and a Double are `E2010` in either order (`if B then I else D`,
   `if B then D else I`, assigned or inferred; dcc64 37.0, 2026-11-13).
-- *Evaluation:* short-circuit — only the selected branch is evaluated (contrast
+- *Evaluation:* short-circuit - only the selected branch is evaluated (contrast
   with the `IfThen` RTL functions, which evaluate both arguments).
 - ⚠️ *Extent and precedence* (dcc64 37.0, 2026-09-26): the inline `if` is
   a **Factor** - it may
@@ -423,7 +423,7 @@ Caption := if Connected then 'Online' else 'Offline';
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) · inline `var` counter 10.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Counted loop over an ordinal range.
@@ -504,7 +504,7 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     FOR-Loop variable 'I' cannot be passed as var parameter`; `@I` is
     accepted. dcc reports a nested `downto` loop inside a `to` loop twice, on
     the same line. dcc64 37.0, 2026-10-29.
-- ⚠️ *Scope of inline counter:* limited to **the loop statement** — an exception
+- ⚠️ *Scope of inline counter:* limited to **the loop statement** - an exception
   to the general to-end-of-enclosing-block rule of 03 §3.1.3. Sibling loops may
   reuse the same counter name.
 - *AST:* `ForStmt { counter, inlineDecl?, startExpr, limitExpr, dir: to|downto, body }`.
@@ -514,7 +514,7 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
 | | |
 |---|---|
 | **Introduced** | 2005 · inline `var` element 10.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Iterates over the elements of a collection.
@@ -628,7 +628,7 @@ for var Item in MyList do Process(Item);
     and `[ADir] + ['q']` over `APaths: TArray<string>` all walk `string`. A
     static array does not join a dynamic one (`CArr + APaths` is E2008).
 - *Distinguish from 5.5.1* by the `in` keyword vs. `:=`.
-- ⚠️ *Scope of inline element:* same rule as the 5.5.1 counter — the `for var E`
+- ⚠️ *Scope of inline element:* same rule as the 5.5.1 counter - the `for var E`
   element is scoped to **the loop statement**, not the enclosing block; sibling
   for-in loops may reuse the element name.
 - *AST:* `ForInStmt { elementVar, inlineDecl?, collection, body }`.
@@ -638,7 +638,7 @@ for var Item in MyList do Process(Item);
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Pre-tested loop; body may run zero times.
@@ -666,7 +666,7 @@ while not Eof(F) do
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Post-tested loop; body runs at least once.
@@ -687,7 +687,7 @@ until Succeeded or (Tries >= MaxTries);
 
 **Semantics & parsing notes**
 
-- *Self-bracketing:* `repeat`/`until` delimit a **statement list** directly — no
+- *Self-bracketing:* `repeat`/`until` delimit a **statement list** directly - no
   `begin/end` is needed (unlike `while`/`for`, whose body is a single
   `Statement`). The grammar reflects this asymmetry.
 - *Condition* is `Boolean`, tested **after** the body; loop ends when it is `True`.
@@ -700,7 +700,7 @@ until Succeeded or (Tries >= MaxTries);
 
 ## 5.6 Flow-control statements
 
-> ⚠️ **Lexical fact for all of 5.6.1–5.6.3 (and 5.6.5, `Halt`):** `Break`,
+> ⚠️ **Lexical fact for all of 5.6.1-5.6.3 (and 5.6.5, `Halt`):** `Break`,
 > `Continue`, and `Exit` are
 > **standard (intrinsic) procedures declared in `System`, not reserved words.**
 > They parse as ordinary `CallStatement`s. Their loop/routine-control meaning is
@@ -744,7 +744,7 @@ until Succeeded or (Tries >= MaxTries);
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Exits the innermost enclosing `for`/`while`/`repeat` loop.
@@ -752,7 +752,7 @@ Exits the innermost enclosing `for`/`while`/`repeat` loop.
 **Grammar**
 
 ```ebnf
-(* no dedicated production — parsed as CallStatement "Break" *)
+(* no dedicated production - parsed as CallStatement "Break" *)
 ```
 
 **Example**
@@ -773,7 +773,7 @@ for I := 0 to Count - 1 do
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Skips to the next iteration of the innermost enclosing loop.
@@ -804,7 +804,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | `Exit` Pascal (pre-1995) · `Exit(value)` 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Leaves the current routine immediately; the `Exit(value)` form also sets the
@@ -856,7 +856,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ⚠️ Legacy |
 
 Unconditional jump to a declared label.
@@ -912,10 +912,10 @@ end;
 | | |
 |---|---|
 | **Introduced** | Pascal/Turbo (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Terminates the **entire program** immediately — not just the current
+Terminates the **entire program** immediately - not just the current
 routine or loop.
 
 **Grammar**
@@ -934,7 +934,7 @@ Writeln('never reached');
 
 **Semantics & parsing notes**
 
-- Intrinsic (declared in `System`), not a reserved word — same shadowing rule as
+- Intrinsic (declared in `System`), not a reserved word - same shadowing rule as
   the 5.6 note above (Appendix B lists it alongside `Break`/`Continue`/`Exit` in
   the plain-flow intrinsic family).
 - `Halt` optionally takes one `Integer` argument used as the process exit code
@@ -960,7 +960,7 @@ Writeln('never reached');
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — (officially discouraged by the style guide) |
+| **Deprecated** | - (officially discouraged by the style guide) |
 | **Status** | ⚠️ Legacy |
 
 Opens a scope in which the members of one or more records/objects are accessible
@@ -1001,15 +1001,15 @@ end;
   ... ColorToBorderColor(..., State)` in a TCustomColorBox method of
   Vcl.ExtCtrls passes the method's `State` parameter, not TCanvas's private
   `State` field of Vcl.Graphics.
-- ⚠️ *A target member outranks EVERYTHING else in scope* — "first" above is
+- ⚠️ *A target member outranks EVERYTHING else in scope* - "first" above is
   absolute, not merely "before the unit scope". A member wins
   over an enclosing class's own field, a routine local, a **parameter**, a
   unit-level global, an **inline `var` declared inside the with body itself**
   (`with GR do begin var Shared: Integer; Shared := 42; end` is an error when
-  `GR.Shared` is a `string` — the member still won), and even the implicit
+  `GR.Shared` is a `string` - the member still won), and even the implicit
   **`Result`** and **`Self`**: inside `function F: Integer`, `with R do Result
-  := 'x'` compiles when `R.Result` is a `string`, so the member — not the
-  function's return slot — is what that name means.
+  := 'x'` compiles when `R.Result` is a `string`, so the member - not the
+  function's return slot - is what that name means.
   - *The override covers INHERITED members:* a target whose type is declared
     in the current unit but descends from a class in another one (`TMy =
     class(TControl)`, or any class with no clause at all - the implicit
@@ -1059,7 +1059,7 @@ end;
 - ⚠️ *A target after the first is resolved INSIDE the targets before it.* This
   is the point of the multi-target form and not merely a shorthand for several
   independent targets: target *k* is looked up in the scope opened by targets
-  1..*k*-1, then the enclosing scope. The RTL relies on it heavily —
+  1..*k*-1, then the enclosing scope. The RTL relies on it heavily -
   `with DIB, dsbm, dsbmih do` (`Vcl.Graphics`) works only because `dsbm` is a
   field of `DIB` and `dsbmih` a field of `dsbm`, and `with
   TDragDockObject(ADragObject), FDockRect do` (`Vcl.Controls`) only because
@@ -1085,14 +1085,14 @@ end;
   TRect` - indexing it (`V.rgrc[0]`) is what makes the target legal.
 - A designator here includes the forms that reach a structured value indirectly:
   a dereference (`P^`), an index (`Arr[I]`), a
-  member chain (`P^.rgrc[0]`), an `as` cast, a *constructor call* — which yields
+  member chain (`P^.rgrc[0]`), an `as` cast, a *constructor call* - which yields
   its CLASS, not a result type, in both the paren-less (`TFoo.Create`) and
-  argumented (`TFoo.Create(Self)`) spellings — and indexing a class through its
+  argumented (`TFoo.Create(Self)`) spellings - and indexing a class through its
   **default array property**, including one it merely INHERITS (`TCollection.
   Items`, so `with Coll[I] do` is legal on any TCollection descendant).
   Two of those forms, both from `Vcl`:
   - the dereference may be of a pointer type written INLINE on the variable's own
-    declaration — `PExtLogPen: ^TExtLogPen` as a local, then `with Result,
+    declaration - `PExtLogPen: ^TExtLogPen` as a local, then `with Result,
     PExtLogPen^ do` (`Vcl.Graphics.GetPenData`).
   - the cast may name a NESTED type through its outer one, in another unit:
     `with TScrollBarStyleHook.TScrollWindow(FMDIScrollSizeBox) do SizeBox := True`
@@ -1102,22 +1102,22 @@ end;
   | form | example | notes |
   |---|---|---|
   | variable / field / parameter | `with Rec.Field do` | |
-  | property | `with Canvas do` | including an INHERITED one, and a bare redeclaration (`property Items;`), which has no type of its own — 13.1.4 |
-  | parameterless function call | `with GetRecord do` | the RESULT type; if the name is OVERLOADED, the arity-0 overload — see below |
+  | property | `with Canvas do` | including an INHERITED one, and a bare redeclaration (`property Items;`), which has no type of its own - 13.1.4 |
+  | parameterless function call | `with GetRecord do` | the RESULT type; if the name is OVERLOADED, the arity-0 overload - see below |
   | constructor call | `with TFoo.Create do` | the CLASS; both spellings |
   | typecast | `with TVarData(X) do` | the cast's TYPE, not the callee's |
   | `as` cast | `with Obj as TSub do` | |
   | dereference | `with P^ do` | the POINTEE, chasing alias chains |
   | index | `with Arr[I] do` | element type, or a default array property; a comma list peels ONE LEVEL PER INDEX - `with M[I, J] do` over `TMatrix = array of TRow; TRow = array of TRec` opens TRec, not TRow |
-  | `inherited Name` | `with inherited Canvas do` | 12.1.2 — the member is looked up from the ANCESTOR of the enclosing method's class, never from the class itself (`Vcl.ExtCtrls`) |
+  | `inherited Name` | `with inherited Canvas do` | 12.1.2 - the member is looked up from the ANCESTOR of the enclosing method's class, never from the class itself (`Vcl.ExtCtrls`) |
   | class reference | `with C do` where `C: class of TBase` | exposes TBase's class vars and class methods (15.2.1) |
   | bare class TYPE NAME | `with TBase do Tick` | same reach as the class reference - legal, though the target is a TYPE rather than a value |
   | interface-typed designator | `with I do Go` | |
   | parenthesised designator | `with (R) do` | see the caveat below |
-  | function call WITH arguments | `with GetRec(I) do` | the RESULT type of the overload the ARGUMENTS select (6.3.1) — not of the nearest declaration of the name; a constructor with arguments is still the CLASS |
+  | function call WITH arguments | `with GetRec(I) do` | the RESULT type of the overload the ARGUMENTS select (6.3.1) - not of the nearest declaration of the name; a constructor with arguments is still the CLASS |
   | generic METHOD, type arguments written | `with TFactory.Make<TImage>(Owner) do WrapMode := ...` | the result type with the written arguments substituted - `T` is TImage here (16.5.1); when they are not written they are inferred from the arguments the same way |
   | generic CLASS instantiation as the qualifier | `with TFactory<TLayout>.Make(P) do StyleName := ...` | a static class function's `T` result closed over the instantiation - TLayout |
-  | member chain through an OUTER target | `with Col do with Footers.Add do` | `Footers` is a member of the outer target, resolved by the outer with scope; the inner target types from there — including when `Footers` also names a used unit (see the qualifier rule below) |
+  | member chain through an OUTER target | `with Col do with Footers.Add do` | `Footers` is a member of the outer target, resolved by the outer with scope; the inner target types from there - including when `Footers` also names a used unit (see the qualifier rule below) |
 
 - ⚠️ *A call target is subject to OVERLOAD RESOLUTION, against an empty argument
   list.* The syntax provides no arguments, so the target selects the arity-0
@@ -1172,12 +1172,12 @@ end;
   LTZ.StandardDate do`, where the field's type comes from `Winapi.Windows` -
   `System.DateUtils.pas`): its members are in the with scope all the same.
 - ⚠️ *A target designator is evaluated in the ENCLOSING scope, not its own
-  with scope* — the scope covers the body only. `with A.B do` resolves `A`
+  with scope* - the scope covers the body only. `with A.B do` resolves `A`
   and `B` outside, so an identifier inside a target expression must not be
   looked up among the target's own members.
 - *Full precedence order for an unqualified name in the body:* innermost
-  `with` before outer ones; within one `with`, targets right-to-left; then —
-  because the with scope is opened *inside* the enclosing body — the
+  `with` before outer ones; within one `with`, targets right-to-left; then -
+  because the with scope is opened *inside* the enclosing body - the
   enclosing method's own and inherited members; then used units; then the
   implicit `System`/`SysInit` units.
 - ⚠️ *The override rule holds in QUALIFIER position too, against a used UNIT's
@@ -1210,7 +1210,7 @@ end;
   HELPER's method unqualified, and 15.3.3's rules apply unchanged (a helper
   member hides the type's own of the same name). So the scope a `with` opens is
   not "the type's member scope" but "whatever a member lookup on that type
-  would find" — helpers, inherited members and implicit `TObject` included.
+  would find" - helpers, inherited members and implicit `TObject` included.
 - ⚠️ *The with scope reaches INTO an anonymous method declared in the body.*
   `with R do P := procedure begin Writeln(X) end` binds `X` to
   `R.X` and captures it.

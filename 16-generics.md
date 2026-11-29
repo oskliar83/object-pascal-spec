@@ -1,4 +1,4 @@
-# 16 — Generics
+# 16 - Generics
 
 Parameterized types and methods, constraints, instantiation, and the
 `<`-disambiguation that is the single hardest parsing problem in the language.
@@ -29,7 +29,7 @@ GenericArgs   = "<" TypeRef { "," TypeRef } ">" ;         (* a type written in p
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 (Win32 native; .NET earlier) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A type parameterized over one or more type parameters.
@@ -52,19 +52,19 @@ type
 
 - The declaration name carries `GenericParams` (`TList<T>`); the parameters are in
   scope throughout the type body.
-- ⚠️ *`<T, U>` is ONE parameter group carrying two names, not two groups* — the
+- ⚠️ *`<T, U>` is ONE parameter group carrying two names, not two groups* - the
   separator between groups is `;`, and `,` separates names **within** a group
   (`<T; U: class>` is two, `<T, U>` is one). After a `:` the `,` belongs to the CONSTRAINT list: `TG<T: class,
   U>` is one parameter `T` constrained by `class` and a type `U`, which is
   `E2003 Undeclared identifier: 'U'`; a second parameter after a constrained
   one needs `;` (`<T: class; U>`). dcc64 37.0, 2026-10-30.
 - ⚠️ *A generic RECORD has a size, and it is the body laid out with the
-  parameters bound* — `SizeOf(TPair<Byte, Int64>)` is 16 by the ordinary rules
+  parameters bound* - `SizeOf(TPair<Byte, Int64>)` is 16 by the ordinary rules
   of 9.1.2, with `TKey` and `TValue` replaced by the actuals. The parameters
   can appear anywhere a type can: a field, a static array's element, or the
   actual of a nested instantiation (`TOuter<T> = record V: TInner<T>; end`),
   and the substitution has to follow them there.
-- ⚠️ *A generic record may NOT contain a variant part over a parameter* —
+- ⚠️ *A generic record may NOT contain a variant part over a parameter* -
   `E2569 Type parameter 'T' may need finalization - not allowed in variant
   record`. A `class` constraint does not lift it (a class reference needs no
   finalization, yet `TR2<T: class>` with `0: (A: T)` is the same E2569); only
@@ -77,7 +77,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The same identifier may name types of different generic arity (`TFoo`,
@@ -87,7 +87,7 @@ The same identifier may name types of different generic arity (`TFoo`,
 
 - Resolution selects by the **number of type arguments** supplied at the use site.
   A generic type's identity is `(name, arity)`.
-- ⚠️ *A reference supplying NO type arguments names the ARITY-0 declaration —
+- ⚠️ *A reference supplying NO type arguments names the ARITY-0 declaration -
   even when a same-named GENERIC is nearer in scope.* Arity is part of the
   identity, so ordinary "nearest declaration wins" shadowing does not apply
   across arities. dcc-verified:
@@ -117,7 +117,7 @@ The same identifier may name types of different generic arity (`TFoo`,
     importing both can write either.
   - The rule is about the reference, not the declaration: the base of `T<...>`
     selects by the supplied argument count. An identifier *inside* `<...>` is
-    itself a bare reference — `TDict<Pointer, TList>` means the arity-0
+    itself a bare reference - `TDict<Pointer, TList>` means the arity-0
     `Pointer`.
   - ⚠️ *The arity-0 candidate may be a PREDEFINED type rather than a
     declaration*, and then it is not in any unit's scope at all: a unit may
@@ -130,7 +130,7 @@ The same identifier may name types of different generic arity (`TFoo`,
     apart. A qualifier binds by it too: `TFoo<K,V>.PNode` is the nested type
     of the two-parameter declaration, also when `TFoo<T>` declares a `PNode`
     of its own.
-  - ⚠️ *The two arities may also sit in ONE unit, split across its sections* —
+  - ⚠️ *The two arities may also sit in ONE unit, split across its sections* -
     the generic in the interface, a plain instantiation alias in the
     implementation:
 
@@ -179,7 +179,7 @@ The same identifier may name types of different generic arity (`TFoo`,
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A method (in a generic or non-generic type) with its own type parameters.
@@ -207,9 +207,9 @@ function Max<T>(const A, B: T): T;
   not); dcc repeats the row once per enclosing type. dcc64 37.0,
   2026-11-27.
 - Type arguments may be **explicit** (`Max<Integer>(a, b)`) or **inferred** from
-  the value arguments (`Max(a, b)`) — see 16.5.
+  the value arguments (`Max(a, b)`) - see 16.5.
 - ⚠️ *A generic method with no required parameters is CALLED without
-  parentheses, type arguments and all* — the ordinary paren-less call (ch.06),
+  parentheses, type arguments and all* - the ordinary paren-less call (ch.06),
   unchanged by the `<...>`. `Node.GetData<TItem>` in a value position is a call
   whose type is the result with `T := TItem`, exactly like
   `Node.GetData<TItem>()`: `var A := Node.GetData<TItem>;` makes `A` a
@@ -225,7 +225,7 @@ function Max<T>(const A, B: T): T;
   ```pascal
   // interface
   function GetNamedObject<T: TRttiNamedObject>(const AName: string): T;
-  // implementation — no constraints, and dcc refuses them here
+  // implementation - no constraints, and dcc refuses them here
   function TRttiType.GetNamedObject<T>(const AName: string): T;
   ```
 
@@ -246,14 +246,14 @@ function Max<T>(const A, B: T): T;
   string): T; overload;`, the body of `TFinder.Get<T>(const S: string)`
   accepts `Result.OtherM` and rejects `Result.ItemM` (`E2003`). dcc32 /
   dcc64 37.0, 2026-10-13.
-- ⚠️ *A value parameter may reuse a type parameter's own name* — dcc-verified:
+- ⚠️ *A value parameter may reuse a type parameter's own name* - dcc-verified:
 
   ```pascal
   class function TConv<T, TT>.Cast(const T: T): TT;
   ```
 
   is legal (`T` the type parameter, `T` the parameter typed by it). The type
-  parameters and the value parameter list are two DIFFERENT scopes — the type
+  parameters and the value parameter list are two DIFFERENT scopes - the type
   parameters' own scope sits between the method's declaring scope and the
   parameter/body scope, so the parameter's `T` shadows the type parameter's
   `T` for the rest of the signature and body, exactly as an inner block's
@@ -276,7 +276,7 @@ function Max<T>(const A, B: T): T;
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Supplying type arguments produces a concrete (closed) type.
@@ -355,7 +355,7 @@ P := TPair<string, Integer>.Create('a', 1);
   close a generic-parameter or type-argument list, a fused `>=` satisfies
   that `>`, and its remainder `=` is the next token - not a syntax error.
 - ⚠️ *Args on every dotted segment:* generic arguments may appear on **intermediate**
-  segments of a qualified name, not just the last — nested types of generic types
+  segments of a qualified name, not just the last - nested types of generic types
   (`TDictionary<string, Integer>.TPairEnumerator`) and generic-method calls on
   them. See §B.11 `TypeSegment`.
 - *A nested alias inside a generic type belongs to the instance:* with
@@ -365,9 +365,9 @@ P := TPair<string, Integer>.Create('a', 1);
   closed over the instance it was reached through (dcc32 / dcc64 37.0,
   2026-10-12).
 - ⚠️ *Implementation headers:* method bodies of a generic type repeat the type
-  parameters in the qualified name — `function TDelegatedComparer<T>.Compare(...)`,
+  parameters in the qualified name - `function TDelegatedComparer<T>.Compare(...)`,
   `procedure TDict<K,V>.TEnum.MoveNext;`. Here `<T>` is a **parameter re-declaration**
-  (introduces `T` into the body's scope), not an instantiation — the RTL's
+  (introduces `T` into the body's scope), not an instantiation - the RTL's
   `Generics.Defaults`/`Collections` implementations are wall-to-wall examples. See
   ch.06 `ImplName`.
 - ⚠️ *Inheriting from an instantiation closes the ancestor's members over its
@@ -387,7 +387,7 @@ P := TPair<string, Integer>.Create('a', 1);
     and `L.Created` is TCust's field, exactly as over `A: TApiList<TCust>`
     (dcc64 37.0, 2026-11-02);
   - it travels with a NESTED type of the generic. Such a type has no
-    arguments of its own — `TList<T>` declares `arrayofT = array of T` and
+    arguments of its own - `TList<T>` declares `arrayofT = array of T` and
     returns it from `property List` - but its definition
     is written in the enclosing generic's parameters, and indexing it gives
     the instance's argument. The RTL's own containers are built
@@ -410,7 +410,7 @@ P := TPair<string, Integer>.Create('a', 1);
     as in another; so are `A.Items[0].Fld` and `for var E in A.Items` over `A:
     TGenA`. dcc64 37.0, 2026-11-02.
 - ⚠️ *Instantiations are STRUCTURALLY compatible, not nominally distinct per use
-  site* — an explicit exception to Object Pascal's otherwise-nominal type
+  site* - an explicit exception to Object Pascal's otherwise-nominal type
   system (contrast the ARRAY case, ch.08 §8.1: two independently-declared array
   types of identical shape stay incompatible). Two `TList<Integer>`
   instantiations written in different units aren't merely "compatible", they
@@ -435,7 +435,7 @@ P := TPair<string, Integer>.Create('a', 1);
     dcc64 37.0, 2026-10-13.
 - *Monomorphization: one method-body copy per distinct instantiation, even for
   a T-independent method.* Each closed instantiation gets its own compiled copy
-  of every method, whether or not that method's body actually mentions `T` —
+  of every method, whether or not that method's body actually mentions `T` -
   the compiler does not detect and share type-parameter-independent code
   across instantiations (dcc32 37.0: a program instantiating a generic class
   with two distinct type arguments has more code than the identical program
@@ -443,17 +443,17 @@ P := TPair<string, Integer>.Create('a', 1);
   scales with the number of distinct instantiations
   actually used, not with the number of generic declarations.
 - ⚠️ *A generic class's `class constructor` runs once PER instantiated type,
-  not once overall* — each closed instantiation is its own type with its own
+  not once overall* - each closed instantiation is its own type with its own
   class-level storage, so it gets its own class-constructor run and its own
   independent `class var`s. This is the generic-specific case that
   [`15-class-mechanics-helpers.md`
   §15.1.5](15-class-mechanics-helpers.md#1515-class-constructors--destructors)'s
-  "runs once at unit initialization" doesn't cover — that description is
+  "runs once at unit initialization" doesn't cover - that description is
   accurate for an ordinary, non-generic class, just incomplete for a generic
   one (dcc-verified, dcc32 37.0: a generic class's `class constructor`
   incrementing a `class var` counter, instantiated and used as both
-  `TBox<Integer>` and `TBox<string>`, printed its marker TWICE — once per
-  instantiation — and each instantiation's own counter independently reached
+  `TBox<Integer>` and `TBox<string>`, printed its marker TWICE - once per
+  instantiation - and each instantiation's own counter independently reached
   `1`, not `2`, confirming the `class var` storage itself is also
   per-instantiation, not shared across them).
 - ⚠️ *A type argument may be a type WRITTEN IN PLACE - in a type position
@@ -546,7 +546,7 @@ P := TPair<string, Integer>.Create('a', 1);
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Constraints restrict the types a parameter accepts and unlock operations on it.
@@ -571,17 +571,17 @@ type
 **Semantics & parsing notes**
 
 - *Kind constraints:* `class` (a reference type), `record` (a value type),
-  `constructor` (has an accessible parameterless constructor — enabling
+  `constructor` (has an accessible parameterless constructor - enabling
   `T.Create`). They may combine (`T: class, constructor`).
 - **What each constraint UNLOCKS on a value of type T**, which is the question a
   member lookup asks (all dcc32 37.0-probed):
-  - `T: class` — **TObject's members**. `V.Free` and `V.ClassName` compile under
+  - `T: class` - **TObject's members**. `V.Free` and `V.ClassName` compile under
     a bare `class` constraint, because a reference type is a class and every
     class descends from TObject - System's, not a `TObject` the `uses`
     clause names (§11.1.1).
-  - `T: record` and a lone `T: constructor` — **nothing**. The same `V.Free` is
+  - `T: record` and a lone `T: constructor` - **nothing**. The same `V.Free` is
     `E2003 Undeclared identifier` under either.
-  - `T: TBase` / `T: IFoo` — that type's members, and its ancestors'.
+  - `T: TBase` / `T: IFoo` - that type's members, and its ancestors'.
   - `T.Create` needs the `constructor` keyword specifically: under `T: class`
     alone it is `E2568 Can't create new instance without CONSTRUCTOR constraint
     in type parameter declaration`.
@@ -759,26 +759,26 @@ type
   `F.Pick<TSub>(O)` with TSub a TItem descendant compiles. dcc32 / dcc64
   37.0, 2026-10-13.
 - ⚠️ `class`/`record`/`constructor` here are **constraint keywords**, not type
-  declarations — parse within the `GenericParams` constraint list, not as a class
+  declarations - parse within the `GenericParams` constraint list, not as a class
   body. `unmanaged` is the fourth word, and the one that is not reserved
   (above).
 - ⚠️ *The `constructor` constraint is not enforced against the ACTUAL type
-  argument at instantiation — it only unlocks the `T.Create` syntax, it does
+  argument at instantiation - it only unlocks the `T.Create` syntax, it does
   not verify `T` genuinely has an accessible parameterless constructor of its
   own.* If the bound type's own `Create` takes required parameters (so a
   DIRECT, non-generic call to a parameterless `Create` on it would fail to
   compile), `T.Create` inside the generic body still compiles and, at run
-  time, silently resolves to the nearest ancestor's parameterless constructor —
-  ordinarily `TObject.Create` — leaving that type's own fields exactly as they
+  time, silently resolves to the nearest ancestor's parameterless constructor -
+  ordinarily `TObject.Create` - leaving that type's own fields exactly as they
   were before allocation, never touched by its real constructor
   (dcc-verified, dcc32 37.0: `TFoo<T: constructor>` calling `T.Create` inside a
   method, instantiated as `TFoo<TNoDefaultCtor>` where `TNoDefaultCtor`
   declares only `constructor Create(AValue: Integer)`: the call compiles and
   runs, returning a correctly-classed/-sized `TNoDefaultCtor` instance whose
-  field reads back as `0` — i.e. `TObject.Create`'s body ran, not
+  field reads back as `0` - i.e. `TObject.Create`'s body ran, not
   `TNoDefaultCtor.Create`'s. A direct, non-generic `TNoDefaultCtor.Create;`
   with no arguments, by contrast, fails to compile with `E2035 Not enough
-  actual parameters` — confirming the generic path is genuinely more
+  actual parameters` - confirming the generic path is genuinely more
   permissive than a direct call, not just resolving to the same thing). So
   `TFoo<TNoDefaultCtor>` meets the constraint. Same on dcc64 37.0,
   2026-10-30.
@@ -793,7 +793,7 @@ type
 | | |
 |---|---|
 | **Introduced** | generic-method inference Delphi 2009; inline-var inference 10.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Type arguments to a **generic method** can be inferred from value arguments; an
@@ -807,7 +807,7 @@ var X := Max(3, 7);          // T inferred as Integer, X inferred as Integer
 
 **Semantics & parsing notes**
 
-- ⚠️ *No inference for generic **types*** — `TList.Create` cannot infer `T`; you
+- ⚠️ *No inference for generic **types*** - `TList.Create` cannot infer `T`; you
   must write `TList<Integer>.Create`. Only generic **methods** infer.
 - ⚠️ *Type arguments WRITTEN at the call site are the answer; inference only
   supplies what was not written.* `Cast<TSomeEdit>(AObject)` says what `T` is,
@@ -898,7 +898,7 @@ var X := Max(3, 7);          // T inferred as Integer, X inferred as Integer
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 (pattern) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Object Pascal lacks general return-type covariance, but a generic method with a
@@ -912,6 +912,6 @@ function Clone<T: TAnimal, constructor>(Src: T): T;
 
 **Semantics & parsing notes**
 
-- This is a *pattern*, not a separate language feature — it falls out of generic
+- This is a *pattern*, not a separate language feature - it falls out of generic
   methods + constraints. Object Pascal does not support return-type
   covariance directly; this pattern stands in for it.

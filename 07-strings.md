@@ -1,4 +1,4 @@
-# 07 — Strings & Characters
+# 07 - Strings & Characters
 
 The string type family, their memory/lifetime model (managed, copy-on-write),
 indexing rules (a version-sensitive trap), and string literals (defined in
@@ -23,7 +23,7 @@ PCharType  = "PChar" | "PAnsiChar" | "PWideChar" ;
 | | |
 |---|---|
 | **Introduced** | `string` Pascal; **`string` = `UnicodeString` (UTF-16) since Delphi 2009** |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The default string type. Since 2009 it is `UnicodeString`: a managed, reference-
@@ -49,7 +49,7 @@ S := 'Привет';
 | | |
 |---|---|
 | **Introduced** | Delphi 2; **code-page parameter** Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A managed 1-byte-per-element string carrying a code page.
@@ -80,7 +80,7 @@ CodePageStringType = "type" "AnsiString" "(" ConstExpr ")" ;  (* only as a TypeD
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / D1 |
-| **Deprecated** | — (legacy) |
+| **Deprecated** | - (legacy) |
 | **Status** | ⚠️ Legacy |
 
 A fixed-capacity, length-prefixed 1-byte string of max length `N` (≤ 255).
@@ -93,10 +93,10 @@ type TName = string[20];   // ShortString of capacity 20
 
 **Semantics & parsing notes**
 
-- ⚠️ `string[N]` is a **distinct type form** — the `[N]` here is a *capacity*, not
+- ⚠️ `string[N]` is a **distinct type form** - the `[N]` here is a *capacity*, not
   indexing. Only allowed in a type position. Not managed (value type, fixed size).
 - `string` *without* `[N]` is the managed type (7.1.1). The presence of `[N]`
-  changes the type entirely — the parser must branch on it.
+  changes the type entirely - the parser must branch on it.
 - Written inline - `Name: string[30]` in a packed record, a local `L:
   string[10]`, a parameter - it is a `ShortString` like a named `TS =
   string[N]`: `F(L)` takes `F(const S: ShortString)` beside `F(I: Integer)`,
@@ -126,7 +126,7 @@ type TName = string[20];   // ShortString of capacity 20
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — (use `UnicodeString`) |
+| **Deprecated** | - (use `UnicodeString`) |
 | **Status** | ⚠️ Legacy |
 
 A COM `BSTR`-compatible UTF-16 string; **not** reference-counted/copy-on-write
@@ -137,7 +137,7 @@ A COM `BSTR`-compatible UTF-16 string; **not** reference-counted/copy-on-write
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `UTF8String` is an `AnsiString` with code page CP_UTF8; `RawByteString` is a
@@ -148,7 +148,7 @@ code-page-agnostic `AnsiString` used for byte-preserving parameter passing.
 | | |
 |---|---|
 | **Introduced** | D1; `PChar = PWideChar` since 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Null-terminated string pointers for C/OS interop: `PChar` (= `PWideChar` since
@@ -171,7 +171,7 @@ Null-terminated string pointers for C/OS interop: `PChar` (= `PWideChar` since
 | | |
 |---|---|
 | **Introduced** | Delphi (System unit, long-standing) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Full 32-bit Unicode-codepoint types, for representing characters outside the
@@ -193,19 +193,19 @@ end;
 **Semantics & parsing notes**
 
 - Both are declared in `System` (no extra `uses` needed): `UCS4Char = Cardinal;`
-  and `UCS4String = array of UCS4Char` — an ordinary **type alias** and an
+  and `UCS4String = array of UCS4Char` - an ordinary **type alias** and an
   ordinary **dynamic array** type, not new reserved words or a distinct string
   form. Confirmed real and usable (dcc-verified, dcc32 37.0): declaring
   variables of both types and assigning them compiles and runs;
   `UnicodeStringToUCS4String('Hello')` (System unit) returns a 6-element
-  `UCS4String` — 5 codepoints plus a trailing `0` terminator — with
+  `UCS4String` - 5 codepoints plus a trailing `0` terminator - with
   `Cardinal(S[0]) = 72` (`'H'`), `Cardinal(S[1]) = 101` (`'e'`).
 - Conversion helpers live in `System`: `UnicodeStringToUCS4String`,
   `UCS4StringToUnicodeString`, `WideStringToUCS4String`,
   `UCS4StringToWideString`, `WideCharToUCS4String`, `PUCS4Chars`.
 - Because `UCS4String` is a plain dynamic array, §8.2's dynamic-array rules
   (0-based, managed, `SetLength`/`Length`/`Copy`/`High`/`Low`) apply to it
-  unchanged — there is no special-cased "UCS4 string" semantics to track.
+  unchanged - there is no special-cased "UCS4 string" semantics to track.
 
 ---
 
@@ -216,7 +216,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | 1-based Pascal; **`{$ZEROBASEDSTRINGS}`** Delphi XE3/XE5 (mobile) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | 🧪 Platform-historical |
 
 `S[i]` accesses a character. Strings are **1-based** by default on desktop, but a
@@ -276,10 +276,10 @@ C := S[0];      // first char when zero-based
   static array's, `PChar(S)[0] := C`, `Read(S[1])`. For the assignment the
   state is read at the token after `:=` (1.3.6). dcc64 and dcc32 37.0, 2026-11-28.
 - ⚠️ *`S.Chars[i]` (the record-helper property, §7.4.1) is a separate, ALWAYS
-  0-based, read-only path — unaffected by `{$ZEROBASEDSTRINGS}`.* `S[1]` under
+  0-based, read-only path - unaffected by `{$ZEROBASEDSTRINGS}`.* `S[1]` under
   the default directive and `S.Chars[0]` name the same character; flip
   `{$ZEROBASEDSTRINGS ON}` and `S[0]` now names it too, but `S.Chars[0]` still
-  does — it never moves. Do not let a bounds/index layer that tracks the
+  does - it never moves. Do not let a bounds/index layer that tracks the
   directive for `S[i]` also apply it to `.Chars[i]`; the two indexing paths are
   independent. See §7.4.1 for the read-only confirmation.
 
@@ -292,7 +292,7 @@ C := S[0];      // first char when zero-based
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `+` concatenates; relational operators compare ordinally; assignment shares the
@@ -301,24 +301,24 @@ buffer (reference-counted) until mutated (copy-on-write).
 **Semantics & parsing notes**
 
 - These are the operator semantics from ch.04 §4.7 applied to managed strings.
-- *Copy-on-write* means writing through an index uniquifies the buffer — a runtime
+- *Copy-on-write* means writing through an index uniquifies the buffer - a runtime
   behaviour, transparent to the parser.
-- ⚠️ *`SetLength` on `string` does NOT zero-fill new characters* — the opposite
+- ⚠️ *`SetLength` on `string` does NOT zero-fill new characters* - the opposite
   of the dynamic-array guarantee (§8.2.1). Growing a string's length can expose
   leftover heap garbage in the newly-added positions: after `S := 'AB';
   SetLength(S, 20)` the characters beyond the original 2 are not reliably
   zero (dcc32 37.0). Code that needs zeroed character storage after `SetLength`
-  must zero it explicitly (e.g. `FillChar`) — do not port the array guarantee
+  must zero it explicitly (e.g. `FillChar`) - do not port the array guarantee
   over to strings.
-- ⚠️ *A `const string` parameter is NOT reference-counted — it borrows the
+- ⚠️ *A `const string` parameter is NOT reference-counted - it borrows the
   caller's buffer without taking a reference, which can dangle.* Unlike a
   by-value `string` parameter (which increments the buffer's ref-count for the
   duration of the call, so the buffer survives even if the caller reassigns its
   variable), a `const` (and likewise `var` / `const [ref]`) `string` parameter
   is passed as a raw pointer to the caller's existing data with no ref-count
   bump. If the callee calls back into code that reassigns/frees the caller's
-  original variable — dropping what was, for a `const` parameter, the buffer's
-  *only* counted reference — the buffer can be freed while the `const`
+  original variable - dropping what was, for a `const` parameter, the buffer's
+  *only* counted reference - the buffer can be freed while the `const`
   parameter still refers to it: a `procedure TestConst(const S: string)` that
   calls a helper reassigning the caller's global string variable (dropping
   the last other reference to `S`'s buffer) may fail on its next use of `S`
@@ -464,7 +464,7 @@ the code page changes; the character and pointer types are stricter.
 | | |
 |---|---|
 | **Introduced** | Delphi XE3 (record helper for `string`) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The RTL ships a **record helper** for `string` giving method syntax
@@ -485,19 +485,19 @@ if S.StartsWith('http') then
 - *Parser impact:* `S.Method` is an ordinary `Designator` member access; the
   resolver routes it to the helper.
 - ⚠️ *`S.Chars[i]` is a read-only, unconditionally 0-based property* of the
-  helper (`TStringHelper.GetChars`, a getter-only property — there is no
+  helper (`TStringHelper.GetChars`, a getter-only property - there is no
   setter). Confirmed both halves (dcc-verified, dcc32 37.0): `S := 'ABC';
   S.Chars[0]` reads `'A'` regardless of whether `{$ZEROBASEDSTRINGS}` is `ON`
   or `OFF` at that point (contrast §7.2.1's directive-sensitive `S[i]`), and
   `S.Chars[0] := 'X'` is rejected with `E2129 Cannot assign to a read-only
-  property` — there is no mutation path through `.Chars`.
+  property` - there is no mutation path through `.Chars`.
 - ⚠️ *`string.Create(...)` / `string.Copy(...)` pseudo-constructors* exist,
-  parallel to the dynamic-array `T.Create(...)` pattern (§8.2.3) — but unlike
+  parallel to the dynamic-array `T.Create(...)` pattern (§8.2.3) - but unlike
   that array form, these are **not** compiler-synthesised magic. They are
   ordinary `class function ... static` members of `TStringHelper`
   (`Create(C: Char; Count: Integer): string`, `Create(const Value: array of
-  Char...)`, `Copy(const Str: string): string`), so — like `.Chars` above and
-  every other helper method — they only resolve when `System.SysUtils` (where
+  Char...)`, `Copy(const Str: string): string`), so - like `.Chars` above and
+  every other helper method - they only resolve when `System.SysUtils` (where
   `TStringHelper` lives) is in scope; without it, `string.Create(...)` is
   `E2671 Record, object, class type, or type helper required`, the exact
   error a bare `string.Create` gets with no helper active at all. Confirmed

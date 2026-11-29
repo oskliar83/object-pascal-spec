@@ -1,4 +1,4 @@
-# 20 — Memory Management
+# 20 - Memory Management
 
 The language's memory model: storage regions, manual object lifetime, the set of
 **managed types** with automatic lifetime, reference counting, weak/unsafe
@@ -15,7 +15,7 @@ Mostly *semantics* (codegen), little new syntax.
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Globals (unit `var`) live for program duration; locals and value parameters live
@@ -36,7 +36,7 @@ on the **stack**; objects, dynamic arrays, and `New`-allocated data live on the
 | | |
 |---|---|
 | **Introduced** | Delphi 1; unified manual model **10.4 Sydney** (ARC removed) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Class instances are **manually managed**: whoever creates an object is
@@ -61,12 +61,12 @@ end;
   `OwnsObjects`) is an RTL convention, not a language rule.
 - The language does not enforce that a created object is freed.
 - ⚠️ *`FreeAndNil` nils the CALLER's variable; `Free` cannot.* `Obj.Free`
-  dispatches to `Destroy`, which knows only `Self` — it has no way to reach back
+  dispatches to `Destroy`, which knows only `Self` - it has no way to reach back
   into the caller's variable and clear it, so `Obj` is still a (now-dangling)
   non-nil reference right after `Obj.Free;`. `FreeAndNil` closes that gap by
   taking the VARIABLE, not the object: since 10.4 its `System.SysUtils` signature
-  is `procedure FreeAndNil(const [ref] Obj: TObject);` — a `const [ref]`
-  parameter (ch.06 §6.2.3) — so the routine receives the caller's variable's
+  is `procedure FreeAndNil(const [ref] Obj: TObject);` - a `const [ref]`
+  parameter (ch.06 §6.2.3) - so the routine receives the caller's variable's
   ADDRESS and can zero it through that reference. ⚠️ It zeroes the variable
   FIRST and frees afterwards (`Temp := Obj; TObject(Pointer(@Obj)^) := nil;
   Temp.Free;` in System.SysUtils): a destructor reached through
@@ -78,18 +78,18 @@ end;
   non-nil; `FreeAndNil(Obj);` on a freshly-recreated object of the same variable
   leaves it `nil`). Relies on the same subclass-permissive `const [ref]`
   compatibility rule as the next bullet.
-- `TObject.DisposeOf` — `Free`'s ARC-era sibling — is still declared, `inline`,
+- `TObject.DisposeOf` - `Free`'s ARC-era sibling - is still declared, `inline`,
   and `deprecated 'Use Free instead'` (dcc-verified, dcc32 37.0; dcc64 37.0
   2026-10-30: a call is the WARNING `W1000 Symbol 'DisposeOf' is
   deprecated: 'Use Free instead'`, not a hint). Under the current (10.4+)
-  manual model its body is simply `Free;` — it
+  manual model its body is simply `Free;` - it
   only differed from `Free` on the historical mobile-ARC compilers (§20.5),
   where it forced immediate disposal instead of waiting for the reference count
   to reach zero. Kept for source compatibility; on current compilers it has no
   behavior of its own.
 - ⚠️ *`const [ref]` on an object parameter is SUBCLASS-permissive; `var` is
   not.* `const [ref]` only requires the ARGUMENT's static type to be
-  assignment-compatible with the parameter's declared type — a `TDerived`
+  assignment-compatible with the parameter's declared type - a `TDerived`
   argument satisfies `const [ref] A: TBase`, the same covariance as an ordinary
   class-reference assignment (§12.1.1). A `var` parameter requires the
   argument's type to match EXACTLY (dcc-verified, dcc32 37.0: with
@@ -97,14 +97,14 @@ end;
   `P(D)` against `procedure P(const [ref] A: TBase)` compiles clean, while
   `Q(D)` against `procedure Q(var A: TBase)` fails with `E2033 Types of actual
   and formal var parameters must be identical: TBase and TDerived`). This
-  complements — doesn't duplicate — [`06-routines.md`
+  complements - doesn't duplicate - [`06-routines.md`
   §6.2.3](06-routines.md#623-const-parameters-and-const-ref)'s `const [Ref]`
   coverage: that section is about HOW the argument is passed (by address, for
   efficiency); this is about WHICH argument types are accepted. `const
   [ref]`'s read-only contract is what makes the exact-type restriction
-  unnecessary — the callee cannot assign the parameter (`A := nil` in the
+  unnecessary - the callee cannot assign the parameter (`A := nil` in the
   body is `E2064 Left side cannot be assigned to`), so accepting a
-  wider/more-derived reference is safe — while `var`'s read/write contract
+  wider/more-derived reference is safe - while `var`'s read/write contract
   cannot be relaxed the same way. The contract is only the compiler's: a
   cast through the address (`TBase(Pointer(@A)^) := nil`) compiles, and is
   exactly how `FreeAndNil` writes back (dcc64 37.0, 2026-10-30). This is precisely why
@@ -112,17 +112,17 @@ end;
   can be declared `const [ref] Obj: TObject` and still accept any
   `TObject`-descended variable.
 - *`NewInstance`/`FreeInstance`: the allocation hooks under `Create`/`Free`.*
-  `Create` and `Free`/`Destroy` don't allocate/release raw storage themselves —
+  `Create` and `Free`/`Destroy` don't allocate/release raw storage themselves -
   they call `TObject`'s own virtual hooks: `class function NewInstance:
   TObject; virtual;` and `procedure FreeInstance; virtual;`. Overriding either
   lets a class intercept every instance's allocation (a live-instance counter,
   a custom allocator/pool, …) (dcc-verified, dcc32 37.0: overriding both,
   incrementing/decrementing a counter and calling `inherited` in each, shows
   `NewInstance` firing once per `Create` and `FreeInstance` firing once per
-  `Free`/`Destroy` — the counter tracks exactly the outstanding pairs).
+  `Free`/`Destroy` - the counter tracks exactly the outstanding pairs).
   Cross-reference: `NewInstance`'s virtuality is also what makes `class
   of`-based polymorphic construction allocate the RUNTIME-correct size
-  regardless of which constructor body executes — see
+  regardless of which constructor body executes - see
   [`15-class-mechanics-helpers.md`
   §15.2.1](15-class-mechanics-helpers.md#1521-class-of-types) for that specific
   constructor-dispatch consequence; this bullet is the general allocation-hook
@@ -136,11 +136,11 @@ end;
 
 | | |
 |---|---|
-| **Introduced** | strings/dyn-arrays/interfaces D2–D4; **custom managed records 10.4** |
-| **Deprecated** | — |
+| **Introduced** | strings/dyn-arrays/interfaces D2-D4; **custom managed records 10.4** |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Some types have **compiler-managed** lifetime — the compiler inserts
+Some types have **compiler-managed** lifetime - the compiler inserts
 initialization, finalization, and copy logic automatically: long **strings**,
 **dynamic arrays**, **interfaces**, **`Variant`**, **anonymous-method references**,
 and **custom managed records** (ch.09 §9.4).
@@ -190,7 +190,7 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
 | | |
 |---|---|
 | **Introduced** | strings D2; interfaces D3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Strings and dynamic arrays use copy-on-write reference counting; **interface**
@@ -207,7 +207,7 @@ implemented via `TInterfacedObject`).
 
 ## 20.5 Historical: mobile ARC
 
-### 20.5.1 Automatic Reference Counting (XE4 – 10.3)
+### 20.5.1 Automatic Reference Counting (XE4 - 10.3)
 
 | | |
 |---|---|
@@ -221,7 +221,7 @@ broke cycles.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Removed in 10.4* — all platforms returned to the manual model. Object
+- ⚠️ *Removed in 10.4* - all platforms returned to the manual model. Object
   ARC is **historical**. Code written
   for ARC (relying on auto-free) may leak under the unified model.
 - `[weak]`/`[unsafe]` (20.6) survived; with object references no longer
@@ -236,7 +236,7 @@ broke cycles.
 | | |
 |---|---|
 | **Introduced** | Delphi XE4 (mobile ARC); **all compilers 10.1 Berlin**; retained after ARC removal (10.4) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Field attributes that opt a reference out of strong reference counting, to break
@@ -297,15 +297,15 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Low-level allocation for pointers — recap of [ch.10 §10.1.3](10-pointers-files.md#1013-manual-allocation-intrinsics).
+Low-level allocation for pointers - recap of [ch.10 §10.1.3](10-pointers-files.md#1013-manual-allocation-intrinsics).
 
 **Semantics & parsing notes**
 
 - ⚠️ `New`/`Dispose` are managed-aware (init/finalize the pointed-to type's managed
-  fields); `GetMem`/`FreeMem` are **raw** (no init/finalize) — mixing them with
+  fields); `GetMem`/`FreeMem` are **raw** (no init/finalize) - mixing them with
   managed types leaks/corrupts.
 - These are by-reference intrinsics (ch.04 §4.11); first argument must be an lvalue
   pointer - except in `New`'s function form, `P := New(PObj, Init)`, whose

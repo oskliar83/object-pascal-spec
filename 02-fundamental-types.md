@@ -1,4 +1,4 @@
-# 02 — Fundamental & Simple Types
+# 02 - Fundamental & Simple Types
 
 The type system underpins every later chapter. This chapter covers the
 predefined simple types and the simple *user-defined* type forms (enumerations,
@@ -21,7 +21,7 @@ OrdinalType = IntegerType | CharType | BoolType | EnumType | SubrangeType ;
 ```
 
 > The optional leading **`type`** in `TypeDecl` (`= type T`) creates a *distinct*
-> type — see 2.5.1. This is a parser-visible distinction, keep it on the node.
+> type - see 2.5.1. This is a parser-visible distinction, keep it on the node.
 
 ---
 
@@ -32,7 +32,7 @@ OrdinalType = IntegerType | CharType | BoolType | EnumType | SubrangeType ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995), extended over time |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Object Pascal types divide into: **simple** (ordinal, real), **string**,
@@ -43,7 +43,7 @@ Object Pascal types divide into: **simple** (ordinal, real), **string**,
 
 - The parser needs this taxonomy to validate where a type may appear (e.g. only
   *ordinal* types are legal as `case` selectors, array index types, `set of`
-  base, and `for` counters — recurring constraint).
+  base, and `for` counters - recurring constraint).
 - ⚠️ *The constraint is per POSITION, not one predicate.* dcc32 37.0 uses three
   different codes and does not draw the line in the same place each time:
 
@@ -59,7 +59,7 @@ Object Pascal types divide into: **simple** (ordinal, real), **string**,
   the first four (verified for `case`); in a condition, a record with `Implicit`
   to `Boolean` **is** accepted, so a checker must exempt records there and only
   there. `array[Int64]` is `E2100 Data type too large`, and a 64-bit ordinal
-  `set of` base is `E2001` rather than `E2028` — see §2.4.1, where the answer
+  `set of` base is `E2001` rather than `E2028` - see §2.4.1, where the answer
   turns out to depend on the target.
 - *AST:* a single `TypeRef`/`TypeDecl` node with a discriminant for the category.
 
@@ -77,7 +77,7 @@ selectors; the per-position codes and exceptions are in the 2.1.1 table.
 | | |
 |---|---|
 | **Introduced** | core types Pascal/D1; `Int64` Delphi 4; `UInt64`/`NativeInt`/`NativeUInt` 2009-era; `FixedInt`/`FixedUInt` XE8; `NativeInt` **weak alias** 12 Athens |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Predefined integer types of fixed or platform-dependent width.
@@ -103,7 +103,7 @@ var
 
 **Semantics & parsing notes**
 
-- Integer type names are **predefined identifiers**, not keywords — they live in
+- Integer type names are **predefined identifiers**, not keywords - they live in
   `System` and can in principle be shadowed (B.4). The lexer emits them as
   identifiers; resolution is semantic.
 - ⚠️ *Platform-dependent widths:* `NativeInt`/`NativeUInt` are 32-bit on 32-bit
@@ -123,19 +123,19 @@ var
   RTL keys declarations on it (`$IF SizeOf(LongInt) = 8` in System,
   System.Types, System.Classes, System.SysUtils). `FixedInt`/`FixedUInt` are
   guaranteed 32-bit. A parser doesn't
-  need the width, but a *semantic/type* layer does — record the nominal name and
+  need the width, but a *semantic/type* layer does - record the nominal name and
   resolve width per target.
 - ⚠️ *`Int8`/`Int16`/`Int32`/`UInt8`/`UInt16`/`UInt32` are real `System`-seeded
-  aliases* — dcc-verified, dcc32 37.0:
+  aliases* - dcc-verified, dcc32 37.0:
   `System.pas` declares `Int8 = ShortInt`, `Int16 = SmallInt`, `Int32 = Integer`,
   `UInt8 = Byte`, `UInt16 = Word`, `UInt32 = Cardinal`, and all six resolve with
-  **no `uses` clause at all** (`SizeOf` confirms 1/2/4/1/2/4 bytes respectively) —
+  **no `uses` clause at all** (`SizeOf` confirms 1/2/4/1/2/4 bytes respectively) -
   same implicit-`System`-seeding footing as `Integer`/`Byte` themselves (§1.2.4).
   They are C-interop-friendly spellings of existing types, not distinct types.
-- ⚠️ *`LargeInt` exists but is NOT `System`-seeded* — dcc-verified, dcc32 37.0:
+- ⚠️ *`LargeInt` exists but is NOT `System`-seeded* - dcc-verified, dcc32 37.0:
   a bare reference with no `uses` clause (and even `uses System.Types;`) is
   `E2003 Undeclared identifier`; it resolves only via `uses Winapi.ActiveX;`
-  (`LargeInt = Int64`, unconditionally — `SizeOf` = 8 on this Win32 build).
+  (`LargeInt = Int64`, unconditionally - `SizeOf` = 8 on this Win32 build).
   It is a plain alias of `Int64` and does not vary with target
   width. Treat it as a Windows-interop alias requiring an explicit `uses`,
   not as a `System`-level integer type name.
@@ -148,7 +148,7 @@ var
 | | |
 |---|---|
 | **Introduced** | `Boolean` Pascal; `ByteBool`/`WordBool`/`LongBool` D1 (interop) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `Boolean` plus three interop variants of different sizes.
@@ -162,9 +162,9 @@ BoolType = "Boolean" | "ByteBool" | "WordBool" | "LongBool" ;
 **Semantics & parsing notes**
 
 - `Boolean` has ordinal values `False=0`, `True=1`. The `*Bool` types treat any
-  non-zero as `True` (interop with C/WinAPI) — relevant to constant folding, not
+  non-zero as `True` (interop with C/WinAPI) - relevant to constant folding, not
   parsing.
-- Conditions in `if`/`while`/`until` guards require a Boolean type — no
+- Conditions in `if`/`while`/`until` guards require a Boolean type - no
   integer-to-Boolean coercion: `E2012 Type of expression must be BOOLEAN`, which
   dcc32 37.0 reports for an integer, real, char, enum, set, array, pointer,
   class, interface or procedural condition. Two things it accepts, and neither is
@@ -195,10 +195,10 @@ BoolType = "Boolean" | "ByteBool" | "WordBool" | "LongBool" ;
 | | |
 |---|---|
 | **Introduced** | `AnsiChar`/`WideChar` D1/D2; **`Char` = `WideChar` since Delphi 2009** (was `AnsiChar` before) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`Char` is the default character type — 2-byte `WideChar` (UTF-16 code unit) since
+`Char` is the default character type - 2-byte `WideChar` (UTF-16 code unit) since
 the 2009 Unicode migration.
 
 **Grammar**
@@ -241,7 +241,7 @@ CharType = "Char" | "AnsiChar" | "WideChar" ;
 | | |
 |---|---|
 | **Introduced** | Pascal; **explicit ordinal values** D-early; **`{$SCOPEDENUMS}`** ~2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A type defined by listing its named values; values are ordinals `0,1,2,…` unless
@@ -272,11 +272,11 @@ type
   `E2003`. The ordinals do not change. A group with no element after it,
   `(e1, [Tag] )`, is one `E2029 Identifier expected but ')' found`.
 - *Explicit values* make the enum *non-contiguous* (a "sparse" enum). A sparse enum
-  is still an **ordinal type and usable everywhere one is** — as an array index, a
+  is still an **ordinal type and usable everywhere one is** - as an array index, a
   `set of` base, a `case` selector and a `for` counter. (dcc32 37.0 accepts
   `array[(spA = 0, spB = 10, spC = 99)] of Integer` and `set of` that type. What
-  can still fail is the `set of` *cardinality* rule — an explicit value above 255
-  is `E2028`, §2.4.1 — not sparseness.)
+  can still fail is the `set of` *cardinality* rule - an explicit value above 255
+  is `E2028`, §2.4.1 - not sparseness.)
 - ⚠️ *An explicit value is cut to its low 32 bits, silently.* dcc64 37.0
   compiles `(h0 = $100000005)`, `(e0 = -$8000000000000000)` and
   `(j0 = $80000000)` with no diagnostic, and `Ord` of them prints 5, 0 and
@@ -286,7 +286,7 @@ type
 - ⚠️ *Scope of element names:* by default enum element identifiers are injected
   into the **enclosing scope** (so `Clubs` is directly visible). With
   `{$SCOPEDENUMS ON}` they must be qualified (`TSuit.Clubs`). This changes
-  name resolution — the parser/semantic layer must honour the directive state at
+  name resolution - the parser/semantic layer must honour the directive state at
   the type's declaration site.
   - An explicit ordinal may name an EARLIER value of the same enumeration
     bare even when the values are scoped: `{$SCOPEDENUMS ON} TE = (seA = 3,
@@ -298,9 +298,9 @@ type
     not keeping a single flag.
   - `{$PUSHOPT}`/`{$POPOPT}` (1.3.4) save and restore it along with the
     letter switches. dcc-verified: `{$SCOPEDENUMS ON} … {$PUSHOPT}
-    {$SCOPEDENUMS OFF} TOpen = (Gamma,…) {$POPOPT} TAfter = (Epsilon,…)` —
+    {$SCOPEDENUMS OFF} TOpen = (Gamma,…) {$POPOPT} TAfter = (Epsilon,…)` -
     bare `Gamma` compiles, bare `Epsilon` is E2003.
-  - ⚠️ *An ANONYMOUS enum is exempt* — necessarily, since there is no enum type
+  - ⚠️ *An ANONYMOUS enum is exempt* - necessarily, since there is no enum type
     name to qualify its values with, and scoping them would leave them
     unreachable by any spelling. dcc-verified under `{$SCOPEDENUMS ON}`:
     `TNeededToDo = set of (SetChecked, CallClick)` still admits bare
@@ -313,7 +313,7 @@ type
     (Exception, …)`, and the `Exception` of `EAggregateException =
     class(Exception)` below it is still the class.
 - ⚠️ *"Enclosing scope" for a TYPE nested inside a class/record/interface is NOT
-  that struct's own member scope — it is the struct's OWN enclosing scope,
+  that struct's own member scope - it is the struct's OWN enclosing scope,
   climbing past every level of nesting, all the way to the `interface`/
   `implementation` SECTION the outermost struct sits in.* Nesting an enum
   inside a class only namespaces the TYPE name (`TFoo.TInner`); it never
@@ -324,18 +324,18 @@ type
     `ivOne` bare inside a method of a completely UNRELATED class `B` in the
     same unit.
   - The same nested enum, declared in the `interface` section, resolves
-    `ivOne` bare from a DIFFERENT unit that merely `uses` this one — even
+    `ivOne` bare from a DIFFERENT unit that merely `uses` this one - even
     though the enum's own visibility is `private` (unit-private normally
-    blocks cross-unit access to the TYPE name itself — `TA.TInner` from
-    outside correctly gets `E2361 Cannot access private symbol` — but the
+    blocks cross-unit access to the TYPE name itself - `TA.TInner` from
+    outside correctly gets `E2361 Cannot access private symbol` - but the
     literal VALUES leak regardless, as if injected at the interface section
     directly).
   - The same shape declared in the `implementation` section instead stays
-    unit-local (no cross-unit leak) — ordinary implementation-section
+    unit-local (no cross-unit leak) - ordinary implementation-section
     privacy, unaffected by the nesting quirk above.
   - A LOCAL nested type inside a routine body is the one case that stays
     properly scoped: its enum's values are NOT visible outside that routine
-    (real E2003) — a routine is not a struct, so the climb never starts.
+    (real E2003) - a routine is not a struct, so the climb never starts.
   - A GENERIC type is a struct like any other here: `TG<T> = class public
     type TE = (geA, geB); public F: (gaX, gaY); end` puts `geA` and `gaX` at
     the section too - bare in TG<T>'s own method bodies, in an unrelated
@@ -354,13 +354,13 @@ type
   used unit's name, a generic type of the value's name (its arity is part of
   it), and anything in a nested scope - a routine's parameter or local, a
   field of a class.
-- ⚠️ *Default storage size follows the ordinal RANGE, not the element count* —
+- ⚠️ *Default storage size follows the ordinal RANGE, not the element count* -
   dcc-verified, dcc32 37.0, via `SizeOf` on a variable of each enum type:
 
   | shape | ordinal range | `SizeOf` |
   |---|---|---|
   | 3 named elements, no explicit values | `0..2` | **1 byte** |
-  | 256 named elements, no explicit values | `0..255` | **1 byte** (boundary — still ok) |
+  | 256 named elements, no explicit values | `0..255` | **1 byte** (boundary - still ok) |
   | 257 named elements, no explicit values | `0..256` | **2 bytes** |
   | 2 named elements, explicit value up to 300 (`spA = 0, spB = 300`) | `0..300` | **2 bytes** |
   | 1 element with an explicit `65535` | `0..65535` | **2 bytes** (boundary) |
@@ -368,7 +368,7 @@ type
   | `(z1 = -1, z2)`, `(u1 = -1, u2 = 127)`, `(s1 = -128, s2 = 127)` | signed, fits ShortInt | **1 byte** |
   | `(w1 = -129, w2)`, `(v1 = -1, v2 = 200)`, `(r1 = -1, r2 = 32767)` | signed, fits SmallInt | **2 bytes** |
   | `(t1 = -32769, t2)`, `(q1 = -1, q2 = 32768)` | signed, beyond SmallInt | **4 bytes** |
-  | any of the above under `{$Z4}`/`{$MINENUMSIZE 4}` | — | **4 bytes** |
+  | any of the above under `{$Z4}`/`{$MINENUMSIZE 4}` | - | **4 bytes** |
 
   So the size is the smallest of 1, 2 or 4 bytes whose range holds the
   type's `Low..High`, however those are reached - by element count or by
@@ -380,7 +380,7 @@ type
   although 200 would fit a byte unsigned. dcc64 37.0, 2026-10-31.
   On top of
   that, `{$Z2}`/`{$Z4}`/`{$MINENUMSIZE n}` (§1.3.1) raises the result to a
-  floor — a directive-state fact the type-layout pass must consult per
+  floor - a directive-state fact the type-layout pass must consult per
   declaration site, the same positional tracking as `{$SCOPEDENUMS}` above.
   An implicit element after an explicit one continues from it, so
   `(g1, g2 = 300)` spans `0..300` and takes 2 bytes.
@@ -391,7 +391,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A type restricted to a contiguous sub-range of an existing ordinal type.
@@ -508,7 +508,7 @@ RealType = "Real" | "Single" | "Double" | "Extended" | "Comp" | "Currency" | "Re
   iOS, Android) - dcc32 / dcc64 / dccosx64 / dccosxarm64 / dcciosarm64 /
   dccaarm / dccaarm64 37.0, probed 2026-10-12 (`SizeOf(Extended)` and
   `record A: Byte; E: Extended end`: 10 / 24, 8 / 16, 16 / 32). System.pas
-  and System.Math key on it (EXTENDEDIS16BYTES). Code relying on 80-bit precision is not portable —
+  and System.Math key on it (EXTENDEDIS16BYTES). Code relying on 80-bit precision is not portable -
   a semantic layer must resolve `Extended` per target.
 - ⚠️ *`Real` has `Double`'s representation but is a type of its own, and so
   is `Extended` on Win64:* a `var D: Double` parameter refuses a Real
@@ -520,10 +520,10 @@ RealType = "Real" | "Single" | "Double" | "Extended" | "Comp" | "Currency" | "Re
   alias: `LongInt` to a `var Integer` and `WideChar` to a `var Char`
   compile. A type layer must not put Real into Double's identity group.
   dcc64 37.0, 2026-10-31.
-- `Currency` is a 64-bit integer scaled by 10 000 (4 decimal places) — exact
+- `Currency` is a 64-bit integer scaled by 10 000 (4 decimal places) - exact
   decimal arithmetic for money; not a binary float.
 - `Comp` is a legacy 64-bit integer-valued float; avoid in new code.
-- ⚠️ *`Real48` and `Comp` are COMPILER-PROVIDED, not declared in `System.pas`* —
+- ⚠️ *`Real48` and `Comp` are COMPILER-PROVIDED, not declared in `System.pas`* -
   `System.pas` mentions `Real48` only
   in a `NODEFINE` directive (a C++ header-generation hint) and inside comments.
   dcc resolves both in a unit with no `uses` clause. Same family as the
@@ -551,7 +551,7 @@ RealType = "Real" | "Single" | "Double" | "Extended" | "Comp" | "Currency" | "Re
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A bitset over the values of a small ordinal base type.
@@ -579,7 +579,7 @@ end;
 
 - ⚠️ *Base-type limit:* the base ordinal type must have **no more than 256
   possible values**, and ordinal values must be in `0..255`. Both failures share
-  one code — `E2028 Sets may have at most 256 elements` — including a negative
+  one code - `E2028 Sets may have at most 256 elements` - including a negative
   lower bound: `set of -5..5` is `E2028`, not a separate range message. So are
   `set of Word`, `set of Integer`, `set of 0..256` and an enum with an explicit
   value above 255. `set of Byte` and `set of 0..255` are the legal boundary.
@@ -588,7 +588,7 @@ end;
 
   - `set of Char` / `set of WideChar` is only a **warning**
     (`W1050 WideChar reduced to byte char in set expressions`), not an error.
-  - a **64-bit ordinal** base is `E2001 Ordinal type required`, not `E2028` —
+  - a **64-bit ordinal** base is `E2001 Ordinal type required`, not `E2028` -
     `Int64` and `UInt64` on every target, and `NativeInt`/`NativeUInt` **only
     where the target makes them 64-bit**: the same `set of NativeInt` is `E2028`
     under `dcc32` and `E2001` under `dcc64`. So the code follows the WIDTH, not
@@ -601,7 +601,7 @@ end;
     `set of -$8000000000000000..0` (a hex bound above `High(Int64)` reads as
     its `Int64` bits, B.5.1). Probed on dcc32 and dcc64 37.0, the same
     answers.
-  - the `*Bool` interop types are `E2028` — including `ByteBool`, which is a
+  - the `*Bool` interop types are `E2028` - including `ByteBool`, which is a
     single byte. `set of Boolean` is fine, so this is about the type and not
     about its size.
   - a **Char subrange** base is reduced to a byte char like `set of Char`
@@ -626,7 +626,7 @@ end;
   `AC in [#$4E2D]`. Reported at the token after the right operand (1.3.6).
   dcc64 and dcc32 37.0, 2026-11-28.
 - Set *values* are written with the set-constructor `[ … ]` (B.9), which collides
-  syntactically with array indexing — disambiguated by position.
+  syntactically with array indexing - disambiguated by position.
 - Operators: `+` (union), `-` (difference), `*` (intersection), `in`,
   `=`/`<>`/`<=`/`>=` (subset/superset). See ch.04.
 - *Compatibility:* two set types are assignment-compatible when their base
@@ -646,12 +646,12 @@ end;
 
 ## 2.5 User-defined simple types & aliases
 
-### 2.5.1 Type aliases — weak vs. distinct
+### 2.5.1 Type aliases - weak vs. distinct
 
 | | |
 |---|---|
 | **Introduced** | Pascal; distinct-type `type T = type Base` D-early; **`NativeInt` as weak alias** 12 Athens |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `type T = Base` introduces a **weak alias** (same type identity for assignment;
@@ -669,8 +669,8 @@ TypeDecl = Ident "=" [ "type" ] TypeSpec ";" ;
 
 ```pascal
 type
-  TMyInt  = Integer;        // weak alias — same type as Integer
-  TFooId  = type Integer;   // distinct type — own RTTI, own overload identity
+  TMyInt  = Integer;        // weak alias - same type as Integer
+  TFooId  = type Integer;   // distinct type - own RTTI, own overload identity
 ```
 
 **Semantics & parsing notes**
@@ -679,7 +679,7 @@ type
   **overload resolution** (a distinct type can select a different overload),
   **RTTI** (distinct types get their own type info), and implicit conversions.
 - The leading `type` here is the reserved word `type` used as a *modifier*, not a
-  section header — distinguish by position (inside a `TypeDecl` RHS).
+  section header - distinguish by position (inside a `TypeDecl` RHS).
 - ⚠️ *`X = X` is the RE-EXPORT idiom of a NESTED type over a same-unit `X`.*
   Inside a class or record, the right side of `type X = X;` means the
   enclosing unit's `X` declared earlier in the SAME unit. dcc32 37.0-probed:
@@ -706,7 +706,7 @@ type
 | | |
 |---|---|
 | **Introduced** | `deprecated`/`platform`/`library` Delphi 6/7; `experimental` later |
-| **Deprecated** | — (these *produce* deprecation) |
+| **Deprecated** | - (these *produce* deprecation) |
 | **Status** | ✅ Current |
 
 Declarations may carry hint directives that the compiler reports on use -
@@ -891,7 +891,7 @@ dcc64 37.0 (dcc32, dccosx64, dccaarm64 where said), 2026-11-27.
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Three distinct relations the semantic layer must implement: **type identity**
@@ -900,7 +900,7 @@ Three distinct relations the semantic layer must implement: **type identity**
 
 **Semantics & parsing notes**
 
-- *Not a parsing concern but a semantics one* — listed so the type-checker built on
+- *Not a parsing concern but a semantics one* - listed so the type-checker built on
   this AST has a defined contract:
   - Two named types are identical only if they originate from the **same
     declaration** (structural equivalence is *not* used for named types). This is

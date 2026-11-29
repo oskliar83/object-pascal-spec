@@ -1,4 +1,4 @@
-# 03 — Variables & Constants
+# 03 - Variables & Constants
 
 Declarations of mutable and immutable storage, including the modern **inline
 variable** form and its type inference, which materially affects scope
@@ -44,7 +44,7 @@ identifier 'deprecated' found`) - unlike a variable's. dcc64 37.0,
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Declares one or more named, typed storage locations.
@@ -81,7 +81,7 @@ var
 | | |
 |---|---|
 | **Introduced** | Delphi 2 (global init) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A variable may be given an initial value with `= ConstExpr`. Only legal for
@@ -99,7 +99,7 @@ var
 **Semantics & parsing notes**
 
 - The initializer must be a **constant expression**.
-- ⚠️ Only one identifier may be initialized — `var A, B: Integer = 0;` is illegal.
+- ⚠️ Only one identifier may be initialized - `var A, B: Integer = 0;` is illegal.
   The parser should reject an `=` initializer when `IdentList` has more than one
   name (dcc64 37.0: `E2196 Cannot initialize multiple variables`). A routine's
   local `var` section takes no initializer at all, for one name as for several:
@@ -115,14 +115,14 @@ var
   and an inline var (`var P: procedure; stdcall := SP;`) take the same shape
   (dcc64 37.0).
 - Uninitialized globals are zero-filled; uninitialized **locals** are *not*
-  (except managed types) — a semantics/codegen concern.
+  (except managed types) - a semantics/codegen concern.
 
 ### 3.1.3 Inline variables & type inference
 
 | | |
 |---|---|
 | **Introduced** | 10.3 Rio (2018) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A `var` (or `const`) declaration that appears **as a statement inside a block**,
@@ -136,8 +136,8 @@ InlineVarStmt = "var" { AttributeGroup } IdentList [ ":" TypeRef ] [ ":=" Expres
 (* note ':=' here, an executable initializer, vs '=' for a section ConstExpr.
    AttributeGroup (ch.19 §19.3.2): `var [A] I := 1;` compiles - dcc64 37.0,
    2026-10-30.
-   Multiple names are legal: `var V, S: string;` — System.SysUtils.pas.
-   TypeRef is the FULL B.11 production, structural forms included — see the
+   Multiple names are legal: `var V, S: string;` - System.SysUtils.pas.
+   TypeRef is the FULL B.11 production, structural forms included - see the
    notes below. *)
 ```
 
@@ -165,11 +165,11 @@ end;
   any expression). Parse them differently based on context (statement position ⇒
   inline form).
 - ⚠️ *Scope:* an inline variable is visible **from its declaration to the end of the
-  enclosing block** — not the whole routine. This is a block-scope rule absent from
+  enclosing block** - not the whole routine. This is a block-scope rule absent from
   classic Pascal; the name-resolution pass must track declaration order/position,
   not just the block.
 - ⚠️ *For-header exception:* a `for var K := ...` counter / `for var E in ...`
-  element is scoped to **the loop statement itself**, NOT to the enclosing block —
+  element is scoped to **the loop statement itself**, NOT to the enclosing block -
   two sibling loops may reuse the same name without a redeclaration error
   (dcc-verified: two consecutive `for var LWord in ...` loops compile fine).
   See 05 §5.5.1/§5.5.2.
@@ -266,13 +266,13 @@ end;
     Double-sized there too).
   - a string literal denoting exactly one UTF-16 unit is `Char` (`'a'`,
     `''''`, `#65`, `#$41`, `^M`); anything else is `string` (`''`, `'ab'`,
-    `'a'#0`, `#$1F600` — a surrogate pair).
+    `'a'#0`, `#$1F600` - a surrogate pair).
   - `True` ⇒ Boolean; `@X` ⇒ Pointer under the default `{$T-}`, a typed
     `^T` under `{$TYPEDADDRESS ON}` (4.8); `nil` is accepted (`var P := nil`
     compiles); `[1, 2]` ⇒ an anonymous set type; a bare class name ⇒ an
     anonymous class-reference type.
 - ⚠️ *A routine name as the initializer is a CALL when the routine needs no
-  arguments* (6.6.1 — parameterless, or every parameter defaulted): `var N :=
+  arguments* (6.6.1 - parameterless, or every parameter defaulted): `var N :=
   GF.Add` with `Add: TStringList; overload` beside `Add(A: Integer): Integer;
   overload` infers TStringList. A routine that still requires an argument is
   `E2035 Not enough actual parameters`, not a procedural value. A
@@ -289,8 +289,8 @@ end;
 - ⚠️ *Inline `const` keeps the `=` token but drops the constant-expression
   requirement.* An inline `const` (a `const` declaration appearing as a
   statement inside a block) is written `const Ident [: TypeRef] = Expression;`
-  — still `=`, not `:=` (dcc-verified: `const X := Expr;` is
-  `E2029 '=' expected but ':=' found`) — but unlike a section-level
+  - still `=`, not `:=` (dcc-verified: `const X := Expr;` is
+  `E2029 '=' expected but ':=' found`) - but unlike a section-level
   `ConstDecl` (B.10/3.2.1), the right-hand side may be **any** expression, not
   just one evaluable at compile time. dcc32 37.0 accepts, inside a routine
   body, both `const X = SomeFunc;` (a function call) and
@@ -298,7 +298,7 @@ end;
   both run at the declaration's position, taking whatever value the
   expression has there. The identical declaration at unit/section scope is
   rejected: `E2026 Constant expression expected`. Type inference for an
-  untyped inline `const` follows the same rule as inline `var` — the static
+  untyped inline `const` follows the same rule as inline `var` - the static
   type of the initializer expression, not a narrowed constant-folded type.
 - ⚠️ *The `:` slot takes full structural type syntax, not just named type
   references:* `var A: array[0..1] of Byte;` and `var S: set of Byte;` both
@@ -318,7 +318,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Pascal/Turbo (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ⚠️ Legacy |
 
 Declares a variable that occupies the **same memory** as another variable (a
@@ -359,10 +359,10 @@ var
 | | |
 |---|---|
 | **Introduced** | Delphi 2/3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Declares a variable with **thread-local storage** — each thread gets its own copy.
+Declares a variable with **thread-local storage** - each thread gets its own copy.
 
 **Grammar**
 
@@ -391,10 +391,10 @@ ThreadVarSection = "threadvar" VarDecl { VarDecl } ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A named compile-time constant with no explicit type — the type is taken from the
+A named compile-time constant with no explicit type - the type is taken from the
 constant expression.
 
 **Grammar**
@@ -489,7 +489,7 @@ const
   member access on it sees - is narrower; see below.
 - ⚠️ *A true constant HAS a type for member access:* `const CI = 100;`
   then `CI.ToString`, and `const CS = 'abc';` then `CS.Length`, both compile
-  (dcc 37.0) — the helper is looked up on the constant's type.
+  (dcc 37.0) - the helper is looked up on the constant's type.
   Hint directives after the value change nothing: `CDep = 'abc' deprecated;`,
   `CPlat = 'xyz' platform;`, `CNum = 5 deprecated 'x';` are typed like the
   unhinted constant (`CDep.Bogus` is `E2003`, `var L := CDep` is a string).
@@ -555,7 +555,7 @@ const
 | | |
 |---|---|
 | **Introduced** | Pascal/Turbo; `{$J}` / `{$WRITEABLECONST}` toggle Delphi-early |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A constant declared **with an explicit type**. Crucially, a typed constant is
@@ -579,7 +579,7 @@ const
 **Semantics & parsing notes**
 
 - ⚠️ *Typed constant ≠ true constant.* It has an address and storage. Under
-  `{$J+}` (default off in modern code) it can be assigned to at runtime — a
+  `{$J+}` (default off in modern code) it can be assigned to at runtime - a
   directive-dependent semantic, so the directive state at the declaration matters.
   Under `{$J-}` an assignment is `E2064 Left side cannot be assigned to`,
   as one to a true constant always is (`K := 1`; dcc64 37.0, 2026-11-21).
@@ -597,12 +597,12 @@ const
 - Structured typed constants use **parenthesised aggregate** initializers:
   records `(Field: val; …)`, arrays `(a, b, c)`, sets `[…]`.
 - ⚠️ *A record aggregate's `Field` names are NOT ordinary identifier
-  references* — resolved structurally against the declared type's own
+  references* - resolved structurally against the declared type's own
   fields, not by scope lookup (a field name generally isn't
   declared anywhere reachable that way:
   `UtilWindowClass: TWndClass = (style: 0; lpfnWndProc: ...)`,
   System.Classes.pas). Applies equally to a `var` with an initializer
-  (3.1.2), not just `const` — the same aggregate grammar. A nested aggregate
+  (3.1.2), not just `const` - the same aggregate grammar. A nested aggregate
   (record-typed field) resolves against THAT field's own type, recursively.
   ⚠️ An array aggregate's elements have no names of their own, but each
   ELEMENT of an array of records is a record aggregate whose labels resolve
@@ -626,8 +626,8 @@ const
   good), `(M: 1; Yy: 3)` only the E2461; each declaration starts afresh
   (dcc64 37.0, 2026-11-13).
 - ⚠️ *String-literal → `TGUID` magic:* a typed constant (or initialized variable)
-  of type `TGUID` may be initialized from a **GUID string literal** —
-  `const IID_IFoo: TGUID = '{00000000-…-000046}';` — a compiler-special implicit
+  of type `TGUID` may be initialized from a **GUID string literal** -
+  `const IID_IFoo: TGUID = '{00000000-…-000046}';` - a compiler-special implicit
   conversion that exists *only* in constant-initializer position. Used throughout
   the D13 sources (`Vcl.AxCtrls`, tethering, Winapi headers). The parser sees an
   ordinary string initializer; the constant-evaluator must handle the conversion.
@@ -651,7 +651,7 @@ const
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 String constants stored in a localizable resource table.
@@ -700,7 +700,7 @@ resourcestring
 | | |
 |---|---|
 | **Introduced** | Pascal; block-scoped inline vars 10.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Where a name is visible and how long its storage lives.
@@ -710,18 +710,18 @@ Where a name is visible and how long its storage lives.
 - *Classic locals* (section `var` in a routine) are visible throughout the whole
   routine body and live for the call's duration.
 - *Inline locals* (3.1.3) are visible only **from declaration point to end of the
-  enclosing statement block** — narrower than the routine. Shadowing an outer name
+  enclosing statement block** - narrower than the routine. Shadowing an outer name
   with a later inline `var` is legal and position-dependent only across bodies -
   a global, a field, an outer routine's local; a name of the inline var's own
   body (a parameter, a local, an enclosing block's inline var, in the module's
   body any module-level name) is `E2004` (3.1.3).
 - ⚠️ *A managed-type inline/block-scoped local's LIFETIME, not just its
-  visibility, ends at the enclosing sub-block* — it is finalized when that
+  visibility, ends at the enclosing sub-block* - it is finalized when that
   inner `begin … end` exits, not when the routine returns. dcc-verified,
   dcc32 37.0: an interface-typed inline `var` declared inside a nested
   `begin … end` inside a procedure runs its destructor (via
   `_Release`/`Destroy`) immediately at that inner block's `end`, before any
-  code following the block runs — while an ordinary (non-inline,
+  code following the block runs - while an ordinary (non-inline,
   routine-top-level) local of the same managed type declared in the same
   procedure is finalized only at the routine's own exit, after the nested
   block has already finished. The same early-finalization timing applies to
@@ -858,7 +858,7 @@ Where a name is visible and how long its storage lives.
 | | |
 |---|---|
 | **Introduced** | Pascal; with, helpers, nested types and generics added their steps later |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Which declaration an UNQUALIFIED identifier means. (What a binding then

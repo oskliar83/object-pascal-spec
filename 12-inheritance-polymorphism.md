@@ -1,4 +1,4 @@
-# 12 — Inheritance & Polymorphism
+# 12 - Inheritance & Polymorphism
 
 Single inheritance, the virtual-method model (`virtual`/`override`/`dynamic`/
 `reintroduce`), abstract and sealed/final modifiers, message methods, and the
@@ -25,7 +25,7 @@ MethodDirective = "virtual" | "dynamic" | "override" | "abstract" | "final"
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A class extends exactly one ancestor (default `TObject`), inheriting its members
@@ -54,7 +54,7 @@ type
   under `class(TObject, IInterface)` compiles) - the first entry of a
   class's heritage list is always its ancestor.
 - ⚠️ *An INHERITED member outranks a unit-level routine of the same name inside a
-  method body* — including one in the method's OWN unit, and including one
+  method body* - including one in the method's OWN unit, and including one
   declared in the `implementation` section right next to it. dcc-verified on
   `FMX.Dialogs.Win`, which compiles: `TCustomFileDialog` declares a 1-parameter
   method `GetFileNames`, the implementation section declares a 4-parameter
@@ -68,14 +68,14 @@ type
     `Copy`, `Round`, ...
   - *And against a USED UNIT's name.* A dotted `uses` makes the unit reachable
     by its LAST segment, so `uses Some.Header` puts `Header` in scope as a unit
-    — but a bare unit name is never a value, so in a class with a `Header`
+    - but a bare unit name is never a value, so in a class with a `Header`
     member the member wins.
 - ⚠️ *Assignment compatibility between a class and its ancestor is covariant,
   one direction only* (dcc-verified, dcc32 37.0: with `TAnimal = class; TDog =
   class(TAnimal);` and `A: TAnimal; D: TDog;`, `A := D;` compiles, but
   `D := A;` fails as `E2010 Incompatible types: 'TDog' and 'TAnimal'`). A
   descendant-typed value can always be assigned or passed where the ancestor
-  type is expected — it IS one — but the reverse needs an explicit checked
+  type is expected - it IS one - but the reverse needs an explicit checked
   (`as`) or unchecked (hard-cast) narrowing, since a variable's declared type
   is not proof of the object's actual runtime type. See §12.4.1.
 - ⚠️ *The ancestor may be a NESTED type named through its outer one*, commonly
@@ -88,7 +88,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Calls the ancestor's implementation of the current (or a named) method.
@@ -163,7 +163,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `virtual` enables late binding via the VMT; `override` replaces an inherited
@@ -290,11 +290,11 @@ virtual method while remaining polymorphic.
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Like `virtual` but dispatched via a sparse dynamic-method table (smaller code,
-slower calls) — semantically identical, an optimization trade-off.
+slower calls) - semantically identical, an optimization trade-off.
 
 **Semantics & parsing notes**
 
@@ -306,7 +306,7 @@ slower calls) — semantically identical, an optimization trade-off.
 | | |
 |---|---|
 | **Introduced** | Delphi 4 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Suppresses the "method hides ancestor" warning when intentionally redeclaring a
@@ -399,7 +399,7 @@ function Create(X: Integer): TThing; reintroduce; overload;
   member that is not a property (13.1.1).
 - ⚠️ *Plain redefinition of a NON-virtual ancestor method needs no keyword at
   all, and is static shadowing rather than late binding* (dcc-verified, dcc32
-  37.0) — distinct from the `reintroduce`-for-hiding-a-virtual case above. If
+  37.0) - distinct from the `reintroduce`-for-hiding-a-virtual case above. If
   `TBase.Speak` is a plain (non-`virtual`/non-`dynamic`) method, a descendant
   `TDerived` may redeclare `procedure Speak;` with no directive whatsoever
   (not even `reintroduce`); the compiler emits no hint, because there is no
@@ -418,7 +418,7 @@ function Create(X: Integer): TThing; reintroduce; overload;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (`virtual; abstract`) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A `virtual; abstract` method declares a contract with no body; descendants must
@@ -435,7 +435,7 @@ procedure Speak; virtual; abstract;
 - ⚠️ `abstract` requires `virtual`/`dynamic` (`procedure Ab; abstract;` is
   `E2167 Abstract methods must be virtual or dynamic`). Instantiating a class
   with an unoverridden abstract method is allowed to compile but raises
-  `EAbstractError` at the call — a semantic/runtime note.
+  `EAbstractError` at the call - a semantic/runtime note.
 - ⚠️ *The `abstract` errors in detail.* Only `virtual`, `dynamic` or
   `override` make it legal - `message N; abstract;` is E2167 too, as is
   `static; abstract;` - and the error stands at the word (`procedure Ab2;`
@@ -456,7 +456,7 @@ procedure Speak; virtual; abstract;
   Constructing an instance of a class with an unoverridden abstract method
   (`TBase.Create` where `TBase` declares `procedure Go; virtual; abstract;`
   and no descendant overrides it) compiles with `W1020 Constructing instance
-  of 'TBase' containing abstract method 'TBase.Go'` — a **warning**, not an
+  of 'TBase' containing abstract method 'TBase.Go'` - a **warning**, not an
   error, so the build still succeeds and the instance is created. Only
   actually *calling* the abstract method on such an instance raises
   `EAbstractError` (RTL runtime error 210 if unhandled) - the exception
@@ -498,16 +498,16 @@ procedure Speak; virtual; abstract;
     `1));` is reported on the last line, `A := TA.Create {OFF}; {ON}`
     and `TA.Create {OFF}.Free {ON};` are silent, `A := TA. {OFF} Create
     {ON};` is not. Two calls on a line are two rows.
-- ⚠️ *`abstract` as a class-level directive (`class abstract(Ancestor)` —
+- ⚠️ *`abstract` as a class-level directive (`class abstract(Ancestor)` -
   the `ClassHeader`/`ClassType` grammar's `[ "abstract" | "sealed" ]`/
-  `[ Abstract ]` option) is documentation only — it does NOT block
+  `[ Abstract ]` option) is documentation only - it does NOT block
   instantiation, unlike C++/Java* (dcc-verified, dcc32 37.0: `TFoo = class
-  abstract(TBase)` with zero actual abstract methods — `TFoo.Create` compiles
+  abstract(TBase)` with zero actual abstract methods - `TFoo.Create` compiles
   with no warning at all and the instance works normally). It is orthogonal
   to the per-METHOD `virtual; abstract` combination above: marking the CLASS
   `abstract` signals intent to readers/tooling, but only an actual
   unoverridden `virtual; abstract` method triggers `W1020` at construction
-  (previous bullet) — a class can be marked `abstract` and still be freely
+  (previous bullet) - a class can be marked `abstract` and still be freely
   instantiated if it has no such method.
 - *AST:* `isAbstract: true` (no body).
 
@@ -516,7 +516,7 @@ procedure Speak; virtual; abstract;
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `sealed` forbids subclassing a class; `final` forbids further overriding of a
@@ -568,7 +568,7 @@ procedure DoIt; override; final;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A method dispatched by an integer message id (Windows messaging / custom).
@@ -607,7 +607,7 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
 | | |
 |---|---|
 | **Introduced** | Delphi 1; `is not` 13.0 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `is` tests the runtime type; `as` performs a checked downcast; `TClass(obj)` is an
@@ -624,7 +624,7 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
 **Semantics & parsing notes**
 
 - *`as`* raises `EInvalidCast` if the object is not of the target type; the **hard
-  cast** `TType(obj)` does not check — undefined behaviour on mismatch.
+  cast** `TType(obj)` does not check - undefined behaviour on mismatch.
 - Operates on class and interface references; for interfaces `as` also does
   `QueryInterface`.
 - `is not` (13.0) negates the test (ch.04 §4.9.1).

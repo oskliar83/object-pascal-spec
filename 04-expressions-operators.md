@@ -1,4 +1,4 @@
-# 04 — Expressions & Operators
+# 04 - Expressions & Operators
 
 The grammar of expressions and the precedence table are fixed in
 [Appendix B](B-lexical-grammar.md) §B.7/§B.9; this chapter gives the **semantics**
@@ -10,7 +10,7 @@ recognise specially.
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995); `is not`/`not in` 13.0 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Four precedence levels, all binary operators left-associative. Full table in
@@ -25,7 +25,7 @@ Four precedence levels, all binary operators left-associative. Full table in
   right of `is` ends that operand, `O is TFoo and C` is `(O is TFoo) and C`
   (§4.9; dcc64 37.0, 2026-09-26).
 - *AST:* `BinaryOp { op, left, right }`, `UnaryOp { op, operand }`.
-- ⚠️ *Precedence governs GROUPING, not evaluation ORDER* — and for the actual
+- ⚠️ *Precedence governs GROUPING, not evaluation ORDER* - and for the actual
   arguments of a routine call, evaluation order is unspecified by the language.
   See ch.06 §6.2 for the dcc32-observed (right-to-left, implementation-defined,
   not to be relied on) order for a multi-argument call.
@@ -37,7 +37,7 @@ Four precedence levels, all binary operators left-associative. Full table in
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `+ - *` (numeric), `/` (real division, never an integer result - a real
@@ -52,7 +52,7 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
 
 **Semantics & parsing notes**
 
-- ⚠️ `/` on two integers **still produces a real** result type — do not infer
+- ⚠️ `/` on two integers **still produces a real** result type - do not infer
   Integer. With a Currency operand, dcc64 types it Currency, not a float:
   `Cu / 2`, `Cu / I`, `Cu / D` and `I / Cu` are Currency there, while `D /
   Cu` and `Cu / Cu` are Extended; dcc32 answers Extended for all six
@@ -80,7 +80,7 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995); inference through `var X :=` 10.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The type an operator expression has - what `var X := A op B` infers (3.1.3)
@@ -462,14 +462,14 @@ expression folds and is typed by its value instead (3.2.1).
 | | |
 |---|---|
 | **Introduced** | Pascal; short-circuit controllable via `{$BOOLEVAL}` |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `and`, `or`, `xor`, `not` applied to **Boolean** operands.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Same tokens as bitwise* (4.4) — the operand **type** disambiguates: Boolean
+- ⚠️ *Same tokens as bitwise* (4.4) - the operand **type** disambiguates: Boolean
   operands ⇒ logical; integer operands ⇒ bitwise. The parser produces the same
   `BinaryExpr`; the type-checker picks the meaning. A Boolean with an integer
   is neither: `Bo and I` is `E2015 Operator not applicable to this operand
@@ -477,7 +477,7 @@ expression folds and is typed by its value instead (3.2.1).
   yields `Boolean` (2.2.2).
 - *Short-circuit:* by default (`{$BOOLEVAL OFF}`, the modern default) `and`/`or`
   short-circuit (right operand not evaluated when the result is determined).
-  `{$BOOLEVAL ON}` forces full evaluation — a directive-dependent **semantic**,
+  `{$BOOLEVAL ON}` forces full evaluation - a directive-dependent **semantic**,
   important when operands have side effects.
 
 ---
@@ -487,7 +487,7 @@ expression folds and is typed by its value instead (3.2.1).
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `and`, `or`, `xor`, `not` (bitwise) and `shl`, `shr` (bit shifts) on integers.
@@ -538,15 +538,15 @@ Hi := Value shr 8;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`=`, `<>`, `<`, `>`, `<=`, `>=` — comparison yielding `Boolean`. For sets,
+`=`, `<>`, `<`, `>`, `<=`, `>=` - comparison yielding `Boolean`. For sets,
 `<=`/`>=` mean subset/superset.
 
 **Semantics & parsing notes**
 
-- Lowest precedence (level 4) — hence the parenthesisation requirement around
+- Lowest precedence (level 4) - hence the parenthesisation requirement around
   Boolean sub-expressions.
 - Overloadable on records (`Equal`, `LessThan`, … operators, ch.09).
 - ⚠️ *An overloaded comparison has its operator's result type, not
@@ -621,7 +621,7 @@ Hi := Value shr 8;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `+` union, `-` difference, `*` intersection, `in` membership, and
@@ -666,7 +666,7 @@ Both := S1 * S2;
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `+` concatenation; relational operators for lexicographic comparison.
@@ -719,10 +719,10 @@ Both := S1 * S2;
 | | |
 |---|---|
 | **Introduced** | `@`/`^` Pascal; pointer math via `{$POINTERMATH}` Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`@` (address-of), `^` (dereference, postfix), and — under `{$POINTERMATH ON}` —
+`@` (address-of), `^` (dereference, postfix), and - under `{$POINTERMATH ON}` -
 `+`/`-`/indexing on typed pointers.
 
 **Example**
@@ -736,7 +736,7 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
 **Semantics & parsing notes**
 
 - ⚠️ `^` is **both** a prefix type-constructor (`^T` = pointer-to-T, ch.10) and a
-  **postfix** dereference (`p^`). Position decides — track which in the AST.
+  **postfix** dereference (`p^`). Position decides - track which in the AST.
 - `@` result type depends on `{$TYPEDADDRESS}` (typed vs. untyped pointer).
   Under the default `{$T-}` `@I` is the untyped `Pointer`: `PB := @I` with
   `PB: PByte` compiles, and `var Z := @I; Writeln(Z^)` is `E2054 Illegal type
@@ -769,7 +769,7 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   class type required` (dcc64 37.0, 2026-10-30).
 - ⚠️ *`@@` double address-of:* for a **procedural variable**, `@P` yields the
   routine address stored in it, while `@@P` yields the address **of the variable
-  itself**. Grammatically it is just `@` applied twice (`"@" Factor` recursion) —
+  itself**. Grammatically it is just `@` applied twice (`"@" Factor` recursion) -
   no new token; the VCL uses it (`LPARAM(@@Hook)` in `Vcl.ActnMenus`).
   `@(@P)` is the same address as `@@P` (dcc64 37.0, 2026-09-26).
 - ⚠️ *`@P` of a procedural variable is a DESIGNATOR, and parentheses make it a
@@ -788,11 +788,11 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   instance involved* (dcc32 37.0): `P := @TBaseCF.IP;` compiles for a
   plain (non-class) method `procedure IP;` and yields the code pointer
   (assignable to `Pointer`). Outside an address-of, the same designator is
-  `E2124 Instance member inaccessible here` — the `@` context is what
+  `E2124 Instance member inaccessible here` - the `@` context is what
   legalizes it. Tables of `@TClass.Method` entries (a hand-built vtable)
   rest on it.
 - `{$POINTERMATH ON}` enables `+`/`-`/`[]` on typed pointers (treating them
-  array-like) — a directive-gated semantic; `PByte`/`PAnsiChar` enable it locally.
+  array-like) - a directive-gated semantic; `PByte`/`PAnsiChar` enable it locally.
   - ⚠️ *`P[I]` there is `(P + I)^`: its type is the POINTEE, whatever that is* -
     a scalar (`PChByte(A)[1]` is a Byte), and a RECORD as well: with
     `{$POINTERMATH ON} PRec = ^TRec`, `P[N].Fld` is a field of TRec
@@ -833,7 +833,7 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (with classes) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `is` tests an object's runtime class (Boolean); `as` performs a checked
@@ -861,7 +861,7 @@ if Obj is TButton then
 - ⚠️ *The right operand of `is` may be any CLASS-REFERENCE EXPRESSION, not
   only a type name* (dcc32 37.0): with `CV: TPlainClass` (a `class of`
   variable) and `function GC: TPlainClass`, both `Obj is CV` and `Obj is GC`
-  compile — the test is then against the class the expression yields at run
+  compile - the test is then against the class the expression yields at run
   time. The FMX sources ship it: `if FModel is DefineModelClass then`
   (`FMX.Presentation.Style`), where `DefineModelClass` is a virtual CLASS
   FUNCTION returning a metaclass. The right operand is an expression, of
@@ -906,10 +906,10 @@ if Obj is TButton then
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Negated type test — `X is not T` ≡ `not (X is T)`, but reads better and avoids the
+Negated type test - `X is not T` ≡ `not (X is T)`, but reads better and avoids the
 precedence parentheses.
 
 **Example**
@@ -923,7 +923,7 @@ if Obj is not TButton then Exit;
 - Parsed as the `is`+`not` token pair at relational level (no new token, §B.4.1).
 - ⚠️ §4.9's type-name rule holds here too: `O is not TFoo and C` is `(O is not
   TFoo) and C` (dcc64 37.0, 2026-09-26).
-- *AST:* either a `BinaryOp { op: isNot }` or `UnaryOp(not, IsExpr)` — pick one
+- *AST:* either a `BinaryOp { op: isNot }` or `UnaryOp(not, IsExpr)` - pick one
   representation and normalise.
 
 ---
@@ -933,10 +933,10 @@ if Obj is not TButton then Exit;
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`TypeName(Expr)` — value cast (numeric/ordinal conversion or reference reinterpret).
+`TypeName(Expr)` - value cast (numeric/ordinal conversion or reference reinterpret).
 
 **Grammar**
 
@@ -955,7 +955,7 @@ Btn := TButton(Sender);     // unchecked reference cast
 **Semantics & parsing notes**
 
 - ⚠️ *Cast vs. call ambiguity:* `Foo(x)` is a **type cast** iff `Foo` names a type,
-  otherwise a **call**. The parser cannot tell syntactically — defer to symbol
+  otherwise a **call**. The parser cannot tell syntactically - defer to symbol
   resolution.
 - *Variable (hard) casts* reinterpret storage and can appear as an lvalue
   (`Cardinal(I) := 1`); *value casts* produce an rvalue. The kind depends on
@@ -1018,7 +1018,7 @@ Btn := TButton(Sender);     // unchecked reference cast
 | | |
 |---|---|
 | **Introduced** | Pascal/D1; `Default(T)` 2009; `TypeInfo`/`GetTypeKind` RTTI-era |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Built-in routines treated specially by the compiler (some accept **types** as
@@ -1050,22 +1050,22 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
   expression. The parser needs a special argument rule (accept `TypeRef` here) and
   must not mis-resolve the type name as a variable.
 - ⚠️ *`var`-mutating intrinsics:* `Inc`/`Dec`/`SetLength`/`New`/`Dispose` take their
-  first argument **by reference** — the argument must be an lvalue.
-- These are identifiers in `System`, not keywords — but a real compiler hard-codes
+  first argument **by reference** - the argument must be an lvalue.
+- These are identifiers in `System`, not keywords - but a real compiler hard-codes
   them. The AST may keep them as `CallExpr` and tag `intrinsic: true`.
 - ⚠️ *`Slice(A, Count)`:* valid **only** as an actual argument to an open-array
-  parameter (ch.06 §6.2.6) — it passes the first `Count` elements of `A`. Reject
+  parameter (ch.06 §6.2.6) - it passes the first `Count` elements of `A`. Reject
   it in any other expression position: `E2193 Slice standard function only
   allowed as open array argument`. The RTL uses it in
   `System.Classes`/`System.ObjAuto`.
 - ⚠️ *An argument of an INTRINSIC is never such a position*, even when that
-  intrinsic's parameter is itself an open array — so the rule is narrower than
+  intrinsic's parameter is itself an open array - so the rule is narrower than
   "an open-array argument". `Insert(const Values: array of T; var Dest; Index)`
   is the decisive case and dcc32 37.0 rejects `Insert(Slice(A, 3), D, 0)`;
   `Concat(Slice(A, 3), D)` and `Writeln(Slice(A, 3))` go the same way, as does
   `Slice(Slice(A, 5), 3)`. Read it as: the position must be an argument of an
   ordinary *call*.
-- ⚠️ *`A` may not be a dynamic array* — `Slice(D, 3)` with `D: array of Integer`
+- ⚠️ *`A` may not be a dynamic array* - `Slice(D, 3)` with `D: array of Integer`
   is `E2016 Array type required`, even in a perfectly good argument position.
   A static array and an open-array parameter both work.
 - ⚠️ *`Assert` reports the line of the token AFTER its call*, not the line of
@@ -1082,7 +1082,7 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `NameOf(identifier)` returns the source **string name** of the identifier at
@@ -1099,7 +1099,7 @@ LogField(NameOf(TCustomer.Name));
 
 - Argument is an **identifier/qualified-identifier reference**, resolved but not
   evaluated; the result is a compile-time string constant.
-- Intrinsic identifier, not a reserved word — needs the original-case spelling
+- Intrinsic identifier, not a reserved word - needs the original-case spelling
   preserved by the lexer (§B.3).
 - *AST:* `NameOfExpr { ref }` → folds to a string literal.
 
@@ -1108,11 +1108,11 @@ LogField(NameOf(TCustomer.Name));
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Inside calls to the `Write`, `Writeln`, and `Str` intrinsics — and **only**
-there — an argument may carry width/precision specifiers using `:`.
+Inside calls to the `Write`, `Writeln`, and `Str` intrinsics - and **only**
+there - an argument may carry width/precision specifiers using `:`.
 
 **Grammar**
 
@@ -1132,14 +1132,14 @@ Str(Val:0, S);          // RTL itself uses this (System.pas)
 **Semantics & parsing notes**
 
 - ⚠️ *Context-restricted grammar:* the `:width[:precision]` suffix is **not** part
-  of the general expression grammar — it is legal only in these intrinsics'
+  of the general expression grammar - it is legal only in these intrinsics'
   argument lists. A parser needs a special argument rule when the callee resolves
   to `Write`/`Writeln`/`Str` (or must parse `:` speculatively and validate later).
-- ⚠️ Don't confuse with other `:` uses (declarations, case labels) — here it
+- ⚠️ Don't confuse with other `:` uses (declarations, case labels) - here it
   appears *inside* an actual-parameter list.
 - `:precision` is only meaningful for floating-point values.
 - Additionally, `Write`/`Writeln`/`Read`/`Readln` accept an optional leading file
-  variable — their arity/typing is fully compiler-magical.
+  variable - their arity/typing is fully compiler-magical.
 - *What prints:* integers, reals (Currency too), Booleans, characters,
   strings, a PChar, a static array of Char and a Variant. An enumeration
   (`Writeln(E)`, `Write(E)`, `Writeln(F, E)` to a file), a set, a record, an
@@ -1164,14 +1164,14 @@ Str(Val:0, S);          // RTL itself uses this (System.pas)
 | | |
 |---|---|
 | **Introduced** | Delphi 2 (Variant/dispatch calls) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ⚠️ Legacy (COM automation) |
 
 In a call on a **`Variant`/`OleVariant`** an argument may be written
 `Name := Expression`. The name is a *dispatch parameter name* passed to the
 automation server; it is not an identifier in the program.
 
-This is **not** general named-parameter syntax — Object Pascal has none. It
+This is **not** general named-parameter syntax - Object Pascal has none. It
 belongs to Automation alone, and the compiler says so itself: the ordering
 diagnostic is `E2166 Unnamed arguments must precede named arguments in OLE
 Automation call`.
@@ -1199,10 +1199,10 @@ Excel.ActiveWorkbook.Charts[1].SeriesCollection.Add(
   statement whose target would be the whole call: it is part of the argument
   rule, exactly like `:width` above.
 - ⚠️ *The two sides are checked differently* (dcc 37.0):
-  - the NAME is not resolved at all — `V.Add(Nonexistent := 1)` compiles;
-  - the VALUE is an ordinary expression, fully checked — `V.Add(Source :=
+  - the NAME is not resolved at all - `V.Add(Nonexistent := 1)` compiles;
+  - the VALUE is an ordinary expression, fully checked - `V.Add(Source :=
     Undeclared1)` is `E2003` on `Undeclared1`.
-- ⚠️ *The gate is the STATIC TYPE of the callee being `Variant`/`OleVariant` —
+- ⚠️ *The gate is the STATIC TYPE of the callee being `Variant`/`OleVariant` -
   not "dispatch", and not the parameter name matching* (dcc 37.0); the
   dispinterface result is the surprising one:
 
@@ -1217,14 +1217,14 @@ Excel.ActiveWorkbook.Charts[1].SeriesCollection.Add(
   A `dispinterface` call is late-BOUND at run time but its signature is known at
   compile time, so the named form is rejected there just like a class method's.
 - *The name is consumed even when it collides with a real variable.* With
-  `Source: string` in scope, `V.Add(Source := 1)` compiles — as an assignment it
+  `Source: string` in scope, `V.Add(Source := 1)` compiles - as an assignment it
   would be `E2010 Incompatible types`. So the name is never an ordinary
   reference, and never an assignment target.
 - *Named arguments must FOLLOW the positional ones.* `V.Add(1, Source := 2)` is
   fine; `V.Add(Source := 2, 1)` is `E2166`.
 - *Also valid in an INDEX list*, for a Variant's indexed property:
   `V.Range[Source := 1] := 5` compiles.
-- Only a bare identifier may appear on the left — nothing dotted or indexed.
+- Only a bare identifier may appear on the left - nothing dotted or indexed.
 - *Calling the Variant ITSELF is not this form:* `V(Source := 1)` is a syntax
   error (`E2066`). It is a member call or nothing.
 - *AST:* `NamedArg { name, value }` within the call or index node.
@@ -1234,7 +1234,7 @@ Excel.ActiveWorkbook.Charts[1].SeriesCollection.Add(
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 core; per-name tags as in B.4.3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 The type given below is the type dcc USES: the overload a call of the result picks among one overload per builtin
@@ -1362,7 +1362,7 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 (records only) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 User-defined operators are declared on **records** (and managed records), not
@@ -1375,5 +1375,5 @@ resolution changes. Declaration syntax (`class operator Add(...)`, `Implicit`,
 - When an operator's operands are record types, resolution searches for a matching
   `class operator` (incl. `Implicit`/`Explicit` conversions). Otherwise built-in
   semantics apply.
-- *Parser impact:* none at the operator site — same `BinaryExpr`/`UnaryExpr`; the
+- *Parser impact:* none at the operator site - same `BinaryExpr`/`UnaryExpr`; the
   type-checker dispatches to the overload.

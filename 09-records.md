@@ -1,4 +1,4 @@
-# 09 — Records
+# 09 - Records
 
 Records: value-type aggregates that have grown methods, properties, operator
 overloading, and (since 10.4) custom managed lifetime. This chapter holds the
@@ -32,7 +32,7 @@ Visibility  = [ "strict" ] "private" | "public" ;   (* records: private/public o
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A value-type aggregate of named fields.
@@ -50,7 +50,7 @@ type
 
 - *Value semantics:* assignment copies all fields; no reference counting (unless it
   contains managed fields, which are individually managed).
-- ⚠️ *Local (stack) record variables are NOT zero-initialized — unlike globals.*
+- ⚠️ *Local (stack) record variables are NOT zero-initialized - unlike globals.*
   A global/unit-level record variable's fields read as zero before any
   assignment, because static/BSS storage is zero-filled by the loader. A
   **local** record variable has no such guarantee: its fields hold whatever was
@@ -58,7 +58,7 @@ type
   layer must not assume a local record reads as zero pre-assignment; only a
   record with a managed `Initialize` operator (§9.4.1) gets a real init
   guarantee on the stack.
-- ⚠️ *A record type may be ANONYMOUS* — written directly in a declaration's type
+- ⚠️ *A record type may be ANONYMOUS* - written directly in a declaration's type
   slot instead of being named, most often as an array element:
 
   ```pascal
@@ -82,7 +82,7 @@ type
 | | |
 |---|---|
 | **Introduced** | `packed` Pascal; `{$ALIGN n}` Delphi-early |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `packed` removes field padding; `{$ALIGN}`/`{$A}` controls field alignment.
@@ -90,7 +90,7 @@ type
 **Semantics & parsing notes**
 
 - `packed` is a **reserved word** prefix. Alignment affects layout/`SizeOf`, not
-  parsing — but record-compatibility for interop depends on it.
+  parsing - but record-compatibility for interop depends on it.
 - ⚠️ *Where `packed` may stand* (dcc-verified, dcc64 37.0, 2026-09-30):
   before `record`, `array` (static and dynamic), `set of`, `file` (typed
   and untyped), `class` (a forward `packed class;` and `packed class of T`
@@ -105,7 +105,7 @@ type
   before `class`, never after its modifiers: `packed class sealed`
   compiles, `class sealed packed` is E2029.
 - ⚠️ *Semi-documented `end align N` clause:* a record may end with
-  `end align 16;` — the RTL ships it with a conditional operand:
+  `end align 16;` - the RTL ships it with a conditional operand:
   `end align {$IFDEF CPU64BITS} 16 {$ELSE} 8 {$ENDIF};`
   (System.SysUtils.pas). The operand is a constant expression; a parser must
   accept `align` (contextual word) after the closing `end`.
@@ -122,7 +122,7 @@ type
   2. the record's **own alignment** is the largest cap-clipped field
      alignment it contains;
   3. the record's `SizeOf` is the running offset rounded **up** to that own
-     alignment — so trailing padding is real
+     alignment - so trailing padding is real
      (`record A: Integer; B: Byte; end` is 8, not 5);
   4. an `end align N` clause REPLACES the own alignment of step 2 with N,
      raising or lowering it, before step 3 rounds - unless the record is
@@ -141,7 +141,7 @@ type
   size and alignment differ: 10 bytes on Win32, aligned to 8, so
   `record A: Byte; B: Extended; end` is 24. A nested record contributes **its
   own** alignment, not its size, and that alignment was fixed at ITS
-  declaration site — a 9-byte `$A1` record inside an `$A8` record sits at
+  declaration site - a 9-byte `$A1` record inside an `$A8` record sits at
   offset 1, giving 10.
 
   No type reaches 2 GB: a size of `High(Integer)` bytes is the largest, on
@@ -165,7 +165,7 @@ type
   member decides, in either direction (dcc64 37.0, 2026-10-31).
 
   Because no builtin's natural alignment exceeds 8, `{$ALIGN 16}` produces
-  layouts identical to `{$ALIGN 8}` — it raises a ceiling nothing reaches.
+  layouts identical to `{$ALIGN 8}` - it raises a ceiling nothing reaches.
   Only 4, 2 and 1 change anything. `{$ALIGN 32}` is **not** valid (E1030).
 
   Measured for `record A: Byte; B: Int64; end`: cap 16 or 8 → 16, cap 4 → 12,
@@ -184,9 +184,9 @@ type
   | `string[N]` | N+1 | 1 |
   | `Variant` / `OleVariant` | 16 (Win32) / 24 (Win64) | **8 on both** |
   | a procedural type | 1 pointer | pointer |
-  | `procedure … of object` | 2 pointers | `Min(size, 8)` — **8 on Win32** |
+  | `procedure … of object` | 2 pointers | `Min(size, 8)` - **8 on Win32** |
   | a static array | element size × ∏ dimensions | its **element's** |
-  | a subrange | 1, 2 or 4 — smallest that fits the range | = its size |
+  | a subrange | 1, 2 or 4 - smallest that fits the range | = its size |
   | a **character** subrange (`'a'..'z'`, `#0..#127`) | **2** whatever the range | **1** when both bounds are character literals (`record B: Byte; L: 'a'..'z' end` is 3), 2 otherwise (`Low(Char)..High(Char)`) |
   | a set of characters (`set of 'a'..'c'`, `set of Char`) | **32** whatever the range - the base is reduced to a byte char (W1050, 2.4.1) | 1 |
   | a nested record | its own | its own, fixed at ITS declaration |
@@ -213,26 +213,26 @@ type
   TPair<Byte, Int64>>) = 24`).
 
   Two of those rows are traps. `ShortString` is 256 bytes but byte-aligned, so
-  `record A: Byte; S: ShortString; end` is **257** — clipping the size to 8
+  `record A: Byte; S: ShortString; end` is **257** - clipping the size to 8
   would give 264. And a method pointer aligns as a scalar of its own size, so
   on Win32 `record A: Byte; M: TSomeMethod; end` is **16**, while the
-  hand-written `record A: Byte; M: TMethod; end` — two `Pointer` fields, hence
-  alignment 4 — is **12**. Same eight bytes of payload, different alignment.
-- ⚠️ *`SizeOf` of a CLASS type is the reference, not the instance* —
+  hand-written `record A: Byte; M: TMethod; end` - two `Pointer` fields, hence
+  alignment 4 - is **12**. Same eight bytes of payload, different alignment.
+- ⚠️ *`SizeOf` of a CLASS type is the reference, not the instance* -
   `SizeOf(TObject)` is 4/8. The instance size is `TObject.InstanceSize`.
 - ⚠️ *`class var` members contribute neither size nor alignment, and a record
   with no instance fields at all is **0** bytes.* The second is a real
   answer rather than a degenerate one:
   `record class var Q: Integer; end` is 0. Remember that the section RUNS ON
-  (15.1.2) — in `record class var Q: Integer; A: Byte; end` the `A` is a class
+  (15.1.2) - in `record class var Q: Integer; A: Byte; end` the `A` is a class
   var too, so that record is 0 bytes as well, and `TR.A := 2` compiles.
   Even a wide class var aligns nothing: `record A: Byte; class var Q: Int64;
   var B: Byte; end` is **2**.
-- ⚠️ *A field's type may be an INLINE anonymous enum* — `record A: Byte;
-  F: (r0, r1); end` — sized by the ordinary enum rule (2.2.4) including the
+- ⚠️ *A field's type may be an INLINE anonymous enum* - `record A: Byte;
+  F: (r0, r1); end` - sized by the ordinary enum rule (2.2.4) including the
   positional `{$Z}` state, so the same record under `{$Z4}` is 8 rather
   than 2.
-- ⚠️ *A set's size is the byte SPAN of its base range — and the rounding is
+- ⚠️ *A set's size is the byte SPAN of its base range - and the rounding is
   platform-dependent.* The span is `Hi div 8 − Lo div 8 + 1`, so the base's
   lower bound matters: `set of 8..15` is **1** byte, `set of 0..8` is **2**.
   While that span still fits in a machine word it is rounded up to a power of
@@ -240,12 +240,12 @@ type
   are 5, 6 and 7 on **Win32** and all **8** on **Win64**. `set of Byte` is 32,
   `set of 100..200` is 14, and a set is always **byte-aligned** whatever its
   size (`record A: Byte; S: set of Byte; end` is 33).
-- ⚠️ *`file` and `file of T` are the same size whatever `T` is* — they are
+- ⚠️ *`file` and `file of T` are the same size whatever `T` is* - they are
   `System.TFileRec` (592 bytes on Win32, 616 on Win64 in 13.x; `Text` /
   `TextFile` are `TTextRec`, 730 / 754). Do not hard-code those: the RTL
   declares both records, and the declaration carries the comment that it "must
   match the size the compiler generates". Both are declared **packed**, so
-  laying them out gives an alignment of 1 — but a file VARIABLE is
+  laying them out gives an alignment of 1 - but a file VARIABLE is
   **pointer-aligned** anyway (`record A: Byte; F: file of Byte; end` is 596 on
   Win32, not 593). The packing describes the record's own field offsets, not
   where the compiler places a file.
@@ -255,7 +255,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A record may end with a `case` part: overlapping fields sharing storage (a union),
@@ -284,7 +284,7 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *Distinct grammar from a `case` statement* — the variants list field groups in
+- ⚠️ *Distinct grammar from a `case` statement* - the variants list field groups in
   parentheses, not statements. The leading token is `case` inside a record body
   (vs. statement context). The tag field is optional (`case OrdinalType of` with no
   name).
@@ -347,17 +347,17 @@ type
 - ⚠️ *A named tag is a REAL FIELD, not an annotation on the type.* `case Tag:
   T of` **declares** `Tag` as an ordinary field of the record: it occupies
   storage and is freely readable and assignable (`R.Tag := 1`). dcc-verified
-  both ways — the assignment compiles, and naming the tag grows `SizeOf` by
+  both ways - the assignment compiles, and naming the tag grows `SizeOf` by
   the tag type's width (12 vs 8 for the same record with an anonymous `case
   Integer of`). The tag's name is therefore a declaration, not a reference;
   it may be an *escaped* reserved word: `case &type: POINTER_INPUT_TYPE of`
   in `Winapi.Windows`.
-- ⚠️ *Whether the tag is named cannot be decided from the node kind* — an
+- ⚠️ *Whether the tag is named cannot be decided from the node kind* - an
   anonymous `case Integer of` also leads with a plain identifier (the type
   name). The `:` after it is the only discriminator.
 - ⚠️ *The tag type is a full `OrdinalType`, not merely a type NAME:* besides a
-  named reference it may be an **inline anonymous enum** — as in the example
-  above, `case Kind: (skCircle, skRect) of` — or a **subrange** (`case Tag:
+  named reference it may be an **inline anonymous enum** - as in the example
+  above, `case Kind: (skCircle, skRect) of` - or a **subrange** (`case Tag:
   0..9 of`).
 - ⚠️ *The grammar takes ANY type there; the check comes later, at the labels*
   (dcc64 37.0, 2026-09-28): `case T: Double of 0: (...)` and `case S:
@@ -450,7 +450,7 @@ type
     `E2569 Type parameter 'T' may need finalization - not allowed in
     variant record. Consider using RECORD constraint`, at the declaration
     (16.4.1's family).
-- Branch fields belong to the **enclosing record**, not to a sub-scope — every
+- Branch fields belong to the **enclosing record**, not to a sub-scope - every
   branch's fields, at every nesting depth, are members of the same record and
   must collect into its one member scope.
 - All variant branches **overlay the same memory** (a union); no runtime checking.
@@ -458,13 +458,13 @@ type
 
   1. a NAMED tag is placed with **its own** alignment but does **not** raise
      the record's alignment. `record A: Byte; case T: Int64 of 0: (X: Byte); end`
-     puts `T` at 8 and `X` at 16 and is **17** bytes — an odd size, so nothing
+     puts `T` at 8 and `X` at 16 and is **17** bytes - an odd size, so nothing
      rounded it. An anonymous tag occupies nothing at all.
   2. every branch starts at the **same** offset, aligned to the largest
-     alignment among the fields declared **directly at that level** — a nested
+     alignment among the fields declared **directly at that level** - a nested
      variant's fields do not count. That is the whole difference between
-     `case … of 0: (P: Byte; Q: Int64)` — both at one level, so the part starts
-     at 8 and the record is 24 — and
+     `case … of 0: (P: Byte; Q: Int64)` - both at one level, so the part starts
+     at 8 and the record is 24 - and
      `case … of 0: (X: Byte; case … of 0: (Q: Int64))`, where `X` alone is at
      this level, so the part starts at 1, the NESTED part starts at 8, and the
      record is 16.
@@ -481,11 +481,11 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Records may declare methods, properties, `class var`/`class` methods, nested
-types/constants, and visibility sections — much like classes, but as a value type.
+types/constants, and visibility sections - much like classes, but as a value type.
 
 **Example**
 
@@ -539,7 +539,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 (parameterized only) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Records may have **parameterized** constructors.
@@ -556,7 +556,7 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *No parameterless record constructor* is allowed (classic rule) — initial
+- ⚠️ *No parameterless record constructor* is allowed (classic rule) - initial
   value comes from zero-fill or a custom managed `Initialize` operator (9.4). The
   parser should reject `constructor Create;` with no parameters on a record.
   dcc: `E2394 Parameterless constructors not allowed on record types`; a
@@ -581,7 +581,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Records (not classes) may overload operators via `class operator` methods with
@@ -622,7 +622,7 @@ type
   unchanged; resolution dispatches to the matching `class operator`.
 - ⚠️ *Operator names may be reserved words:* `class operator In(...)` and its
   implementation header `class operator TFontStyleExt.In(...)` ship in
-  FMX.Graphics.pas — the name position after `operator` (and after `.` in the
+  FMX.Graphics.pas - the name position after `operator` (and after `.` in the
   qualified form) must accept keywords.
 - ⚠️ *An operator name is not a member name:* `class operator Negative`
   beside `property Negative: Boolean read IsNegative` compiles, and so does a
@@ -738,7 +738,7 @@ type
   `Add(A: TA; B: Integer)`, while `A + 1` compiles). A RECORD HELPER's
   `class operator` counts as the record's own: `Q + Q` compiles with
   `record helper for TQ` declaring `Add(A, B: TQ)`. dcc64 37.0, 2026-11-22.
-- `Implicit`/`Explicit` define conversions to/from other types — they drive
+- `Implicit`/`Explicit` define conversions to/from other types - they drive
   implicit/explicit cast resolution.
 - ⚠️ *`Implicit` converts by its SIGNATURE, through one operator; `Explicit`
   never converts implicitly.* An `Implicit(A: Q): R` declared by the wanted
@@ -809,7 +809,7 @@ type
   and runs the operator; a record without one rejects it, `E2010
   Incompatible types: 'TPlain' and 'Pointer'` - dcc names the literal's
   type `Pointer` (dcc64 37.0, 2026-10-12).
-- ⚠️ *`Implicit`/`Explicit` may overload by RESULT TYPE ALONE* — a deliberate
+- ⚠️ *`Implicit`/`Explicit` may overload by RESULT TYPE ALONE* - a deliberate
   exception to the general routine-overloading rule (ch.06) that two overloads
   cannot differ only by return type. Two `class operator Implicit` declarations
   on the same record, with the same parameter list but different result types
@@ -818,7 +818,7 @@ type
   `I := F` (target `Integer`) dispatches to the `Integer`-returning overload,
   `S := F` (target `string`) dispatches to the `string`-returning overload. The
   exception holds because the disambiguator is not the call signature but the
-  **cast target type** at the use site — the same reason overload resolution
+  **cast target type** at the use site - the same reason overload resolution
   works at all for a conversion operator. A resolver for these two operator
   kinds must therefore key candidate lookup by (param types, result type)
   jointly, unlike ordinary routine overloads which key on parameters only.
@@ -833,11 +833,11 @@ type
 | | |
 |---|---|
 | **Introduced** | 10.4 Sydney (2020) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A record can define lifetime hooks run automatically when an instance is
-created, destroyed, or copied — enabling RAII-style value types (smart pointers,
+created, destroyed, or copied - enabling RAII-style value types (smart pointers,
 scope guards).
 
 **Grammar**
@@ -882,7 +882,7 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ A record with **any** of these operators becomes a **managed type** — it gets
+- ⚠️ A record with **any** of these operators becomes a **managed type** - it gets
   automatic init/finalize/copy codegen and may no longer be a valid `case`/variant
   field (`E2651`, 9.1.3) or used where unmanaged layout is required. The
   type-checker must track "is managed".
@@ -891,19 +891,19 @@ type
 - ⚠️ *Parameter-passing matrix - which operators fire on a call,* for a
   managed record `TMgd` (dcc32 37.0):
   - **By value** (`procedure P(M: TMgd)`): the callee's local parameter slot
-    gets `Initialize`, then `Assign` copies the caller's argument into it —
-    `M` inside `P` is a genuine independent copy — and `Finalize` runs on that
+    gets `Initialize`, then `Assign` copies the caller's argument into it -
+    `M` inside `P` is a genuine independent copy - and `Finalize` runs on that
     local slot when `P` returns. A by-value managed-record parameter is exactly
     as expensive as a local variable built by assignment.
   - **`const`, `var`, and `const [ref]`** (`procedure P(const M: TMgd)` /
     `var` / `const [ref]`): **none** of the three operators fire. All three
-    pass a reference to the caller's own instance — no copy is made, so there
+    pass a reference to the caller's own instance - no copy is made, so there
     is nothing to `Initialize`, `Assign`, or later `Finalize` on the callee's
     side.
   - **Function result of a managed-record type:** the function's hidden
     `Result` variable gets `Initialize` on entry (like any local of that type);
     on `Dest := SomeFunc`, the returned value is copied into `Dest` via
-    `Assign`, and the temporary `Result` is then `Finalize`d — i.e. a
+    `Assign`, and the temporary `Result` is then `Finalize`d - i.e. a
     managed-record-returning function call is, on the assignment side,
     indistinguishable from a by-value parameter pass: `Initialize` (for the
     temporary) + `Assign` (into the receiver) + `Finalize` (of the temporary).
@@ -911,7 +911,7 @@ type
     copying" as the single switch that decides whether the three operators are
     even inserted: by-value and function-result positions copy (all three
     operators may run); `const`/`var`/`const [ref]` never copy (none run).
-- ⚠️ *Managed records auto-finalize on exception unwind* — no `try-finally`
+- ⚠️ *Managed records auto-finalize on exception unwind* - no `try-finally`
   needed. A local managed-record variable that has already had `Initialize`
   run, in a procedure that then raises before reaching its own end, still gets
   `Finalize` called on unwind, before the exception reaches its handler
@@ -929,7 +929,7 @@ type
 | | |
 |---|---|
 | **Introduced** | 13.0 Florence (2025) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 From 13.0 the `Initialize`/`Finalize` operators may omit the explicit

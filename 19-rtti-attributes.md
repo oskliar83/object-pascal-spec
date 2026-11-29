@@ -1,6 +1,6 @@
-# 19 — RTTI & Attributes
+# 19 - RTTI & Attributes
 
-Run-time type information and custom **attributes** — the latter being the only
+Run-time type information and custom **attributes** - the latter being the only
 part with real *syntax* (the `[Attr(...)]` annotations the parser must handle and
 not confuse with set/array constructors or GUIDs).
 
@@ -45,7 +45,7 @@ element after it, E2572 as well (`[NoSuch1, NoSuch2]`). dcc64 37.0,
 | | |
 |---|---|
 | **Introduced** | Delphi 1; `{$M}` published RTTI D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Every object exposes `ClassType`, `ClassName`, `ClassParent`, `InheritsFrom`,
@@ -72,7 +72,7 @@ etc.; `published` members generate the classic RTTI used by streaming.
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Rich run-time reflection over types, fields, methods, properties, and attributes
@@ -98,7 +98,7 @@ visibilities emit extended RTTI.
   matches the documented system defaults
   `DefaultFieldRttiVisibility = [vcPrivate..vcPublished]` (all four
   visibilities) vs. `DefaultMethodRttiVisibility = DefaultPropertyRttiVisibility
-  = [vcPublic, vcPublished]` (public/published only) — fields are RTTI'd at
+  = [vcPublic, vcPublished]` (public/published only) - fields are RTTI'd at
   every visibility level by default, methods and properties are not.
 - ⚠️ *`{$RTTI}` cannot precede the `unit`/`program`/`library` header*
   (dcc-verified, dcc32 37.0): placing `{$RTTI …}` as the first line of a unit,
@@ -108,7 +108,7 @@ visibilities emit extended RTTI.
   processed the `System` unit's declarations yet at that point). The directive
   must always come after the header.
 - ⚠️ *Extended RTTI restriction and classic `published`/`{$M+}` RTTI are
-  independent — and `published` members bypass the `{$RTTI}` visibility sets
+  independent - and `published` members bypass the `{$RTTI}` visibility sets
   entirely* (dcc-verified, dcc32 37.0). Fully disabling extended RTTI with
   `{$RTTI EXPLICIT METHODS([]) FIELDS([]) PROPERTIES([])}` on a class that also
   has `published` members under `{$M+}`:
@@ -119,7 +119,7 @@ visibilities emit extended RTTI.
   - However, a `published` field, `published` property, AND `published`
     method **all still show up via `TRttiType.GetFields`/`GetProperties`/
     `GetMethods`** despite the empty `FIELDS([])`/`PROPERTIES([])`/
-    `METHODS([])` sets — i.e. `published` members are exempt from the
+    `METHODS([])` sets - i.e. `published` members are exempt from the
     `{$RTTI}` visibility-set restriction even inside the *extended* RTTI API,
     not only in the classic one: a `published` member always has extended
     RTTI, independent of the class's `{$RTTI}` settings.
@@ -127,7 +127,7 @@ visibilities emit extended RTTI.
   directives governing whether extended RTTI **survives smart-linking**:
   `$WeakLinkRTTI` lets the linker drop a type (and its RTTI) entirely when
   nothing in the program references it; `$StrongLinkTypes` forces the opposite
-  — every type and its extended RTTI is linked in even if unreferenced, which
+  - every type and its extended RTTI is linked in even if unreferenced, which
   can noticeably increase program size on some projects.
   Both directives compile without error (`{$WeakLinkRTTI ON}
   {$StrongLinkTypes ON}` at the top of a program, dcc32 37.0); their effect
@@ -142,7 +142,7 @@ visibilities emit extended RTTI.
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A custom attribute is a class descending from `TCustomAttribute`; instances are
@@ -169,7 +169,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Attributes are written in `[ ]` immediately **before** the declaration they
@@ -398,13 +398,13 @@ type
   (dcc-verified, dcc32 37.0), because they are resolved at compile time to
   build the attribute instance in RTTI. With an attribute whose
   constructor takes an `Integer`:
-  - a literal (`[Tag(3)]`) — OK.
-  - a `const` symbol (`[Tag(CVal)]` with `const CVal = 5;`) — OK.
-  - a plain variable (`[Tag(GVar)]`) — **`E2026 Constant expression expected`**.
-  - a function-call result (`[Tag(SomeFunc)]`) — **`E2026 Constant expression
+  - a literal (`[Tag(3)]`) - OK.
+  - a `const` symbol (`[Tag(CVal)]` with `const CVal = 5;`) - OK.
+  - a plain variable (`[Tag(GVar)]`) - **`E2026 Constant expression expected`**.
+  - a function-call result (`[Tag(SomeFunc)]`) - **`E2026 Constant expression
     expected`** (same error as the variable case).
   - a class-reference argument (constructor parameter typed `TClass`, applied
-    as `[ClassRef(TObject)]`) — OK: class references are among the
+    as `[ClassRef(TObject)]`) - OK: class references are among the
     allowed constant-expression kinds alongside ordinals/strings/sets.
   - Also accepted (dcc64 37.0, 2026-10-30): a real (`[TDbl(1.5)]`), a set
     constructor of constants, a constant string expression (`'a' + 'b'`),
@@ -436,7 +436,7 @@ type
 - ⚠️ *No `AttributeUsage`-style target restriction exists* (dcc-verified,
   dcc32 37.0): an ordinary `TCustomAttribute` descendant with no special
   marker or metadata compiles cleanly when applied to four different
-  target kinds — a type, a field, a method, and a formal parameter — in the
+  target kinds - a type, a field, a method, and a formal parameter - in the
   same program, with no restriction-related error or warning from any of the
   four placements. Object Pascal has no language mechanism (unlike .NET's
   `AttributeUsageAttribute`) to declare that a given attribute class may only
@@ -535,7 +535,7 @@ type
 | | |
 |---|---|
 | **Introduced** | `[Ref]` ~XE2; `[weak]`/`[unsafe]`/`[volatile]` XE4 (mobile ARC), **all compilers 10.1 Berlin** |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A small set of attributes use the ordinary attribute *syntax* but are interpreted
@@ -556,17 +556,17 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Same grammar, special resolution:* these parse exactly like custom attributes
-  (19.3.2) — including on **formal parameters** (ch.06 grammar). The
+  (19.3.2) - including on **formal parameters** (ch.06 grammar). The
   compiler gives these names their meaning:
-  - `[Ref]` (on `const` params) — force by-reference passing (FreePascal
+  - `[Ref]` (on `const` params) - force by-reference passing (FreePascal
     spells this `constref`; Delphi has no such word - `procedure
     P(constref X: Integer)` is `E2067 Missing parameter type`, see 6.2.3).
     `[Ref]` is also accepted on a value and a `var` parameter
     (`procedure P([Ref] X: Integer)`, `procedure P(var [Ref] X: Integer)`
     compile clean). dcc64 37.0, 2026-10-30.
-  - `[Volatile]` (fields/vars) — every access is a real memory access; no register
+  - `[Volatile]` (fields/vars) - every access is a real memory access; no register
     caching/reordering. The RTL marks e.g. `TObject.FRefCount` with it.
-  - `[weak]` / `[unsafe]` (interface/object fields and variables) —
+  - `[weak]` / `[unsafe]` (interface/object fields and variables) -
     reference-counting opt-outs; full semantics, the E2584 placement check
     included, in ch.20 §20.6 (ch.14 §14.3.2 summarizes).
 - Matching is by attribute-class identity in `System` (`VolatileAttribute` etc.),
@@ -586,7 +586,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `TValue` (RTL record) is a type-erased container holding a value of any type,
@@ -602,8 +602,8 @@ used by reflective property reads and method invocation.
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `TVirtualMethodInterceptor` (RTL) allows intercepting virtual calls at runtime via
-RTTI — an RTL facility built on the metadata above, no language syntax.
+RTTI - an RTL facility built on the metadata above, no language syntax.

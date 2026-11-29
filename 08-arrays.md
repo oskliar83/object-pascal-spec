@@ -1,4 +1,4 @@
-# 08 — Arrays
+# 08 - Arrays
 
 Static, dynamic, and multidimensional arrays, open-array parameters (recap from
 ch.06), and array constructors/operations. Dynamic arrays are managed,
@@ -24,7 +24,7 @@ IndexType   = OrdinalType | SubrangeType ;       (* presence => static; absence 
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A fixed-length array indexed by an ordinal/subrange type; the index type defines
@@ -47,7 +47,7 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Index type must be ordinal* (integer subrange, char, enum, boolean). The
-  bounds come from the index type's `Low`/`High` — not a separate length.
+  bounds come from the index type's `Low`/`High` - not a separate length.
 - *An index expression is checked against the index type* (dcc64 37.0): a
   constant outside the bounds is an ERROR, `E1012 Constant expression
   violates subrange bounds` (`S[0]`, `S[4]` over `array[1..3]`,
@@ -61,12 +61,12 @@ type
 - Static arrays are **value types** (copied on assignment, no reference counting).
 - ⚠️ *Array compatibility is NOMINAL, not structural.* Two independently-declared
   array types with identical shape and element type are still two distinct,
-  mutually incompatible types — direct assignment between them is rejected:
+  mutually incompatible types - direct assignment between them is rejected:
   `T1 = array[1..5] of Integer; T2 = array[1..5] of Integer;` then `V1 := V2`
   (both static, no cast, no `type ... = type ...` equivalence declaration) is
   `E2010 Incompatible types: 'T1' and 'T2'` (dcc-verified, dcc32 37.0). A
   resolver must key array-type identity by the declared type symbol, never by
-  a structural shape comparison (index bounds + element type) — two shapes that
+  a structural shape comparison (index bounds + element type) - two shapes that
   print identically are still not the same type unless one is declared as the
   other (`T2 = T1;`, a true alias) or the check is a subtype-in-context case
   like an open-array parameter.
@@ -124,7 +124,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Multiple index types, or arrays of arrays (equivalent forms).
@@ -163,7 +163,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 4 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 An `array of T` **without** an index type: a managed, reference-counted,
@@ -196,17 +196,17 @@ end;
   `Copy`); lifetime automatic.
 - `SetLength`, `Length`, `Copy`, `High`, `Low` are the intrinsics (ch.04 §4.11).
 - ⚠️ *`SetLength` zero-fills newly-added elements.* Growing a dynamic array with
-  `SetLength` initialises every **new** slot to zero/nil/empty — never garbage —
+  `SetLength` initialises every **new** slot to zero/nil/empty - never garbage -
   while every **pre-existing** slot keeps its old value untouched. Confirmed
   both halves (dcc-verified, dcc32 37.0): `SetLength(A, 10)` on a never-touched
   `array of Integer` reads `A[9] = 0`; populating `A[0..9]` then
   `SetLength(A, 20)` leaves `A[0]..A[9]` at their old values while `A[10]..A[19]`
-  read `0`. A semantic/codegen layer can rely on this — it is a real guarantee,
-  not an implementation accident — but note it does **not** carry over to
+  read `0`. A semantic/codegen layer can rely on this - it is a real guarantee,
+  not an implementation accident - but note it does **not** carry over to
   `string` (ch.07 §7.3.1): growing a string's length is NOT zero-filled.
 - ⚠️ *The element type may be another dynamic array, and §8.1.2's indexing sugar
   applies there too.* `array of array of T` is the idiomatic jagged/2-D dynamic
-  array — `SetLength(A, 2, 3)` takes one length per dimension — and both
+  array - `SetLength(A, 2, 3)` takes one length per dimension - and both
   `A[0][1]` and the comma form `A[1, 2]` compile (dcc-verified); the
   `M[i, j]` ≡ `M[i][j]` normalisation and the root-first indexing rule are
   8.1.2's and cover the dynamic form (`TJag`) as well. An inline `array of
@@ -218,7 +218,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi XE7 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `+` concatenates dynamic arrays; array values may be initialised with a
@@ -235,7 +235,7 @@ B := A + [4, 5];       // concatenation (XE7+)
 
 - ⚠️ The `[1, 2, 3]` literal is an **array constructor** in a dynamic-array
   context, sharing syntax with set constructors (§B.9). The target **type**
-  disambiguates set vs. array — the type-checker decides; the parser keeps a
+  disambiguates set vs. array - the type-checker decides; the parser keeps a
   generic "bracket constructor" node.
 - ⚠️ *The target type does not reach into parentheses* (dcc64 37.0,
   2026-09-26). With `A: TArray<Integer>`, `A := [X] + A` and `A := [X, X]`
@@ -264,10 +264,10 @@ B := A + [4, 5];       // concatenation (XE7+)
   Copy and compiles. dcc64 37.0, 2026-10-30 and 2026-11-21.
 - *AST:* `ArrayLiteral { elements[] }` (or shared `BracketConstructor`).
 - `Insert(Item, DynArray, Index)` and `Delete(DynArray, Index, Count)` are
-  intrinsics that mutate a **dynamic array** in place — inserting a value (or,
+  intrinsics that mutate a **dynamic array** in place - inserting a value (or,
   for `Insert`, an open-array/slice of values) at `Index`, shifting later
   elements up, growing the array by one; and removing `Count` elements starting
-  at `Index`, shifting later elements down, shrinking the array — analogous to
+  at `Index`, shifting later elements down, shrinking the array - analogous to
   their `string`/`TList` namesakes but operating directly on the array variable
   (taken by `var`, like `SetLength`). Confirmed on a `TArray<Integer>`-style
   dynamic array (dcc-verified, dcc32 37.0): `Insert(99, A, 2)` on `[1,2,3,4,5]`
@@ -281,12 +281,12 @@ B := A + [4, 5];       // concatenation (XE7+)
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A **dynamic array type** may be written with a `Create` pseudo-constructor that
 builds a value from its arguments. It is spelled like a class constructor, but
-no `Create` is declared anywhere — the compiler makes it up for the type.
+no `Create` is declared anywhere - the compiler makes it up for the type.
 
 **Example**
 
@@ -318,7 +318,7 @@ The RTL leans on it: `TBytes.Create($EF, $BB, $BF)` (System.SysUtils),
   `E2029 '(' expected but ';' found` (dcc64 37.0, 2026-10-12), so the
   type belongs to the CALL - `var B := TBytes.Create($EF, $BB)` is a TBytes,
   `TMyArr.Create(R)[0].Fld` reaches the element.
-- Aliases hide it — `TBytes` is `TArray<Byte>` is `array of T` — so "is this a
+- Aliases hide it - `TBytes` is `TArray<Byte>` is `array of T` - so "is this a
   dynamic array" has to follow the alias chain, not read one node.
 
 ---
@@ -330,20 +330,20 @@ The RTL leans on it: `TBytes.Create($EF, $BB, $BF)` (System.SysUtils),
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`array of T` / `array of const` as a **parameter type** — see
+`array of T` / `array of const` as a **parameter type** - see
 [ch.06 §6.2.6](06-routines.md#626-open-array--array-of-const-parameters).
 
 **Semantics & parsing notes**
 
 - ⚠️ Repeat of the key trap: an `array of T` *parameter* is an **open array**, not
-  a dynamic-array-typed parameter — different ABI. The open-array constructor
+  a dynamic-array-typed parameter - different ABI. The open-array constructor
   `[a, b, c]` at the call site is an open-array value, not a set/dynamic array.
 - `Slice(A, Count)` builds an open-array value covering the **first `Count`
   elements** of a static array or an open-array parameter `A`, for passing a
-  partial array where an open-array parameter is expected — without copying and
+  partial array where an open-array parameter is expected - without copying and
   without needing a `[…]` constructor at the call site. Confirmed (dcc-verified,
   dcc32 37.0): given `S: array[0..9] of Integer` and a routine
   `procedure P(const Arr: array of Integer)`, `P(Slice(S, 3))` compiles and `Arr`

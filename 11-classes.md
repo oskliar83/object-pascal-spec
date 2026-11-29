@@ -1,4 +1,4 @@
-# 11 — Classes & Objects
+# 11 - Classes & Objects
 
 The reference-type class model: declaration, fields, methods, visibility,
 construction/destruction, `Self`, and nested members. Inheritance and
@@ -35,7 +35,7 @@ MethodDecl   = ( "procedure" | "function" | "constructor" | "destructor" )
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A `class` is a heap-allocated **reference type**: variables hold references, not
@@ -56,9 +56,9 @@ type
 - ⚠️ *Reference semantics:* assignment copies the **reference**, not the object;
   two variables can alias one instance. Contrast records (ch.09, value types).
 - ⚠️ *"All classes descend from `TObject`" includes classes with NO heritage
-  clause* — `TFoo = class … end;` is `class(TObject)`. Consequence for name
+  clause* - `TFoo = class … end;` is `class(TObject)`. Consequence for name
   resolution: `TObject`'s members resolve **bare** inside such a class's own
-  methods (`ClassName`, `Free`, `InitInstance` — the RTL does this
+  methods (`ClassName`, `Free`, `InitInstance` - the RTL does this
   constantly). Records and legacy `object` types have no implicit ancestor.
 - ⚠️ *The implicit root is System's declaration, not the NAME `TObject`.* A
   heritage-less class descends from `System.TObject`, a heritage-less
@@ -75,7 +75,7 @@ type
   up in System directly, never through the declaring unit's `uses`.
   dcc64 37.0, 2026-10-16.
 - A class declared `class;` with no member block is a **forward declaration**
-  (completed later in the same type section) — used for mutually referencing
+  (completed later in the same type section) - used for mutually referencing
   classes. `class(TParent);` is NOT one: it is a complete class with no members
   of its own (`TE = class(TObject);` alone compiles and `TE.Create` works,
   and `TE = class(TBase, IFoo);` with an interface list is complete too -
@@ -103,7 +103,7 @@ type
   = class abstract;` and derives from it at once, and a later `TD = class
   abstract ... end` beside `TD = class abstract;` is E2004.
 - ⚠️ *A heritage clause cannot name a type declared LATER in the same `type`
-  section* — like an ordinary type or const reference (`TA = record X: TB;
+  section* - like an ordinary type or const reference (`TA = record X: TB;
   end; TB = Integer;` is `E2003` too: there is no free forward reference
   within one `type` block, §3.3.2 "position counts"; dcc64 37.0, 2026-10-15)
   and unlike a pointer target (10.1.1, its
@@ -132,7 +132,7 @@ type
   going on outward past the struct. dcc32 / dcc64 37.0, 2026-10-13.
 - The optional `[ Abstract ]` in the `ClassType` grammar above is the
   class-level `abstract` directive (the same one in ch.12's `ClassHeader`
-  grammar) — it does **not** block instantiation of the class. See
+  grammar) - it does **not** block instantiation of the class. See
   [ch.12 §12.2.4](12-inheritance-polymorphism.md#1224-abstract-methods) for
   the compile-time warning that DOES fire, and only when an actual
   unoverridden `virtual; abstract` method is present.
@@ -143,7 +143,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Instance data members. Each instance gets its own copy; fields are zero-
@@ -196,7 +196,7 @@ initialized on construction.
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Procedures/functions bound to the class; the body is defined in the
@@ -228,10 +228,10 @@ end;
   (9.3.1). The body after such a header has no `Result` either - dcc's
   E2003 there is the cascade. dcc64 37.0, 2026-11-23.
 - The qualified body MAY omit the parameter list when it matches the
-  declared header exactly — same rule as a forward-declared global routine,
+  declared header exactly - same rule as a forward-declared global routine,
   see ch.06 §6.1.2 (dcc-verified in the RTL).
 - Method directives (`virtual`, `override`, `overload`, `abstract`, `reintroduce`,
-  `static`, `dynamic`, `message`, `inline`, …) follow the header — see ch.12/15.
+  `static`, `dynamic`, `message`, `inline`, …) follow the header - see ch.12/15.
 - ⚠️ *The directives of a method declaration come in one order.* In a class,
   record, object or helper body dcc reads them in four groups: `reintroduce`,
   then `overload`, then ONE binding word (`virtual`, `dynamic`, `override`,
@@ -286,7 +286,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | basic D1; **`strict`** Delphi 2006; `published` D1 (RTTI) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Visibility sections control member access. `strict` tightens `private`/
@@ -338,7 +338,7 @@ type
 
   procedure TOuter.TInner.Poke(const A: TOuter);
   begin
-    A.FVal := 1;              // OK — a nested type is inside the declaring class
+    A.FVal := 1;              // OK - a nested type is inside the declaring class
   end;
   ```
 
@@ -386,7 +386,7 @@ type
 - ⚠️ *The "protected hack" is a direct consequence of the same-unit rule
   above* (dcc-verified, dcc32 37.0). Given `TTest` declared in unit `UTest`
   with a `protected` field, code in a *different* unit cannot reach that
-  field directly — but declaring an empty descendant in the accessing unit,
+  field directly - but declaring an empty descendant in the accessing unit,
   `TAccessHack = class(TTest);`, and hard-casting an existing `TTest`
   instance to it makes it reachable: `TAccessHack(SomeTestInstance).
   FProtectedField` compiles and works. The reason is exactly the rule above
@@ -440,8 +440,8 @@ type
   dcc64 37.0, 2026-11-13.
 - ⚠️ *A GENERIC class's plain `protected` is enforced only OUTSIDE method
   bodies* (dcc32 37.0-probed, four ways). Given `TNodeG<T> = class protected
-  FX: Integer; end;` in unit A: a **method** of any class — unrelated,
-  non-generic, in another unit — may read/write `N.FX` on a `TNodeG<Integer>`
+  FX: Integer; end;` in unit A: a **method** of any class - unrelated,
+  non-generic, in another unit - may read/write `N.FX` on a `TNodeG<Integer>`
   (or open `TNodeG<T>`) value, while the SAME access from a unit-level
   routine or a program's main block is `E2362 Cannot access protected
   symbol`. The other three cells of the matrix behave normally: `strict
@@ -457,12 +457,12 @@ type
   method written in one all count; an anonymous method in a program's main
   block does not (`E2362`), nor does a unit-level routine (dcc64 37.0,
   2026-10-15).
-- ⚠️ *Legacy fifth visibility — `automated`:* old OLE-Automation code may declare an
+- ⚠️ *Legacy fifth visibility - `automated`:* old OLE-Automation code may declare an
   `automated` section (like `published` but generating Automation dispatch info).
   Still accepted by the compiler; the word is a directive (B.4.2).
 - ⚠️ *Visibility words vs. member names (dcc-verified):* at **member-start**
   position, a bare `private`/`protected`/`public`/`published` is ALWAYS a
-  section marker — `protected: string;` does not declare a field (E2029). But
+  section marker - `protected: string;` does not declare a field (E2029). But
   in identifier-list **continuation** the same words are ordinary names:
   `on, protected, sealed, abstract: string;` compiles. Every NON-visibility
   directive word is a valid field name even at list start
@@ -549,7 +549,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `constructor` methods allocate (when called on a class reference) and initialize
@@ -608,16 +608,16 @@ end;
   `inherited Create` compiles cleanly, with no error or hint, and runs
   normally). Unlike C++/C#/Java, where invoking the base-class constructor is
   implicit and effectively required, Object Pascal leaves the call to the
-  programmer. Omitting it does not fail to compile — it simply means the
+  programmer. Omitting it does not fail to compile - it simply means the
   ancestor constructor's body never executes, so any state that body would
   have set up (beyond the automatic zero-fill of fields) stays at its
   zero-initialized default. This is the same `inherited` mechanism documented
   generally for methods (§12.1.2), but the compiler does not enforce the call
   specifically for constructors; good practice still calls it (see `Destroy`,
   §11.3.2, where the pattern is followed).
-- ⚠️ *A constructor may be named anything — the `constructor` keyword marks
+- ⚠️ *A constructor may be named anything - the `constructor` keyword marks
   the method, not the identifier `Create`* (dcc-verified, dcc32 37.0:
-  `TFoo = class(TObject) constructor Init; end;` — both the custom `TFoo.Init`
+  `TFoo = class(TObject) constructor Init; end;` - both the custom `TFoo.Init`
   AND the inherited `TObject.Create` are valid, independently callable
   constructors on `TFoo`; declaring `Init` neither hides nor replaces
   `Create`). A custom-named constructor is *additive*, not a replacement: to
@@ -630,7 +630,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `destructor Destroy` (always `override`) finalizes and deallocates. Code calls
@@ -649,7 +649,7 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Manual lifetime* (post-10.4, on all platforms): the creator is responsible for
-  `Free`. The historic mobile **ARC** model (XE4–10.3) auto-freed — see
+  `Free`. The historic mobile **ARC** model (XE4-10.3) auto-freed - see
   [ch.20](20-memory-management.md). Treat ARC as historical 🧪.
 - `Destroy` should be declared `override`; `Free` is not virtual (it dispatches to
   `Destroy`).
@@ -660,7 +660,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Inside an instance method, `Self` is the current instance; inside a class method,
@@ -668,7 +668,7 @@ Inside an instance method, `Self` is the current instance; inside a class method
 
 **Semantics & parsing notes**
 
-- `Self` is an **implicit parameter**, not a reserved word — but the compiler
+- `Self` is an **implicit parameter**, not a reserved word - but the compiler
   injects it. Unqualified member names resolve against `Self` implicitly.
 - *AST:* member accesses may be normalised to `Self.member` during resolution.
 
@@ -681,7 +681,7 @@ Inside an instance method, `Self` is the current instance; inside a class method
 | | |
 |---|---|
 | **Introduced** | Delphi 2005/2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A class may declare nested types, constants, and class vars, scoped to and
@@ -704,7 +704,7 @@ var C: TGrid.TCell;     // qualified access
 
 - Nested types are referenced `OuterClass.NestedType`; they obey the enclosing
   class's visibility section.
-- ⚠️ *The QUALIFIER need not be the class that declares the nested type — it may
+- ⚠️ *The QUALIFIER need not be the class that declares the nested type - it may
   merely INHERIT it.* A nested type is a member like any other, so
   `TDesc.TNested` resolves through `TDesc`'s ancestors, at any nesting depth and
   across units. dcc-verified: with `TInner` declaring nested `TDeep` and
@@ -718,9 +718,9 @@ var C: TGrid.TCell;     // qualified access
   class. See `06-routines.md` `ImplName` (arbitrary dotted chain) and
   `16-generics.md` §"nested generic" for the same rule under generics.
 - ⚠️ *The DECLARATION of a nested type sees the members of every class it is
-  nested in — and of each of those classes' ANCESTORS.* The same reach as the
+  nested in - and of each of those classes' ANCESTORS.* The same reach as the
   method-body rule below, one step earlier: it applies to the heritage clause
-  itself. dcc-verified — with `TBase` declaring nested `TInner` and a const
+  itself. dcc-verified - with `TBase` declaring nested `TInner` and a const
   `MaxRows`, and `TDesc = class(TMid)` where `TMid = class(TBase)`, this
   compiles:
 
@@ -739,18 +739,18 @@ var C: TGrid.TCell;     // qualified access
   37.0, probed 2026-10-07). The NESTING is what opens the ancestry: TDer's own
   declaration does not see TBase's members at all (`E2003` - §3.3.2,
   "Outside a routine body").
-- ⚠️ *The body of such a method sees the members of EVERY qualifier segment —
+- ⚠️ *The body of such a method sees the members of EVERY qualifier segment -
   and of each segment's ANCESTORS.* Not just the innermost class's own
   inheritance chain: `TParallel.TLoopState32.TLoopStateFlag32.ShouldExit`
   (`System.Threading.pas`) freely uses `TLoopStateFlagSet`, a private nested
-  type of `TLoopState` — the ancestor of the MIDDLE segment (`TLoopState32 =
+  type of `TLoopState` - the ancestor of the MIDDLE segment (`TLoopState32 =
   class sealed(TLoopState)`). Precedence stays innermost-first: the inner
   segment's own ancestry is searched before the outer segments', and the
   outer segments come only after the unit's own declarations made so far
   (§3.3.2, step 5: the unit's `KO = 30` over the outer type's `KO = 3`;
   dcc64 37.0, probed 2026-10-07).
   One refinement (dcc32 37.0-probed): the OUTER segments contribute name
-  VISIBILITY, not a `Self` — an outer segment's (or its ancestor's) CLASS
+  VISIBILITY, not a `Self` - an outer segment's (or its ancestor's) CLASS
   function/var/const is callable bare from the nested method's body, while
   its INSTANCE members resolve but fail with `E2124 Instance member
   inaccessible here` (there is no enclosing-class instance to call them on).
@@ -758,7 +758,7 @@ var C: TGrid.TCell;     // qualified access
   `TWinGestureEngine.TRealTimeStylus.CustomStylusDataAdded` calls
   `IsGesture(...)`, a class function of `TGestureEngine`, the OUTER class's
   cross-unit ancestor (`FMX.Gestures.Win`).
-- ⚠️ *A member — including an INHERITED one — outranks a compiler-PREDEFINED
+- ⚠️ *A member - including an INHERITED one - outranks a compiler-PREDEFINED
   name.* The implicit System scope is the outermost one, so a class member of
   the same name shadows it throughout the method body, in **every** position.
   dcc32 37.0-probed with `Text`, which is a predefined file type (ch.10 §10.2.1):
@@ -774,12 +774,12 @@ var C: TGrid.TCell;     // qualified access
 
   function TDesc.Use: Boolean;
   begin
-    Result := Text.IsEmpty;   // OK — the inherited PROPERTY, not the file type
+    Result := Text.IsEmpty;   // OK - the inherited PROPERTY, not the file type
   end;
 
   procedure TDesc.Decl;
   var
-    F: Text;                  // E2007 — the property shadows the type here too
+    F: Text;                  // E2007 - the property shadows the type here too
   ...
   ```
 
@@ -794,7 +794,7 @@ var C: TGrid.TCell;     // qualified access
 | | |
 |---|---|
 | **Introduced** | Turbo Pascal / D1 |
-| **Deprecated** | — (superseded by `class`) |
+| **Deprecated** | - (superseded by `class`) |
 | **Status** | ⚠️ Legacy |
 
 The old Turbo-Pascal `object` type: a **value-type** OOP construct predating
@@ -811,10 +811,10 @@ ObjectType = "object" [ "(" Ancestor ")" ] { ClassSection } "end" ;
 - `object` is a **reserved word**. Unlike `class`, `object` instances are value
   types (stack/inline), support inheritance and virtual methods but not interfaces/
   RTTI in the modern sense. Retained for backward compatibility; avoid in new code.
-- Distinguish from `of object` (method-pointer suffix, ch.06) — different context.
+- Distinguish from `of object` (method-pointer suffix, ch.06) - different context.
 - ⚠️ *Being a value type, it has a LAYOUT* (9.1.2 applies to it unchanged), plus
   one rule of its own: declaring a **virtual** member appends a VMT pointer
-  **after** the fields, pointer-aligned — and that pointer does **not** raise
+  **after** the fields, pointer-aligned - and that pointer does **not** raise
   the type's own alignment. So `object A: Integer; procedure P; virtual; end`
   is 16 bytes on Win64 while still aligning to 4, and a `Byte` before such a
   field gives 20, not 24. A derived object whose ancestor already has a VMT
@@ -824,7 +824,7 @@ ObjectType = "object" [ "(" Ancestor ")" ] { ClassSection } "end" ;
 - ⚠️ *Two syntax restrictions:* fields must precede methods (`E2169 Field
   definition not allowed after methods or properties` - the same rule as a
   class's and a record's, 11.1.2), and, unlike a record, a **variant part is
-  not allowed at all** — `case … of` inside an `object` is a syntax error.
+  not allowed at all** - `case … of` inside an `object` is a syntax error.
 - ⚠️ *No implicit root.* An `object` with no `( Ancestor )` has no ancestor
   at all - not `TObject`, which a `class` gets (12.1.1): with `TO1 = object
   A: Integer; end`, `O.ClassName` and `O.Free` are `E2003 Undeclared

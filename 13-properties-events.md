@@ -1,4 +1,4 @@
-# 13 — Properties & Events
+# 13 - Properties & Events
 
 Properties (the encapsulation mechanism), their array/indexed/default forms,
 streaming specifiers, and the method-pointer-based event model.
@@ -41,7 +41,7 @@ compiles. No hint directive can follow a property (13.1.5). dcc64 37.0,
 | | |
 |---|---|
 | **Introduced** | Delphi 1 (1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A property exposes controlled access to state via `read`/`write` specifiers that
@@ -85,28 +85,28 @@ type
   member declared below it is `E2168` unless an inherited member of the
   name is visible at the property, which it then binds (11.1.2).
 - `read`/`write`/`index`/`stored`/`default`/`nodefault`/`implements` are
-  **directives** (B.4.2), keyword only inside a property declaration — elsewhere
+  **directives** (B.4.2), keyword only inside a property declaration - elsewhere
   valid identifiers.
-- ⚠️ *A property may be NAMED by any directive word* — including the specifier
+- ⚠️ *A property may be NAMED by any directive word* - including the specifier
   words themselves: `property default: string read FData;`,
   `property on: string ...`, `property index: ...` all compile (dcc-verified).
   Only the parse position distinguishes the name from a specifier.
 - ⚠️ *A specifier may name an INHERITED accessor, including one declared in
-  another unit* — `property StatusBar: WordBool index 403 read GetWordBoolProp
+  another unit* - `property StatusBar: WordBool index 403 read GetWordBoolProp
   write SetWordBoolProp` where both accessors belong to an ancestor
   (`System.Win.InternetExplorer`'s `TWebBrowser` over
   `System.Win.OleControls`' `TOleControl`). The specifier sits in the type
   DECLARATION, yet resolves through the full cross-unit ancestor chain like
   any bare member reference.
 - ⚠️ *A property is not a memory location, so it cannot be a `var`/reference
-  argument* — even though a plain field of the same type works fine there. Two
+  argument* - even though a plain field of the same type works fine there. Two
   different call shapes hit two different errors (dcc-verified, dcc32 37.0):
   `Inc(Obj.Prop)` is `E2064 Left side cannot be assigned to` (the intrinsic
   lowers to a read-modify-write it cannot express through a property), while
   passing the property to a user-declared `procedure P(var X: Integer)` is
   `E2197 Constant object cannot be passed as var parameter` (the property read
   is treated as a non-addressable rvalue). This holds regardless of whether the
-  property is field-backed or method-backed. See §13.1.6 for the one exception —
+  property is field-backed or method-backed. See §13.1.6 for the one exception -
   a `var` parameter inside the property's own *setter*, gated behind
   `{$VARPROPSETTER}`.
 - ⚠️ *Redeclaration.* A descendant may redeclare an inherited property **without a
@@ -145,7 +145,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A property indexed by one or more parameters; access uses `[]`.
@@ -160,7 +160,7 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
 
 - ⚠️ The getter/setter take the index parameter(s); `Obj.Items[3]` lowers to
   `Obj.GetItem(3)` (read) / `Obj.SetItem(3, v)` (write). Array properties **cannot**
-  be field-backed — `read`/`write` must be methods. dcc reports a field there
+  be field-backed - `read`/`write` must be methods. dcc reports a field there
   (`read FArr`, even an array field) the same way as an accessor whose
   parameters do not match (`GetBad(I: string)` for `[I: Integer]`, a setter
   whose value parameter is the wrong type): `E2008 Incompatible types` at the
@@ -172,10 +172,10 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
 - ⚠️ *The index parameter's NAME is a pure signature placeholder with no
   scope of its own* (dcc-verified: `System.Actions.pas`'s
   `TCustomShortCutList.ShortCuts`, whose getter is `function
-  GetShortCuts(Index: Integer): TShortCut`) — nothing in the language can
+  GetShortCuts(Index: Integer): TShortCut`) - nothing in the language can
   ever reference this name, anywhere, including inside the getter/setter:
   `Obj.Items[3]` lowers to the getter/setter by parameter POSITION, per the
-  general call-binding rule (ch.06) — Pascal has no named-argument call
+  general call-binding rule (ch.06) - Pascal has no named-argument call
   syntax, so the property's own stated name is never matched against the
   getter's. (Reusing the same name on both sides is a STYLE choice, not a
   language requirement; nothing enforces it.)
@@ -185,7 +185,7 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Multiple properties can share one getter/setter, distinguished by an `index`
@@ -238,7 +238,7 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 An array property may be marked `default`, allowing `Obj[i]` shorthand
@@ -254,7 +254,7 @@ property Items[I: Integer]: TItem read GetItem; default;
 **Semantics & parsing notes**
 
 - ⚠️ *Trailing `default`* (after the specifiers) marks the **default array
-  property** — distinct from the `default ConstExpr` *value* specifier (13.1.5).
+  property** - distinct from the `default ConstExpr` *value* specifier (13.1.5).
   They are told apart by position/operand: bare `default;` = default array property;
   `default 0;` = default value. A bare
   `default;` on a non-array property is `E2132 Default property must be an
@@ -262,13 +262,13 @@ property Items[I: Integer]: TItem read GetItem; default;
   default array property, where it is `E2131 Class already has a default
   property` instead (dcc64 37.0, 2026-11-20).
 - `Obj[i]` on a class with a default array property lowers to the property access.
-  ⚠️ *Including an INHERITED one* — the search walks the ancestor chain, so
+  ⚠️ *Including an INHERITED one* - the search walks the ancestor chain, so
   `Coll[I]` is legal on any `TCollection` descendant even though `Items` is
   declared on `TCollection` itself. The RTL and VCL lean on this constantly
   (`TStrings.Strings`, `TCollection.Items`).
 - ⚠️ *Overloaded default array properties:* a class may declare **several** array
   properties under the SAME name, each marked `default`, differing by index
-  signature — indexing picks the overload by index type. dcc-verified in the RTL:
+  signature - indexing picks the overload by index type. dcc-verified in the RTL:
   `System.RegularExpressions.TGroupCollection` has `property Item[const Index:
   Integer]` and `property Item[const Index: string]`, both `default`. Such
   a same-name property redeclaration is an overload, not an E2004.
@@ -321,7 +321,7 @@ property Items[I: Integer]: TItem read GetItem; default;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 For `published` properties, these control component streaming (whether a value is
@@ -337,7 +337,7 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
 **Semantics & parsing notes**
 
 - ⚠️ `default ConstExpr` here is a **streaming hint** (don't store if equal to this
-  value) — it does **not** initialize the field. A common misconception.
+  value) - it does **not** initialize the field. A common misconception.
   It is limited to ordinal, pointer and small-set properties: `default 'x'`
   on a `string` and `default 1` on a `Double` are `E2146 Default values must
   be of ordinal, pointer or small set type` (dcc64 37.0, 2026-10-30). So are every real
@@ -364,7 +364,7 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 (COM "put by ref" support) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current, but opt-in |
 
 A property setter may take its value as a `var` parameter instead of a by-value
@@ -395,26 +395,26 @@ end;
 
 **Semantics & parsing notes**
 
-- ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* —
+- ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* -
   `E2282 Property setters cannot take var parameters` (dcc-verified, dcc32 37.0).
   With the directive on, the same declaration compiles.
-- ⚠️ *Only a variable is assignable once the setter takes `var`* — a constant (or
+- ⚠️ *Only a variable is assignable once the setter takes `var`* - a constant (or
   any other non-addressable expression) on the right-hand side of the assignment
   is `E2036 Variable required` (dcc-verified), exactly as for any other `var`
   parameter binding. `Mic.Number := 10;` fails; `Mic.Number := N;` (`N` a
   variable) succeeds.
 - ⚠️ *The setter can mutate the caller's variable as a side effect of the
-  assignment statement* — `Inc(Value)` inside the setter above changes the
+  assignment statement* - `Inc(Value)` inside the setter above changes the
   caller's `N` in place, in addition to whatever the setter does with
   `FNumber`. Two syntactically identical consecutive assignments
   (`Mic.Number := N; Mic.Number := N;`) therefore produce *different* runtime
   effects each time, since `N` itself changed after the first call
   (dcc-verified: from `N := 10`, two assignments leave `FNumber = 12`).
 - This is orthogonal to the general "properties are not addressable" rule in
-  §13.1.1 — it does not make the *property itself* passable as a `var` argument
+  §13.1.1 - it does not make the *property itself* passable as a `var` argument
   anywhere; it only changes what the *setter's own parameter* looks like on the
   implementation side of the assignment.
-- *AST:* no new grammar — the setter's parameter list already carries `var`/
+- *AST:* no new grammar - the setter's parameter list already carries `var`/
   `const`/plain per the ordinary `FormalParams` production (ch.06); this is a
   semantic gate on an existing shape, keyed off the `{$VARPROPSETTER}` state.
 
@@ -427,7 +427,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Properties in a `published` section generate RTTI and appear in the Object
@@ -439,7 +439,7 @@ Inspector / streaming system.
   **neither** compiled with `{$M+}` **nor** descended from a class compiled with
   it (e.g. a plain `TObject` descendant) does **not** error: the compiler
   silently injects `{$M+}` for that type and emits `W1055 PUBLISHED caused RTTI
-  ($M+) to be added to type '<Name>'` — a warning, not a rejection
+  ($M+) to be added to type '<Name>'` - a warning, not a rejection
   (dcc-verified, dcc32 37.0: a `TObject`-descended class with a `published`
   property compiles clean-except-for-the-warning, and the property is genuinely
   reachable afterwards through old-style RTTI, e.g. `TypInfo.GetPropValue`).
@@ -494,13 +494,13 @@ Inspector / streaming system.
   reference, a method pointer, a field after `var` and a `class var` alike.
   dcc64 37.0, 2026-11-21.
 - ⚠️ *`{$M+}` (or a `TPersistent`/RTTI-bearing ancestor, ch.11 §11.2.1) changes
-  the DEFAULT visibility of undecorated members* — a member with no explicit
+  the DEFAULT visibility of undecorated members* - a member with no explicit
   visibility keyword, positioned in the section right after the class header
   (before any `private`/`protected`/`public`/`published` keyword appears),
   defaults to `published` under `{$M+}` and to `public` otherwise
   (dcc-verified: an undecorated property in that position is found by
-  `TypInfo.GetPropInfo` — i.e. is published — when the enclosing class is
-  compiled under `{$M+}`, and is *not* found — i.e. is public — with the exact
+  `TypInfo.GetPropInfo` - i.e. is published - when the enclosing class is
+  compiled under `{$M+}`, and is *not* found - i.e. is public - with the exact
   same source under a class with no `{$M+}`/`TPersistent` ancestry). This is the
   default-visibility rule of ch.11 §11.2.1 (`public`, or `published` under
   `{$M+}`), where the compile-time evidence (`E2217` on an undecorated
@@ -516,7 +516,7 @@ Inspector / streaming system.
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Events are **properties of a method-pointer type** (`procedure(...) of object`),

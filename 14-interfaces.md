@@ -1,4 +1,4 @@
-# 14 — Interfaces
+# 14 - Interfaces
 
 Interface types, GUIDs, the reference-counting lifetime model, weak/unsafe
 references, delegation via `implements`, and method-resolution clauses.
@@ -27,7 +27,7 @@ InterfaceMember = MethodHeading ";" { MethodDirective }
 | | |
 |---|---|
 | **Introduced** | Delphi 3 (1997) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 An `interface` declares a contract of methods/properties with no implementation
@@ -46,11 +46,11 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *GUID grammar:* `[ '{...}' ]` — a bracketed constant expression, immediately
+- ⚠️ *GUID grammar:* `[ '{...}' ]` - a bracketed constant expression, immediately
   after the (optional) ancestor. An attribute group (also `[...]`, ch.19) may
   stand in the same place; which one a bracket is, is decided by what it
   names - see the lookup rule below, not by the syntax.
-- ⚠️ *The GUID need not be a literal* — a **named string constant** is accepted
+- ⚠️ *The GUID need not be a literal* - a **named string constant** is accepted
   too: with `const SID_IFoo = '{...}';` in scope, `IFoo = interface [SID_IFoo]`
   compiles (dcc64-verified 2026-08). The production is `"[" ConstExpr "]"`,
   constrained semantically to a compile-time string in GUID format.
@@ -133,7 +133,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — (COM-specific) |
+| **Deprecated** | - (COM-specific) |
 | **Status** | 🧪 Platform-specific (Windows/COM) |
 
 A dispatch interface for OLE Automation; members are dispatched by `dispid`.
@@ -161,7 +161,7 @@ A dispatch interface for OLE Automation; members are dispatched by `dispid`.
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A class lists implemented interfaces after its ancestor and provides matching
@@ -180,7 +180,7 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Multiple interfaces, one class ancestor:* the parenthesised list is
-  `( ClassAncestor, IFace1, IFace2, … )` — this is how Object Pascal gets
+  `( ClassAncestor, IFace1, IFace2, … )` - this is how Object Pascal gets
   "multiple inheritance of interface". Each interface method is matched to a
   class method by name and signature.
 - Implementing class usually descends from `TInterfacedObject` (provides
@@ -236,7 +236,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Maps an interface method to a differently-named class method, resolving name
@@ -261,10 +261,10 @@ type
 
 **Semantics & parsing notes**
 
-- The `IFace.Method = ClassMethod` form appears in the class member list — parse it
+- The `IFace.Method = ClassMethod` form appears in the class member list - parse it
   distinctly from a normal method declaration (it has `=` and dotted LHS).
 - ⚠️ *Generic interface on the LHS:* the interface name may carry **type
-  arguments** — dcc-verified in the RTL: `function IEnumerable<string>.
+  arguments** - dcc-verified in the RTL: `function IEnumerable<string>.
   GetEnumerator = GetEnumeratorStr;` (System.IOUtils), `IEnumerable<T>` variants
   (System.JSON). The `<...>` here is a type-argument REFERENCE to the implemented
   interface - it declares no type parameters, unlike the `<T>` of a qualified
@@ -310,7 +310,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Interface references are **managed**: assignment calls `_AddRef`/`_Release`; the
@@ -319,20 +319,20 @@ object self-destructs when the count hits zero (when implemented via
 
 **Semantics & parsing notes**
 
-- ⚠️ *Mixing object and interface references to the same instance is dangerous* —
+- ⚠️ *Mixing object and interface references to the same instance is dangerous* -
   the ref count can drop to zero while an object reference still exists.
 - Interface variables are auto-released at scope exit (compiler inserts
   `_Release`).
-- ⚠️ *Reference counting is per-class, not a fixed language guarantee* —
+- ⚠️ *Reference counting is per-class, not a fixed language guarantee* -
   `_AddRef`/`_Release` are ordinary (virtual) methods, so a class's ancestor
   decides whether they count anything at all. `TNoRefCountObject`
-  (`System.SysUtils`, Delphi 11 — the older name `TSingletonImplementation`,
+  (`System.SysUtils`, Delphi 11 - the older name `TSingletonImplementation`,
   `System.Generics.Defaults`, is now just an alias for the same code) implements
   `IInterface` with `_AddRef`/`_Release` that do nothing and return `-1`.
   `TComponent` does the same, because it already has its own ownership-based
   memory model. (dcc-verified, dcc32 37.0: a `TComponent`-descended class
   implementing a custom interface, assigned to an interface variable that then
-  goes out of scope/is set to `nil`, is **not** destroyed — `ClassName` is still
+  goes out of scope/is set to `nil`, is **not** destroyed - `ClassName` is still
   readable on it afterward and it must be freed manually; a `TInterfacedObject`-
   descended equivalent under the identical test IS destroyed at that point.) So
   "reachable only through an interface
@@ -345,7 +345,7 @@ object self-destructs when the count hits zero (when implemented via
 | | |
 |---|---|
 | **Introduced** | `[weak]`/`[unsafe]` Delphi XE4 (mobile ARC); **all compilers 10.1 Berlin** |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `[weak]` and `[unsafe]` attributes mark interface fields that do not
@@ -384,7 +384,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 3/4 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A property can delegate an entire interface's implementation to an inner object
@@ -404,21 +404,21 @@ type
 **Semantics & parsing notes**
 
 - `implements IFace` on a property means the property's value supplies that
-  interface's methods — the class need not reimplement them. `implements` is a
+  interface's methods - the class need not reimplement them. `implements` is a
   **directive** (B.4.2).
 - ⚠️ *The delegate's usual base class is `TAggregatedObject`* (`System.pas`),
-  not `TInterfacedObject` — it is purpose-built for this role and has a
+  not `TInterfacedObject` - it is purpose-built for this role and has a
   different reference-count/query story: its `_AddRef`/`_Release` do not count
   anything of its own, and its `QueryInterface` reflects to a
   `[Unsafe]`-referenced `Controller: IInterface`, supplied via its
-  `constructor Create(const Controller: IInterface)` — because, per its own
+  `constructor Create(const Controller: IInterface)` - because, per its own
   doc comment in `System.pas`, an aggregated object "must have the same
   lifetime as their controller." (dcc-verified, dcc32 37.0: an outer
   `TInterfacedObject`-descended class constructs its delegate as
-  `TJumperImpl.Create(Self)` — `Self` satisfies the required `Controller`
+  `TJumperImpl.Create(Self)` - `Self` satisfies the required `Controller`
   parameter; calling a method of the delegated interface through the outer
   object's interface property correctly runs the delegate's code, and
-  `(OuterIntf as TObject) = Outer` — the interface obtained from the OUTER
+  `(OuterIntf as TObject) = Outer` - the interface obtained from the OUTER
   class resolves back to the outer object, not the aggregate.) Consistent with
   having no ref-count of its own, the outer class still frees the delegate
   itself in its destructor through a plain object field (never an interface
@@ -462,7 +462,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Any class implementing an interface can be referenced through it; `as`/`is` work
@@ -492,13 +492,13 @@ across interface and class types (via `QueryInterface`).
   (`TComparison<T>(...) as IComparer<T>` in System.Devices); from another
   interface it is E2232 (`I as INoGuid`). dcc64 37.0, 2026-11-21.
   `F as IBar`, by contrast, DOES work
-  interface-to-interface — it compiles and performs `QueryInterface` under the
+  interface-to-interface - it compiles and performs `QueryInterface` under the
   hood (dcc-verified: `(F as IBar).Bar` runs correctly), and so does
   `Supports(F, IBar, B)`, the RTL's recommended non-raising equivalent
   (dcc-verified). So `is` is refused whenever its right operand is an
   interface type, while `as` (and `Supports`) are allowed for the identical
   pair.
-- ⚠️ *Interface references cast back to their underlying object* — for an
+- ⚠️ *Interface references cast back to their underlying object* - for an
   interface backed by a genuine Object-Pascal object (never a COM server, which
   has no such object to recover), all three reverse-cast forms work and refer
   to the SAME object: `IntfVar is TMyClass`, `IntfVar as TMyClass` (raises on
@@ -507,7 +507,7 @@ across interface and class types (via `QueryInterface`).
   where `Original := TObject(Intf)`; a method that exists only on the concrete
   class, not the interface, is reachable through both `TTestImpl(Intf)` and
   `Intf as TTestImpl`.) The target need not be the object's exact runtime
-  class — casting to a BASE class of the actual class also succeeds, following
+  class - casting to a BASE class of the actual class also succeeds, following
   ordinary class-compatibility rules (dcc-verified: `TTestBase(Intf)` succeeds
   where `TTestBase` is an ancestor of the actual `TTestImpl`, and
   `AsBase is TTestImpl` is `True` on the result).

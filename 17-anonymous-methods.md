@@ -1,4 +1,4 @@
-# 17 — Anonymous Methods & Closures
+# 17 - Anonymous Methods & Closures
 
 Inline routine literals that capture their surrounding variables, and the
 `reference to` type family that holds them.
@@ -26,10 +26,10 @@ AnonMethodExpr = ( "procedure" | "function" )
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A type that can hold an anonymous method, a standalone routine, or a method —
+A type that can hold an anonymous method, a standalone routine, or a method -
 implemented as an auto-generated interface (hence reference-counted).
 
 **Example**
@@ -58,7 +58,7 @@ type
 - ⚠️ Distinct from `of object` method pointers (ch.06): a `reference to` value is an
   **interface-backed closure** that can **capture local state**, is
   reference-counted, and is *not* a simple `(code, Self)` pair. Keep the kind on
-  the type node — assignment compatibility differs.
+  the type node - assignment compatibility differs.
 - ⚠️ *Compiler-distinguished interface, not a structurally-equal one* (dcc-verified,
   dcc32 37.0): although a `reference to` value is implemented as a single-method
   interface with a hidden `Invoke` method, it is **not** assignment-compatible
@@ -122,7 +122,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A `procedure`/`function` with a body but **no name**, used as an expression value.
@@ -142,13 +142,13 @@ P(42);
 
 - ⚠️ *Headed expression with embedded `Block`:* the parser must, in **expression
   position**, recognise `procedure`/`function` followed by an optional param list,
-  optional result, and a full `Block` (`begin..end`) — producing an
+  optional result, and a full `Block` (`begin..end`) - producing an
   **expression**, not a declaration. This dual role of the `procedure`/`function`
   keywords is a key parsing branch (declaration vs. literal) decided by context.
 - ⚠️ *Closing parenthesis after `end`:* when an anonymous method is passed as a
   call argument, the call's closing `)` (and any following arguments) come
   **after** the literal's `end`. The parser must keep the argument-list nesting
-  open across the whole embedded `Block` — a classic source of confusing syntax
+  open across the whole embedded `Block` - a classic source of confusing syntax
   errors when hand-written parsers close the call too early.
 - *AST:* `AnonMethod { kind, params[], resultType?, directives[], body,
   captured[] }`.
@@ -193,8 +193,8 @@ P(42);
     string (E2010 at the use of the Integer result) - an overload set that
     compiles never tells a literal's result type apart (dcc64 37.0,
     2026-11-13).
-  - *Parentheses change nothing:* `Make((procedure begin end))` — the usual
-    way a multi-line literal argument gets written — resolves exactly like the
+  - *Parentheses change nothing:* `Make((procedure begin end))` - the usual
+    way a multi-line literal argument gets written - resolves exactly like the
     bare literal.
 - ⚠️ *A literal as an inline `var`'s initializer types the variable by the
   literal's own signature* - an anonymous procedural type no declaration
@@ -212,18 +212,18 @@ P(42);
   `function GetShowMethod: TIntProc;` (`TIntProc = reference to procedure(N: Integer)`):
   - `GetShowMethod;` (bare, as a statement) compiles and **only runs
     `GetShowMethod`'s own body**; the closure it returns is evaluated and
-    immediately discarded — never invoked.
-  - `GetShowMethod(3);` fails with **E2034 "Too many actual parameters"** —
+    immediately discarded - never invoked.
+  - `GetShowMethod(3);` fails with **E2034 "Too many actual parameters"** -
     `GetShowMethod` itself takes zero parameters, so `3` cannot bind to it.
   - `IP := GetShowMethod;` (assigning the bare call to an `IP: TIntProc`
     variable) fails with **E2010 "Incompatible types: 'TIntProc' and
-    'Procedure'"** — dropping the parens makes the compiler try to treat
+    'Procedure'"** - dropping the parens makes the compiler try to treat
     `GetShowMethod` itself (a routine of type "function: TIntProc") as the
     value being assigned to `IP`, rather than calling it and assigning the
     *result*; that routine type is not `TIntProc`, hence the mismatch. The
     empty-parens call `IP := GetShowMethod();` is required to force
     call-then-assign semantics.
-  - `GetShowMethod()(3);` — first `()` calls `GetShowMethod` and produces the
+  - `GetShowMethod()(3);` - first `()` calls `GetShowMethod` and produces the
     closure value, the second `()` invokes that closure with argument `3`.
     This chained-call form compiles and runs correctly; it is the idiomatic
     one-liner alternative to a temporary variable.
@@ -253,7 +253,7 @@ P(42);
 | | |
 |---|---|
 | **Introduced** | Delphi 2009 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 An anonymous method captures the **variables** (not just values) of its enclosing
@@ -281,7 +281,7 @@ end;
   captured locals into a heap frame whose lifetime is tied to the closure's
   ref count.
 - ⚠️ *Loop-variable capture gotcha:* capturing a `for`-loop counter captures the
-  single shared variable — a frequent bug.
+  single shared variable - a frequent bug.
   dcc gives no warning: three literals `function: Integer begin Result := I;
   end` stored in `for I := 0 to 2` print `3 3 3` (dcc64 37.0, 2026-10-30).
 - ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`* (dcc64

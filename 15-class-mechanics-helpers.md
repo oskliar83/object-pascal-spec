@@ -1,4 +1,4 @@
-# 15 — Class-Level Mechanics & Helpers
+# 15 - Class-Level Mechanics & Helpers
 
 Members that belong to the class rather than an instance (class methods/vars/
 properties, class constructors), metaclasses (`class of`), and the helper
@@ -29,7 +29,7 @@ HelperType     = "class" "helper" [ "(" Ancestor ")" ] "for" TypeRef ClassBody "
 | | |
 |---|---|
 | **Introduced** | Delphi 1; `class function` etc. |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A method called on the class itself; `Self` inside is the **class reference**
@@ -46,7 +46,7 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *`Self` is a class reference here*, not an instance — class methods may be
+- ⚠️ *`Self` is a class reference here*, not an instance - class methods may be
   `virtual` and dispatched via the metaclass (15.2). Distinguish from `static`
   class methods (15.1.4) which have no `Self`.
   Overload resolution reads it so: with `Reg(C: TFooClass)` beside `Reg(O:
@@ -73,7 +73,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Storage shared by all instances of the class (one copy per class).
@@ -91,9 +91,9 @@ type
 
 - ⚠️ `class var` opens a sub-section: fields after it are class-level **until** the
   next visibility specifier or `var`.
-- ⚠️ *`class threadvar`* is the thread-local variant — one copy **per class per
+- ⚠️ *`class threadvar`* is the thread-local variant - one copy **per class per
   thread**. Same sub-section behaviour; it can directly follow a visibility
-  specifier on one line (`private class threadvar`, `protected class threadvar` —
+  specifier on one line (`private class threadvar`, `protected class threadvar` -
   both used in the RTL: `System.Classes`, `System.Threading`). No initializers
   (same rule as unit-level `threadvar`, ch.03 §3.1.5).
 - ⚠️ `class` is what makes it a member: a BARE `threadvar` in a class, record or
@@ -109,7 +109,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A property at class level, backed by `class var`/class methods.
@@ -135,10 +135,10 @@ class property Instance: TFoo read GetInstance;
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A class method with **no implicit `Self`** — a plain namespaced function.
+A class method with **no implicit `Self`** - a plain namespaced function.
 
 **Example**
 
@@ -189,11 +189,11 @@ class function Make: TFoo; static;
 | | |
 |---|---|
 | **Introduced** | Delphi 2010 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `class constructor`/`class destructor` run **once** automatically at unit
-initialization/finalization — for class-level setup (not instance creation).
+initialization/finalization - for class-level setup (not instance creation).
 
 **Example**
 
@@ -209,16 +209,16 @@ type
 
 - ⚠️ *Not callable explicitly, take no parameters, run automatically.* Distinct from
   instance constructors.
-- ⚠️ *So it is never what a NAME means either* — which matters most where it
+- ⚠️ *So it is never what a NAME means either* - which matters most where it
   shares a name with a real constructor, and that is the common case. `TRegistry`
   (System.Win.Registry) declares a private `class constructor Create` above
   the public parameterless `constructor Create`: `TRegistry.Create`
   means the latter. Nor does one hide an
-  INHERITED constructor — with a `class constructor Create` as a class's only own
+  INHERITED constructor - with a `class constructor Create` as a class's only own
   `Create`, `TDesc.Create(7)` still resolves to the ancestor's
   `constructor Create(A: Integer)` (dcc32 37.0-probed).
 - The name is not fixed: `class constructor Init;` compiles, so these cannot be
-  recognised by name — only by `class` together with `constructor`/`destructor`.
+  recognised by name - only by `class` together with `constructor`/`destructor`.
 - ⚠️ *Ordering relative to the unit's own `initialization`/`finalization`,
   same unit* (dcc-verified, dcc32 37.0): a class constructor runs BEFORE its
   unit's `initialization` section, and a class destructor runs AFTER that
@@ -234,7 +234,7 @@ type
   destructors in reverse, and `TUnused`'s never runs - its code is not linked,
   while the unit's `initialization` always is. A generic class's class
   constructor runs once per instantiation (16.3.1).
-- ⚠️ *At most one class constructor and one class destructor per class* — a
+- ⚠️ *At most one class constructor and one class destructor per class* - a
   second one is a compile-time error, `E2359` (dcc-verified, dcc32 37.0: a
   class declaring both `class constructor Create` and `class constructor Foo`
   fails with `E2359 Multiple class constructors in class TTestClass: Create
@@ -250,7 +250,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A metaclass type whose values are **class references** (the class itself, not an
@@ -278,20 +278,20 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Virtual-constructor pattern:* calling a `virtual` constructor through a
-  `class of` reference instantiates the **actual** class — the language's
+  `class of` reference instantiates the **actual** class - the language's
   polymorphic factory. A constructor may be called on a metaclass value.
   - ⚠️ *Virtuality picks the constructor BODY, not the allocated class*
-    (dcc-verified, dcc32 37.0): `TObject.NewInstance` — the method that
-    actually allocates and sizes the instance — is itself virtual and always
+    (dcc-verified, dcc32 37.0): `TObject.NewInstance` - the method that
+    actually allocates and sizes the instance - is itself virtual and always
     dispatches on the metaclass value's RUNTIME class, regardless of whether
     `Create` is declared `virtual`. Calling `GetDerivedClass.Create` through a
     reference statically typed `class of TBase`, with a **non-virtual**
     `Create`, still allocates a correctly-sized instance of the derived class
     (`Obj is TDerived` is `True`, `Obj.InstanceSize` matches `TDerived`'s, not
-    `TBase`'s) — it just runs `TBase.Create`'s code on it, statically bound,
+    `TBase`'s) - it just runs `TBase.Create`'s code on it, statically bound,
     because `Create` itself never dispatches. Declaring `Create` `virtual` (and
     overriding it) is what makes the DERIVED class's *initialization code* run
-    instead — the correct-class allocation was never in question either way.
+    instead - the correct-class allocation was never in question either way.
 - ⚠️ *A class TYPE NAME in a value position is a class reference, not an
   instance - overload resolution included:* `Reg(TFoo)` calls `Reg(C:
   TFooClass)` beside `Reg(O: TFoo)` in either declaration order, while
@@ -299,7 +299,7 @@ end;
   instance one; `Put(TFoo.Create)` beside `Put(A: Integer)` calls `Put(A:
   TFoo)`. dcc64 37.0, 2026-10-12.
 - ⚠️ *The metaclass value may be any EXPRESSION, not just a variable or a type
-  name* — most often a function result, which is how the factory is usually
+  name* - most often a function result, which is how the factory is usually
   written:
 
   ```pascal
@@ -318,7 +318,7 @@ end;
   be called directly on a metaclass value or class-reference expression. ⚠️
   *`ClassType` is NOT one of them* (dcc-verified, dcc32 37.0: `TFoo.ClassType`
   where `TFoo` is a class reference, not an instance, fails with `E2076 This
-  form of method call only allowed for class methods or constructor`) — it's
+  form of method call only allowed for class methods or constructor`) - it's
   an ordinary (instance) method, valid on an object instance
   (`Inst.ClassType`) but not on the class itself.
 - ⚠️ *An instance member through a class-reference VALUE is found, then
@@ -445,7 +445,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2005/2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A `class helper` injects additional methods/properties into an existing class
@@ -502,18 +502,18 @@ type
   ancestor's method (12.1.2) (dcc64 37.0, 2026-10-08).
 - ⚠️ *A class helper may INHERIT from another helper* (dcc-verified, dcc32
   37.0: a helper `for T` declared `(Ancestor)` for another helper of the same
-  `T` resolves the ancestor's members through the descendant helper) — that is
+  `T` resolves the ancestor's members through the descendant helper) - that is
   what the optional `( Ancestor )` in the grammar above is, and it names a
   HELPER, not the extended type. The ancestor helper's members apply to the
   extended type as well: a member is looked up in the helper, then in the
   helper's own ancestors, and only then in the `for` target.
   - ⚠️ *Record helpers cannot* (dcc-verified): `record helper(TBaseH) for T` is
-    `E2029 ',' or ':' expected` — that production has no ancestor slot at all,
+    `E2029 ',' or ':' expected` - that production has no ancestor slot at all,
     so the `(` is read as the start of something else. The grammar in §15.3.2
     is the whole story there.
   - Helpers cannot form cycles (an ancestor must already be declared).
 - ⚠️ *Since Delphi 10.1 Berlin, a class helper's methods cannot reach a
-  visibility level that wouldn't already apply without the helper mechanism* —
+  visibility level that wouldn't already apply without the helper mechanism* -
   concretely: `strict private` members of the extended type are unreachable
   from a helper's methods (`E2003` undeclared identifier) even when the helper
   is declared in the SAME unit as the extended class (dcc-verified, dcc32
@@ -522,11 +522,11 @@ type
   same as any other cross-unit `private` access). What still works, and is
   *not* the old hole being described: a helper in the SAME unit as a class
   reading that class's plain (unit-scoped) `private` field compiles fine
-  (dcc-verified) — for the ordinary reason that Object Pascal `private` is
+  (dcc-verified) - for the ordinary reason that Object Pascal `private` is
   unit-scoped, not class-scoped, not because the helper mechanism grants any
   special access. Before 10.1 Berlin, a compiler bug let helpers reach private
   members across the real boundary too (cross-unit `private`, any-unit
-  `strict private`) — never an intended feature, and closed since.
+  `strict private`) - never an intended feature, and closed since.
 - *AST:* `HelperType { kind: class, ancestor?, forType, members[] }`.
 
 ### 15.3.2 Record helpers (incl. intrinsic types)
@@ -534,10 +534,10 @@ type
 | | |
 |---|---|
 | **Introduced** | record helpers Delphi 2006; **helpers for intrinsic types** XE3 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`record helper for T` adds methods to a record — or, since XE3, to **intrinsic
+`record helper for T` adds methods to a record - or, since XE3, to **intrinsic
 types** (`Integer`, `string`, `Boolean`, …), which is how `S.Length`/`I.ToString`
 work.
 
@@ -556,7 +556,7 @@ type
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
   `S.ToUpper`) resolves through the active helper. Syntactically it is an
   ordinary `Designator` member access on a literal/expression.
-- ⚠️ *The target is a TYPE, not a name* — and an intrinsic type has several
+- ⚠️ *The target is a TYPE, not a name* - and an intrinsic type has several
   names. A `record helper for Cardinal` applies to values declared `Cardinal`,
   `LongWord` and `UInt32` alike, because those are one type; it is `E2671` on an
   `Integer`. Same for `Integer`/`LongInt`/`Int32`, `Char`/`WideChar` and
@@ -615,10 +615,10 @@ type
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-**At most one helper is active for a given type at any point** — the one most
+**At most one helper is active for a given type at any point** - the one most
 recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
 
 **Semantics & parsing notes**
@@ -696,18 +696,18 @@ recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
 | | |
 |---|---|
 | **Introduced** | Delphi 2006 (with helpers) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 §15.3.3 says *which* helper wins when several are in scope. This section says
-what "in scope" means in the first place — and the answer is not the helper
+what "in scope" means in the first place - and the answer is not the helper
 type's own name visibility. A helper activates for the **whole enclosing
 non-structured scope**, regardless of how deeply the helper type is nested
 inside other types, and regardless of the visibility section it sits in. What
 does bound it is the **interface/implementation split**.
 
 This is the same shape as the nested-enum element-name injection rule
-([ch.02](02-fundamental-types.md) §2.2.4) — nesting namespaces the TYPE NAME
+([ch.02](02-fundamental-types.md) §2.2.4) - nesting namespaces the TYPE NAME
 only (see [ch.11](11-classes.md) §11.4.1); the EFFECT lands at the enclosing
 scope.
 
@@ -735,7 +735,7 @@ procedure P;
 var
   M: TMatrix;
 begin
-  Writeln(TMatrix.Identity);   // OK — active at unit scope, and `TOwner` is
+  Writeln(TMatrix.Identity);   // OK - active at unit scope, and `TOwner` is
 end;                           // never named (its own name is strict private)
 
 end.
@@ -746,7 +746,7 @@ end.
 - ⚠️ *Nesting does not confine a helper.* A helper declared as a nested type
   inside another class is active throughout the enclosing scope, exactly as if
   it had been declared there directly. Only its own TYPE NAME is namespaced
-  (`TOwner.TMatrixHelper`) — and nothing ever has to spell that name for the
+  (`TOwner.TMatrixHelper`) - and nothing ever has to spell that name for the
   helper to apply.
 - ⚠️ *Visibility does not gate activation.* A `strict private` nested helper
   still applies outside its owner class. Visibility governs access to the
@@ -849,7 +849,7 @@ end.
   class still applies outside that class in its own unit; the same
   implementation-section helper produces a real `E2003` when used from another
   unit; and two helpers for one type resolve to the last declared (§15.3.3).
-- *AST:* no shape change — a nested `HelperType` is an ordinary nested
+- *AST:* no shape change - a nested `HelperType` is an ordinary nested
   `TypeDecl`. The rule is purely a name-resolution one: the collector must
   inject helper members at the nearest enclosing non-structured scope, not at
   the scope the declaration lexically sits in.

@@ -1,4 +1,4 @@
-# Appendix B — Lexical Structure & Shared Grammar Productions
+# Appendix B - Lexical Structure & Shared Grammar Productions
 
 This appendix is the **lexer specification** plus the canonical **shared
 non-terminals** referenced by every chapter. When a chapter writes `Expression`,
@@ -9,7 +9,7 @@ EBNF notation is per [README](README.md#ebnf-notation).
 
 ---
 
-# Part 1 — Lexical structure (the lexer)
+# Part 1 - Lexical structure (the lexer)
 
 The lexer turns source text into a token stream, discarding whitespace and
 comments. Object Pascal is **case-insensitive** for identifiers and reserved
@@ -84,7 +84,7 @@ inside or between a literal's elements, or around a caret character.
 | | |
 |---|---|
 | **Introduced** | `{ }` and `(* *)` Pascal (pre-1995); `//` Delphi 2 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Three comment syntaxes. `{ }` and `(* *)` are block comments; `//` runs to
@@ -102,15 +102,15 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
 
 **Semantics & parsing notes**
 
-- ⚠️ A `{` immediately followed by `$` is **not** a comment — it is a
+- ⚠️ A `{` immediately followed by `$` is **not** a comment - it is a
   **compiler directive** (B.2.2). The lexer must peek the next char.
 - Comments are tokens to *skip*, but a full-fidelity AST may attach them as
   trivia for tooling/formatting.
 - ⚠️ *"Doc comments" (`///` and `{! … }`) are NOT a distinct grammar
-  production* — dcc-verified, dcc32 37.0: a `///`-prefixed line lexes as an
+  production* - dcc-verified, dcc32 37.0: a `///`-prefixed line lexes as an
   ordinary `LineComment` (the extra `/`s are just more comment text, and the
   comment still runs to end-of-line exactly like `//`), and a `{!`-prefixed
-  block lexes as an ordinary `BraceComment` — it ends at the very first
+  block lexes as an ordinary `BraceComment` - it ends at the very first
   unescaped `}` (no special `!}` terminator exists) and does **not** nest with
   an embedded `{`, the same non-nesting rule as any other `{ }` comment.
   When a stray `}` closes a `{! ...` comment early,
@@ -118,7 +118,7 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
   syntax/illegal-character errors, not on anything doc-comment-specific.
   The IDE's Help-Insight display and the compiler's optional XML-doc-file
   generation both key off the `///`/`{!` *prefix* as a tooling convention
-  layered on top of ordinary comment text — a lexer/parser implementing this
+  layered on top of ordinary comment text - a lexer/parser implementing this
   grammar needs no new token or production for them, only (optionally) a
   downstream pass that re-scans skipped-comment trivia for the prefix.
 
@@ -127,10 +127,10 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995); `{$PUSHOPT}`/`{$POPOPT}` 13.0 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A comment whose first character is `$` is a compiler directive — it influences
+A comment whose first character is `$` is a compiler directive - it influences
 compilation, conditional inclusion, and parsing itself.
 
 **Grammar**
@@ -145,7 +145,7 @@ Directive = "{$" DirectiveBody "}" | "(*$" DirectiveBody "*)" ;
   (`{$IFDEF}`, `{$IF}`, `{$ELSEIF}`, `{$ELSE}`, `{$ENDIF}`, `{$IFNDEF}`) include
   or exclude whole token ranges; `{$INCLUDE}` / `{$I}` splices another file's
   tokens in. A correct parser must run a **directive/conditional pre-pass** (or
-  interleave it with lexing) — it cannot treat directives as inert comments.
+  interleave it with lexing) - it cannot treat directives as inert comments.
 - `{$PUSHOPT}` / `{$POPOPT}` (13.0): see 1.3.4.
 - Full directive catalogue belongs in [01-program-structure.md](01-program-structure.md);
   the lexer only needs to *recognise and route* them here.
@@ -155,7 +155,7 @@ Directive = "{$" DirectiveBody "}" | "(*$" DirectiveBody "*)" ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995); `&`-escaping Delphi 2005-era |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 **Grammar**
@@ -189,7 +189,7 @@ IdentChar  = IdentStart | "0".."9" ;
   with it); conditional symbols almost so (1.3.2).
 - ⚠️ *Only the FIRST `&` escapes; any further ones are part of the NAME.*
   `&&op_Equality` names `&op_Equality`, which is a **different** member from
-  `op_Equality` — dcc32 37.0 accepts both in one record, and rejects
+  `op_Equality` - dcc32 37.0 accepts both in one record, and rejects
   `&op_Equality` beside `op_Equality` as a redeclaration. `&&&op_Equality` is
   accepted as a declaration too (naming `&&op_Equality`). This is how the RTL
   spells the compiler's internal operator names in source
@@ -199,13 +199,13 @@ IdentChar  = IdentStart | "0".."9" ;
   interop and code generation.
 - ⚠️ *The escape is per-OCCURRENCE, not per-declaration:* `&Foo` and `Foo` are
   one identifier, so the two spellings are freely interchangeable in **both**
-  directions — dcc-verified: a parameter declared `var Message` may be written
+  directions - dcc-verified: a parameter declared `var Message` may be written
   `&Message` in the body, one declared `var &Message` may be written `Message`,
   and the escape is not required merely because a *previous* mention used it.
   It is not stylistic pedantry: `Vcl.Controls` declares `var Message: TWMKeyDown`
   and then writes both `&Message.CmdType` and `Broadcast(Message)` inside one
   routine.
-- ⚠️ *Undocumented: `&` before a numeric literal is accepted* — `X := &1;`
+- ⚠️ *Undocumented: `&` before a numeric literal is accepted* - `X := &1;`
   compiles (verified against dcc64 37.0) and the RTL ships it
   (`System.Beacon.pas`: `FMDataMask[…] := &1`). The `&` is ignored. A parser
   should accept `&` + integer literal, not just `&` + identifier.
@@ -229,7 +229,7 @@ split right is critical for the lexer:
 | **Directives** (B.4.2) | identifier token | yes, freely | parser (by position) |
 | **Predefined identifiers** (B.4.3) | identifier token | yes (shadowing) | semantic resolution |
 
-### B.4.1 Reserved words (always keywords — cannot be identifiers without `&`)
+### B.4.1 Reserved words (always keywords - cannot be identifiers without `&`)
 
 ```
 and        array      as         asm        begin      case       class
@@ -247,7 +247,7 @@ type       unit       until      uses       var        while      with       xor
 > reserved words `is`/`not`/`in` in sequence; the parser recognises the pairs at
 > the relational-operator level (B.7), no new tokens are introduced.
 
-### B.4.2 Directives (context-sensitive — legal as identifiers elsewhere)
+### B.4.2 Directives (context-sensitive - legal as identifiers elsewhere)
 
 ```
 absolute   abstract   align      assembler  at         automated  cdecl
@@ -272,11 +272,11 @@ plain name - `var align: Integer;` and a parameter `align` compile beside
   their grammatical position** (e.g. `read`/`write` inside a property
   declaration). The lexer emits them as plain identifiers; the **parser**
   interprets them contextually.
-- ⚠️ *`on` is a directive, not reserved* — the exception-handler keyword
+- ⚠️ *`on` is a directive, not reserved* - the exception-handler keyword
   (`except on E: EFoo do`, ch.18) is context-parsed; `var on: Boolean;` is legal.
   Same for *`at`* (`raise E at Addr`, ch.18 §18.3.1).
 - ⚠️ *Dual status of `inline` and `library`:* both appear in the reserved-word
-  list (B.4.1) **and** behave like directives — `inline` as a routine directive
+  list (B.4.1) **and** behave like directives - `inline` as a routine directive
   (ch.06 §6.4.1), `library` as a hint directive (ch.02 §2.5.2). They are still
   reserved (cannot be identifiers); the dual role only affects the parser's
   grammar positions, not the lexer.
@@ -284,12 +284,12 @@ plain name - `var align: Integer;` and a parameter `align` compile beside
   a declaration's terminating `;`, a parser still scanning for trailing
   directives sees an identifier that IS one, and the run swallows it. The
   disambiguator is the token AFTER the word: a real directive is followed by
-  `;`, by another directive, or by its own argument — **never by `=` or `:`**.
+  `;`, by another directive, or by its own argument - **never by `=` or `:`**.
   So in
   ```pascal
   type
     TFirst = class ... end;
-    Unsafe = class ... end;     // a TYPE named Unsafe — real, and not rare
+    Unsafe = class ... end;     // a TYPE named Unsafe - real, and not rare
   const
     Alpha = 1;
     Index = 2;                  // a CONST named Index
@@ -308,17 +308,17 @@ plain name - `var align: Integer;` and a parameter `align` compile beside
 - *`noreturn`* (13.0) is a new directive on procedure declarations;
   *`dependency`* modifies `external` declarations (ch.06 §6.7.1).
 
-### B.4.3 Predefined (compiler-known) identifiers — the third category
+### B.4.3 Predefined (compiler-known) identifiers - the third category
 
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 core; extended over time (see per-feature tags) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 Beyond reserved words and directives there is a third lexical category: **plain
 identifiers that the compiler knows specially**. The lexer must NOT tokenize
-them as keywords — they are ordinary identifiers, can be **shadowed** by user
+them as keywords - they are ordinary identifiers, can be **shadowed** by user
 declarations, and bind to scope `System` unless overridden. The parser/semantic
 layer gives them special treatment only *after* name resolution.
 
@@ -329,7 +329,7 @@ layer gives them special treatment only *after* name resolution.
 | Type-argument intrinsics | `SizeOf`, `TypeInfo`, `Default`, `Low`, `High`, `GetTypeKind`, `IsManagedType` | accept a *type* where an expression is expected (§4.11) |
 | By-ref intrinsics | `Inc`, `Dec`, `New`, `Dispose`, `GetMem`, `FreeMem`, `SetLength`, `SetString`, `Include`, `Exclude`, `Val` | first arg must be an lvalue (§4.11) |
 | Special-grammar intrinsics | `Write`, `Writeln`, `Read`, `Readln`, `Str` (colon-formatted args §4.11.2), `Slice` (open-array args only §4.11), `NameOf` (identifier arg §4.11.1), `Assert` | non-standard argument grammar |
-| Ordinary intrinsics | `Ord`, `Chr`, `Pred`, `Succ`, `Length`, `Assigned`, `Addr`, `Abs`, `Odd`, `Copy`, `Concat` — full catalog below | normal calls, compiler-folded |
+| Ordinary intrinsics | `Ord`, `Chr`, `Pred`, `Succ`, `Length`, `Assigned`, `Addr`, `Abs`, `Odd`, `Copy`, `Concat` - full catalog below | normal calls, compiler-folded |
 | Predefined types | `Integer`, `Boolean`, `Char`, `Byte`, `Double`, `TObject`, `TClass`, `IInterface`, `Pointer`, `Variant`, … | type identifiers from `System` (ch.02); note `string`/`file`/`set` are *reserved words* instead |
 | Compiler-only type | `OpenString` | legal **only** as a `var` parameter's type (classic open-string param); anywhere else dcc gives `E2005 'OpenString' is not a type identifier`. Not declared in `System.pas` at all |
 | Predefined constants | `True`, `False`, `MaxInt`, `MaxLongint`, `CompilerVersion`, … | constant folding; `nil` is a *reserved word* instead. `MaxInt` and `MaxLongint` are `Integer`, `CompilerVersion` `Extended` (dcc64 prints `Double`): `S := MaxInt` is E2010, `var X := MaxInt; X.Bogus` E2018 (dcc32 / dcc64 37.0) |
@@ -346,24 +346,24 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 |---|---|
 | Flow (plain) | `Break` `Continue` `Exit` (`Exit(v)` 2009) `Halt` `RunError` |
 | Ordinal & numeric (plain, const-foldable) | `Abs` `Chr` `Hi` `Lo` `MulDivInt64` `Odd` `Ord` `Pi` `Pred` `Round` `Sqr` `Succ` `Swap` `Trunc` |
-| Type queries (type-arg, compile-time const) | `SizeOf` `TypeInfo` `TypeHandle` ⚠️legacy `Default` (2009) `GetTypeKind` (XE7) `IsManagedType` (XE7) `IsConstValue` (XE7) `HasWeakRef` (XE7) — the XE7 four fold `if`/`case` branches at compile time |
+| Type queries (type-arg, compile-time const) | `SizeOf` `TypeInfo` `TypeHandle` ⚠️legacy `Default` (2009) `GetTypeKind` (XE7) `IsManagedType` (XE7) `IsConstValue` (XE7) `HasWeakRef` (XE7) - the XE7 four fold `if`/`case` branches at compile time |
 | Bounds (type-arg or value) | `High` `Low` |
 | Memory (by-ref) | `New` `Dispose` `GetMem` `FreeMem` `ReallocMem` `Initialize` `Finalize` `FillChar` |
-| Strings & dynamic arrays (by-ref where mutating) | `Length` `SetLength` `SetString` `Copy` `Concat` `Delete` `Insert` `Pos`❌(RTL, not intrinsic) — `Insert`/`Delete`/`Concat`/`Copy` work on **dynamic arrays since XE7** |
+| Strings & dynamic arrays (by-ref where mutating) | `Length` `SetLength` `SetString` `Copy` `Concat` `Delete` `Insert` `Pos`❌(RTL, not intrinsic) - `Insert`/`Delete`/`Concat`/`Copy` work on **dynamic arrays since XE7** |
 | Sets (by-ref) | `Include` `Exclude` |
 | Pointers & addresses (plain) | `Addr` `Assigned` `Ptr` `ReturnAddress` (~XE2) `AddressOfReturnAddress` (~XE2) |
-| Atomics (plain; XE3) | `AtomicIncrement` `AtomicDecrement` `AtomicExchange` `AtomicCmpExchange` `MemoryBarrier` — plus `AtomicCmpExchange128`, **64-bit targets only** (see the platform note) |
+| Atomics (plain; XE3) | `AtomicIncrement` `AtomicDecrement` `AtomicExchange` `AtomicCmpExchange` `MemoryBarrier` - plus `AtomicCmpExchange128`, **64-bit targets only** (see the platform note) |
 | Varargs (by-ref arg list; **every target but Win32**) | `VarArgStart` `VarArgEnd` `VarArgCopy` `VarArgGetValue` (type-arg) - declared NOWHERE, see the note on `System.pas` |
 | Special grammar | `Write` `WriteLn` `Read` `ReadLn` `Str` (colon-formatted args, §4.11.2; optional leading file var) `Val` (by-ref out params) `Slice` (open-array args only, §4.11) `Assert` `NameOf` (13.0, identifier arg §4.11.1) |
-| Classic file I/O (by-ref file var) | `Append` `Assign`/`AssignFile` `BlockRead` `BlockWrite` `Close`/`CloseFile` `Eof` `Eoln` `Erase` `FilePos` `FileSize` `Rename` `Reset` `Rewrite` `Seek` `SeekEof` `SeekEoln` `SetTextBuf` `Truncate` — `Flush`❌(RTL, not intrinsic) |
-| Directories | `GetDir` only — `ChDir` `MkDir` `RmDir`❌(RTL, not intrinsic) |
-| Variants (plain) | `VarCast` `VarCopy` `VarClear` `VarArrayRedim` — NOT `VarCastOle`/`VarCopyNoInd`/`VarArrayGet`/`VarArrayPut` (see note) |
+| Classic file I/O (by-ref file var) | `Append` `Assign`/`AssignFile` `BlockRead` `BlockWrite` `Close`/`CloseFile` `Eof` `Eoln` `Erase` `FilePos` `FileSize` `Rename` `Reset` `Rewrite` `Seek` `SeekEof` `SeekEoln` `SetTextBuf` `Truncate` - `Flush`❌(RTL, not intrinsic) |
+| Directories | `GetDir` only - `ChDir` `MkDir` `RmDir`❌(RTL, not intrinsic) |
+| Variants (plain) | `VarCast` `VarCopy` `VarClear` `VarArrayRedim` - NOT `VarCastOle`/`VarCopyNoInd`/`VarArrayGet`/`VarArrayPut` (see note) |
 | Legacy (old `object` model) | `TypeOf` ⚠️; `Fail` (TP-era) |
 
 **Semantics & parsing notes**
 
 - ⚠️ *Shadowing is legal:* `var Exit: Integer;` compiles and hides the intrinsic
-  in that scope — a correct parser keeps these as identifiers and lets scope
+  in that scope - a correct parser keeps these as identifiers and lets scope
   resolution decide. This is the key difference from B.4.1 words.
 - ⚠️ *A USED unit's declaration hides the intrinsic too*, not only a local or
   same-unit one: the intrinsics live in the implicit `System` scope, and every
@@ -405,7 +405,7 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
     using it without that unit is an error.
 - ⚠️ *The catalog is not the same on every target.* `AtomicCmpExchange128` and
   the four `VarArg*` routines resolve on a 64-bit target and are plain
-  `E2003 Undeclared identifier` on Win32 — dcc-verified both ways on 37.0, and
+  `E2003 Undeclared identifier` on Win32 - dcc-verified both ways on 37.0, and
   the RTL itself relies on it (`System.pas`, `System.Variants`,
   `System.SysUtils` and `System.Rtti` all call them inside `CPUX64` branches).
   So the catalog above is per-TARGET. The 32-bit ARM target does NOT agree
@@ -451,7 +451,7 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 | | |
 |---|---|
 | **Introduced** | decimal & hex (`$`) Pascal (pre-1995); **binary (`%`) and digit separator (`_`) 11 Alexandria** |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 **Grammar**
@@ -514,7 +514,7 @@ const
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 **Grammar**
@@ -545,7 +545,7 @@ RealLiteral = Digit { "_" | Digit }
   Win64 a literal shaped like a Currency (no exponent, at most four fractional
   digits, inside Currency's range) is `Currency` instead - the rule and its
   examples are owned by ch.03 §3.1.3 and §3.2.1.
-- `$`/`%` prefixes are integer-only — no hex/binary floats.
+- `$`/`%` prefixes are integer-only - no hex/binary floats.
 
 ## B.6 Character & string literals
 
@@ -554,7 +554,7 @@ RealLiteral = Digit { "_" | Digit }
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 **Grammar**
@@ -589,11 +589,11 @@ C := 'A';                   // a 1-char string literal; Char if context demands
   multiline literal (B.6.3) is not an element and joins nothing. dcc64
   37.0, 2026-10-31.
 - ⚠️ *Char vs. string:* a single-character literal `'A'` has an ambiguous type
-  resolved by context — `Char` where a `Char` is expected, otherwise a 1-length
+  resolved by context - `Char` where a `Char` is expected, otherwise a 1-length
   `string`. Carry this as a "char-or-string literal" until typing. Where the
   context asks for the literal's OWN type (`var C := 'A'`, `const C = 'A'`,
   3.1.3/3.2.1) it is `Char` exactly when the folded literal is one UTF-16
-  unit — `'A'`, `''''`, `#65`, `#$41`, `^M` — and `string` otherwise: `''`,
+  unit - `'A'`, `''''`, `#65`, `#$41`, `^M` - and `string` otherwise: `''`,
   `'ab'`, `'a'#0`, and `#$1F600`, which is a surrogate pair (dcc 37.0).
 - `#n` gives the character with ordinal `n` (decimal or `$hex`, digit
   separators allowed: `#1_0`). A binary value is not accepted: `#%1000001`
@@ -607,7 +607,7 @@ C := 'A';                   // a 1-char string literal; Char if context demands
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current (Turbo Pascal legacy; still accepted by dcc 35.0-36.0) |
 
 `^X` is a one-character string element: the caret followed by **exactly one**
@@ -700,7 +700,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | 12 Athens (2023) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A string spanning multiple source lines, delimited by `'''` (or any larger
@@ -724,7 +724,7 @@ const SQL =
   ''';
 ```
 
-**Semantics & parsing notes (indentation rules — important for the lexer):**
+**Semantics & parsing notes (indentation rules - important for the lexer):**
 
 - *Opening:* the opening `'''` must be **followed by a line break**; content
   starts on the next line.
@@ -751,10 +751,10 @@ const SQL =
   | closing indent | content line | |
   |---|---|---|
   | 4 spaces | `··under` | `E2657` at the `u` |
-  | 4 spaces | a single tab | `E2657` — same width would not save it |
-  | 4 spaces | `··` (whitespace only) | **ok** — the line simply runs out |
+  | 4 spaces | a single tab | `E2657` - same width would not save it |
+  | 4 spaces | `··` (whitespace only) | **ok** - the line simply runs out |
   | 4 spaces | empty | **ok** |
-  | 4 spaces | `·····⇥more` | **ok** — the first 4 match; the rest is free |
+  | 4 spaces | `·····⇥more` | **ok** - the first 4 match; the rest is free |
   | none (column 1) | anything | **ok** |
 
   So the rule is: *the closing line's indentation must be a character-wise prefix
@@ -793,7 +793,7 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
 - ⚠️ *Boolean operators bind tighter than relational.* `a > 0 and b > 0` parses as
   `a > (0 and b) > 0` → type error. Real code must write `(a > 0) and (b > 0)`.
   This is the single most common precedence surprise; the parse tree follows the
-  table strictly — do not special-case it (the one exception dcc makes is `is`
+  table strictly - do not special-case it (the one exception dcc makes is `is`
   with a type name on its right - next note).
 - `as`/`is` are at multiplicative/relational levels respectively (see ch.12).
   ⚠️ One exception to the table: a TYPE NAME on the right of `is` ends that
@@ -805,7 +805,7 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
 
 ---
 
-# Part 2 — Shared grammar productions
+# Part 2 - Shared grammar productions
 
 These are the canonical non-terminals other chapters reference. Detailed
 semantics live in the cited chapters; here we fix the *syntax* and the *names*.
@@ -824,7 +824,7 @@ Designator     = ( Ident [ GenericArgs ] | Literal | "inherited" [ Ident ]
    method called in place, (function: Integer begin Result := 7 end)(),
    all compile; without the parentheses the call is
    E2066 Missing operator or semicolon - dcc64 37.0, 2026-10-30. *)
-(* Literal heads are legal: helper calls bind to literals —
+(* Literal heads are legal: helper calls bind to literals -
    '.amazonaws.com'.Length, 42.ToString, and even nil^ (all shipped in
    the D13 sources); a caret character too, `^A.IsLetter`, `^[.IsControl`
    (dcc64 37.0). `inherited` may be selected directly: inherited.Foo. *)
@@ -857,7 +857,7 @@ ExprList       = Expression { "," Expression } ;
 **Semantics & parsing notes**
 
 - A `Designator` covers variable references, field/method access, array
-  indexing, calls, and dereference in one left-to-right chain — this is the core
+  indexing, calls, and dereference in one left-to-right chain - this is the core
   shape the parser builds, then semantic analysis classifies each `Selector`
   (field vs. method-call vs. default-array-property, etc.).
 - The **call-vs-reference** ambiguity (see [05](05-statements.md) §5.1.2) lives
@@ -949,7 +949,7 @@ TypeRef    = TypeName                                   (* named/aliased type, i
 TypeName    = TypeSegment { "." TypeSegment } ;
 TypeSegment = Ident [ GenericArgs ] ;
 (* ⚠️ GenericArgs may appear on EVERY dotted segment, not just the last:
-   TDictionary<K,V>.TPairEnumerator, TObjectList<T>.TEnumerator — the RTL's
+   TDictionary<K,V>.TPairEnumerator, TObjectList<T>.TEnumerator - the RTL's
    Generics.Collections relies on this heavily. *)
 GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
 (* A structural TypeRef - `TG<array[1..2] of Char>`, `TG<(eA, eB)>` - only in
@@ -962,12 +962,12 @@ GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
 - ⚠️ *Generic `<` ambiguity:* `<` begins a generic argument list **or** is the
   less-than operator. In *type* context (after a type name in a declaration,
   `TList<Integer>`) it is generic args; in *expression* context it is comparison.
-  Delphi resolves this largely by context — the parser must know whether it is
+  Delphi resolves this largely by context - the parser must know whether it is
   reading a type or an expression. Inline-type-args in expressions
   (`TList<Integer>.Create`) need lookahead. Full rules in ch.16.
 - ⚠️ *A `TypeRef` position resolves to a TYPE even when a nearer non-type of the
   same name is in scope.* A declaration's type slot is not an ordinary
-  reference: `Params: Params` — a member whose name equals its own type's — is
+  reference: `Params: Params` - a member whose name equals its own type's - is
   legal and means the TYPE, though the member being declared is the nearer
   binding by every ordinary rule. dcc-verified; the shape is common in imported
   type-library interfaces, where a property and the interface it returns share
@@ -998,7 +998,7 @@ VarSection    = ( "var" | "threadvar" ) VarDecl { VarDecl } ;
 **Semantics & parsing notes**
 
 - A routine body is a `Block`. Declaration sections may repeat and interleave
-  (`const` … `var` … `const` …) in modern Object Pascal — do not require a fixed
+  (`const` … `var` … `const` …) in modern Object Pascal - do not require a fixed
   order.
 - *A section keyword needs at least one declaration*: `var` followed by `const`, `type` followed by
   `begin`, `resourcestring` followed by `threadvar` are each `E2029
@@ -1016,6 +1016,6 @@ VarSection    = ( "var" | "threadvar" ) VarDecl { VarDecl } ;
   before anything else - `end`, `procedure`, `class var` - they are the
   same `E2029 Identifier expected`.
 - *Inline `var`/`const`* (10.3+) appear **inside** `CompoundStmt` as statements,
-  not in `DeclSection` — see ch.03; they change scope-resolution within the block.
+  not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in
   [05-statements.md](05-statements.md).
