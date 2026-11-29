@@ -1212,9 +1212,11 @@ type
   end;
 ```
 
-Open: the full list of types and the three slots of the format.
+Every record with a variant part and nothing else that was probed: the
+name is the type's, ``TG`1`` for a generic one, `<anonymous record>` for one
+written in place. At the `case`, where the setting is read (9.1.3).
 
-*Probes:* w1046.
+*Probes:* w1046; local/warnings/probe-b7 n02, p01.
 
 ### C.2.48 W1047 Unsafe code '%s'
 
@@ -1237,9 +1239,21 @@ named in the slot - `absolute`, `ASM`, `@ operator`, `^ operator`, `GetMem`,
 P := @I;   // W1047 Unsafe code '@ operator'
 ```
 
-Open: the full list.
+More of the list (local/warnings/probe-b7 n01, n02): `ReallocMem` and `Ptr`
+are named too; `@` of a routine (`@Proc`, `@TCls.ClassName`), an implicit
+dereference (`PR.A`, `PC[1]`), `New` / `Dispose`, `Inc` / `Dec` of a
+pointer, `Move` / `FillChar` of a plain variable and a `PChar(S)` cast are
+silent. `String index to var param` is an element of a LONG string for a
+`var`, `out`, untyped `var` or untyped `const` parameter (`FillChar(S[1],
+..)`, `Move(S[1], ..)`); a ShortString's element and a `const` Char
+parameter are silent. Where each is read: `absolute` at that word, `ASM`
+at the `asm`, `@` at the token after its operand, `^` at the token after
+it, the routines at the token after their name, the string index at the
+token after the argument. Two `^` in one statement gave ONE row - the
+rule of the repeats was not found, and the message is not implemented in
+PasTree.
 
-*Probes:* w1047.
+*Probes:* w1047; local/warnings/probe-b7 n01, n02.
 
 ### C.2.49 W1048 Unsafe typecast of '%s' to '%s'
 
@@ -1252,16 +1266,21 @@ Open: the full list.
 | **Repro** | verified |
 | **Governed by** | [4.10](04-expressions-operators.md), [12.4.1](12-inheritance-polymorphism.md) |
 
-Off by default. With the id on: a hard cast between a class reference, a
-pointer and an integer (`NativeInt(O)`, `TObject(P)`, `Pointer(O)`).
-Class-to-class casts were silent.
+Off by default. With the id on: a hard cast between a class INSTANCE and a
+pointer, a class reference or a whole number of a pointer's size
+(`NativeInt(O)`, `TObject(P)`, `Pointer(O)`, `TClass(O)`), and a cast to
+an unrelated class. Casts along one line of descent and a class reference
+against a pointer are silent. A type of another unit is named with its
+unit (`'System.Classes.TStrings'`), which no other cast warning does. The
+rule, the naming and the rows with no cast written are 4.10's.
 
 ```pascal
 {$WARN UNSAFE_CAST ON}
 P := Pointer(O);   // W1048 Unsafe typecast of 'TObject' to 'Pointer'
+P := Pointer(SL);  // W1048 Unsafe typecast of 'System.Classes.TStrings' to 'Pointer'
 ```
 
-*Probes:* w1048.
+*Probes:* w1048; local/warnings/probe-b7 k01, k02, k03, p01.
 
 ### C.2.50 W1049 value '%s' for option %s was truncated
 
@@ -1652,9 +1671,14 @@ written with more precision than Double holds.
 const E: Extended = 1.234567890123456789012345;   // dcc64: W1066 Lost Extended floating point precision. Reduced to Double
 ```
 
-Open: how many digits trigger it; dcc32 (Extended is 80-bit there) not probed.
+More (local/warnings/probe-b7 n01): dcc64 alone - dcc32, where Extended has
+its 80 bits, is silent. Reported for a typed constant of type `Double` too
+and for a true constant; `1.234567890123456789012345` and `1.0E300` warn,
+`0.1`, `1.5`, `1/3` and an Integer value do not - so the test is not "the
+literal is inexact in Double". The rule was not found, and the message is
+not implemented in PasTree.
 
-*Probes:* w1066.
+*Probes:* w1066; local/warnings/probe-b7 n01.
 
 ### C.2.68 W1067 Unable to load DLL %s
 
@@ -1842,16 +1866,27 @@ Emitted by PasTree today.
 |---|---|
 | **Text** | `Overloading a similar index type by declaring an array property '%s'` |
 | **`$WARN` id** | `OVERLOADING_ARRAY_PROPERTY` (no MSBuild property) |
-| **Default** | not probed |
+| **Default** | on |
 | **Class** | source |
-| **Repro** | not reproduced |
+| **Repro** | verified |
 | **Governed by** | [13.1.4](13-properties-events.md) |
 
-Overloaded default array properties whose index types are similar. Not
-reproduced (Integer/Cardinal/Byte, string/AnsiString,
-Integer/enumeration/Boolean/Char/Int64 pairs were silent).
+An array property declared under the name of an INHERITED array property
+whose one index is another whole-number type (by size or sign on the
+platform): `property Items[Index: Integer]` in a `TList` descendant on
+Win64, where the RTL's takes a NativeInt. The catalog's probes overloaded
+within one class and saw nothing; the shape came from a real project. The
+rule is 13.1.4's.
 
-*Probes:* w1075, y1075, z1075, z1075b.
+```pascal
+type
+  TMyList = class(TList)
+    function Get(Index: Integer): TObject;
+    property Items[Index: Integer]: TObject read Get; default;
+  end;   // dcc64: W1075 Overloading a similar index type by declaring an array property 'Items'
+```
+
+*Probes:* w1075, y1075, z1075, z1075b (silent); local/warnings/probe-b7 j01.
 
 ### C.2.77 W1076 Typecasting between pointer and narrower integer types: from '%s' to '...
 
@@ -1865,16 +1900,17 @@ Integer/enumeration/Boolean/Char/Int64 pairs were silent).
 | **Governed by** | [4.10](04-expressions-operators.md), [10.1.2](10-pointers-files.md) |
 
 Off by default; no MSBuild property. With the id on: a cast between a pointer
-(or class reference) and an integer type NARROWER than a pointer on the
-target, either direction - on Win64 `Integer(P)`, `Cardinal(O)`, `Pointer(I)`,
-`Word(P)`; on Win32 `Word(P)`, `Byte(P)`.
+(a class, a class reference, a dynamic array) and an ordinal NARROWER than a
+pointer on the target, either direction - on Win64 `Integer(P)`,
+`Cardinal(O)`, `Pointer(I)`, `Word(P)`, `Char(P)`; on Win32 `Word(P)`,
+`Byte(P)`. A constant is silent. The rule and the names are 4.10's.
 
 ```pascal
 {$WARN POINTER_CAST_NARROWER ON}
 I := Integer(P);   // dcc64: W1076 Typecasting between pointer and narrower integer types: from 'Pointer' to 'Integer'
 ```
 
-*Probes:* w1076, w1076b.
+*Probes:* w1076, w1076b; local/warnings/probe-b7 k01.
 
 ### C.2.78 W1077 Typecasting between pointer and 32-bit integer types can cause problem...
 
@@ -1896,7 +1932,9 @@ on Win64, where W1076 covers the shape.
 I := Integer(P);   // dcc32: W1077 Typecasting between pointer and 32-bit integer types can cause problems on 64-bit target: from 'Pointer' to 'Integer'
 ```
 
-*Probes:* w1077, w1077b.
+The rule is 4.10's.
+
+*Probes:* w1077, w1077b; local/warnings/probe-b7 k01.
 
 ### C.2.79 W1078 {$POPOPT} with no matching {$PUSHOPT} in %s
 
@@ -1930,13 +1968,15 @@ Emitted by PasTree today.
 | **Repro** | verified |
 | **Governed by** | [1.3.4](01-program-structure.md) |
 
-A `{$PUSHOPT}` still open at the end of the file. 1.3.4 states the rule.
+A `{$PUSHOPT}` still open at the end of a file - the unit's or an include
+file's own -, one row a file, naming the line of the innermost one. 1.3.4
+states the rule.
 
 ```pascal
 {$PUSHOPT}   // at the end of the file: W1079 Previous {$PUSHOPT} on line 2 not restored
 ```
 
-*Probes:* w1079.
+*Probes:* w1079; local/warnings/probe-b7 m01, p01.
 
 ---
 
@@ -2508,10 +2548,15 @@ begin
 end.
 ```
 
-Decidable from the uses closure and the callee's body; `PasTree.Sema.Lint`
-already computes the units an inline body needs.
+Decidable from the uses lists and the callee's body where the body is in
+sight and nothing of it is in doubt: one unit is named, the first missing
+in the order of the body's text; `--inline:off` (`DCC_Inlining=off`) and a
+`{$INLINE OFF}` in effect at the routine's end silence it; a pair of units
+that use each other is compiled in an order no rule here fixes. 6.4.1
+states all of it.
 
-*Probes:* h2443, h2578, z2456.
+*Probes:* h2443, h2578, z2456; local/warnings/probe-b7 i01 - i05, q01, q02,
+r01, r02.
 
 ### C.4.19 H2444 Inline function '%s' has not been expanded because accessed member '%s...
 
@@ -2540,8 +2585,9 @@ Not reproduced (see 2440).
 | **Governed by** | [6.4.1](06-routines.md) |
 
 A call, inside an INLINE routine, of an inline routine whose unit is named
-only in the implementation `uses` of the calling unit. Reported at the call in
-the inline body.
+only in the implementation `uses` of the calling unit. One row per call, on
+the line of the calling routine's final `end`; it comes before H2443, under
+the same settings (6.4.1).
 
 ```pascal
 unit u1;
@@ -2555,7 +2601,7 @@ begin
 end;
 ```
 
-*Probes:* h2445.
+*Probes:* h2445; local/warnings/probe-b7 i04, i05, r01, r02.
 
 ### C.4.21 H2456 Inline function '%s' has not been expanded because contained unit '%s'...
 

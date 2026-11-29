@@ -1243,7 +1243,17 @@ Save and restore the current set of switch-directive options as a stack.
   `W1079 Previous {$PUSHOPT} on line 4 not restored`; the snapshot dies with
   the unit (its switches never reach an importer anyway, 1.3.1) - dcc64
   37.0, 2026-10-30 (spec audit g1, local/probe-park/spec-audit/g1
-  PushOpen.dpr, UPush.pas).
+  PushOpen.dpr, UPush.pas). In full (id `MISSING_POPOPT`, on by default;
+  dcc64 and dcc32 37.0, 2026-11-29, local/warnings/probe-b7 m01, p01): ONE
+  row per file that ends with a snapshot open, naming the line of the
+  innermost one - an include file that pushed more than it popped gets a
+  row of its own at its end, though its includer may pop right after, and
+  the unit a row naming the line of the directive wherever it is written
+  (in the include: that file's line number). A `{$PUSHOPT}` after the final
+  `end.` is not read. The row stands one line past the file's last line
+  (two past, for the unit's main file), and the setting is the one in
+  effect at the file's end: `{$WARN MISSING_POPOPT OFF}` anywhere before it
+  silences, `ERROR` makes it `E1079`.
 
 ### 1.3.5 Compiler-version symbols
 
@@ -1396,6 +1406,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   | H2135 (a loop that runs zero times): the `for` (5.5.1) | the `do` | there: `for I := 1 to 0 {OFF} do {ON}` is silent (probe-b5 f03) |
   | H2135: the `while` (5.5.3) | the `while` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows (probe-b5 f03, g03, g03b) |
   | H2243, H2244 (`Initialize` / `Finalize` with nothing to do, 20.3.2) | the token after the call's `)` | there: `Finalize(I) {OFF} ; {ON}` is silent (probe-b5 f04, g04) |
+  | H2443, H2445 (a call of an inline routine that is not expanded, 6.4.1) | H2443 on the first line of the call's statement, H2445 on the line of the calling routine's final `end` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows - and `{$INLINE OFF}` is read at that same token (probe-b7 i02, q01) |
+  | W1075 (an array property over an inherited one, 13.1.4) | the token after the property's declaration | there: `default; {OFF} end {ON};` is silent (probe-b7 j01) |
+  | W1076, W1077, W1048 (pointer / whole-number casts, 4.10) | the token after the cast | there (probe-b7 k01, p01) |
+  | W1046 (a variant record, 9.1.3) | the `case` | that token (probe-b7 p01) |
+  | W1079 (a `{$PUSHOPT}` left open, 1.3.4) | past the file's last line | the state at the file's end (probe-b7 m01) |
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 (P16) |
 
   The rule behind the first rows is the one-token lookahead of 1.3.1's

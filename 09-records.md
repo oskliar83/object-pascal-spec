@@ -509,6 +509,15 @@ type
      record is 16.
   3. the part's extent is the furthest any branch reaches, and the record's
      size is then rounded up to its own alignment as usual.
+- *`W1046 Unsafe type '%s'`* (id `UNSAFE_TYPE`, off by default - a leftover
+  of the .NET compiler; dcc64 and dcc32 37.0, 2026-11-29,
+  local/warnings/probe-b7 n02, p01): with the identifier on, every record
+  with a variant part - named, `packed`, generic, a field's or a variable's
+  type written in place, in either section of a unit. The name is the
+  type's, ``TG`1`` for a generic one by its arity, `<anonymous record>` for
+  one written in place. The row stands at the `case`, and the setting is
+  read at that token: `{OFF} case {ON}` is silent, off anywhere else is
+  not.
 - *AST:* `VariantPart { tagField?, tagType, branches: [ { labels[], fields[] } ] }`.
 
 ---

@@ -1024,6 +1024,55 @@ Btn := TButton(Sender);     // unchecked reference cast
   by its value: `F(Integer(5))` takes `F(X: Integer)` beside `F(X:
   ShortInt)`, `[Integer(5)]` takes `TArray<Integer>` over `array of const`
   (3.2.1; dcc64 37.0, 2026-11-02, PasTree local/const-intrinsics-2026-11).
+- *Casts between pointers and whole numbers, and their warnings* - all three
+  off by default (dcc64 and dcc32 37.0, 2026-11-29, local/warnings/probe-b7
+  k01, p01):
+  - `W1076 Typecasting between pointer and narrower integer types: from
+    '%s' to '%s'` (`POINTER_CAST_NARROWER`): a pointer (typed or not,
+    `PChar`), a class instance, a class reference or a dynamic array cast to
+    an ordinal NARROWER than a pointer, or such an ordinal cast to one of
+    them - on Win64 anything under 8 bytes (`Integer(P)`, `Pointer(I)`,
+    `TObject(I)`, `Char(P)`, an enumeration), on Win32 anything under 4
+    (`Word(P)`, `Pointer(B)`).
+  - `W1077 Typecasting between pointer and 32-bit integer types can cause
+    problems on 64-bit target: from '%s' to '%s'`
+    (`POINTER_CAST_MIGRATION`): the same with a 4-byte ordinal on a 32-bit
+    target - `Integer(P)`, `Pointer(Cardinal)`, and `NativeInt(P)` there
+    (named `Integer`). Never on Win64, where the 4-byte ones are W1076's
+    and the 8-byte ones nothing.
+  - `W1048 Unsafe typecast of '%s' to '%s'` (`UNSAFE_CAST`): a class
+    INSTANCE cast to or from a pointer (`Pointer(O)`, `TObject(P)`,
+    `PInteger(O)`), a class reference (`TClass(O)`, `TObject(CR)`) or a
+    whole number of a pointer's size (`NativeInt(O)`; `Int64(O)` on Win64,
+    `Integer(O)` on Win32 - beside its W1077 there). A cast between two
+    classes of one line of descent, a class reference against a pointer,
+    an interface and a string are silent; a cast to an UNRELATED class is
+    reported (`TStrings(Foo)`). In working code most rows of this warning
+    have no cast of these kinds behind them: a class instance passed or
+    assigned where a `Pointer` is taken, with no cast written
+    (`List.Add(Obj)`: `'TObj' to 'Pointer'`), a cast to a record type
+    (`TVarData(V)`, `TMethod(Event)`, `LongRec(I)`), a cast of an untyped
+    parameter or `P^` (`'procedure, untyped pointer or untyped parameter'
+    to 'T'`) - 600 library units, 2026-11-29.
+    This message alone names a type with its UNIT when the type is declared
+    in another unit than the one compiled and than System -
+    `'Pointer' to 'System.Classes.TStrings'`, `'UK.Types.TFoo' to
+    'Pointer'`, the unit's name as its heading spells it, an alias named by
+    what it stands for - and a nested type through its owner
+    (`'TOuter.TInner'`, `'UK3.TFoo3.TNest'`); a type of the compiled unit,
+    a System type (`TObject`, `TClass`) and a builtin stay bare, and so
+    does a generic instance (`'TGen<Integer>'`). W1076 and W1077 name the
+    same types bare (`from 'Integer' to 'TFoo'`). An operator's value is
+    `'Integer'` / `'Int64'` here, where W1076 / W1077 say `'signed 32-bit
+    integer'`. A class's NAME as the value (`NativeInt(TFoo)`) is a class
+    reference - `'class of TFoo'` in W1076 / W1077, no W1048 (k02, k03).
+  A constant is none of them (`Pointer(1)`, `Integer(nil)`, `TObject(0)`),
+  nor is `Boolean(P)`. The names are dcc's: a builtin integer by its size
+  and sign (`NativeInt` is `Int64` or `Integer`, `LongWord` `Cardinal`),
+  `PChar` as `PWideChar`, a distinct type, an enumeration and a subrange by
+  their own name, an operator's value by what it computes in (`Pointer(I +
+  1)`: `'signed 32-bit integer'`). The row stands at the token after the
+  cast and the setting is read there: `Integer(P) {OFF} ; {ON}` is silent.
 - *String casts and their warnings.* A cast between the string classes of
   7.3.2 is the conversion made explicit, and reports nothing unless asked:
   `EXPLICIT_STRING_CAST` (W1059) and `EXPLICIT_STRING_CAST_LOSS` (W1060) are

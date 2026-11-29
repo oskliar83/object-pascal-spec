@@ -2257,6 +2257,96 @@ SITE governs, and it can be toggled between calls in the same file):
   constant (`NativeInt(TY(nil))`). Consequence for tooling: a `uses` entry no
   name of which the unit spells can still be required - dropping it compiles,
   with H2443 and different code.
+- ⚠️ *`H2443` in full* (`Inline function '%s' has not been expanded because
+  unit '%s' is not specified in USES list`; a hint: `{$HINTS}` alone; dcc64
+  and dcc32 37.0, 2026-11-29, local/warnings/probe-b7 i01 - i05, q01, q02,
+  r01, r02):
+  - **One row per call**, naming ONE unit - the first the body needs that
+    the calling unit's own `uses` (either section) does not list, in the
+    order the body's text mentions them: `Result := GW + GV + GY` names
+    GW's unit, `FV(GW)` FV's, `-GV + GW` GV's. A METHOD's own unit comes
+    before anything of its body: a call `Obj.M` from a unit that does not
+    list the class's unit names that unit, whatever the body is (`Result :=
+    1` too). The units of the routine's parameter, result and local types
+    come after the body's (`function F(O: TY): Integer; begin Result := GV;
+    end` names GV's unit, with `Result := 7` TY's); a record's field read
+    through a value is no mention in the order (`R.A := GW` with R of
+    another unit's record type names GW's unit).
+  - **The name** is the routine's as its implementation heading writes it:
+    `F`, `TType.M`, a helper's `THelper.M`, a property's ACCESSOR
+    (`THolder.GetVal` for a read of `Val`, `THolder.SetVal` for a write), an
+    operator's internal name (`TRec.&op_Addition`, `TRec.&op_Implicit`). The
+    unit is named as its heading declares it (`System.SysUtils`).
+  - **Needed**: the unit of a routine, a variable, a typed constant, a
+    string constant, a resource string, a class's field, a type named under
+    `is` / `as` / `TypeInfo` / `Default`, a type before a member that is code
+    or data (`TY.F`). **Not needed** (folded): an enumeration's value, an
+    ordinal, real or set constant, a type inside `SizeOf` / `High` / `Low`,
+    a cast of a constant, `Length` of a string constant. A unit named only
+    as the unit of an ALIAS (`Winapi.Windows.TRect` for `System.Types.TRect`)
+    is not the type's; a class-typed result's unit is not needed
+    (`function GetControl: TBase; inline` from a unit that never lists
+    TBase's), though `O := GetY` into a `TObject` variable needs GetY's
+    result type's.
+  - **A nested inline call** is judged where the outer body was compiled.
+    Expanded there - its unit in the INTERFACE uses of the outer routine's
+    unit (or the unit's own routine, implemented earlier) and its own needs
+    met there - it leaves the outer body with ITS body's needs (`KD` calling
+    `MInlSelf`, whose body calls `MPlain`, needs MPlain's unit; one whose
+    body is `Result := 5` needs nothing, so a caller of `Min(A, B)` wrapped
+    in an inline routine needs no `System.Math` when the wrapper's unit
+    lists it in its interface). Not expanded there - H2445, or H2443 inside
+    that unit - the call stays and the outer routine needs the nested one's
+    unit.
+  - **Said for every inline routine** dcc could expand at all: a recursive
+    one, one with `try`, loops, a `var` parameter, managed parameters and
+    results, a local buffer. Not for a GENERIC one (a method of a generic
+    type, a generic method) and not for a member of a generic type's
+    instance named in a body (`FItems.Count` of a `TList<T>` field asks for
+    no `System.Generics.Collections`). `inline` is refused outright for a
+    virtual or dynamic method (`E2425`), a constructor or destructor
+    (`E2442`), an open array parameter (`E2439`), an `asm` body (`E2426`), a
+    body calling its nested routine (`E2501`) or naming an
+    implementation-only symbol from an interface routine (`E2441`).
+  - **`{$INLINE}` and the project's switch.** `--inline:off` (MSBuild's
+    `DCC_Inlining=off` - the Debug default of many projects) silences both
+    hints everywhere, and no source directive brings them back. `{$INLINE
+    OFF}` silences them where it is in effect at the token the hints state
+    is read at (below), not at the call: `{$INLINE OFF} X := F; {$INLINE
+    ON}` reports, `{$INLINE OFF} end;` does not; `AUTO` is `ON`. A routine
+    whose IMPLEMENTATION was read under `{$INLINE OFF}` is no inline routine
+    for its callers (no hint, a plain call); one only DECLARED under it
+    still is.
+  - **Where.** A message of the pass that runs when a routine is complete,
+    like the flow analysis's (5.8.7): the row stands on the first line of
+    the statement the call is in (the `if` / `for` / `while` / `case` /
+    `repeat` line for a call in its heading or its `until`, the argument's
+    line for `Exit(F)`, the value's line for an inline `var X := F`), the
+    setting is read at the token after the final `end` of the OUTERMOST
+    routine, nothing is said after the unit's first error, and a call in
+    the branch a constant `if` drops is not reported (one in a `while
+    False` body is, and one after `Exit`). Three shapes put the row
+    elsewhere and are not modelled by the tools: a multi-line assignment
+    that is the first statement of its body (at the call), `with X do
+    <one statement>` calling X's method (at the `with`).
+  - **Uses cycles.** Whether the body was there when the call was read
+    depends on the order the two units were compiled in: when the inline
+    routine's unit uses the calling unit back (through any chain,
+    implementation uses included), dcc is silent in one order and hints in
+    the other (JclStrings calling a JclSysUtils getter: silent; the same
+    call from a third unit: H2445). Nothing sure can be said of such a pair.
+- ⚠️ *`H2445` in full* (`... because its unit '%s' is specified in USES
+  statement of IMPLEMENTATION section and current function is inline
+  function or being inline function`; probe-b7 i04, i05, r01, r02): a call,
+  in the body of a routine that is itself `inline` - by its declaration or
+  by its implementation heading alone, a method too - of an inline routine
+  (a property's inline accessor included) whose unit the calling unit lists
+  in its IMPLEMENTATION uses only. One row per call, at the line of the
+  calling routine's final `end` (a call under `and` / `or` was seen at its
+  statement's line instead). It comes before H2443: the callee's own needs
+  are not looked at. A non-inline caller in the same unit expands the call
+  and is silent; with the unit in the interface uses there is no H2445.
+  Under the settings H2443 is under.
 - The book additionally states inlining never crosses a CIRCULAR unit reference
   (ch.4 of the audited book, ~p.118); this was not independently probed here —
   no clean two-unit circular-`uses` repro was built — so treat it as

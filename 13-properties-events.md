@@ -281,6 +281,22 @@ property Items[I: Integer]: TItem read GetItem; default;
   default array property, where it is `E2131 Class already has a default
   property` instead (dcc64 37.0, 2026-11-20, PasTree
   local/probe-park/sa-compat PropChk.dpr).
+- ⚠️ *`W1075 Overloading a similar index type by declaring an array property
+  '%s'`* (id `OVERLOADING_ARRAY_PROPERTY`, on by default, no MSBuild
+  property; dcc64 and dcc32 37.0, 2026-11-29, local/warnings/probe-b7 j01;
+  first seen on a real project: HTMLViewer's `TObjectList` descendants): a
+  class declares an array property with ONE index parameter under the NAME
+  of an inherited array property with one index parameter, and the two
+  index types are different whole-number types of the platform - by size
+  or by sign: `Integer` over `NativeInt` on Win64 (the RTL's `TList.Items`
+  takes a NativeInt), `Int64` over `NativeInt` on Win32, `Cardinal` or
+  `Byte` over `Integer` on both. The same type, a `string`, a Boolean, an
+  enumeration against an integer, and another NAME are silent; `default`
+  on either side changes nothing (a redeclared non-default `Items` warns
+  too), and the ancestor's property is found through intermediate
+  classes. The row stands at the token after the property's declaration
+  (its `default;` included) - the next member or the class's `end` - and
+  the setting is read there.
 - `Obj[i]` on a class with a default array property lowers to the property access.
   ⚠️ *Including an INHERITED one* — the search walks the ancestor chain, so
   `Coll[I]` is legal on any `TCollection` descendant even though `Items` is
