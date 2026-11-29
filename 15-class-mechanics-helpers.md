@@ -56,8 +56,7 @@ type
   TObject from an instance method - an instance is no class reference, so a
   `class of` parameter does not take it at all. In a nested routine or an
   anonymous method inside the class method, `Self` is still the class
-  reference. dcc64 37.0, 2026-10-29 (PasTree audit B3-30,
-  local/probe-park/b330 SP.dpr, SP2.dpr).
+  reference. dcc64 37.0, 2026-10-29.
 - ⚠️ *The implementation repeats `class`, both ways.* `class procedure P;`
   implemented as `procedure TX.P;`, or `procedure Q;` as `class procedure
   TX.Q;`, is `E2037 Declaration of 'P' differs from previous declaration`
@@ -91,8 +90,7 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ `class var` opens a sub-section: fields after it are class-level **until** the
-  next visibility specifier or `var`. Track the "class storage" flag while parsing
-  the section.
+  next visibility specifier or `var`.
 - ⚠️ *`class threadvar`* is the thread-local variant — one copy **per class per
   thread**. Same sub-section behaviour; it can directly follow a visibility
   specifier on one line (`private class threadvar`, `protected class threadvar` —
@@ -100,7 +98,7 @@ type
   (same rule as unit-level `threadvar`, ch.03 §3.1.5).
 - ⚠️ `class` is what makes it a member: a BARE `threadvar` in a class, record or
   helper body is `E2029 'END' expected but 'THREADVAR' found` (dcc64 37.0,
-  probed 2026-09-30), while a bare `var` opens an ordinary field section. The
+  2026-09-30), while a bare `var` opens an ordinary field section. The
   pair `class threadvar` is accepted wherever `class var` is - in a class, a
   record, a class helper and a record helper - and runs on the same way,
   mixing with `class var` sections in one body.
@@ -130,9 +128,7 @@ class property Instance: TFoo read GetInstance;
   read FI` compiles, and an instance `property Q read FI` is `E2356
   Property accessor must be an instance field or method`). `read FV write
   FV` over a `class var FV` and a `class function
-  GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21
-  (local/probe-park/sa4-classes sem S5, tests CD). dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 C02.dpr, C02c.dpr).
+  GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21.
 
 ### 15.1.4 `static` class methods
 
@@ -159,15 +155,14 @@ class function Make: TFoo; static;
   method - its `Self` is the class reference) compile; `P := TA.C` is `E2009
   Incompatible types: 'regular procedure and method pointer'` and `M := TA.S`
   `E2009 ... 'method pointer and regular procedure'`. dcc64 37.0,
-  2026-10-30 (spec audit g5, local/probe-park/spec-audit/g5 C03.dpr).
+  2026-10-30.
   The target's kind is named first. The same split holds for a record: its
   instance method is a method (`M := R.RM` compiles), its `static` class
   method plain (`P := TR.RS` compiles, `M := TR.RS` is E2009), and a
   unit-level routine to a method pointer is E2009 'method pointer and
   regular procedure'; an instance method of a class to a plain type
   (`P := A.I`) is E2009 'regular procedure and method pointer'. A
-  `reference to` type takes all of them. dcc64 37.0, 2026-11-21
-  (local/probe-park/sa4-classes sem E1).
+  `reference to` type takes all of them. dcc64 37.0, 2026-11-21.
 - ⚠️ *Directives AFTER `static` - a parser trap.* `virtual; static;` is
   `E2376 STATIC can only be used on non-virtual class methods`, `static;
   abstract;` `E2167`, `static; final;` `E2351` - semantic errors on a parsed
@@ -177,8 +172,7 @@ class function Make: TFoo; static;
   properties` (`class procedure SP; static; overload;` fails this way, so the
   RTL writes `overload; static;`). Accepted after `static;`: `inline`, the
   calling conventions, the hint directives (`deprecated`, `platform`,
-  `experimental`). dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 C02*.dpr). This is not `static`'s own
+  `experimental`). dcc64 37.0, 2026-10-30. This is not `static`'s own
   rule but the order every method declaration's directives follow (11.1.3):
   `static` is of the last group, and `overload` or a binding word after any
   word of that group (`inline; overload;`, `stdcall; virtual;`) fails alike.
@@ -187,9 +181,8 @@ class function Make: TFoo; static;
   `override` E2376 again - `procedure N; virtual; static;` is two E2376 on
   one line. dcc then takes the instance method for a class method: its
   implementation `procedure TA.St;` is `E2037 Declaration of 'St' differs
-  from previous declaration` (+ E2065), `class procedure TA.St;` is not
-  (that consequence is not modelled by PasTree). dcc64 37.0, 2026-11-21
-  (local/probe-park/sa4-classes dir D20, sem S18, tests CD).
+  from previous declaration` (+ E2065), `class procedure TA.St;` is not.
+  dcc64 37.0, 2026-11-21.
 
 ### 15.1.5 Class constructors & destructors
 
@@ -215,13 +208,12 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Not callable explicitly, take no parameters, run automatically.* Distinct from
-  instance constructors. The parser records `kind = classConstructor/classDestructor`.
+  instance constructors.
 - ⚠️ *So it is never what a NAME means either* — which matters most where it
   shares a name with a real constructor, and that is the common case. `TRegistry`
-  (System.Win.Registry) declares a private `class constructor Create` fourteen
-  lines above the public parameterless `constructor Create`: `TRegistry.Create`
-  means the latter, and a resolver that stops at the first declaration of the
-  name binds the former with no diagnostic to show for it. Nor does one hide an
+  (System.Win.Registry) declares a private `class constructor Create` above
+  the public parameterless `constructor Create`: `TRegistry.Create`
+  means the latter. Nor does one hide an
   INHERITED constructor — with a `class constructor Create` as a class's only own
   `Create`, `TDesc.Create(7)` still resolves to the ancestor's
   `constructor Create(A: Integer)` (dcc32 37.0-probed).
@@ -234,9 +226,7 @@ type
   across a whole program run is: class constructor → `initialization` →
   (program body) → `finalization` → class destructor.
 - ⚠️ *Only for a class the program USES, and in declaration order* (dcc64
-  37.0, 2026-10-30, spec audit g5, local/probe-park/spec-audit/g5 C01.dpr,
-  CUnit.pas - this replaces an earlier "book-stated, not confirmed" note on
-  the linking point): a unit declaring `TUsed`, `TUnused` and `TSecond`, each
+  37.0, 2026-10-30): a unit declaring `TUsed`, `TUnused` and `TSecond`, each
   with a class constructor that prints, and a program touching `TSecond`
   then `TUsed` prints `TUsed cctor`, `TSecond cctor`, `CUnit init`, `main`,
   `CUnit fin`, `TSecond cdtor`, `TUsed cdtor`. So the class constructors of a
@@ -289,8 +279,7 @@ end;
 
 - ⚠️ *Virtual-constructor pattern:* calling a `virtual` constructor through a
   `class of` reference instantiates the **actual** class — the language's
-  polymorphic factory. The resolver must allow constructor calls on metaclass
-  values.
+  polymorphic factory. A constructor may be called on a metaclass value.
   - ⚠️ *Virtuality picks the constructor BODY, not the allocated class*
     (dcc-verified, dcc32 37.0): `TObject.NewInstance` — the method that
     actually allocates and sizes the instance — is itself virtual and always
@@ -308,7 +297,7 @@ end;
   TFooClass)` beside `Reg(O: TFoo)` in either declaration order, while
   `Reg(TFoo.Create)` - a constructor call, parentheses or not - calls the
   instance one; `Put(TFoo.Create)` beside `Put(A: Integer)` calls `Put(A:
-  TFoo)`. dcc64 37.0, 2026-10-12 (local/probe-b34 P1).
+  TFoo)`. dcc64 37.0, 2026-10-12.
 - ⚠️ *The metaclass value may be any EXPRESSION, not just a variable or a type
   name* — most often a function result, which is how the factory is usually
   written:
@@ -322,11 +311,9 @@ end;
     end;
   ```
 
-  A resolver that recognises a constructor call only when the qualifier is a
-  type NAME types this as nothing, and then every member reached through it is a
-  false undeclared-identifier. The qualifier has to be TYPED and then unwrapped:
-  `class of T` yields `T`, chasing alias links, since the reference type is
-  almost always reached through one (`TPainterClass = class of TPainter`).
+  The call's type is the class the qualifier's type refers to: a qualifier of
+  type `class of T` yields `T`, through any alias of the reference type
+  (`TPainterClass = class of TPainter`).
 - `TObject`'s `ClassName`/`ClassParent`/`InheritsFrom` are class methods and can
   be called directly on a metaclass value or class-reference expression. ⚠️
   *`ClassType` is NOT one of them* (dcc-verified, dcc32 37.0: `TFoo.ClassType`
@@ -341,10 +328,9 @@ end;
   `E2076 This form of method call only allowed for class methods or
   constructor`; the same through `with C do`. A class var, class method,
   class property, constructor, constant and TObject's `ClassName` compile,
-  and `C.Create.M` is the instance's M. Because the member IS found (no
-  `E2003`), a lookup must not filter instance members out - the binding is
-  right and the diagnostic is the check's. dcc64 37.0, 2026-11-13 (PasTree
-  cov-members probes, in one unit and across two).
+  and `C.Create.M` is the instance's M. The member IS found (no
+  `E2003`): the lookup does not pass over instance members. dcc64 37.0,
+  2026-11-13.
 - *AST:* `ClassOf { baseClass }`.
 
 ### 15.2.2 `type of` types (undocumented)
@@ -488,51 +474,44 @@ type
   `(Ancestor)` - `class helper for T`, `record helper(TBase) for T`. A first
   field named Helper is a field: `TR = record Helper: Integer; end`, `TC =
   class Helper: TObject; end` and `TO = object helper: Integer; end` compile
-  (dcc64 37.0, probed 2026-10-13), and an `object` takes no helper at all.
+  (dcc64 37.0, 2026-10-13), and an `object` takes no helper at all.
 - ⚠️ Helpers **cannot add instance fields** (no per-instance storage); only methods,
-  class vars, properties (backed by existing state). Enforce in the type-checker.
+  class vars, properties (backed by existing state).
   A field in a class helper is `E2599 Field definition not allowed in helper
   type`; in a record helper a `var` section is not even parsed (`E2029 'END'
-  expected but 'VAR' found`). dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 C04.dpr). Both rules hold in either
+  expected but 'VAR' found`). dcc64 37.0, 2026-10-30. Both rules hold in either
   helper: a record helper's field is E2599 too, and so is a field after a
   method (no E2169 there), once per field list; a class helper's `var` is
-  the same E2029, while `class var` is read in both. dcc64 37.0, 2026-11-21
-  (local/probe-park/sa4-classes fld F4, F5, tests TC04).
+  the same E2029, while `class var` is read in both. dcc64 37.0, 2026-11-21.
   What dcc reports after that E2029 is its recovery: it ends the helper AT
   the `var` and reads the rest in the enclosing section - the `var` section
   as the program's, a method after it as a program routine (`procedure
   TRH.M` below it is `E2003 Undeclared identifier: 'M'`), and the helper's
-  own `end;` as the program's end (`E2029 '.' expected but ';' found`; C04
-  line 10). An error-tolerant parser reports the E2029 alone and keeps the
-  members after the `var` in the helper, so they still resolve. dcc64 37.0,
-  2026-11-22 (PasTree local/probe-park/sa5-cascade V1-V4).
+  own `end;` as the program's end (`E2029 '.' expected but ';' found`).
+  dcc64 37.0, 2026-11-22.
 - ⚠️ *`Self` in a helper's method is a value of the EXTENDED type*, not of the
   helper (which is no value type at all) - and in a class helper's `class`
   method the class reference of the extended class (15.1.1: `RegC(Self)`
-  there takes `RegC(C: TClass)`, dcc64 37.0, local/probe-park/b330 SP.dpr):
+  there takes `RegC(C: TClass)`, dcc64 37.0):
   `var S := Self` in a `class helper
   for TList` method is a TList, `Self.Names[I]` reads the class's property and
   `Self.Tag` in a `record helper for TRec` the record's field; the helper's own
   members are still reached through it (`Self.Own`), as through any value of
   that type while the helper is active. `inherited` in a helper's method skips
   every helper: a named one is the extended type's member, a bare one its
-  ancestor's method (12.1.2) (dcc64 37.0, 2026-10-08; spring4d's
-  TStringsHelper, TValueHelper).
+  ancestor's method (12.1.2) (dcc64 37.0, 2026-10-08).
 - ⚠️ *A class helper may INHERIT from another helper* (dcc-verified, dcc32
   37.0: a helper `for T` declared `(Ancestor)` for another helper of the same
   `T` resolves the ancestor's members through the descendant helper) — that is
   what the optional `( Ancestor )` in the grammar above is, and it names a
   HELPER, not the extended type. The ancestor helper's members apply to the
-  extended type as well, so a member walk that reaches a helper must try the
-  helper's own ancestors before it continues into the `for` target.
+  extended type as well: a member is looked up in the helper, then in the
+  helper's own ancestors, and only then in the `for` target.
   - ⚠️ *Record helpers cannot* (dcc-verified): `record helper(TBaseH) for T` is
     `E2029 ',' or ':' expected` — that production has no ancestor slot at all,
     so the `(` is read as the start of something else. The grammar in §15.3.2
     is the whole story there.
-  - Helpers cannot form cycles (an ancestor must already be declared), so the
-    walk is bounded by the declaration chain and needs no cycle guard of its
-    own.
+  - Helpers cannot form cycles (an ancestor must already be declared).
 - ⚠️ *Since Delphi 10.1 Berlin, a class helper's methods cannot reach a
   visibility level that wouldn't already apply without the helper mechanism* —
   concretely: `strict private` members of the extended type are unreachable
@@ -575,28 +554,23 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
-  `S.ToUpper`) resolves through the active helper. The parser sees an ordinary
-  `Designator` member access on a literal/expression — the resolver routes it.
+  `S.ToUpper`) resolves through the active helper. Syntactically it is an
+  ordinary `Designator` member access on a literal/expression.
 - ⚠️ *The target is a TYPE, not a name* — and an intrinsic type has several
   names. A `record helper for Cardinal` applies to values declared `Cardinal`,
   `LongWord` and `UInt32` alike, because those are one type; it is `E2671` on an
   `Integer`. Same for `Integer`/`LongInt`/`Int32`, `Char`/`WideChar` and
   `string`/`UnicodeString` (all dcc32 37.0-probed), and `PChar`/`PWideChar`:
   of a `record helper for PWideChar` and a later `record helper for PChar`,
-  the later is the active one for a value of either name (dcc64 37.0,
-  PasTree local/probe-b31 PW.dpr). Overload resolution takes the same
-  identity (6.3.1). Two consequences for a
-  resolver that keys helpers by symbol identity: a plain alias
-  (`UInt32 = Cardinal`) must be followed to the type it names, and the names
-  that are seeded separately have to be grouped by hand.
+  the later is the active one for a value of either name (dcc64 37.0).
+  Overload resolution takes the same identity (6.3.1). A plain alias
+  (`UInt32 = Cardinal`) is the type it names for this purpose.
 - ⚠️ *A helper may extend a CLOSED instantiation, and then only that one.*
   `class helper for TList<Integer>` (or for an alias `TIntList =
   TList<Integer>`) applies to a TList<Integer> value and not to a
   TList<string> one (`LS.SumI` is `E2003`); helpers for TList<Integer> and
   for TList<string> are both active, each for its own instantiation - they
-  are two types, not one type with two helpers. A resolver keying helpers by
-  the generic's symbol lets the later one take the earlier one's place for
-  every instantiation.
+  are two types, not one type with two helpers.
 - ⚠️ *A nested type is the target however it is named:* `record helper for
   TOuter.TInner`, or for `TAl = TOuter.TInner`, written in another unit than
   TOuter, applies to a value declared `TOuter.TInner` there (`GR.Ext`).
@@ -604,9 +578,7 @@ type
   never what a name means: `TFoo.Create(1)` beside a `class helper for TFoo`
   declaring `class constructor Create` is TFoo's own constructor - the helper
   does not hide it.
-- *Evidence:* dcc64 37.0, 2026-10-12, PasTree's local/probe-b29 G1/G2 (the
-  instantiations), N1/N2 (the nested type through an alias and directly), C1
-  (the class constructor).
+- The three bullets above: dcc64 37.0, 2026-10-12.
 - ⚠️ *`NativeInt`/`NativeUInt` join the group of the integer of their size* -
   dcc 37.0 defines `WEAK_NATIVEINT` on every target (1 §1.3.2): a weak alias.
   On dcc32 a `record helper for Integer` is a `NativeInt` value's and one for
@@ -615,13 +587,11 @@ type
   all). That is why `System.SysUtils` declares no `TNativeIntHelper` under
   `WEAK_NATIVEINT`: `N.ToString` of a `NativeInt` is `TIntegerHelper`'s on
   dcc32 and `TInt64Helper`'s on dcc64 (`N.Size` 4 and 8). dcc32/dcc64 37.0,
-  probed 2026-09-29.
+  2026-09-29.
 - ⚠️ *...but `T = type Base` is a DISTINCT type* (2 §2.5.1), so a helper for it
-  is NOT a helper for `Base`, and — since at most one helper is active per type
-  (§15.3.3) — registering it as one HIDES the real `Base` helper. Real shape:
-  `TEditMask = type string` (System.MaskUtils) has its own helper, and treating
-  that as a string helper made ordinary `SomeString.Substring` unresolvable
-  throughout FMX.MaskEdit.
+  is NOT a helper for `Base` and does not hide `Base`'s helper:
+  `TEditMask = type string` (System.MaskUtils) has its own helper, and
+  `SomeString.Substring` is still TStringHelper's beside it.
 - ⚠️ *...and the converse: `Base`'s helper is not `T`'s.* With
   `System.SysUtils` used, `M.Length` on `M: TMy = type string` with no helper
   of its own is `E2018` (TStringHelper does not apply), and in a method of a
@@ -655,18 +625,15 @@ recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
 
 - ⚠️ *Critical resolution rule:* unlike overloads, helpers do **not** accumulate.
   If two units both declare a helper for `TStrings`, only the last-in-scope one's
-  methods are visible. The resolver must pick a single active helper per type per
+  methods are visible: a single helper is active per type per
   source position (`uses`-order dependent, ch.01 §1.2.1).
-- This single-helper rule is a frequent source of "method not found" confusion —
-  worth a diagnostic.
 - ⚠️ *"One per type" means per TYPE in the ancestry, not per value.* With
   `TBH = class helper for TB` (`Own`, `X`) and `TDH = class helper for TD`
   (`Y`), `TD = class(TB)`: on a `TD` value `D.Y` is TDH's and `D.X` still
   TBH's - the descendant's helper does not hide the ancestor's, because they
   help different types - and `D.Own` and `B.Own` are TBH's `Own`, not TB's
   own method of that name: the active helper is searched before the type it
-  helps (the full order is 3.3.2). dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 C05.dpr).
+  helps (the full order is 3.3.2). dcc64 37.0, 2026-10-30.
 - ⚠️ *A hidden helper answers no name at all, not even one the active helper
   lacks* - that name is the type's own. With `TQH0 = record helper for TQ`
   declaring `Baz` and a later `TQH1` declaring only `Bar`, `Q.Baz` is
@@ -674,8 +641,8 @@ recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
   program's own `TRH` (no `Baz`) leaves `R.Baz` the record's; and with two
   helpers in one unit, `R.One` of the earlier one is `E2003` below the later.
   An implementation-section helper of the type's own unit is no helper for an
-  importer: `F.Info` there is the class's own `Info`. dcc64 37.0, probed
-  2026-10-12 (PasTree audit B28, `probe-b28` H1-H3).
+  importer: `F.Info` there is the class's own `Info`. dcc64 37.0,
+  2026-10-12.
 - ⚠️ *A helper's method marked `overload` joins the helped type's overload
   set; one without it hides that set.* The helper is searched before the
   type it helps (3.3.2 step 3), and from there the set grows as a derived
@@ -690,7 +657,7 @@ recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
     TC's and `C.M('x')` the helper's - for a record helper and a record, for
     `class` and `static` methods, for a helper's class method beside the
     type's instance method, for a bare call inside the type's method or the
-    helper's, and for a function's result alike. The real shape: a class
+    helper's, and for a function's result alike. For example, a class
     helper's `GetString(const Bytes: PByte; ByteIndex, ByteCount: Integer):
     string; overload;` for TEncoding leaves `TEncoding.Unicode.GetString(B,
     0, N)` of a TBytes calling TEncoding's own `GetString(const Bytes:
@@ -722,9 +689,7 @@ recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
     the helper's set only when TCH2 declares none (it then merges with TC's).
   - A type-qualified call whose best candidate is an instance method is
     `E2076`, as for any set (6.3.1) - the candidate is not passed over.
-  - *Evidence:* dcc64 37.0, 2026-11-06, the runtime output of PasTree
-    local/type-conv-2026-11/helper-ovl P1-P14 and Q1-Q9 (the gate notes'
-    H1-H3 for TEncoding).
+  - dcc64 37.0, 2026-11-06.
 
 ### 15.3.4 Where a helper is active (activation scope)
 
@@ -744,7 +709,7 @@ does bound it is the **interface/implementation split**.
 This is the same shape as the nested-enum element-name injection rule
 ([ch.02](02-fundamental-types.md) §2.2.4) — nesting namespaces the TYPE NAME
 only (see [ch.11](11-classes.md) §11.4.1); the EFFECT lands at the enclosing
-scope. Two different constructs, one law.
+scope.
 
 **Example**
 
@@ -786,7 +751,7 @@ end.
 - ⚠️ *Visibility does not gate activation.* A `strict private` nested helper
   still applies outside its owner class. Visibility governs access to the
   helper type's NAME, never whether the helper is in scope for its target
-  type. A resolver keyed on member visibility will wrongly reject these.
+  type.
 - The **interface/implementation** split is the real boundary, same as for any
   other declaration (ch.01 §1.2.1): a helper declared in the interface section
   is active in every unit that `uses` this one; a helper declared in (or nested
@@ -804,9 +769,7 @@ end.
   helper beats one brought by its implementation `uses`, even when the own
   one sits in the interface: with UP2's interface `TH1` (XA) and UHX's
   `THX` (XX) used in UP2's implementation, `O.XA` compiles in UP2's body
-  and `O.XX` is `E2003`. dcc64 37.0, 2026-10-31 (PasTree audit E1-24,
-  local/probe-park/specfu/E1-24 P.dpr / UP.pas with `-DCTRL` / `-DCTRL2`,
-  P2.dpr / UP2.pas with `-DOWN`).
+  and `O.XX` is `E2003`. dcc64 37.0, 2026-10-31.
 - ⚠️ *The position is the one the member is NAMED at, wherever that is* -
   not in routine bodies only, and the same token test for every shape:
   - in the interface: `const C = TR.KA;`, a routine heading's default
@@ -835,8 +798,7 @@ end.
     `GR.W.K` and a parameter `A` of a heading, all declared above `TWH`,
     compile in a body below it.
 
-  dcc64 37.0, 2026-11-14 (PasTree local/probe-park/fu-helper UA, UB, UC, UD, UG, UH
-  with `-D` per case).
+  dcc64 37.0, 2026-11-14.
 - ⚠️ *A variable or field of ANOTHER unit carries the helper active where it is declared* -
   ahead of the referring unit's own, and positionally: with UD declaring
   `TV`, `TVH1` (`A1`), `var GV: TV` and then `TVH2` (`A2`), a program using
@@ -848,8 +810,7 @@ end.
   `E2003`, `GS.Length` compiles). Only a variable or field declared where
   NO helper for the type is active takes the referring unit's: UH's `GW`
   and `GR.W`, declared above its `TWH`, answer a program's `TWH2.K2` and not
-  `TWH.K` (`E2003`), and `GW2` below it the reverse. dcc64 37.0, 2026-11-14
-  (local/probe-park/fu-helper Q2, S2, S3).
+  `TWH.K` (`E2003`), and `GW2` below it the reverse. dcc64 37.0, 2026-11-14.
   So when the referring unit has no helper either, the variable's applies -
   used unit or not: with unit UT declaring `TE` and `TEH = record helper for
   TE` (`IsA`), a program using only UM2 (which uses UT and declares `var GE:
@@ -858,7 +819,7 @@ end.
   E2003), and a used unit's helper for TE hides UT's (`GetE.IsA` is E2003
   beside UK's `TEHK`). The RTL relies on it: FMX.FontGlyphs.Win reads
   `Style.Slant.IsRegular` (FMX.Graphics' TFontSlantHelper) without using
-  FMX.Graphics. dcc64 37.0, probed 2026-10-12 (`probe-b28` H6, H7).
+  FMX.Graphics. dcc64 37.0, 2026-10-12.
   ⚠️ More exactly, it is the helper the VARIABLE or FIELD carries from where
   it is DECLARED, and nothing else reaches it. With no helper for the type
   active in the referring unit (and with one, as above), a member access
@@ -869,17 +830,17 @@ end.
   or field: with UW2 using UU2 (`TE` and its helper `IsA`) and UK2 (another
   helper for TE, `KOnly`), a program using only UW2 compiles `GW.KOnly` and
   `GRW.F.KOnly` while `GW.IsA` is `E2003`; with UW3 using UK2 only in its
-  implementation, `GW3.IsA` compiles and `GW3.KOnly` is `E2003` (R1-R6). Every
+  implementation, `GW3.IsA` compiles and `GW3.KOnly` is `E2003`. Every
   other base carries none: a function's result (`GetE().IsA`, `GetE.IsA`,
   `(GetE).IsA`, a method's `GH.ME.IsA`), a typed constant (`CE.IsA`), an
   array element (`GA[0].IsA`), a dereference (`GP^.IsA`), a property
   (`GH.PE.IsA`), an inline `var` inferred from a result, a `with` target -
   each `E2018` for a record helper, `E2003` for a class helper's member
-  (`GetFoo2.H2`). dcc64 37.0, 2026-10-18, PasTree `local/probe-s10` P4c-P4f,
-  Q1-Q14, R1-R6. The type's OWN unit's helper of the cases above is this
+  (`GetFoo2.H2`). dcc64 37.0, 2026-10-18. The type's OWN unit's helper of
+  the cases above is this
   rule: their variables and fields are declared in units that see it. A
   class helper of the type's own unit is hidden by a used unit's helper as a
-  record helper is (P4b).
+  record helper is.
 - dcc-verified (dcc32 37.0 / Delphi 13.1), each point separately: a nested
   interface-section helper resolves both bare inside the extended type's own
   methods and qualified as `T.Member` at unit level; the same nested helper

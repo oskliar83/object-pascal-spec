@@ -30,8 +30,7 @@ compiles. The array-default `default` comes after the declaration's own `;`:
 missing - `E2029 Expression expected but ';' found`, and `A[0]` then is
 `E2149 Class does not have a default property` - while `read G; default;`
 compiles. No hint directive can follow a property (13.1.5). dcc64 37.0,
-2026-10-31 (PasTree audit B1-44, local/probe-park/specfu/B1-44 G1-G5,
-D1-D2).
+2026-10-31.
 
 ---
 
@@ -66,11 +65,9 @@ type
 - ⚠️ *Properties are not storage.* `read`/`write` map to a field (direct) or a
   method (getter/setter). A read on a method-backed property lowers to a call; a
   write to a method lowers to a setter call; field-backed lowers to a field access.
-  The resolver must classify each specifier and the parser must keep them.
 - Read-only (no `write`) and write-only (no `read`) are legal. Using one the
   wrong way is `E2129 Cannot assign to a read-only property` / `E2130 Cannot
-  read a write-only property` (dcc64 37.0, 2026-10-30, spec audit g4,
-  local/probe-park/spec-audit/g4 QArr.dpr). Whether a property has a
+  read a write-only property` (dcc64 37.0, 2026-10-30). Whether a property has a
   `read` / `write` is its declaration's, or - for a redeclaration without a
   type (`property P;`, `property P2 write SetI;`) - the nearest one up the
   chain that names it: `property P;` keeps an inherited read-only P
@@ -83,8 +80,7 @@ type
   value or `const` argument, an element of a write-only array property
   (`X := O.W[0]`), in a `with` body. Not these codes: `Inc(O.RO)` and
   `O.RR.A := 1` (a field of a record property) are `E2064 Left side cannot
-  be assigned to`, a `var` argument `E2197`. dcc64 37.0, 2026-11-20
-  (PasTree local/probe-park/sa-compat Q2.dpr, Q3.dpr).
+  be assigned to`, a `var` argument `E2197`. dcc64 37.0, 2026-11-20.
 - A specifier names a member declared ABOVE the property or inherited; a
   member declared below it is `E2168` unless an inherited member of the
   name is visible at the property, which it then binds (11.1.2).
@@ -99,14 +95,9 @@ type
   another unit* — `property StatusBar: WordBool index 403 read GetWordBoolProp
   write SetWordBoolProp` where both accessors belong to an ancestor
   (`System.Win.InternetExplorer`'s `TWebBrowser` over
-  `System.Win.OleControls`' `TOleControl` — the D13 RTL does this 47 times in
-  those two units alone). A resolver that only runs its ancestor walk for
-  method BODIES misses these: the specifier sits in the type DECLARATION, yet
-  must resolve through the full cross-unit ancestor chain like any bare
-  member reference. Note the ordering hazard for a deferred/multi-pass
-  design: the ancestor walk reads the heritage clause of this same
-  declaration, so heritage references must be resolved in an earlier round
-  than the specifiers that depend on them.
+  `System.Win.OleControls`' `TOleControl`). The specifier sits in the type
+  DECLARATION, yet resolves through the full cross-unit ancestor chain like
+  any bare member reference.
 - ⚠️ *A property is not a memory location, so it cannot be a `var`/reference
   argument* — even though a plain field of the same type works fine there. Two
   different call shapes hit two different errors (dcc-verified, dcc32 37.0):
@@ -126,9 +117,7 @@ type
   redeclaration **with a type** (`property X: string read FS;`) is a NEW property
   that hides the inherited one, like an undecorated same-named method (12.2.3):
   a bare `property X;` below it refers to the hiding one. dcc-verified (dcc64
-  36.0, 2026-09-09) with a five-class chain. An editor treating the two forms
-  alike either misses uses on rename (bare) or merges two unrelated properties
-  (typed).
+  36.0, 2026-09-09).
 - ⚠️ *`W1009 Redeclaration of 'M' hides a member in the base class`*
   (`HIDING_MEMBER`): a property declared WITH a type - a class property,
   an array or indexed one too - whose name finds in the ancestors, by the
@@ -148,7 +137,7 @@ type
   `:` before the property's type, where the state is read too:
   `property M3 {OFF} : {ON} Integer` is silent, `property N5 {OFF} [
   {ON} I: Integer]: Integer` and `property {OFF} M2 {ON} : Integer` are
-  not. dcc64 37.0, 2026-11-27 (PasTree local/warnings/probe-b2 b01-b08).
+  not. dcc64 37.0, 2026-11-27.
 - *AST:* `PropertyDecl { name, type, reader?, writer?, index?, … }`.
 
 ### 13.1.2 Array properties
@@ -177,8 +166,7 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   whose value parameter is the wrong type): `E2008 Incompatible types` at the
   property. An array property cannot be `published` (`E2188 Published
   property 'Items' cannot be of type ARRAY`, 13.2.1). dcc64 37.0,
-  2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4 QArr.dpr,
-  CPub.dpr).
+  2026-10-30.
 - The `[ ... ]` here is a parameter list in the *declaration*, but indexing at the
   *use* site (shares `Selector` `[ExprList]`, §B.8).
 - ⚠️ *The index parameter's NAME is a pure signature placeholder with no
@@ -189,11 +177,8 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   `Obj.Items[3]` lowers to the getter/setter by parameter POSITION, per the
   general call-binding rule (ch.06) — Pascal has no named-argument call
   syntax, so the property's own stated name is never matched against the
-  getter's. (Every array property surveyed in the RTL happens to reuse the
-  same name on both sides by convention — this is a STYLE choice, not a
-  language requirement; nothing enforces it.) The resolver must still give
-  this name a declaration somewhere reachable only from within the
-  property's own bracket list, or it misreads as an undeclared reference.
+  getter's. (Reusing the same name on both sides is a STYLE choice, not a
+  language requirement; nothing enforces it.)
 
 ### 13.1.3 Indexed properties (`index` directive)
 
@@ -230,13 +215,11 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
   over a Word, Cardinal, SmallInt, ShortInt, Int64 (NativeInt on Win64), a
   Boolean, a string, a subrange (`0..9`) or a distinct `type Integer`;
   `index e1` over an Integer and `index 1` or another enumeration's value
-  over a `TE` compile. dcc64 37.0, 2026-11-21 (PasTree
-  local/probe-park/sa4-types QX1.dpr, QX2.dpr).
+  over a `TE` compile. dcc64 37.0, 2026-11-21.
 - An `index` on a FIELD-backed property is accepted and ignored: `property
   P: Integer index 3 read FI write FI` compiles and reads/writes `FI`
-  plainly (`O.P := 9` then `O.P` and `O.FI` are both 9).
-- dcc64 37.0, 2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4
-  QIdx.dpr, QIdx2.dpr, QIdx3.dpr; run-time output).
+  plainly (`O.P := 9` then `O.P` and `O.FI` are both 9). dcc64 37.0,
+  2026-10-30.
 - *The accessor's whole signature is checked, `E2008` for any mismatch:* a
   getter without the index parameter (`index 1 read GetBad`, `GetBad:
   Integer`), a getter whose result is not the property's IDENTICAL type
@@ -248,8 +231,7 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
   compile. An overloaded accessor: `E2271 Property getters and setters
   cannot be overloaded` beside an `index` (`GetC(Index: Integer)` +
   `GetC(const S: string)`), while an array property's overloaded getter
-  compiles - dcc picks by signature there. dcc64 37.0, 2026-11-13 (PasTree
-  cov-members probes).
+  compiles - dcc picks by signature there. dcc64 37.0, 2026-11-13.
 
 ### 13.1.4 Default array property
 
@@ -273,36 +255,30 @@ property Items[I: Integer]: TItem read GetItem; default;
 
 - ⚠️ *Trailing `default`* (after the specifiers) marks the **default array
   property** — distinct from the `default ConstExpr` *value* specifier (13.1.5).
-  Disambiguate by position/operand: bare `default;` = default array property;
-  `default 0;` = default value. The parser must not conflate them. A bare
+  They are told apart by position/operand: bare `default;` = default array property;
+  `default 0;` = default value. A bare
   `default;` on a non-array property is `E2132 Default property must be an
-  array property` (dcc64 37.0, 2026-10-30, spec audit g4,
-  local/probe-park/spec-audit/g4 QArr.dpr) - unless the class already has a
+  array property` (dcc64 37.0, 2026-10-30) - unless the class already has a
   default array property, where it is `E2131 Class already has a default
-  property` instead (dcc64 37.0, 2026-11-20, PasTree
-  local/probe-park/sa-compat PropChk.dpr).
+  property` instead (dcc64 37.0, 2026-11-20).
 - `Obj[i]` on a class with a default array property lowers to the property access.
   ⚠️ *Including an INHERITED one* — the search walks the ancestor chain, so
   `Coll[I]` is legal on any `TCollection` descendant even though `Items` is
   declared on `TCollection` itself. The RTL and VCL lean on this constantly
-  (`TStrings.Strings`, `TCollection.Items`), and a resolver that only looks at
-  the type's own members silently types `Obj[i]` as the COLLECTION instead of the
-  element, which then makes every member reached through it undeclared.
+  (`TStrings.Strings`, `TCollection.Items`).
 - ⚠️ *Overloaded default array properties:* a class may declare **several** array
   properties under the SAME name, each marked `default`, differing by index
   signature — indexing picks the overload by index type. dcc-verified in the RTL:
   `System.RegularExpressions.TGroupCollection` has `property Item[const Index:
-  Integer]` and `property Item[const Index: string]`, both `default`. A resolver
-  must treat a same-name property redeclaration as an overload, not an E2004.
-  (An earlier revision of this section said "one array property per class may be
-  marked default" — that was wrong.)
+  Integer]` and `property Item[const Index: string]`, both `default`. Such
+  a same-name property redeclaration is an overload, not an E2004.
 - *A typeless redeclaration can make the inherited property the default
   one:* `TDer = class(TBase) public property Items; default; end` over
   TBase's `protected property Items[I: Integer]: TItem read GetI;` makes
   `D[0]` a TItem (`D[0].Bogus` is `E2003`, `with D[0] do S := Name`
   compiles) - from TDer down. The redeclaration writes no parameter list and
   no type; its bare `default;` is the array-default specifier, not a value.
-  dcc32 / dcc64 37.0, 2026-10-13 (PasTree audit B42, E3-09).
+  dcc32 / dcc64 37.0, 2026-10-13.
 - ⚠️ *One bracket, all the parameters:* a default property of several index
   parameters takes them in ONE bracket list, exactly as many as it declares -
   `S[C, R]` over `property At[C, R: Integer]: TCells ... default` is one call,
@@ -310,9 +286,7 @@ property Items[I: Integer]: TItem read GetItem; default;
   (`M[i, j]` = `M[i][j]`): `S[1][2]` is `E2035 Not enough actual parameters`,
   `S[1, 2, 3]` `E2034 Too many actual parameters`, and the result is indexed
   with a bracket of its own - `N[1, 2][3]` over a `string` property is a
-  `Char`. A typer that takes one expression per level, as for an array, types
-  `S[C, R]` one level too deep: off `TCells` through ITS default property to
-  the element, off a `string` to `Char` (dcc-verified 2026-09-30).
+  `Char` (dcc-verified 2026-09-30).
 - ⚠️ *The comma list does not cross from an array into a default property:*
   over `A: array[0..3] of TCells`, `A[0, 1]` is `E2016 Array type required` -
   the array's normalisation (8.1.2) runs out at the element, which is not an
@@ -331,7 +305,7 @@ property Items[I: Integer]: TItem read GetItem; default;
   a record with none. The accessor must be the helper's own method (`read
   GetV` naming the extended class's method is `E2168 Field or method
   identifier expected`). It is the helper active at the site (15.3.3).
-  dcc64 37.0, 2026-11-13 (PasTree cov-members probes).
+  dcc64 37.0, 2026-11-13.
 - ⚠️ *An `object` may declare one, but not be indexed by it:* an old-style
   `object` with `property Items[I: Integer]: Integer read G; default;`
   compiles and `B.Items[0]` works, but `B[0]` on the object, or on a
@@ -339,8 +313,7 @@ property Items[I: Integer]: TItem read GetItem; default;
   array property does serve `R[0]`.
 - *A class default property is reached through the class name:* `class
   property Items[I: Integer]: TReg read G; default;` with a static `G` makes
-  `TReg[0].Foo` compile. dcc64 37.0, 2026-10-31 (PasTree audit E1-37,
-  local/probe-park/specfu/E1-37 O.dpr, `-DOBJIDX` for the E2016 lines).
+  `TReg[0].Foo` compile. dcc64 37.0, 2026-10-31.
 - *AST:* `isDefaultArrayProp: true`.
 
 ### 13.1.5 Streaming specifiers: `default`, `nodefault`, `stored`
@@ -364,17 +337,16 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
 **Semantics & parsing notes**
 
 - ⚠️ `default ConstExpr` here is a **streaming hint** (don't store if equal to this
-  value) — it does **not** initialize the field. Common misconception; note it.
+  value) — it does **not** initialize the field. A common misconception.
   It is limited to ordinal, pointer and small-set properties: `default 'x'`
   on a `string` and `default 1` on a `Double` are `E2146 Default values must
-  be of ordinal, pointer or small set type` (dcc64 37.0, 2026-10-30, spec
-  audit g4, local/probe-park/spec-audit/g4 QArr.dpr). So are every real
+  be of ordinal, pointer or small set type` (dcc64 37.0, 2026-10-30). So are every real
   type (`Single`, `Extended`, `Currency`, `Comp`), every string
   (`WideString`) and a set of more than 32 elements (`set of Byte`; `set
   of 0..31` compiles); a Variant's `default 0` is `E2026 Constant
   expression expected`; `Int64`, an enumeration, Char, Boolean, Pointer,
   and a class or interface with `default nil` compile. dcc64 37.0,
-  2026-11-20 (PasTree local/probe-park/sa-compat Q1.dpr).
+  2026-11-20.
 - `stored` takes a boolean constant/field/method controlling whether to persist.
 - Only meaningful for `published` properties with RTTI.
 - ⚠️ *A property takes no hint directive, before or after its semicolon:*
@@ -385,9 +357,7 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   semicolon, `property P: Integer read FP; deprecated;` reads `deprecated`
   as a field name: `E2169 Field definition not allowed after methods or
   properties`. The same in a class, a record and an interface. dcc64 37.0,
-  2026-10-31 (PasTree audit B1-43, local/probe-park/specfu/B1-43 H1-H9;
-  this corrects a 2026-09-17 note that the first form compiles). A parser
-  that accepts a hint there is tolerating invalid code.
+  2026-10-31.
 
 ### 13.1.6 Put-by-reference setters (`{$VARPROPSETTER}`)
 
@@ -426,8 +396,8 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* —
-  `E2282 Property setters cannot take var parameters` (dcc-verified, dcc32 37.0;
-  reproduced verbatim). With the directive on, the same declaration compiles.
+  `E2282 Property setters cannot take var parameters` (dcc-verified, dcc32 37.0).
+  With the directive on, the same declaration compiles.
 - ⚠️ *Only a variable is assignable once the setter takes `var`* — a constant (or
   any other non-addressable expression) on the right-hand side of the assignment
   is `E2036 Variable required` (dcc-verified), exactly as for any other `var`
@@ -439,9 +409,7 @@ end;
   `FNumber`. Two syntactically identical consecutive assignments
   (`Mic.Number := N; Mic.Number := N;`) therefore produce *different* runtime
   effects each time, since `N` itself changed after the first call
-  (dcc-verified: this pattern turns an initial `N := 10` into `FNumber = 12`
-  after two assignments — `N` becomes 11 then 12, and each new value is what
-  gets stored).
+  (dcc-verified: from `N := 10`, two assignments leave `FNumber = 12`).
 - This is orthogonal to the general "properties are not addressable" rule in
   §13.1.1 — it does not make the *property itself* passable as a `var` argument
   anywhere; it only changes what the *setter's own parameter* looks like on the
@@ -467,8 +435,7 @@ Inspector / streaming system.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Not a hard precondition — "requires `{$M+}`" undersells what actually
-  happens.* Declaring an explicit `published` member on a class that is
+- ⚠️ *`{$M+}` is not a hard precondition.* Declaring an explicit `published` member on a class that is
   **neither** compiled with `{$M+}` **nor** descended from a class compiled with
   it (e.g. a plain `TObject` descendant) does **not** error: the compiler
   silently injects `{$M+}` for that type and emits `W1055 PUBLISHED caused RTTI
@@ -476,10 +443,9 @@ Inspector / streaming system.
   (dcc-verified, dcc32 37.0: a `TObject`-descended class with a `published`
   property compiles clean-except-for-the-warning, and the property is genuinely
   reachable afterwards through old-style RTTI, e.g. `TypInfo.GetPropValue`).
-  Published property types are still restricted; the resolver enforces the
-  allowed-type set.
+  Published property types are still restricted (below).
 - ⚠️ *W1055 exactly* (`TYPEINFO_IMPLICITLY_ADDED`; dcc64 37.0,
-  2026-11-27, PasTree local/warnings/probe-b2 c01-c09):
+  2026-11-27):
   - a CLASS with a `published` section word - an empty section too -
     whose own `{$M}` flag is off and none of whose ancestors has RTTI.
     Once per class, at its first `published`: the line of that word, the
@@ -521,14 +487,12 @@ Inspector / streaming system.
   array property (`... of type ARRAY`). A published FIELD is narrower
   still: only a class or interface type, else `E2217 Published field 'F1'
   not a class or interface type`. Methods (class methods too) may be
-  published. dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 CPub.dpr, CPub2.dpr).
+  published. dcc64 37.0, 2026-10-30.
   Further: `PChar` and `PWideChar` are pointers (`... of type POINTER`),
   `TDateTime` and a record (`TGUID`) publish. E2217 is one per declaration,
   at its first name (`G, G2: Integer` reports G), and holds for a class
   reference, a method pointer, a field after `var` and a `class var` alike.
-  dcc64 37.0, 2026-11-21 (local/probe-park/sa4-classes sem S1, S2, tests
-  CD).
+  dcc64 37.0, 2026-11-21.
 - ⚠️ *`{$M+}` (or a `TPersistent`/RTTI-bearing ancestor, ch.11 §11.2.1) changes
   the DEFAULT visibility of undecorated members* — a member with no explicit
   visibility keyword, positioned in the section right after the class header

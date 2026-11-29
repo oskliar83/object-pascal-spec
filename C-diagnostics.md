@@ -1,24 +1,25 @@
 # Appendix C - Hints, Warnings & the Error-Code Index
 
-Every hint (`H`) and warning (`W`) the Delphi 13 compiler can print, taken
-from the compiler itself: the message table of `dcc64370.dll` (the same
-numbers and texts are in `dcc32370.dll`), the table of `{$WARN}`
-identifiers in the same binary, and the option table of the MSBuild task that
-maps each identifier to a `DCC_` property. Each item was then put to the
-compiler; an item says what a handful of probes showed and lists what is
-open. The full rule of a message belongs to the section that governs the
-construct - the item links it - and is settled there, not here.
+Every hint (`H`) and warning (`W`) the Delphi 13 compiler can print: the
+compiler's message table (the same numbers and texts in dcc32 and dcc64), its
+table of `{$WARN}` identifiers, and the option table of the MSBuild task that
+maps each identifier to a `DCC_` property. An item says whether the compiler
+printed the message - its **Repro** row is `verified` (`verified as an error
+only` where the number is printed as an error alone) or `not reproduced` -
+and what is not determined. The full rule of a message belongs to the section
+that governs the construct - the item links it - and is settled there, not
+here.
 
 How the states are set (`{$WARNINGS}`, `{$HINTS}`, `{$WARN id
 ON|OFF|ERROR|DEFAULT}`, `-W`, `-H`, the project properties) is
 [1.3.6](01-program-structure.md). Errors are not catalogued one by one; C.5
 indexes the error codes the chapters cite.
 
-Provenance of every item: dcc64 37.0 (dcc32 37.0 where an item says so),
-2026-11-27, PasTree local/warnings/catalog - `probes/*.txt` holds the
-programs under the names an item cites, `results.tsv` the compiler's answers
-for the six runs of each (default, `-W-`, `-H-`, `-W+id`, `-W-id`,
-`-W^id`).
+Every item marked `verified` was checked by compiling a test program with
+dcc64 37.0 (dcc32 37.0 where an item says so), 2026-11-27, under six
+settings: default, `-W-`, `-H-`, `-W+id`, `-W-id`, `-W^id`. An item marked
+`not reproduced` gives the text of the compiler's message table; no program
+made the compiler print it.
 
 ---
 
@@ -33,7 +34,7 @@ for the six runs of each (default, `-W-`, `-H-`, `-W+id`, `-W-id`,
   `{$WARN SYMBOL_DEPRECATED ERROR}`, with the same number and text. A tool
   comparing diagnostics must compare the number and treat the letter as the
   state.
-- **Identifiers.** The binary holds 88 `{$WARN}` identifiers, in the order
+- **Identifiers.** The compiler has 88 `{$WARN}` identifiers, in the order
   of the numbers: the n-th identifier governs message 1000+n (80 of them,
   1000-1079), the last eight (`XML_*`) govern 1201-1208. There is no other
   spelling: a number (`{$WARN 1000 ON}`, `{$WARN W1000 ON}`) and the
@@ -52,10 +53,10 @@ for the six runs of each (default, `-W-`, `-H-`, `-W+id`, `-W-id`,
   `OVERLOADING_ARRAY_PROPERTY`, `POINTER_CAST_NARROWER`,
   `POINTER_CAST_MIGRATION`, `POPOPT_WITH_NO_MATCHING`,
   `MISSING_POPOPT` (absent from both).
-- **Defaults.** Probed where the message could be produced: a message that
+- **Defaults.** Observed where the message could be produced: a message that
   appears with no setting is on; one that appears only under `-W+id` is
   off. Off by default: W1046, W1047, W1048, W1059, W1060, W1066, W1068,
-  W1071, W1072, W1076, W1077. The MSBuild option table agrees with the probes
+  W1071, W1072, W1076, W1077. The MSBuild option table agrees with the compiler
   except for `COMBINING_SIGNED_UNSIGNED64` (W1073): the table says
   `false`, the compiler reports it with no setting.
 - **Numbers that are errors.** Five numbers of the warning range are errors
@@ -108,11 +109,8 @@ The whole rule - which uses, the members of a deprecated type, the
 declaring unit, the places that silence it, overloads, the second message of
 a dispatched call - is [2.5.2](02-fundamental-types.md).
 
-Open: nothing in the rule; a deprecated class operator, a `for ... in`
-enumerator and a name in a `{$IF}` are reported by dcc and listed there as
-not reproduced by PasTree.
-
-*Probes:* w1000, zsrc.
+A deprecated class operator, a `for ... in` enumerator and a name in a
+`{$IF}` are reported too.
 
 ### C.2.2 W1001 Symbol '%s' is specific to a library
 
@@ -138,9 +136,6 @@ type T = procedure library;
 var X: T;   // W1001 Symbol 'T' is specific to a library
 ```
 
-
-*Probes:* y1001, w1001, x1001b.
-
 ### C.2.3 W1002 Symbol '%s' is specific to a platform
 
 | | |
@@ -163,11 +158,9 @@ end.
 ```
 
 The RTL carries many (`faReadOnly`, `GetMemoryManagerState`, `external ...
-index` reports `Symbol 'INDEX'`), so this is the id projects switch off most
-often. Every target compiler reports it alike. The rule of the use is
+index` reports `Symbol 'INDEX'`). Every target compiler reports it alike. The
+rule of the use is
 [2.5.2](02-fundamental-types.md).
-
-*Probes:* w1002.
 
 ### C.2.4 W1003 Symbol '%s' is experimental
 
@@ -191,8 +184,6 @@ begin
 end.
 ```
 
-*Probes:* w1003.
-
 ### C.2.5 W1004 Unit '%s' is specific to a library
 
 | | |
@@ -214,8 +205,6 @@ unit u library;   // in u.pas
 uses u;           // W1004 Unit 'u' is specific to a library
 ```
 
-*Probes:* w1004.
-
 ### C.2.6 W1005 Unit '%s' is specific to a platform
 
 | | |
@@ -234,8 +223,6 @@ A `uses` entry naming a unit whose heading carries `platform`
 unit u platform;
 uses u;   // W1005 Unit 'u' is specific to a platform
 ```
-
-*Probes:* w1005.
 
 ### C.2.7 W1006 Unit '%s' is deprecated
 
@@ -258,8 +245,6 @@ uses u;   // W1006 Unit 'u' is deprecated
 A `deprecated 'text'` on the heading is accepted and never printed. The
 rule is [1.2.1](01-program-structure.md).
 
-*Probes:* w1006.
-
 ### C.2.8 W1007 Unit '%s' is experimental
 
 | | |
@@ -279,8 +264,6 @@ unit u experimental;
 uses u;   // W1007 Unit 'u' is experimental
 ```
 
-*Probes:* w1007.
-
 ### C.2.9 W1008 Integer and HRESULT interchanged
 
 | | |
@@ -294,9 +277,9 @@ uses u;   // W1007 Unit 'u' is experimental
 
 A class method offered for an interface method where one is `safecall`
 returning T and the other `stdcall` returning `HRESULT` with the result as an
-`out` parameter. In the probed shape the warning stands at the class header
-TOGETHER with `E2291 Missing implementation of interface method`, so it never
-appeared alone. Assigning between `Integer` and `HRESULT` values is silent;
+`out` parameter. In the shape below the warning stands at the class header
+TOGETHER with `E2291 Missing implementation of interface method`. Assigning
+between `Integer` and `HRESULT` values is silent;
 routines of the two result types through procedural types are E2010.
 
 ```pascal
@@ -309,9 +292,7 @@ type
   end;
 ```
 
-Open: a shape that compiles with W1008 alone.
-
-*Probes:* w1008a, y1008b.
+Not determined: a shape that compiles with W1008 alone.
 
 ### C.2.10 W1009 Redeclaration of '%s' hides a member in the base class
 
@@ -339,8 +320,6 @@ type
     property M: Integer read F;   // W1009 Redeclaration of 'M' hides a member in the base class
   end;
 ```
-
-*Probes:* w1009a, y1009b; PasTree probe-b2 b01-b07.
 
 ### C.2.11 W1010 Method '%s' hides virtual method of base type '%s'
 
@@ -370,8 +349,6 @@ type
   end;
 ```
 
-*Probes:* w1010; PasTree probe-b2 a01-a24.
-
 ### C.2.12 W1011 Text after final 'END.' - ignored by compiler
 
 | | |
@@ -393,8 +370,6 @@ garbage   // W1011 Text after final 'END.' - ignored by compiler
 ```
 
 The rule is stated in full in 1.1.1.
-
-*Probes:* w1011.
 
 ### C.2.13 W1012 Constant expression violates subrange bounds
 
@@ -427,11 +402,8 @@ end.
 2.6.1 states the split and the sites (the same at every place a constant
 goes to a target); the row stands at the token after the constant.
 
-Not settled: a constant expression folded with a UInt64 intermediate
+Not determined: a constant expression folded with a UInt64 intermediate
 (`dI64 := 18446744073709551615 + 0` is W1012 in dcc - the folding's own).
-
-*Probes:* x1012w, w1012a, w1012b; probe-b4 lit, litarg, tconst, litcase, p1,
-p2, n3.
 
 ### C.2.14 W1013 Constant 0 converted to NIL
 
@@ -459,8 +431,6 @@ end.
 
 10.1.2 states the rule; the row stands at the token after the constant.
 
-*Probes:* w1013a; probe-b4 lit, litarg, n3, p1, p2.
-
 ### C.2.15 W1014 String constant truncated to fit STRING[%ld]
 
 | | |
@@ -483,8 +453,6 @@ begin
 end.
 ```
 
-*Probes:* w1014.
-
 ### C.2.16 W1015 FOR-Loop variable '%s' cannot be passed as var parameter
 
 | | |
@@ -506,15 +474,13 @@ for I := 1 to 3 do
 
 5.5.1 lists what is an error instead (assignment to the counter, E2081).
 
-*Probes:* w1015.
-
 ### C.2.17 W1016 Typed constant '%s' passed as var parameter
 
 | | |
 |---|---|
 | **Text** | `Typed constant '%s' passed as var parameter` |
 | **`$WARN` id** | `TYPED_CONST_VARPAR` (`DCC_TYPED_CONST_VARPAR`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [3.2.2](03-variables-constants.md) |
@@ -522,23 +488,19 @@ for I := 1 to 3 do
 Not emitted by dcc 37.0: under `{$J-}` a typed constant as a `var` argument is
 `E2197`, under `{$J+}` it is silent.
 
-*Probes:* w1016a, w1016b.
-
 ### C.2.18 W1017 Assignment to typed constant '%s'
 
 | | |
 |---|---|
 | **Text** | `Assignment to typed constant '%s'` |
 | **`$WARN` id** | `ASG_TO_TYPED_CONST` (`DCC_ASG_TO_TYPED_CONST`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [3.2.2](03-variables-constants.md) |
 
 Not emitted by dcc 37.0: under `{$J-}` an assignment to a typed constant is
 `E2064`, under `{$J+}` it is silent.
-
-*Probes:* w1017a.
 
 ### C.2.19 W1018 Case label outside of range of case expression
 
@@ -568,8 +530,6 @@ begin
 end.
 ```
 
-*Probes:* x1018b, w1018; probe-b4 litcase, litcaser, x18.
-
 ### C.2.20 W1019 For loop control variable must be simple local variable
 
 | | |
@@ -593,8 +553,6 @@ begin
   for G := 1 to 3 do ;   // W1019 For loop control variable must be simple local variable
 end;
 ```
-
-*Probes:* w1019.
 
 ### C.2.21 W1020 Constructing instance of '%s' containing abstract method '%s.%s'
 
@@ -622,8 +580,6 @@ begin
   TA.Create.Free;   // W1020 Constructing instance of 'TA' containing abstract method 'TA.M'
 end.
 ```
-
-*Probes:* w1020; PasTree probe-b2 d01-d06.
 
 ### C.2.22 W1021 Comparison always evaluates to False
 
@@ -653,10 +609,8 @@ end.
 constants, operators' values); the row stands at the token after the right
 operand.
 
-Not settled: two constants compared, and a constant written with a sign at
+Not determined: two constants compared, and a constant written with a sign at
 the very left of the comparison.
-
-*Probes:* w1021; probe-b4 lcmp_*, rcmp_*, bcmp_lt, a1, n3.
 
 ### C.2.23 W1022 Comparison always evaluates to True
 
@@ -678,8 +632,6 @@ begin
   if C >= 0 then ;   // W1022 Comparison always evaluates to True
 end.
 ```
-
-*Probes:* w1022; probe-b4 lcmp_*, rcmp_*, a1, n3.
 
 ### C.2.24 W1023 Comparing signed and unsigned types - widened both operands
 
@@ -709,9 +661,6 @@ end.
 compute in, constants that adapt, NativeInt / NativeUInt per target. The
 row stands at the token after the right operand.
 
-*Probes:* w1023; probe-b4 cmp_* (43 types against each other, six
-operators, dcc64 and dcc32), lcmp_*, rcmp_*, n1.
-
 ### C.2.25 W1024 Combining signed and unsigned types - widened both operands
 
 | | |
@@ -738,9 +687,7 @@ end.
 4.2.1 states the rule and the result types; the row stands at the token
 after the right operand.
 
-Not settled: two constants folded (`-1 + 4294967295` is W1024).
-
-*Probes:* w1024; probe-b4 op_*, lop_*, rop_*, n1.
+Not determined: two constants folded (`-1 + 4294967295` is W1024).
 
 ### C.2.26 W1025 Unsupported language feature: '%s'
 
@@ -748,7 +695,7 @@ Not settled: two constants folded (`-1 + 4294967295` is W1024).
 |---|---|
 | **Text** | `Unsupported language feature: '%s'` |
 | **`$WARN` id** | `UNSUPPORTED_CONSTRUCT` (`DCC_UNSUPPORTED_CONSTRUCT`) |
-| **Default** | an error in every probed shape; the id changes nothing |
+| **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | source |
 | **Repro** | verified as an error only |
 | **Governed by** | [19.3.2](19-rtti-attributes.md), [6.7.1](06-routines.md) |
@@ -767,9 +714,7 @@ type
   TA = class end;
 ```
 
-Open: the other feature names dcc reports under C++ output.
-
-*Probes:* w1074, w1025a.
+Not determined: the other feature names dcc reports under C++ output.
 
 ### C.2.27 W1026 File not found: '%s'
 
@@ -777,12 +722,12 @@ Open: the other feature names dcc reports under C++ output.
 |---|---|
 | **Text** | `File not found: '%s'` |
 | **`$WARN` id** | `FILE_OPEN` (`DCC_FILE_OPEN`) |
-| **Default** | an error in every probed shape; the id changes nothing |
+| **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | codegen/linker/build |
 | **Repro** | verified as an error only |
 | **Governed by** | [1.3.1](01-program-structure.md), [1.3.3](01-program-structure.md) |
 
-A file named by a directive that is not found. Never a warning in the probes:
+A file named by a directive that is not found. Not reproduced as a warning:
 `{$R nofile.res}` and `{$L nofile.obj}` are `E1026`, `{$I nofile.inc}` is
 `F1026`; the id changes none of them.
 
@@ -790,15 +735,13 @@ A file named by a directive that is not found. Never a warning in the probes:
 {$R nofile.res}   // E1026 File not found: 'nofile.res'
 ```
 
-*Probes:* w1026a..d, w1067.
-
 ### C.2.28 F1027 Unit not found: '%s' or binary equivalents (%s)
 
 | | |
 |---|---|
 | **Text** | `Unit not found: '%s' or binary equivalents (%s)` |
 | **`$WARN` id** | `FILE_OPEN_UNITSRC` (`DCC_FILE_OPEN_UNITSRC`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.2.1](01-program-structure.md) |
@@ -807,21 +750,18 @@ The id FILE_OPEN_UNITSRC has no warning text: number 1027 is `F1027 Unit not
 found: '%s' or binary equivalents (%s)`, raised for a missing System unit; a
 missing unit of a `uses` clause is `F2613`.
 
-*Probes:* w1027, w1039.
-
 ### C.2.29 W1028 Bad global symbol definition: '%s' in object file '%s'
 
 | | |
 |---|---|
 | **Text** | `Bad global symbol definition: '%s' in object file '%s'` |
 | **`$WARN` id** | `BAD_GLOBAL_SYMBOL` (`DCC_BAD_GLOBAL_SYMBOL`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [6.7.1](06-routines.md) |
 
-An object file linked with `{$L}` defines a global symbol badly. Linker-side;
-not probed.
+An object file linked with `{$L}` defines a global symbol badly. Linker-side.
 
 ### C.2.30 W1029 Duplicate %s '%s' with identical parameters will be inaccessible from ...
 
@@ -837,8 +777,8 @@ not probed.
 Two constructors of one class or record with identical parameter lists and
 different names, or a second destructor, in a type of a unit's INTERFACE
 section. dcc64 reports it with or without C++ output; dcc32 and the
-compilers of the other platforms under C++ output alone (the first probes
-sat in a program, which is silent everywhere). Reported when the unit is
+compilers of the other platforms under C++ output alone (a program is silent
+everywhere). Reported when the unit is
 complete, on the line after the file's last. The rule is
 [11.3.1](11-classes.md).
 
@@ -854,22 +794,20 @@ type
 
 Under `-JPHNE` dcc repeats the line five times.
 
-*Probes:* w1029, w1029b; PasTree probe-b2 g01-g05.
-
 ### C.2.31 W1030 Invalid compiler directive: '%s'
 
 | | |
 |---|---|
 | **Text** | `Invalid compiler directive: '%s'` |
 | **`$WARN` id** | `INVALID_DIRECTIVE` (`DCC_INVALID_DIRECTIVE`) |
-| **Default** | an error in every probed shape; the id changes nothing |
+| **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | source |
 | **Repro** | verified as an error only |
 | **Governed by** | [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md) |
 
 An unknown directive name, an invalid directive argument, an unknown `{$WARN}`
-identifier, a hint directive in a wrong position. An ERROR (`E1030`) in every
-probed shape; the id INVALID_DIRECTIVE is accepted by `{$WARN}` and changes
+identifier, a hint directive in a wrong position. An ERROR (`E1030`) in each
+of these shapes; the id INVALID_DIRECTIVE is accepted by `{$WARN}` and changes
 nothing.
 
 ```pascal
@@ -878,23 +816,19 @@ nothing.
 
 The chapters cite E1030 at each directive; see the index in C.5.
 
-*Probes:* w1030a, w1030b, x1030c, zids.
-
 ### C.2.32 W1031 Package '%s' will not be written to disk because -J option is enabled
 
 | | |
 |---|---|
 | **Text** | `Package '%s' will not be written to disk because -J option is enabled` |
 | **`$WARN` id** | `PACKAGE_NO_LINK` (`DCC_PACKAGE_NO_LINK`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.1.3](01-program-structure.md) |
 
 A package compiled with `-J`. Not reproduced (`dcc64 -JPHNE pk.dpk` is
 silent).
-
-*Probes:* w1031.
 
 ### C.2.33 W1032 Exported package threadvar '%s.%s' cannot be used outside of this pack...
 
@@ -915,8 +849,6 @@ unit u;
 interface
 threadvar T: Integer;   // in package pk: W1032 Exported package threadvar 'u.T' cannot be used outside of this package
 ```
-
-*Probes:* w1032.
 
 ### C.2.34 W1033 Unit '%s' implicitly imported into package '%s'
 
@@ -939,23 +871,19 @@ contains u;   // u uses v: W1033 Unit 'v' implicitly imported into package 'pk'
 end.
 ```
 
-*Probes:* w1033.
-
 ### C.2.35 W1034 $HPPEMIT '%s' ignored
 
 | | |
 |---|---|
 | **Text** | `$HPPEMIT '%s' ignored` |
 | **`$WARN` id** | `HPPEMIT_IGNORED` (`DCC_HPPEMIT_IGNORED`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
 `{$HPPEMIT}` where it cannot be honoured. Not reproduced (programs, libraries,
 implementation sections, routine bodies, with and without `-JPHNE`).
-
-*Probes:* w1034a, w1034b, y1034.
 
 ### C.2.36 W1035 Return value of function '%s' might be undefined
 
@@ -979,10 +907,8 @@ begin
 end;   // W1035 Return value of function 'G' might be undefined
 ```
 
-Open: managed result types (silent in dcc), `Exit`, `raise`, `noreturn`
+Not determined: managed result types (silent in dcc), `Exit`, `raise`, `noreturn`
 callees, loops, `try` blocks, `asm` bodies.
-
-*Probes:* w1035.
 
 ### C.2.37 W1036 Variable '%s' might not have been initialized
 
@@ -1006,10 +932,8 @@ begin
 end;
 ```
 
-Open: `var`/`out` arguments as definitions, records and arrays, inline
+Not determined: `var`/`out` arguments as definitions, records and arrays, inline
 variables, loops.
-
-*Probes:* w1036.
 
 ### C.2.38 W1037 FOR-Loop variable '%s' may be undefined after loop
 
@@ -1030,10 +954,7 @@ for I := 1 to 3 do ;
 Writeln(I);   // W1037 FOR-Loop variable 'I' may be undefined after loop
 ```
 
-Open: a loop left by `Break` or `Exit` (the value is then defined; dcc's
-verdict not probed).
-
-*Probes:* w1037.
+Not determined: a loop left by `Break` or `Exit` (the value is then defined).
 
 ### C.2.39 E1038 Unit identifier '%s' does not match file name
 
@@ -1041,7 +962,7 @@ verdict not probed).
 |---|---|
 | **Text** | `Unit identifier '%s' does not match file name` |
 | **`$WARN` id** | `UNIT_NAME_MISMATCH` (`DCC_UNIT_NAME_MISMATCH`) |
-| **Default** | an error in every probed shape; the id changes nothing |
+| **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | source |
 | **Repro** | verified as an error only |
 | **Governed by** | [1.1.2](01-program-structure.md) |
@@ -1055,15 +976,13 @@ another unit is `F2085 Unit name mismatch`.
 unit other;   // in u.pas: E1038 Unit identifier 'other' does not match file name
 ```
 
-*Probes:* w1038, w1038b, h2085.
-
 ### C.2.40 W1039 No configuration files found
 
 | | |
 |---|---|
 | **Text** | `No configuration files found` |
 | **`$WARN` id** | `NO_CFG_FILE_FOUND` (`DCC_NO_CFG_FILE_FOUND`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
@@ -1071,15 +990,13 @@ unit other;   // in u.pas: E1038 Unit identifier 'other' does not match file nam
 No configuration file found. Not reproduced (`--no-config` only loses the
 library path).
 
-*Probes:* w1039, x1039b.
-
 ### C.2.41 W1040 Implicit use of Variants unit
 
 | | |
 |---|---|
 | **Text** | `Implicit use of Variants unit` |
 | **`$WARN` id** | `IMPLICIT_VARIANTS` (`DCC_IMPLICIT_VARIANTS`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [2.6.1](02-fundamental-types.md) |
@@ -1087,15 +1004,13 @@ library path).
 Not emitted by dcc 37.0: Variant operations compile silently without
 `Variants` in the uses clause.
 
-*Probes:* w1040, x1040b.
-
 ### C.2.42 W1041 Error converting Unicode char to locale charset. String truncated. Is ...
 
 | | |
 |---|---|
 | **Text** | `Error converting Unicode char to locale charset. String truncated. Is your LANG environment variable set correctly?` |
 | **`$WARN` id** | `UNICODE_TO_LOCALE` (`DCC_UNICODE_TO_LOCALE`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [B.1](B-lexical-grammar.md) |
@@ -1109,7 +1024,7 @@ Windows-hosted compilers.
 |---|---|
 | **Text** | `Error converting locale string '%s' to Unicode. String truncated. Is your LANG environment variable set correctly?` |
 | **`$WARN` id** | `LOCALE_TO_UNICODE` (`DCC_LOCALE_TO_UNICODE`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [B.1](B-lexical-grammar.md) |
@@ -1122,15 +1037,13 @@ As 1041, the opposite direction.
 |---|---|
 | **Text** | `Imagebase $%X is not a multiple of 64k.  Rounding down to $%X` |
 | **`$WARN` id** | `IMAGEBASE_MULTIPLE` (`DCC_IMAGEBASE_MULTIPLE`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
 An image base that is not a multiple of 64K. Not reproduced: `{$IMAGEBASE
 $00401234}` and `-K00401234` are silent on dcc32 and dcc64.
-
-*Probes:* w1043a, w1043b, x1043c.
 
 ### C.2.45 W1044 Suspicious typecast of %s to %s
 
@@ -1155,23 +1068,19 @@ begin
 end.
 ```
 
-*Probes:* w1044.
-
 ### C.2.46 W1045 Property declaration references ancestor private '%s.%s'
 
 | | |
 |---|---|
 | **Text** | `Property declaration references ancestor private '%s.%s'` |
 | **`$WARN` id** | `PRIVATE_PROPACCESSOR` (`DCC_PRIVATE_PROPACCESSOR`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [13.1.1](13-properties-events.md), [11.2.1](11-classes.md) |
 
 Not emitted by dcc 37.0: a property naming an ancestor's private member from
 another unit, or a strict private one, is `E2168`.
-
-*Probes:* w1045a, w1045b.
 
 ### C.2.47 W1046 Unsafe type '%s%s%s'
 
@@ -1185,9 +1094,9 @@ another unit, or a strict private one, is `E2168`.
 | **Governed by** | [9.1.3](09-records.md), [10.1.1](10-pointers-files.md) |
 
 Off by default (a leftover of the .NET compiler). With the id on: a
-declaration of a type the managed world called unsafe. Probed: a variant
+declaration of a type the managed world called unsafe. Reported: a variant
 record (`Unsafe type 'TR'`). Pointer types, `PChar`, `file of`, `Real48` and
-old-style objects declared in the same probe were silent.
+old-style objects are silent.
 
 ```pascal
 {$WARN UNSAFE_TYPE ON}
@@ -1199,9 +1108,7 @@ type
   end;
 ```
 
-Open: the full list of types and the three slots of the format.
-
-*Probes:* w1046.
+Not determined: the full list of types and the three slots of the format.
 
 ### C.2.48 W1047 Unsafe code '%s'
 
@@ -1224,9 +1131,7 @@ named in the slot - `absolute`, `ASM`, `@ operator`, `^ operator`, `GetMem`,
 P := @I;   // W1047 Unsafe code '@ operator'
 ```
 
-Open: the full list.
-
-*Probes:* w1047.
+Not determined: the full list.
 
 ### C.2.49 W1048 Unsafe typecast of '%s' to '%s'
 
@@ -1248,23 +1153,19 @@ Class-to-class casts were silent.
 P := Pointer(O);   // W1048 Unsafe typecast of 'TObject' to 'Pointer'
 ```
 
-*Probes:* w1048.
-
 ### C.2.50 W1049 value '%s' for option %s was truncated
 
 | | |
 |---|---|
 | **Text** | `value '%s' for option %s was truncated` |
 | **`$WARN` id** | `OPTION_TRUNCATED` (`DCC_OPTION_TRUNCATED`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
 A directive or option value that is truncated. Not reproduced (stack sizes, PE
 versions and flags, a long description).
-
-*Probes:* w1049a, w1049b, y1049.
 
 ### C.2.51 W1050 WideChar reduced to byte char in set expressions. Consider using 'Char...
 
@@ -1288,15 +1189,13 @@ begin
 end.
 ```
 
-*Probes:* w1050.
-
 ### C.2.52 W1051 Duplicate symbol names in namespace. Using '%s.%s' found in %s. Ignori...
 
 | | |
 |---|---|
 | **Text** | `Duplicate symbol names in namespace.  Using '%s.%s' found in %s.  Ignoring duplicate in %s` |
 | **`$WARN` id** | `DUPLICATES_IGNORED` (`DCC_DUPLICATES_IGNORED`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [1.2.2](01-program-structure.md) |
@@ -1309,7 +1208,7 @@ end.
 |---|---|
 | **Text** | `Can't find System.Runtime.CompilerServices.RunClassConstructor.  Unit initialization order will not follow uses clause order` |
 | **`$WARN` id** | `UNIT_INIT_SEQ` (`DCC_UNIT_INIT_SEQ`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [1.2.4](01-program-structure.md) |
@@ -1322,7 +1221,7 @@ end.
 |---|---|
 | **Text** | `Local PInvoke code has not been made because external routine '%s' in package '%s' is defined using package local types in its custom attributes` |
 | **`$WARN` id** | `LOCAL_PINVOKE` (`DCC_LOCAL_PINVOKE`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [6.7.1](06-routines.md) |
@@ -1353,8 +1252,6 @@ ERROR raises the warning only; `-H-` removes the hint, `-W-` the warning.
 
 1.3.6 states the directive.
 
-*Probes:* w1054, w1054f.
-
 ### C.2.56 W1055 PUBLISHED caused RTTI ($M+) to be added to type '%s'
 
 | | |
@@ -1379,27 +1276,23 @@ type
   end;
 ```
 
-*Probes:* w1055; PasTree probe-b2 c01-c09.
-
 ### C.2.57 W1056 %s%s%s
 
 | | |
 |---|---|
 | **Text** | `%s%s%s` |
 | **`$WARN` id** | `RLINK_WARNING` (no MSBuild property) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
 The id RLINK_WARNING and the format `%s%s%s` exist, but the resource linker's
-complaint about a duplicate resource arrived in the probe as a HINT numbered
+complaint about a duplicate resource is printed as a HINT numbered
 2161: `H2161 Warning: Duplicate resource:  Type 10 (RCDATA), ID FOO; ...`.
 `-W-RLINK_WARNING` does not remove it; `-H-` does.
 
 See H2161 in C.3.
-
-*Probes:* w1056a.
 
 ### C.2.58 W1057 Implicit string cast from '%s' to '%s'
 
@@ -1428,12 +1321,10 @@ end.
 7.3.2 states the rule - the classes, the matrix, the names, the sites, the
 compiler code page two 1-byte strings are compared by, constants - and 4.7
 the operands of `+` and of a comparison; the row stands at the token after
-the converted expression (1.3.6). Open: the operands of a record's own
-operators and the elements of a `[...]` for a dynamic array were probed (they
-convert like arguments) but not every intrinsic was (`Insert`, `Str`,
-`Val`, `Concat` are in 7.3.2's probes).
-
-*Probes:* w1057.
+the converted expression (1.3.6). The operands of a record's own operators
+and the elements of a `[...]` for a dynamic array convert like arguments.
+Not determined: the intrinsics other than those 7.3.2 lists (`Insert`,
+`Str`, `Val`, `Concat`).
 
 ### C.2.59 W1058 Implicit string cast with potential data loss from '%s' to '%s'
 
@@ -1459,8 +1350,6 @@ end.
 Also reported for a wide constant narrowed to an AnsiString, beside W1062
 (7.3.2's constant table). A UTF-8 target is W1057, not this.
 
-*Probes:* w1058.
-
 ### C.2.60 W1059 Explicit string cast from '%s' to '%s'
 
 | | |
@@ -1480,8 +1369,6 @@ Off by default. With the id on: an explicit cast `string(A)` of an AnsiString.
 S := string(A);   // W1059 Explicit string cast from 'AnsiString' to 'string'
 ```
 
-*Probes:* w1059.
-
 ### C.2.61 W1060 Explicit string cast with potential data loss from '%s' to '%s'
 
 | | |
@@ -1500,8 +1387,6 @@ string.
 {$WARN EXPLICIT_STRING_CAST_LOSS ON}
 A := AnsiString(S);   // W1060 Explicit string cast with potential data loss from 'string' to 'AnsiString'
 ```
-
-*Probes:* w1060.
 
 ### C.2.62 W1061 Narrowing given WideChar constant (#$%04X) to AnsiChar lost informatio...
 
@@ -1528,8 +1413,6 @@ end.
 The verdict depends on the compiler host's ANSI code page (or `--codepage`):
 2.2.3, 7.3.2.
 
-*Probes:* w1061, x1018b.
-
 ### C.2.63 W1062 Narrowing given wide string constant lost information
 
 | | |
@@ -1555,8 +1438,6 @@ Code-page dependent like W1061. Alone (no W1058) for a short string, a
 PAnsiChar, an array of AnsiChar, an explicit cast and a constant operand of
 `+` or a comparison (7.3.2, 4.7).
 
-*Probes:* w1062.
-
 ### C.2.64 W1063 Widening given AnsiChar constant (#$%02X) to WideChar lost information
 
 | | |
@@ -1580,8 +1461,6 @@ begin
 end.
 ```
 
-*Probes:* y1063b, w1063, y1063.
-
 ### C.2.65 W1064 Widening given AnsiString constant lost information
 
 | | |
@@ -1601,23 +1480,19 @@ from `'AnsiChar'`). Never in a single-byte code page.
 The MSBuild property drops the prefix: `DCC_WIDENING_STRING_LOST` for the id
 `CVT_WIDENING_STRING_LOST`.
 
-*Probes:* w1064, y1064.
-
 ### C.2.66 W1065 Typecast of %s to %s is non-portable; code may run differently on 32bi...
 
 | | |
 |---|---|
 | **Text** | `Typecast of %s to %s is non-portable; code may run differently on 32bit and 64bit platforms` |
 | **`$WARN` id** | `NON_PORTABLE_TYPECAST` (no MSBuild property) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [4.10](04-expressions-operators.md) |
 
-Not emitted by dcc 37.0 in the probed pointer and integer casts on either
+Not emitted by dcc 37.0 for pointer and integer casts on either
 target; W1076 and W1077 report these casts.
-
-*Probes:* w1065a, w1065b.
 
 ### C.2.67 W1066 Lost Extended floating point precision. Reduced to Double
 
@@ -1639,9 +1514,7 @@ written with more precision than Double holds.
 const E: Extended = 1.234567890123456789012345;   // dcc64: W1066 Lost Extended floating point precision. Reduced to Double
 ```
 
-Open: how many digits trigger it; dcc32 (Extended is 80-bit there) not probed.
-
-*Probes:* w1066.
+Not determined: how many digits trigger it; dcc32 (Extended is 80-bit there).
 
 ### C.2.68 W1067 Unable to load DLL %s
 
@@ -1649,15 +1522,13 @@ Open: how many digits trigger it; dcc32 (Extended is 80-bit there) not probed.
 |---|---|
 | **Text** | `Unable to load DLL %s` |
 | **`$WARN` id** | `LNKDFM_NOTFOUND` (no MSBuild property) |
-| **Default** | not probed |
+| **Default** | not determined |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
 The id LNKDFM_NOTFOUND with the text `Unable to load DLL %s`. Not reproduced;
 a missing `{$R x.dfm}` is E1026.
-
-*Probes:* w1067.
 
 ### C.2.69 W1068 Modifying strings in place may not be supported in the future
 
@@ -1679,15 +1550,13 @@ strings only (7.2.1).
 S[1] := 'c';   // W1068 Modifying strings in place may not be supported in the future
 ```
 
-*Probes:* w1068.
-
 ### C.2.70 W1069 %s
 
 | | |
 |---|---|
 | **Text** | `%s` |
 | **`$WARN` id** | `MOBILE_DELPHI` (no MSBuild property) |
-| **Default** | not probed |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.6](01-program-structure.md) |
@@ -1695,23 +1564,19 @@ S[1] := 'c';   // W1068 Modifying strings in place may not be supported in the f
 The id MOBILE_DELPHI with a free-text format; belongs to the retired mobile
 (ARC) compilers.
 
-*Probes:* w1069.
-
 ### C.2.71 W1070 Use of untyped pointer can disrupt instance reference counts
 
 | | |
 |---|---|
 | **Text** | `Use of untyped pointer can disrupt instance reference counts` |
 | **`$WARN` id** | `UNSAFE_VOID_POINTER` (no MSBuild property) |
-| **Default** | off per the MSBuild option table - not probed |
+| **Default** | off per the MSBuild option table |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [20.6.1](20-memory-management.md) |
 
 ARC compilers only (object references cast to untyped pointers). Silent on
 dcc64 37.0 with the id on.
-
-*Probes:* w1070.
 
 ### C.2.72 W1071 Implicit integer cast with potential data loss from '%s' to '%s'
 
@@ -1739,8 +1604,6 @@ C := I;   // W1071 Implicit integer cast with potential data loss from 'Integer'
 2.6.1 states the rule, the sites and the names. Despite the name the
 narrowing case is W1072.
 
-*Probes:* w1071, y1071; probe-b4 assign, valarg, result, forv, opl_*, n2.
-
 ### C.2.73 W1072 Implicit conversion may lose significant digits from '%s' to '%s'
 
 | | |
@@ -1766,8 +1629,6 @@ B := I;   // W1072 Implicit conversion may lose significant digits from 'Integer
 ```
 
 2.6.1 states the rule, the sites and the names.
-
-*Probes:* y1072, w1072, y1072c; probe-b4 assign, valarg, result, opl_*, n2.
 
 ### C.2.74 W1073 Combining signed type and unsigned 64-bit type - treated as an unsigne...
 
@@ -1796,8 +1657,6 @@ end.
 `U + 4294967296` warns) and the result type; the row stands at the token
 after the right operand.
 
-*Probes:* w1073; probe-b4 op_*, opu_*, lop_*, rop_*, n1.
-
 ### C.2.75 W1074 Unknown custom attribute%s%s%s
 
 | | |
@@ -1819,17 +1678,13 @@ type
   TA = class end;
 ```
 
-Emitted by PasTree today.
-
-*Probes:* w1074.
-
 ### C.2.76 W1075 Overloading a similar index type by declaring an array property '%s'
 
 | | |
 |---|---|
 | **Text** | `Overloading a similar index type by declaring an array property '%s'` |
 | **`$WARN` id** | `OVERLOADING_ARRAY_PROPERTY` (no MSBuild property) |
-| **Default** | not probed |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [13.1.4](13-properties-events.md) |
@@ -1837,8 +1692,6 @@ Emitted by PasTree today.
 Overloaded default array properties whose index types are similar. Not
 reproduced (Integer/Cardinal/Byte, string/AnsiString,
 Integer/enumeration/Boolean/Char/Int64 pairs were silent).
-
-*Probes:* w1075, y1075, z1075, z1075b.
 
 ### C.2.77 W1076 Typecasting between pointer and narrower integer types: from '%s' to '...
 
@@ -1861,8 +1714,6 @@ target, either direction - on Win64 `Integer(P)`, `Cardinal(O)`, `Pointer(I)`,
 I := Integer(P);   // dcc64: W1076 Typecasting between pointer and narrower integer types: from 'Pointer' to 'Integer'
 ```
 
-*Probes:* w1076, w1076b.
-
 ### C.2.78 W1077 Typecasting between pointer and 32-bit integer types can cause problem...
 
 | | |
@@ -1883,8 +1734,6 @@ on Win64, where W1076 covers the shape.
 I := Integer(P);   // dcc32: W1077 Typecasting between pointer and 32-bit integer types can cause problems on 64-bit target: from 'Pointer' to 'Integer'
 ```
 
-*Probes:* w1077, w1077b.
-
 ### C.2.79 W1078 {$POPOPT} with no matching {$PUSHOPT} in %s
 
 | | |
@@ -1901,10 +1750,6 @@ I := Integer(P);   // dcc32: W1077 Typecasting between pointer and 32-bit intege
 ```pascal
 {$POPOPT}   // W1078 {$POPOPT} with no matching {$PUSHOPT} in <file>
 ```
-
-Emitted by PasTree today.
-
-*Probes:* w1078.
 
 ### C.2.80 W1079 Previous {$PUSHOPT} on line %ld not restored
 
@@ -1923,8 +1768,6 @@ A `{$PUSHOPT}` still open at the end of the file. 1.3.4 states the rule.
 {$PUSHOPT}   // at the end of the file: W1079 Previous {$PUSHOPT} on line 2 not restored
 ```
 
-*Probes:* w1079.
-
 ---
 
 ## C.3 Documentation-comment warnings (1201-1208)
@@ -1938,7 +1781,7 @@ Produced only when XML documentation is generated (`--doc`,
 |---|---|
 | **Text** | `XML comment on '%s' has badly formed XML -- 'Whitespace is not allowed at this location.'` |
 | **`$WARN` id** | `XML_WHITESPACE_NOT_ALLOWED` (`DCC_XML_WHITESPACE_NOT_ALLOWED`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [B.2.1](B-lexical-grammar.md) |
@@ -1946,22 +1789,18 @@ Produced only when XML documentation is generated (`--doc`,
 Documentation comments (`///`), checked only under `--doc`. Not reproduced:
 spaces inside a tag were reported as W1205.
 
-*Probes:* xml1201, zxml, zxmlu.
-
 ### C.3.2 W1202 XML comment on '%s' has badly formed XML -- 'Reference to undefined en...
 
 | | |
 |---|---|
 | **Text** | `XML comment on '%s' has badly formed XML -- 'Reference to undefined entity '%s'.'` |
 | **`$WARN` id** | `XML_UNKNOWN_ENTITY` (`DCC_XML_UNKNOWN_ENTITY`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [B.2.1](B-lexical-grammar.md) |
 
 Not reproduced: `&foo;` in a `///` comment was silent under `--doc`.
-
-*Probes:* xml1202, zxml.
 
 ### C.3.3 W1203 XML comment on '%s' has badly formed XML -- 'A name was started with a...
 
@@ -1969,14 +1808,12 @@ Not reproduced: `&foo;` in a `///` comment was silent under `--doc`.
 |---|---|
 | **Text** | `XML comment on '%s' has badly formed XML -- 'A name was started with an invalid character.'` |
 | **`$WARN` id** | `XML_INVALID_NAME_START` (`DCC_XML_INVALID_NAME_START`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [B.2.1](B-lexical-grammar.md) |
 
 Not reproduced: `<1a>` was silent.
-
-*Probes:* xml1203, zxml.
 
 ### C.3.4 W1204 XML comment on '%s' has badly formed XML -- 'A name contained an inval...
 
@@ -1984,14 +1821,12 @@ Not reproduced: `<1a>` was silent.
 |---|---|
 | **Text** | `XML comment on '%s' has badly formed XML -- 'A name contained an invalid character.'` |
 | **`$WARN` id** | `XML_INVALID_NAME` (`DCC_XML_INVALID_NAME`) |
-| **Default** | on per the MSBuild option table - not probed |
+| **Default** | on per the MSBuild option table |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [B.2.1](B-lexical-grammar.md) |
 
 Not reproduced: `<a$b>` was reported as W1205.
-
-*Probes:* xml1204, zxml.
 
 ### C.3.5 W1205 XML comment on '%s' has badly formed XML -- 'The character '%c' was ex...
 
@@ -2015,8 +1850,6 @@ procedure Q4;   // --doc: W1205 XML comment on 'Q4' has badly formed XML -- 'The
 
 Without `--doc` no XML message is produced at all.
 
-*Probes:* xml1204, zxml, zxmlu.
-
 ### C.3.6 W1206 XML comment on '%s' has cref attribute '%s' that could not be resolved
 
 | | |
@@ -2034,8 +1867,6 @@ Under `--doc`: a `cref` attribute naming nothing that resolves.
 /// <summary>x <see cref="Nope"/></summary>
 procedure Q;   // --doc: W1206 XML comment on 'Q' has cref attribute 'Nope' that could not be resolved
 ```
-
-*Probes:* xml1206.
 
 ### C.3.7 W1207 XML comment on '%s' has a param tag for '%s', but there is no paramete...
 
@@ -2057,8 +1888,6 @@ procedure Q(A: Integer);   // --doc: W1207 ... has a param tag for 'Z', but ther
 
 Comes with W1208 for each real parameter.
 
-*Probes:* xml1207.
-
 ### C.3.8 W1208 Parameter '%s' has no matching param tag in the XML comment for '%s' (...
 
 | | |
@@ -2078,8 +1907,6 @@ has at least one `<param>` tag.
 procedure Q(A, B: Integer);   // --doc: W1208 Parameter 'B' has no matching param tag in the XML comment for 'Q' (but other parameters do)
 ```
 
-*Probes:* xml1208.
-
 ---
 
 ## C.4 Hints and the neutral messages of the 2xxx range
@@ -2089,7 +1916,7 @@ The hints (`H`), and the 2xxx texts the table stores with a neutral prefix
 and file-format failures, not hints or warnings, and have no item: 2041
 `Read error on '%s'`, 2042 `Write error on '%s'`, 2043 `Close error on
 '%s'`, 2044 `Chmod error on '%s'`, 2141 `Bad file format: '%s'`. Three
-printed as errors in the probes: 2085 (`F2085 Unit name mismatch`, C.2.39),
+are printed as errors: 2085 (`F2085 Unit name mismatch`, C.2.39),
 2162 (`%s: %s`, not seen) and 2618 (`E2618`, the `Assign` operator's second
 parameter, [9.4.1](09-records.md)).
 
@@ -2117,10 +1944,8 @@ begin
 end;
 ```
 
-Open: managed types (exempt), `var` arguments, `Result`, loops,
+Not determined: managed types (exempt), `var` arguments, `Result`, loops,
 `try`/`finally`, captured variables.
-
-*Probes:* h2077.
 
 ### C.4.2 H2135 FOR or WHILE loop executes zero times - deleted
 
@@ -2140,8 +1965,6 @@ or `while False do`. The statement is removed.
 for I := 1 to 0 do Writeln;   // H2135 FOR or WHILE loop executes zero times - deleted
 ```
 
-*Probes:* h2135.
-
 ### C.4.3 H2161 %s
 
 | | |
@@ -2157,8 +1980,6 @@ A free-text hint. Seen carrying the resource linker's warning for two `{$R}`
 files defining the same resource: `H2161 Warning: Duplicate resource:  Type 10
 (RCDATA), ID FOO; File ... resource kept; file ... resource discarded.` No
 position.
-
-*Probes:* w1056a.
 
 ### C.4.4 H2164 Variable '%s' is declared but never used in '%s'
 
@@ -2187,9 +2008,6 @@ begin
 end;
 ```
 
-*Probes:* h2164; PasTree local/warnings/probe-b6 (a, b, c, e, g, i, k, n, s,
-v, wi, asm32).
-
 ### C.4.5 H2218 Published method '%s' contains an unpublishable type
 
 | | |
@@ -2210,8 +2028,6 @@ const`, an open array, a plain procedural type, a metaclass, a set, an
 `object`, `TArray<Integer>`; results of `Pointer`, a static array, a
 record; `stdcall`, `cdecl`, `safecall`, `pascal`. A file parameter is
 `E2002`, an `object` under C++ output `E1025`.
-
-*Probes:* h2218, z2218; PasTree probe-b2 h02, h03, h05, h06, h08.
 
 ### C.4.6 H2219 Private symbol '%s' declared but never used
 
@@ -2243,9 +2059,6 @@ type
   end;
 ```
 
-*Probes:* h2219; PasTree local/warnings/probe-b6 (h01-h04, s01-s05, e01,
-e02).
-
 ### C.4.7 H2235 Package '%s' does not use or export '%s.%s'
 
 | | |
@@ -2258,8 +2071,6 @@ e02).
 | **Governed by** | [1.1.3](01-program-structure.md) |
 
 A package that requires a package it uses nothing of. Not reproduced.
-
-*Probes:* h2235.
 
 ### C.4.8 H2243 Expression needs no Initialize/Finalize
 
@@ -2285,8 +2096,6 @@ end.
 The message table carries this number with the neutral prefix; dcc prints it
 as a hint.
 
-*Probes:* h2243.
-
 ### C.4.9 H2244 Pointer expression needs no Initialize/Finalize - need ^ operator?
 
 | | |
@@ -2308,8 +2117,6 @@ begin
 end.
 ```
 
-*Probes:* h2243.
-
 ### C.4.10 H2269 Overriding virtual method '%s.%s' has lower visibility (%s) than base ...
 
 | | |
@@ -2322,8 +2129,8 @@ end.
 | **Governed by** | [12.2.1](12-inheritance-polymorphism.md), [11.2.1](11-classes.md) |
 
 An `override` in a lower visibility level than the method it overrides - for
-a class of a unit's INTERFACE section only; the first probes sat in a program
-and in implementation sections, which are silent. Three levels: private,
+a class of a unit's INTERFACE section only; a program and an implementation
+section are silent. Three levels: private,
 protected, public (each with its `strict` / `published` twin). The "base
 class" of the text is the class's direct ancestor, not the method's
 declarer. The rule is [12.2.1](12-inheritance-polymorphism.md).
@@ -2341,8 +2148,6 @@ type
     procedure M; override;   // H2269 Overriding virtual method 'TB.M' has lower visibility (protected) than base class 'TA' (public)
   end;
 ```
-
-*Probes:* h2269, z2269; PasTree probe-b2 h01, h04, h07.
 
 ### C.4.11 H2365 Override method %s.%s should match case of ancestor %s.%s
 
@@ -2372,22 +2177,18 @@ A property accessor named in another case (`read getx` for `GetX`), an
 implementation heading, an `inherited` call and an interface's method
 implemented in another case are silent - 2367 was not reproduced.
 
-*Probes:* h2365; PasTree probe-b2 e01-e03.
-
 ### C.4.12 x2367 Case of property accessor method %s.%s should be %s.%s
 
 | | |
 |---|---|
 | **Text** | `Case of property accessor method %s.%s should be %s.%s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | not a hint or warning in the probes |
+| **Default** | not printed as a hint or warning |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [13.1.1](13-properties-events.md) |
 
 Not reproduced (see H2365).
-
-*Probes:* h2365.
 
 ### C.4.13 H2368 Visibility of property accessor method %s should match property %s.%s
 
@@ -2401,8 +2202,6 @@ Not reproduced (see H2365).
 | **Governed by** | [13.1.1](13-properties-events.md) |
 
 A leftover of the .NET compiler (CLS rules). Not reproduced.
-
-*Probes:* h2365.
 
 ### C.4.14 H2369 Property accessor %s should be %s
 
@@ -2436,15 +2235,13 @@ As 2368.
 |---|---|
 | **Text** | `Imported identifier '%s' conflicts with '%s' in '%s'` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | not a hint or warning in the probes |
+| **Default** | not printed as a hint or warning |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [1.2.3](01-program-structure.md) |
 
 Not reproduced: one name exported by two used units is resolved silently
 (3.3.2).
-
-*Probes:* h2421.
 
 ### C.4.17 H2440 Inline method visibility is not lower or same visibility of accessed m...
 
@@ -2459,8 +2256,6 @@ Not reproduced: one name exported by two used units is resolved silently
 
 Not reproduced: public inline methods reading private and strict private
 members, called from another unit, compiled silently.
-
-*Probes:* h2440.
 
 ### C.4.18 H2443 Inline function '%s' has not been expanded because unit '%s' is not sp...
 
@@ -2484,11 +2279,6 @@ begin
 end.
 ```
 
-Decidable from the uses closure and the callee's body; `PasTree.Sema.Lint`
-already computes the units an inline body needs.
-
-*Probes:* h2443, h2578, z2456.
-
 ### C.4.19 H2444 Inline function '%s' has not been expanded because accessed member '%s...
 
 | | |
@@ -2501,8 +2291,6 @@ already computes the units an inline body needs.
 | **Governed by** | [6.4.1](06-routines.md) |
 
 Not reproduced (see 2440).
-
-*Probes:* h2440.
 
 ### C.4.20 H2445 Inline function '%s' has not been expanded because its unit '%s' is sp...
 
@@ -2531,8 +2319,6 @@ begin
 end;
 ```
 
-*Probes:* h2445.
-
 ### C.4.21 H2456 Inline function '%s' has not been expanded because contained unit '%s'...
 
 | | |
@@ -2545,9 +2331,7 @@ end;
 | **Governed by** | [6.4.1](06-routines.md) |
 
 An inline call across a circular unit reference. Not reproduced (the circular
-shapes probed gave H2443).
-
-*Probes:* h2456, z2456.
+shapes tried gave H2443).
 
 ### C.4.22 H2457 Inline function '%s' has not been expanded because contained unit '%s'...
 
@@ -2562,8 +2346,6 @@ shapes probed gave H2443).
 
 As 2456 through an indirect cycle. Not reproduced.
 
-*Probes:* h2457, z2457.
-
 ### C.4.23 H2472 Only methods of descendant types may access protected member %s (will ...
 
 | | |
@@ -2577,8 +2359,6 @@ As 2456 through an indirect cycle. Not reproduced.
 
 A transition hint of an old release; the access is `E2362` in dcc 37.0.
 
-*Probes:* h2472.
-
 ### C.4.24 H2505 'Self' is uninitialized. An inherited constructor must be called befor...
 
 | | |
@@ -2591,8 +2371,6 @@ A transition hint of an old release; the access is `E2362` in dcc 37.0.
 | **Governed by** | [11.3.1](11-classes.md) |
 
 .NET compiler only. Silent in dcc 37.0.
-
-*Probes:* h2505, z2505.
 
 ### C.4.25 H2509 Identifier '%s' conflicts with type parameters of container type
 
@@ -2608,9 +2386,7 @@ A transition hint of an old release; the access is `E2362` in dcc 37.0.
 A TYPE PARAMETER of a generic method or of a nested generic type named like a
 type parameter of a generic type around it. Not a member: a nested type,
 constant, method or parameter named T is silent, a field or property T is
-`E2004` (the first reading of the probe took the hint of `procedure
-M<T>` for the nested `type T` above it). The rule is
-[16.2.1](16-generics.md).
+`E2004`. The rule is [16.2.1](16-generics.md).
 
 ```pascal
 type
@@ -2619,15 +2395,13 @@ type
   end;
 ```
 
-*Probes:* h2509; PasTree probe-b2 f01-f05.
-
 ### C.4.26 x2566 Field '%s.%s' contains Unicode string data but has odd offset
 
 | | |
 |---|---|
 | **Text** | `Field '%s.%s' contains Unicode string data but has odd offset` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | not a hint or warning in the probes |
+| **Default** | not printed as a hint or warning |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [9.1.3](09-records.md) |
@@ -2635,22 +2409,18 @@ type
 Resource and layout checks of string data. Not reproduced (packed records with
 strings and Char arrays at odd offsets).
 
-*Probes:* h2566.
-
 ### C.4.27 x2567 Type '%s' contains Unicode string data but %s
 
 | | |
 |---|---|
 | **Text** | `Type '%s' contains Unicode string data but %s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | not a hint or warning in the probes |
+| **Default** | not printed as a hint or warning |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [9.1.3](09-records.md) |
 
 As 2566.
-
-*Probes:* h2566.
 
 ### C.4.28 H2578 Inline function declared in interface section must not use symbol '%s'...
 
@@ -2667,8 +2437,6 @@ An inline routine of an interface section using a symbol of a unit named only
 in the implementation `uses`. Not reproduced: the shape gave H2443 at the
 caller.
 
-*Probes:* h2578.
-
 ### C.4.29 H2586 Legacy '$IFEND' directive found. Consider changing to '$ENDIF' or enab...
 
 | | |
@@ -2683,8 +2451,6 @@ caller.
 A `{$IFEND}` closing a `{$IF}`. Not reproduced: `{$IF}...{$IFEND}` is silent
 in dcc 37.0 in either `{$LEGACYIFEND}` state.
 
-*Probes:* h2586, z2586.
-
 ### C.4.30 H2593 Code has no effect. Compiler generated temporary variable is cleared i...
 
 | | |
@@ -2698,8 +2464,6 @@ in dcc 37.0 in either `{$LEGACYIFEND}` state.
 
 A statement that modifies a compiler temporary. Not reproduced: the candidate
 shapes were E2064 or E2197.
-
-*Probes:* h2593, z2593.
 
 ### C.4.31 H2596 %s
 
@@ -2725,7 +2489,7 @@ A free-text hint (output of an external linker on non-Windows targets).
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
 
-A free-text hint of five slots; its source was not found.
+A free-text hint of five slots. Not determined: what prints it.
 
 ### C.4.33 H2655 Inactive macro start
 
@@ -2740,8 +2504,6 @@ A free-text hint of five slots; its source was not found.
 
 Not reproduced; `{$REGION}` in inactive code was silent.
 
-*Probes:* h2655.
-
 ### C.4.34 H2656 Inactive macro end
 
 | | |
@@ -2755,14 +2517,12 @@ Not reproduced; `{$REGION}` in inactive code was silent.
 
 As 2655.
 
-*Probes:* h2655.
-
 ---
 
 ## C.5 Index of the error codes the chapters cite
 
-Generated from the chapters: each `E`/`F` code and the sections whose text
-names it. The rule is in the section; this table only finds it.
+Each `E`/`F` code and the sections whose text names it. The rule is in the
+section; this table only finds it.
 
 | Code | Sections |
 |---|---|

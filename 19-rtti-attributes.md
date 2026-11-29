@@ -24,7 +24,7 @@ constant expression - a set constructor (`[vcPrivate..vcPublished]`, `[]`)
 or a constant (`FIELDS(DefaultFieldRttiVisibility)`) - resolved like code
 (`[vcBogus]` is E2003, `FIELDS(5)` is `E2572 RTTI visibility set constant
 expression of type System.TVisibilityClasses expected`). dcc64 37.0,
-2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6 R03.dpr, R04.dpr).
+2026-10-30.
 The mode word is optional - `{$RTTI METHODS([vcPublic, vcPublished])}`
 compiles (the RTL writes it) - but it comes first: a mode word after a
 clause (`{$RTTI FIELDS([]) EXPLICIT}`), two of them (`EXPLICIT INHERIT`), a
@@ -34,7 +34,7 @@ the set type (`[vcPublic] + [vcPrivate]`, a constant declared above); a
 string or a number there or inside the brackets (`FIELDS('x')`,
 `FIELDS([1])`) is E2572, and an undeclared name is E2003 - with a second
 element after it, E2572 as well (`[NoSuch1, NoSuch2]`). dcc64 37.0,
-2026-11-21 (PasTree local/sa4-intf R1).
+2026-11-21.
 
 ---
 
@@ -55,10 +55,10 @@ etc.; `published` members generate the classic RTTI used by streaming.
 
 - `{$M+}`/`{$TYPEINFO ON}` enables published RTTI for a class (and is implied by
   descending from `TPersistent`). Directive state at the class declaration governs
-  what RTTI is emitted — track it. `{$TYPEINFO ON}` is the same switch: a
+  what RTTI is emitted. `{$TYPEINFO ON}` is the same switch: a
   class declared under it takes a `published` section without the `W1055
   PUBLISHED caused RTTI ($M+) to be added to type` warning a plain class
-  gets (dcc64 37.0, 2026-10-30, spec audit g6, R02.dpr, A04.dpr). What
+  gets (dcc64 37.0, 2026-10-30). What
   `published` does without `{$M+}` (W1055), the published-member type
   restrictions and the `{$M+}` default visibility are owned by §13.2.1.
 - *Not parsing* beyond the directive; affects emitted metadata.
@@ -89,8 +89,7 @@ visibilities emit extended RTTI.
 
 - ⚠️ The `{$RTTI …}` directive has a **structured argument grammar**
   (`EXPLICIT`/`INHERIT`, then `METHODS`/`FIELDS`/`PROPERTIES` with visibility
-  sets). The directive pre-pass must parse this rather than skip it, since it
-  affects emitted metadata (and tools reading the AST may need it).
+  sets); it decides the emitted metadata.
 - Drives `TRttiContext`/`TRttiType` reflection; mostly an RTL concern.
 - ⚠️ *Default visibility differs by member kind* (dcc-verified, dcc32 37.0): with
   no `{$RTTI}` override, a `private` **field** is still visible via
@@ -107,18 +106,14 @@ visibilities emit extended RTTI.
   used after PROGRAM, UNIT or LIBRARY header`** (plus a knock-on "undeclared
   identifier" for the visibility-set constants, since the compiler hasn't
   processed the `System` unit's declarations yet at that point). The directive
-  must always come after the header. (The failure is a normal, clearly-worded
-  compiler error in this version — not the unintuitive internal-error-style
-  failure described in some older references.)
+  must always come after the header.
 - ⚠️ *Extended RTTI restriction and classic `published`/`{$M+}` RTTI are
   independent — and `published` members bypass the `{$RTTI}` visibility sets
   entirely* (dcc-verified, dcc32 37.0). Fully disabling extended RTTI with
   `{$RTTI EXPLICIT METHODS([]) FIELDS([]) PROPERTIES([])}` on a class that also
   has `published` members under `{$M+}`:
   - Classic RTTI is untouched: `GetTypeData(ClassInfo)^.PropCount` and
-    `IsPublishedProp` still report the `published` property normally — the
-    directive "doesn't cause any change on the traditional RTTI generated for
-    published types" (matches the source material).
+    `IsPublishedProp` still report the `published` property normally.
   - A `private`/`public` (non-`published`) field/method/property IS correctly
     hidden from `TRttiContext` by the empty visibility sets, as expected.
   - However, a `published` field, `published` property, AND `published`
@@ -126,21 +121,17 @@ visibilities emit extended RTTI.
     `GetMethods`** despite the empty `FIELDS([])`/`PROPERTIES([])`/
     `METHODS([])` sets — i.e. `published` members are exempt from the
     `{$RTTI}` visibility-set restriction even inside the *extended* RTTI API,
-    not only in the classic one. A resolver modeling "does this member have
-    extended RTTI" must special-case `published` as always-on, independent of
-    the class's `{$RTTI}` settings.
+    not only in the classic one: a `published` member always has extended
+    RTTI, independent of the class's `{$RTTI}` settings.
 - `{$WeakLinkRTTI ON|OFF}` and `{$StrongLinkTypes ON|OFF}` are two further
   directives governing whether extended RTTI **survives smart-linking**:
   `$WeakLinkRTTI` lets the linker drop a type (and its RTTI) entirely when
   nothing in the program references it; `$StrongLinkTypes` forces the opposite
   — every type and its extended RTTI is linked in even if unreferenced, which
   can noticeably increase program size on some projects.
-  (book-stated, directive-recognition dcc32-confirmed: both directives compile
-  without error, e.g. `{$WeakLinkRTTI ON} {$StrongLinkTypes ON}` at the top of
-  a program — but their actual effect is on linker output size/behavior across
-  a whole program's set of compiled units, which isn't observable from a single
-  throwaway probe's diagnostics, so only directive recognition was verified,
-  not the linking behavior itself.)
+  Both directives compile without error (`{$WeakLinkRTTI ON}
+  {$StrongLinkTypes ON}` at the top of a program, dcc32 37.0); their effect
+  on the linked output is not verified here.
 
 ---
 
@@ -216,9 +207,8 @@ type
      member's attribute group, by what it names (§14.1.1) - the one place
      the position does not decide.
   Use the syntactic context (what precedes the `[`) to choose.
-- ⚠️ *A target before an attribute* (dcc64 37.0, RTTI-probed 2026-10-14,
-  PasTree local/probe-b56 R1, R2, RE*, RT*): `[Result: Tag] function F` is
-  F's result's attribute. The target is one attribute's, not the group's:
+- ⚠️ *A target before an attribute* (dcc64 37.0, 2026-10-14): `[Result: Tag]
+  function F` is F's result's attribute. The target is one attribute's, not the group's:
   `[Tag, Result: Other]` targets Other only (RTTI lists a result's
   attributes before the routine's own). It compiles on a method and on a
   unit-level function; before a procedure, a field, a property, a type or a
@@ -228,7 +218,7 @@ type
   `[Self: Tag]`, `[Foo: Tag]`, `[1: Tag]` are W1074 and the attribute is
   dropped with nothing in it looked up (`[Foo: Tag(Undeclared)]` compiles),
   and `[Result]` alone is `E2029 ':' expected`.
-  ⚠️ Probed further (dcc64 37.0, 2026-11-13): `Result` - any case, `&Result`
+  ⚠️ *A malformed target* (dcc64 37.0, 2026-11-13): `Result` - any case, `&Result`
   too - with anything but `:` after it is `E2029 ':' expected but ']'
   found` at that token (`'('`, `','`, `'+'` alike: `[Result(1)]`, `[Result,
   Tag]`, `[Result + 1]`), and the attribute is dropped with W1074; a `.`
@@ -242,8 +232,7 @@ type
   class's name as declared, no quotes), reported where the list ends; and
   once dcc has reported an E2289 it reports no later one in that compile
   (each run of a source with several shows the first alone).
-  ⚠️ Probed further (dcc64 37.0, 2026-11-20, PasTree
-  local/probe-park/sa-parser W1-W12): the rule is wider - dcc reports an
+  ⚠️ The rule is wider (dcc64 37.0, 2026-11-20): dcc reports an
   E2289 only while the compile has reported NO error yet. Any error before
   it hides it, not only an E2289: an `E2003` in a declaration above
   (`var X: Undeclared;` NEWLINE `[TDbl(1)] type T4 = class end;` shows the
@@ -253,13 +242,9 @@ type
   end;` is the E2035 alone, though its group dangles). An error AFTER it
   does not (`[TDbl(1)] type T4 = class end;` NEWLINE `var X: Undeclared;`
   shows both). The argument errors of later groups are reported all the
-  same (spec audit g6 A01: E2289 at 14, then E2250 and E2034 at 25-27;
-  A02: the two E2035 alone). So a source with several dangling groups
-  reads as legal past the first: the groups of A01 lines 20-30, A02 lines
-  13-16 and A06 lines 7-8 and 10-11 each dangle - alone in a compile each
-  is E2289.
-  ⚠️ *Where the list ends* (dcc64 37.0, 2026-11-14, PasTree local/fu-attrs
-  R1-R10, Pa1, Pa2, Pb1-Pb3, Pd, Q1-Q6):
+  same. So a source with several dangling groups reads as legal past the
+  first - alone in a compile each is E2289.
+  ⚠️ *Where the list ends* (dcc64 37.0, 2026-11-14):
   - On a parameter it ends at once: E2289 at the last name of that
     parameter's declaration (`[Result: Tag] A,` NEWLINE `B: Integer` is
     reported on B's line, `[Result: Tag] A` NEWLINE `:` NEWLINE `Integer`
@@ -289,8 +274,8 @@ type
     at that `end`; `[Other, Tag]` there is one E2289, naming
     `TagAttribute` - one a compile, as above. In a record the group goes
     on past the `end` (`[Tag] end; var V: TR;` is E2289 at the `var`).
-- ⚠️ *Positions besides a declaration's head* (dcc64 37.0, RTTI-probed
-  2026-10-14, local/probe-b56 GP, V, V2), each checked like any other
+- ⚠️ *Positions besides a declaration's head* (dcc64 37.0,
+  2026-10-14), each checked like any other
   (`[Zork]` there is W1074):
   - *A generic type parameter* (§16): before each name of a type, record,
     interface, procedural type or method parameter list - `TGen<[A] T>`,
@@ -308,8 +293,7 @@ type
     routine's declarations, and `var [A] I := 1;` and `var [Zork] I:
     Integer := 1;` (W1074) in a statement list, compile.
 
-  dcc64 37.0, 2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6
-  A03.dpr, CA.dpr, C3.dpr, C6.dpr).
+  dcc64 37.0, 2026-10-30.
 - The attribute's `TypeRef` is resolved to a `TCustomAttribute` descendant; the
   `( … )` arguments must match one of its constructors (evaluated to build the
   attribute instance in RTTI). The match is ordinary constructor overload
@@ -320,10 +304,9 @@ type
   many actual parameters`, and `[TDbl]` / `[TDbl()]` against a lone
   `Create(D: Double)` are `E2035 Not enough actual parameters` - but when the
   constructor is declared `overload`, TObject's parameterless `Create` joins
-  the set and `[TOv]` compiles. dcc64 37.0, 2026-10-30 (spec audit g6,
-  local/probe-park/spec-audit/g6 A01.dpr, A02.dpr).
+  the set and `[TOv]` compiles. dcc64 37.0, 2026-10-30.
   ⚠️ *The set, the order of the checks and where each is reported* (dcc64
-  37.0, 2026-11-14, PasTree local/fu-attrs probes P1-P7):
+  37.0, 2026-11-14):
   - The set is the class's `Create` and nothing else: the nearest class of
     the ancestry declaring a member `Create` gives it, its ancestors' sets
     joining while the set says `overload` (as for any call, 6.3.1) - a plain
@@ -381,7 +364,7 @@ type
   `[X]` means `XAttribute` wherever that name is found - the local scopes,
   the unit, the used units, `System` - and the bare `X` only when
   `XAttribute` is found nowhere. A nearer bare `X` does not win: with a used
-  unit declaring `SetupAttribute`, DUnitX's `[Setup] procedure Setup;`
+  unit declaring `SetupAttribute`, `[Setup] procedure Setup;` in a class
   compiles (the method is not the attribute); a program's own `Bar =
   class(TCustomAttribute)` with `constructor Create(A, B: Integer)` loses to
   a used unit's `BarAttribute.Create(const S: string)` - `[Bar(1, 2)]` is
@@ -392,7 +375,7 @@ type
   makes `[Q]` `W1074 Unknown custom attribute: 'QAttribute'` beside a `Q =
   class(TCustomAttribute)`. A unit-qualified name takes the suffix the same
   way in that unit: `[UAt.Test(2)]` is `UAt.TestAttribute`. dcc64 37.0,
-  probed 2026-10-12 (PasTree audit B27, `probe-b27` A1-A4).
+  2026-10-12.
   ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
   class's declaration and on the parameters of a method's implementation
   header, the class's OWN members are in scope (`[Qux]` for its nested
@@ -410,10 +393,10 @@ type
   PROPERTIES([])}` a class's own attribute is still returned by
   `GetAttributes` while its public field and method (and their attributes)
   are gone. The attributes are resolved and checked either way (dcc64 37.0,
-  2026-10-30, spec audit g6, local/probe-park/spec-audit/g6 R02.dpr).
+  2026-10-30).
 - ⚠️ *Constructor arguments must be compile-time constant expressions*
   (dcc-verified, dcc32 37.0), because they are resolved at compile time to
-  build the attribute instance in RTTI. Confirmed with an attribute whose
+  build the attribute instance in RTTI. With an attribute whose
   constructor takes an `Integer`:
   - a literal (`[Tag(3)]`) — OK.
   - a `const` symbol (`[Tag(CVal)]` with `const CVal = 5;`) — OK.
@@ -421,7 +404,7 @@ type
   - a function-call result (`[Tag(SomeFunc)]`) — **`E2026 Constant expression
     expected`** (same error as the variable case).
   - a class-reference argument (constructor parameter typed `TClass`, applied
-    as `[ClassRef(TObject)]`) — OK, confirming class references are among the
+    as `[ClassRef(TObject)]`) — OK: class references are among the
     allowed constant-expression kinds alongside ordinals/strings/sets.
   - Also accepted (dcc64 37.0, 2026-10-30): a real (`[TDbl(1.5)]`), a set
     constructor of constants, a constant string expression (`'a' + 'b'`),
@@ -431,10 +414,9 @@ type
     expression expected`: a typed constant (`const TypedC: Integer = 5`),
     an address (`@GV`), an open-array constructor `[1, 2]` for an `array of
     Integer` parameter, a variable for a `var` parameter (`[TVar(GV)]`),
-    and a class method call (`T01.ClassName`). Spec audit g6,
-    local/probe-park/spec-audit/g6 A05.dpr.
+    and a class method call (`T01.ClassName`).
   - The parameter kinds a constant can never fill, and the members (dcc64
-    37.0, 2026-11-20, local/probe-park/sa-decl A1.dpr, AN.dpr):
+    37.0, 2026-11-20):
     - an open array (`array of T`): any `[...]` whose elements convert to
       T is E2026, the empty `[]` too; an element that does not convert is
       `E2010` first (`[TArr(['x'])]`: `'Integer' and 'Char'`); a constant
@@ -458,10 +440,9 @@ type
   same program, with no restriction-related error or warning from any of the
   four placements. Object Pascal has no language mechanism (unlike .NET's
   `AttributeUsageAttribute`) to declare that a given attribute class may only
-  be attached to certain kinds of declarations; a resolver must not invent or
-  enforce such a restriction.
+  be attached to certain kinds of declarations.
 - ⚠️ *A group annotates the next member, whatever ends before it*
-  (dcc-verified, dcc64 37.0, RTTI-probed 2026-09-30): after a `var`,
+  (dcc-verified, dcc64 37.0, 2026-09-30): after a `var`,
   `const` or `type` section - at unit level, in a routine's declarations,
   and in a class or record body after a `var`, `class var`, `const` or
   nested `type` section - a group followed by no name of that section is
@@ -491,8 +472,8 @@ type
   - ⚠️ *A program's main block is the exception:* a dangling group before a
     program's `begin` (`const C = 1; [A] begin end.`, `const [A] C = 1;
     begin end.`) compiles with no diagnostic.
-  - ⚠️ *Probed further* (dcc64 37.0, 2026-11-20, PasTree
-    local/probe-park/sa-parser R1-R26): a routine's declarations behave as a
+  - ⚠️ *A routine's declarations and a unit's implementation* (dcc64 37.0,
+    2026-11-20): a routine's declarations behave as a
     unit's - a section word ends the group there too (`procedure P; const
     [A] LC = 2; var L: Integer; begin end;`, `procedure P; [A] const LC =
     2;`, `type T0 = Integer; [A] var L: Integer;`), and so does `label`,
@@ -506,11 +487,9 @@ type
     at the token that ends the group: the section word, the `begin`,
     `implementation` or `end`.
 
-  dcc64 37.0, 2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6
-  A04.dpr, A06.dpr, A07.dpr, C1.dpr, C4.dpr, C5.dpr, C8.dpr, CU.dpr,
-  U1-U6.dpr).
+  dcc64 37.0, 2026-10-30.
 - ⚠️ *Any expression is accepted as an attribute, and dropped* (dcc-verified,
-  dcc64 37.0, probed 2026-10-02, x-f32 B01-B60): `['abc']`, `[1 + 2]`, `[-X]`,
+  dcc64 37.0, 2026-10-02): `['abc']`, `[1 + 2]`, `[-X]`,
   `[nil]`, `[(TA)]`, `[(TA)(1)]`, `[[1]]`, `[1..2]`, `[inherited]` compile with
   `W1074 Unknown custom attribute` and annotate nothing, and the names in them
   are not looked up: `[(Undeclared)]`, `[-Undeclared]`, `['a' + Undeclared]`
@@ -523,7 +502,7 @@ type
   `[Undeclared]`), and the tokens after it are skipped up to the `,` or `]`
   unchecked: `[C + 1]`, `[C.X]`, `[C(Undeclared)]`, `[Undeclared + 1]`, even
   `[C + + ]` and `[C (]` compile, while `[C )]`, `[C begin]`, `[C;]` are E2029.
-  ⚠️ Probed further (dcc64 37.0, 2026-11-14, PasTree local/fu-attrs P11):
+  ⚠️ In detail (dcc64 37.0, 2026-11-14):
   the name is looked up suffix first as any attribute's (`[Tag + 1]` with
   only a `TagAttribute` is E2029); another type is `E2010 Incompatible
   types: 'TObject' and 'TCustomAttribute'` (`[TObject + 1]`, `[Integer +
@@ -537,7 +516,7 @@ type
   Only the FIRST segment of a dotted name decides it: `[Undeclared.X]` and
   `[SysUtils.Undeclared]` under `uses System.SysUtils` are W1074, but a unit
   qualifier is looked into - `[System.Undeclared]`, `[ThisUnit.Undeclared]` are
-  E2003 (x-f33 U01-U26).
+  E2003.
   ⚠️ The warning's text names what the name found, only when it found a
   declaration: `[C]`, `[C + 1]`, `[C.X]`, `[C(Undeclared)]` are `W1074
   Unknown custom attribute: 'C'`, `[System.MaxInt]` `...: 'MaxInt'` (past a
@@ -577,24 +556,23 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Same grammar, special resolution:* these parse exactly like custom attributes
-  (19.3.2) — including on **formal parameters** (ch.06 grammar). The semantic
-  layer must special-case the names:
+  (19.3.2) — including on **formal parameters** (ch.06 grammar). The
+  compiler gives these names their meaning:
   - `[Ref]` (on `const` params) — force by-reference passing (FreePascal
     spells this `constref`; Delphi has no such word - `procedure
     P(constref X: Integer)` is `E2067 Missing parameter type`, see 6.2.3).
     `[Ref]` is also accepted on a value and a `var` parameter
     (`procedure P([Ref] X: Integer)`, `procedure P(var [Ref] X: Integer)`
-    compile clean). dcc64 37.0, 2026-10-30 (spec audit g6,
-    local/probe-park/spec-audit/g6 M1.dpr, M2.dpr, M3.dpr).
+    compile clean). dcc64 37.0, 2026-10-30.
   - `[Volatile]` (fields/vars) — every access is a real memory access; no register
     caching/reordering. The RTL marks e.g. `TObject.FRefCount` with it.
   - `[weak]` / `[unsafe]` (interface/object fields and variables) —
     reference-counting opt-outs; full semantics, the E2584 placement check
     included, in ch.20 §20.6 (ch.14 §14.3.2 summarizes).
 - Matching is by attribute-class identity in `System` (`VolatileAttribute` etc.),
-  not raw string — but a lightweight parser may match by name.
+  not by the name's spelling.
 - *Related toolchain attributes:* `[HPPGEN('C++ decl')]` (emit a custom C++Builder
-  header declaration — hundreds of uses in `System.pas`/`System.Types.pas`) and
+  header declaration) and
   `[Align(N)]` are likewise compiler-consumed. Ordinary attribute syntax; no
   grammar impact.
 - *AST:* same attribute nodes; tag `magic: ref|volatile|weak|unsafe` after resolution.
@@ -616,9 +594,8 @@ used by reflective property reads and method invocation.
 
 **Semantics & parsing notes**
 
-- Purely an RTL type (no syntax). Mentioned because reflective `Invoke`/`GetValue`
-  APIs the parser's consumers may target return/accept `TValue`. Out of language
-  scope otherwise.
+- Purely an RTL type (no syntax): the reflective `Invoke`/`GetValue` APIs
+  return and accept `TValue`.
 
 ### 19.4.2 Virtual method interceptors
 

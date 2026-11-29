@@ -60,7 +60,7 @@ end.
 **Semantics & parsing notes**
 
 - The legacy `(Input, Output)` program parameter list is accepted and ignored
-  (dcc-verified, dcc64 37.0, probed 2026-10-02, x-f17 P01-P21): plain
+  (dcc-verified, dcc64 37.0, probed 2026-10-02): plain
   identifiers, at least one, commas between - any names, a repeat
   (`(A, A)`), the program's own name, an escaped keyword (`&begin`) compile;
   `()`, a number, a dotted name, a reserved word, `Input: Text` and a
@@ -72,9 +72,9 @@ end.
   unit; tokens after it are ignored. Not even lexed for errors: a change
   note after `end.` with an apostrophe (`don't`) is no E2052, only `W1011
   Text after final 'END.' - ignored by compiler` - in a unit as in a
-  program (probed, dcc64 37.0, 2026-10-15, PasTree local/probe-b63 misc).
+  program (probed, dcc64 37.0, 2026-10-15).
   What counts as text, and where the warning stands (dcc64 37.0,
-  2026-11-13, PasTree local/probe-cov-preproc W1-W28): spaces, line breaks,
+  2026-11-13): spaces, line breaks,
   any control character (`#26` too) and `//` comments are not text - `end.
   // done` and a file of such lines after `end.` give no W1011. Anything
   else is: a word, a number, a `.`, a quote, a directive (`{$R+}`, a dead
@@ -86,7 +86,7 @@ end.
   E2280. An `end.` an include supplies is followed by the rest of that
   include, then by the includer's text after the `{$I}`: `{$I wend.inc}`
   with `begin end.` in `wend.inc`, then `foo` on the program's line 3,
-  warns on line 3 of the program (probe W15).
+  warns on line 3 of the program.
 - ⚠️ The program's name is declared in its global scope: a global of the same
   name is `E2004 Identifier redeclared` (see §1.1.2 for the whole rule).
 - ⚠️ *The main `begin ... end` is optional in a program too, not only in a
@@ -94,9 +94,7 @@ end.
   executable that does nothing - the declarations are followed directly by
   `end.`. A program header takes no hint directive (unlike a unit's,
   1.1.2): `program P deprecated;` and `library L platform;` are `E2029 ';'
-  expected but identifier 'deprecated' found`. dcc64 37.0, 2026-10-30 (spec
-  audit g1, local/probe-park/spec-audit/g1 NoBegin.dpr, LibNoBegin.dpr,
-  ProgHint.dpr, LibHint.dpr).
+  expected but identifier 'deprecated' found`. dcc64 37.0, 2026-10-30.
 - *AST:* `Program { name, params, uses, block }`, `ProgramParams { names }`.
 
 ### 1.1.2 The unit file
@@ -160,8 +158,7 @@ end.
   `finalization` part: `begin S; finalization T; end.` is `E2029 'END'
   expected but 'FINALIZATION' found`. Nor is there a `finalization` without
   `initialization`: `implementation finalization S; end.` is `E2029
-  Declaration expected but 'FINALIZATION' found` (dcc64 37.0, 2026-10-30,
-  spec audit g1, local/probe-park/spec-audit/g1 FinOnly.dpr, UFin.pas).
+  Declaration expected but 'FINALIZATION' found` (dcc64 37.0, 2026-10-30).
   The two spellings compile to the same
   code, but not to the same `.dcu`: under `$D+ $L+` the section's line
   records differ (on one line with its statements too; the word's case and
@@ -178,8 +175,6 @@ end.
   and `package Zed;` in `Q.dpk` builds `Q.bpl` beside `Zed.dcp` (the `.dcp`
   takes the package's name, which a `requires` clause names) - dcc64 37.0,
   probed 2026-10-11. A rename of such a header obliges no file rename.
-  A checker that resolves `uses` entries by file path (§1.2.2) can rely on
-  this identity holding for every unit that actually compiles.
 - ⚠️ *The module's own name is declared in its global scope - when that name
   is ONE identifier.* A unit-level declaration spelled like the unit's name is
   `E2004 Identifier redeclared`, in the `interface` and the `implementation`
@@ -202,12 +197,7 @@ end.
   constant past a same-named static method (Vcl.Graphics'
   `Vcl.Graphics.GetHashCode(ResData, ResDataSize)`, System.Character's
   `System.Character.UnicodeDataVersion` - dcc64 37.0, 2026-10-08). This is the other side of §1.2.1's hiding rule: a
-  declaration may hide a USED unit's name, never its own module's. Where it
-  bites in practice: the Form Designer names a form's or data module's global
-  variable after its `Name`, so a data module named after its own unit
-  (`SpikeData` in `SpikeData.pas`) gets `var SpikeData: TSpikeData;` - an
-  E2004 nothing warns about until the build. A checker must report E2004 for
-  such a declaration rather than let it hide the unit identifier.
+  declaration may hide a USED unit's name, never its own module's.
 - *Hint directives on the heading* (`unit U deprecated;`) and the warning a
   `uses` entry then gets: 1.2.1.
 - *AST:* `Unit { name, interfaceDecls, implDecls, init?, final? }`.
@@ -243,11 +233,9 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
   `ExportsClause` as a declaration in units, not only in library files.
 - *Entry clauses (dcc64 37.0, probed 2026-10-01):* `index`, `name` and `resident` come in THAT order only, each at most once - `Q name 'a' index 3`, `Q resident name 'a'`, a repeated `name` / `index` / `resident` are all E2029 (", or ; expected"). `name` and `index` take any constant expression (`name 'a' + 'b'`, a named constant); an overload is picked by a parameter list - `P(A: Integer) name 'a'` (parameter NAMES are required: `P(Integer)` is E2067) - and the same routine may be exported twice under two names. An entry may be a bare `Q;`.
 - ⚠️ *A library may omit the main `begin`-block entirely:*
-  `library X; ... exports Foo name 'Test'; end.` (DUnit's testXpgenLib.dpr);
+  `library X; ... exports Foo name 'Test'; end.`;
   so may a program (1.1.1).
-- *Where `exports` may stand, and what it names* (dcc64 37.0, 2026-10-30,
-  spec audit g1, local/probe-park/spec-audit/g1 ExpProg.dpr, LocalExp.dpr,
-  ExpQual.dpr, ExpMeth.dpr): at the global level of a library, of a unit,
+- *Where `exports` may stand, and what it names* (dcc64 37.0, 2026-10-30): at the global level of a library, of a unit,
   and of a PROGRAM too (`program P; procedure Q; ... exports Q; begin end.`
   compiles); inside a routine it is `E2191 EXPORTS allowed only at global
   scope`. An entry is a routine's name, unit-qualified if wanted (`exports
@@ -260,8 +248,7 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
   included - `requires rtl, Nope.Sub.Pkg;` parses and fails only on the
   lookup (`E2202 Required package 'Nope.Sub.Pkg' not found`, reported as
   Fatal), while a string there is `E2029 Identifier expected but string
-  constant found` (dcc64 37.0, 2026-10-30, spec audit g1,
-  local/probe-park/spec-audit/g1 PkgDot.dpk, PkgDot2.dpk); `contains` names
+  constant found` (dcc64 37.0, 2026-10-30); `contains` names
   units and — like a program's `uses` — may bind each to a source path with
   `in 'path'` (dcc-verified: the RTL's own BuildWinRTL.dpk,
   `System.SysUtils in 'sys\System.SysUtils.pas'`). A `.dpk`'s contains-list is
@@ -307,28 +294,26 @@ uses
   INTERFACE `uses` is fatal, `F2047 Circular unit reference to 'UC1'`
   (UC1's interface uses UC2, UC2's interface uses UC1); the same cycle
   closed through an `implementation` uses compiles (UC3's interface uses
-  UC4, UC4's implementation uses UC3). dcc64 37.0, 2026-10-30 (spec audit
-  g1, local/probe-park/spec-audit/g1 Circ.dpr, Circ2.dpr). It is reported
+  UC4, UC4's implementation uses UC3). dcc64 37.0, 2026-10-30. It is reported
   once, at the entry that closes the cycle in compile order - from `program
   Circ; uses UC1;` that is UC2's `uses UC1` (`UC2.pas(3)`), not UC1's `uses
   UC2`. A unit naming itself is F2092, not this.
 - *One clause per section, right after its header:* a second `uses`, and a
   `uses` after a declaration (`program P; const A = 1; uses X;`), is `E2029
-  Declaration expected but 'USES' found` (dcc64 37.0, 2026-10-30, spec audit
-  g1, local/probe-park/spec-audit/g1 TwoUses.dpr, UsesLate.dpr).
+  Declaration expected but 'USES' found` (dcc64 37.0, 2026-10-30).
   ⚠️ It is the one error the clause gives: dcc skips the clause through its
   `;`, over as many lines as it takes, and does not use its units - `uses
   NoSuchUnit;` there is no F1026, and a name of a unit listed only there is
   `E2003 Undeclared identifier` (`uses System.Classes;` after a constant,
   then `var L: TList;`). The same in a unit's interface and implementation
-  (dcc64 37.0, 2026-11-20, PasTree local/probe-park/sa-parser S1-S5).
+  (dcc64 37.0, 2026-11-20).
 - *Only ANOTHER unit can be used.* A unit naming itself is `F2092 Program or
   unit 'a1' recursively uses itself`; a program file found under the name is
   compiled as a unit and fails (`E2029 'UNIT' expected but 'PROGRAM' found`,
   then `F2063`) - and from a unit the program itself uses, dcc64 37.0 stops
   at `F2084 Internal Error`; `System` and `SysInit` are `E2004` (§1.2.4's
-  implicit units). A uses-clause completion offers none of them (probed
-  2026-10-13, dcc64 37.0, PasTree audit B49).
+  implicit units) - dcc64 37.0,
+  2026-10-13.
 - ⚠️ *The interface section sees its own `uses` only.* A name in the
   interface resolves through the interface clause even when an
   implementation-used unit, listed later, declares it too: with
@@ -340,13 +325,11 @@ uses
   `TBitmap`) beside `implementation uses Winapi.Windows` (the record
   `TBitmap = tagBITMAP`).
 - A unit named twice - in both clauses, or twice in one - is `E2004
-  Identifier redeclared` at the second entry. dcc64 37.0, probed 2026-10-12
-  (PasTree audit B25, `probe-b25` P1, UD1, UD2).
+  Identifier redeclared` at the second entry. dcc64 37.0, probed 2026-10-12.
 - The `in 'file'` form binds a unit name to a source path - in a program's
   or a library's `uses` (`.dpr`) and in a package's `contains` (1.1.3); in a
   unit's `uses` it is `E2029 ',' or ';' expected but 'IN' found` (dcc64
-  37.0, 2026-10-30, spec audit g1, local/probe-park/spec-audit/g1
-  UnitIn.dpr, UIn.pas, LibIn.dpr).
+  37.0, 2026-10-30).
 - ⚠️ *A declaration may be spelled like a used unit's name:* it is legal,
   not E2004. An undotted entry is an identifier (§1.2.3), and a declaration
   of its name HIDES the bare unit name from that point on (dcc64 37.0:
@@ -355,17 +338,15 @@ uses
   System.SysUtils; type SysUtils = Integer;` compiles and
   `System.SysUtils.TBytes` still works, while `SysUtils.TBytes` without the
   declaration is `E2003 Undeclared identifier: 'SysUtils'` even under
-  `-NSSystem` (probed 2026-10-12, `probe-b25` P10, P11). The RTL relies on
+  `-NSSystem` (probed 2026-10-12). The RTL relies on
   it: Winapi.WinSock2 declares `QOS = _QualityOfService` while using
-  Winapi.Qos. A resolver that treats either as a redeclaration produces
-  false E2004. The module's OWN name is the exception - redeclaring it is E2004
+  Winapi.Qos. The module's OWN name is the exception - redeclaring it is E2004
   (§1.1.2).
 - ⚠️ *A unit's heading may carry hint directives, and a `uses` entry
   naming such a unit is their use*: W1006 `Unit '%s' is deprecated`, W1004
   `... is specific to a library`, W1005 `... is specific to a platform`,
-  W1007 `... is experimental` ([C.2.5-C.2.8](C-diagnostics.md)). Probed,
-  dcc64 37.0, 2026-11-27, PasTree local/warnings/probe-b1 (u01-u10, e04,
-  e05).
+  W1007 `... is experimental` ([C.2.5-C.2.8](C-diagnostics.md)).
+  dcc64 37.0, 2026-11-27.
   - *The heading.* `unit U deprecated;`, any of the four words, several
     with no `;` between (`unit U platform deprecated 'text' platform;`);
     a second run after the `;` is `E2029 'INTERFACE' expected`. A
@@ -419,9 +400,7 @@ Unit names may be dotted (`System.SysUtils`); the leading segments form a
   namespace prefix for a name that would otherwise be ambiguous/unqualified.
 - ⚠️ A unit scope name is tried against the name **as spelled, dotted or not**
   — it is not restricted to unqualified names. `uses Generics.Collections` with
-  `-NSSystem` resolves to `System.Generics.Collections`; dcc-verified, and there
-  is no `Generics.Collections.pas` anywhere on disk, so no other rule can
-  explain it.
+  `-NSSystem` resolves to `System.Generics.Collections` (dcc-verified).
 - Prefixes are tried only **after** the as-spelled lookup fails, so a dotted
   name that does name a real unit (`Vcl.Forms`) is never captured by a prefix.
 
@@ -431,8 +410,6 @@ Unit names may be dotted (`System.SysUtils`); the leading segments form a
 2. Unit alias (`-A`), whole-name, once.
 3. As spelled: `<dotted-name>.pas`.
 4. Each unit scope name in order: `<scope>.<name-as-spelled>.pas`.
-5. (Tolerated by some toolchains, not by dcc) the trailing segment alone —
-   pre-namespace file layouts where `System.SysUtils` lived in `SysUtils.pas`.
 
 ⚠️ **The program's `in` path locates the unit for every importer, through
 every spelling that reaches it.** A unit the program file names with
@@ -448,10 +425,9 @@ an EARLIER candidate with a file of its own wins over a later one that is
 pinned - with `Forms.pas` on the search path, `uses Forms` is that unit and
 the pinned `Acme.Forms` is not reached (dcc64 37.0, probed 2026-10-10).
 
-An unresolvable name is fatal: `F1027 Unit not found`. A project that builds
-therefore has zero of them, which makes the count a usable health metric for
-any tool that reads a project. (dcc64 37.0 words it `F2613 Unit 'X' not
-found.`, from a program's `uses` and from a unit's alike.)
+An unresolvable name is fatal: `F1027 Unit not found` (dcc64 37.0 words it
+`F2613 Unit 'X' not found.`, from a program's `uses` and from a unit's
+alike).
 
 ⚠️ **A unit may exist only inside a package's `.dcp`, and is then found only
 through a LINKED package.** A `.dcp` holds the compiled units of a package
@@ -461,27 +437,26 @@ one when the package is linked: named in the `requires` of the package being
 compiled, or in a program's runtime packages (`-LU`, `DCC_UsePackage`), and
 `requires` reaches transitively - each `.dcp` lists its own. A `.dcp` merely
 lying on the search path is not consulted. And a linked package's unit wins
-over a `.pas` of the same name on the search path. dcc64 37.0, 2026-11-18
-(PasTree local/probe-dcp), with `lib\win64\release` on `-U`:
+over a `.pas` of the same name on the search path. dcc64 37.0, 2026-11-18,
+with `lib\win64\release` on `-U`:
 
 - `program P1; uses DockForm;` - `F2613 Unit 'DockForm' not found.`; with
   `-LUdesignide` it compiles.
 - `package PkgP; requires designide; contains PkgU;` (PkgU uses DockForm)
   compiles; the same with `requires rtl` is F2613 at PkgU's `uses`.
 - `IDEImageResourcesContainer` lives only in `DesignIDEResources.dcp`, which
-  `designide` requires: `requires designide` alone (PkgT) and `-LUdesignide`
-  (P4) both reach it.
+  `designide` requires: `requires designide` alone and `-LUdesignide`
+  both reach it.
 - With `Vcl.Samples.Gauges.pas` (declaring `OnlyLocal`) on `-U` and
   `-LUVclSmp`, `WriteLn(OnlyLocal)` is `E2003`: the unit came from
-  `VclSmp.dcp`. Without `-LU` the local `.pas` is the unit (P3).
+  `VclSmp.dcp`. Without `-LU` the local `.pas` is the unit.
 
 #### Where the default lists come from
 
 ⚠️ **The compiler has no built-in unit scope names or aliases.** They come from
 the project template, not from dcc — verified: `dcc32 --no-config` on a program
 whose only import is `System` fails with `F1027 Unit not found: 'System'`. A
-tool that analyzes a bare `.dpr`/`.dpk`, or a directory of sources, must supply
-the defaults itself or every legacy unqualified import will appear undefined.
+bare `.dpr`/`.dpk` compiled without them finds no legacy unqualified import.
 
 The IDE builds both lists in two groups — a platform-neutral base plus a
 Windows-conditioned group that comes first (unit scope names as written into a
@@ -498,9 +473,7 @@ The two settings differ in how a project's own entry combines with the default:
   `.dproj` text appends `$(DCC_Namespace)`, so what the project writes is what
   the compiler gets).
 - `DCC_UnitAlias` is **prepended** to the defaults, not substituted. The default
-  aliases therefore apply even to a project that declares its own, and a tool
-  must add the defaults for every project rather than only when the setting is
-  absent.
+  aliases therefore apply even to a project that declares its own.
 
 ### 1.2.3 Qualified name resolution
 
@@ -531,10 +504,7 @@ disambiguate.
   entry does not qualify by its resolved name either: `uses B.C` resolved by
   `-NS A` to `A.B.C` takes `B.C.T`, and `A.B.C.T` is E2003 - except under
   `System`, which is a unit itself: with `uses SysUtils`, `System.SysUtils.
-  IntToStr` compiles. dcc64 37.0, probed 2026-10-01. A resolver that binds a
-  dotted entry under its last segment captures every bare call of a routine
-  spelled like it - a logging unit `X.Log` exporting `Log` left its 40 calls
-  with no references.
+  IntToStr` compiles. dcc64 37.0, probed 2026-10-01.
 - ⚠️ *A unit qualifier's FIRST segment is looked up like any other name, so
   every name that outranks a used unit hides it there* - not only a local
   or a declaration of the unit itself: in a method, a member of the class or
@@ -544,13 +514,9 @@ disambiguate.
   unit); in a `with` body, a target's member (5.7: `with B do QLib2.GV` is
   E2018); and the head of a DOTTED entry too - with `uses Winapi.Windows`, a
   field named `Winapi` makes `Winapi.Windows.GetCurrentProcess` in the
-  class's method E2018. dcc64 37.0, probed 2026-10-03. The real shape: a
-  logging family class with a method named like the logging unit, read
-  through `with Log.Family do`. A tool writing qualified names (a
-  refactoring, a "qualify" option) must check the head against the members
-  in scope, inherited and with-opened ones included.
+  class's method E2018. dcc64 37.0, probed 2026-10-03.
 - ⚠️ *What a unit qualifier reaches* (dcc-verified, dcc64 37.0, probed
-  2026-10-02, x-f34 Q01-Q32): the unit's interface, and a missing member is
+  2026-10-02): the unit's interface, and a missing member is
   `E2003 Undeclared identifier` on the MEMBER - `System.Missing`,
   `ThisUnit.Missing`, `System.SysUtils.Missing`, a type `System.TMissing`, an
   ancestor `class(System.TMissing)`, a call `System.Missing(1)` - in a
@@ -590,32 +556,28 @@ Every unit's interface scope is seeded with **two** units it never names in a
 - dcc-verified: a unit with an **empty** `uses` clause (or none at all) still
   compiles a function body that reads `HInstance` or `ModuleIsLib`. Naming
   either unit explicitly (`uses System;` / `uses SysInit;`) is itself a
-  compile error — `E2004 Identifier redeclared` — the exact same failure
-  mode for both, confirming they're implemented the same way.
+  compile error - `E2004 Identifier redeclared` - the same failure
+  for both.
 - Neither unit implicitly uses itself, and `SysInit` does not implicitly gain
   `System` some OTHER way than every other unit does — it has no `uses`
   clause of its own and relies on the same blanket `System` seeding.
-- A resolver: after normal local/`uses` lookup misses, fall back to `System`
-  first, then `SysInit`, before reporting an undeclared identifier — mirror
-  this order for BOTH plain references and inherited-member lookups inside
-  method bodies (both are ordinary last-resort scopes, not just an
-  expression-level special case).
+- Both are last-resort scopes: a name that no local scope and no `uses`
+  entry declares is looked up in `System` first, then in `SysInit`, before
+  it is undeclared - a plain reference and an inherited-member lookup
+  inside a method body alike.
 - Both names also QUALIFY with no `uses` entry: `SysInit.HInstance` is
   written exactly like `System.TObject` - Vcl.Dialogs and FMX.Dialogs.Win
   pass `SysInit.HInstance` where a with target's field `hInstance` hides the
   bare name, and Vcl.Controls' `TDragObject.Instance` returns it (both ship
-  and compile with dcc64 37.0). The qualifier is no symbol of the unit: a
-  tool that lists "names bound to nothing" must take `SysInit` for a unit
-  name, like `System` and the unit's own name (PasTree's resolver rung,
-  2026-10-08).
+  and compile with dcc64 37.0). The qualifier is no symbol of the unit: `SysInit`
+  there is a unit name, like `System` and the unit's own name.
 - ⚠️ *`System.` qualifies COMPILER INTRINSICS too, though nothing declares
-  them* - the rule and its probes are 1.2.3's ("What a unit qualifier
+  them* - the rule is 1.2.3's ("What a unit qualifier
   reaches"; `System.Delete(S, 1, 1)` and `System.Inc(N)` compile too, dcc32
   37.0). It is routinely used to reach the intrinsic past a member of the same name
   (`System.Delete` inside a class that has its own `Delete`, as
   `System.WideStrings` does). So the `System` qualifier's namespace is the
-  unit's interface PLUS the compiler-provided names; a resolver or a
-  completion list for `System.` must include the intrinsics, not just what
+  unit's interface PLUS the compiler-provided names, not just what
   `System.pas` textually declares.
 - *AST:* no node — this is pure resolver seeding, invisible in the parse
   tree; a `uses[]` list never gains a `System`/`SysInit` entry.
@@ -669,8 +631,7 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
   "Read at" is the visible token whose state decides: a directive written
   before that token counts, one after it does not. A declaration-time
   switch (`$J`, `$P`) is part of what the declaration means, so a unit that
-  uses it sees the state its declaration was read in, never its own
-  (PasTree tests: SemaProjectSmoke TestSwitchDecls, TestTypedAddrAssignX).
+  uses it sees the state its declaration was read in, never its own.
 - ⚠️ *Every long form moves the letter `{$IFOPT}` reads*, the ones without a
   letter of their own in the docs' table too: `{$TYPEINFO ON}` is `M+`,
   `{$DEFINITIONINFO ON}` is `{$YD}` and reads as `Y+` (its `OFF` as `Y-`),
@@ -678,7 +639,7 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
   is `D-`, `{$D1}` and `{$D2}` are `D+`, `{$YD}` is `Y+`; `{$A4}` is `A+`,
   `{$A1}` `A-`, `{$Z2}` `Z+`. A group goes on after `{$D1,R+}` (R+), but
   not after `{$YD,R+}` - the R+ is dropped. `{$RUNONLY ON}` moves no letter
-  (probed, dcc64 37.0, 2026-10-15, PasTree local/probe-b62 T, T2).
+  (probed, dcc64 37.0, 2026-10-15).
 - ⚠️ *Option state is linear in preprocessing order and unit-local.* A
   switch set in an include holds after the include ends (`{$I x.inc}` with
   `{$R+}` inside, then `{$IFOPT R+}` in the includer: taken); a `{$PUSHOPT}`
@@ -691,7 +652,7 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
   `{$IFOPT B+}` after `uses UA`: not taken). So the options at a position are
   the project's start state with every live switch directive before it
   applied in order, an include's at its `{$I}` (probed, dcc64 37.0,
-  2026-10-15, PasTree local/probe-b67 P1, P2).
+  2026-10-15).
 
 **Directive families a parser must at least recognise & skip** (heavily used in
 the RTL):
@@ -703,7 +664,7 @@ the RTL):
 | Inclusion & linking | `{$I file}` / `{$INCLUDE}`, `{$L file.obj}` / `{$LINK}`, `{$R res}` / `{$RESOURCE}` | splice source / link object files / bind resources |
 | Warnings & messages | `{$WARN ident ON\|OFF\|ERROR\|DEFAULT}`, `{$WARNINGS ON\|OFF\|ERROR}`, `{$HINTS ON\|OFF}`, `{$MESSAGE HINT\|WARN\|ERROR\|FATAL 'txt'}` | diagnostics control (1.3.6) |
 | Packaging | `{$WEAKPACKAGEUNIT}`, `{$DENYPACKAGEUNIT}`, `{$IMPLICITBUILD}` | package/BPL behaviour |
-| C++Builder interop | `{$HPPEMIT}`, `{$EXTERNALSYM}`, `{$NODEFINE}`, `{$OBJTYPENAME}` | .hpp header generation only (System.pas alone has ~340) — safe to skip |
+| C++Builder interop | `{$HPPEMIT}`, `{$EXTERNALSYM}`, `{$NODEFINE}`, `{$OBJTYPENAME}` | .hpp header generation only - safe to skip |
 | IDE-only | `{$REGION 'x'}` / `{$ENDREGION}` | code folding; no compile effect |
 | RTTI & layout | `{$RTTI}` (ch.19), `{$M}`, `{$METHODINFO}`, `{$ALIGN}`, `{$MINENUMSIZE}` | metadata & memory layout |
 | Output/binary | `{$APPTYPE CONSOLE\|GUI}`, `{$SETPEFLAGS}`, `{$IMAGEBASE}`, `{$SONAME}`/`{$SOPREFIX}`/`{$SOVERSION}` (Linux), `{$E ext}` | executable/library output shaping |
@@ -754,11 +715,10 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   `getmem.inc` ships that stray paren), `{$DEFINE FOO BAR}` defines only
   `FOO`, `{$UNDEF FOO)}` undefines `FOO`.
 - ⚠️ *A conditional symbol's name is an identifier (B.3), case-insensitive
-  beyond ASCII too* (dcc64 37.0, probed 2026-10-15, PasTree local/probe-b65 D
-  and DF1-DF5 over 1925 BMP letter pairs): `{$DEFINE <A-umlaut>X}` makes
+  beyond ASCII too* (dcc64 37.0, probed 2026-10-15): `{$DEFINE <A-umlaut>X}` makes
   `{$IFDEF <a-umlaut>x}` true, and Cyrillic and Greek capitals match their
-  small letters. The fold is the identifiers' (B.3) on 1911 of the pairs; on
-  the other 14 a symbol name folds MORE: a title-case digraph (U+01C5 DZ
+  small letters. The fold is the identifiers' (B.3), except that
+  a symbol name folds MORE: a title-case digraph (U+01C5 DZ
   with caron, U+01C8, U+01CB, U+01F2) matches its upper- and lower-case
   forms, the final sigma U+03C2 matches U+03A3, U+03F5 matches U+0395,
   U+1FBE matches U+0399, and the ohm, Angstrom and capital sharp s signs
@@ -772,17 +732,15 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 - ⚠️ *`{$IF}` terminator rules & `{$LEGACYIFEND}`:* historically `{$IF}` had to be
   closed with `{$IFEND}` (not `{$ENDIF}`). Modern compilers accept `{$ENDIF}` for
   `{$IF}` **unless** `{$LEGACYIFEND ON}` is in effect, which re-imposes the strict
-  pairing. The conditional pre-pass must implement both modes (D13 sources set it:
-  `Xml.*`, DUnit). The precise rule (dcc64 37.0, 2026-10-30, spec audit g1,
-  local/probe-park/spec-audit/g1 Leg1-Leg4.dpr): in the default mode the two
+  pairing. The conditional pre-pass must implement both modes (the
+  `Xml.*` units set it). The precise rule (dcc64 37.0, 2026-10-30): in the default mode the two
   closers are interchangeable both ways - `{$IFDEF}`/`{$IFNDEF}` closed by
   `{$IFEND}` compiles too. Under `{$LEGACYIFEND ON}` each opener takes its
   own: `{$IF}...{$ENDIF}` is `E2029 $IFEND expected but $ENDIF found`,
   `{$IFDEF}...{$IFEND}` is `E2029 $ENDIF expected but $IFEND found`; the
   wrong closer still closes (a further `{$IFEND}` after it is `E1030 Invalid
   compiler directive: '$IFEND'`), and a False `{$IF}` is checked the same.
-  Further (dcc64 37.0, 2026-11-13, PasTree local/probe-cov-preproc
-  L1-L15): the mode is read at the CLOSER, not at the opener -
+  Further (dcc64 37.0, 2026-11-13): the mode is read at the CLOSER, not at the opener -
   `{$IF True}{$LEGACYIFEND ON}{$ENDIF}` is E2029 and `{$LEGACYIFEND
   ON}{$IF True}{$LEGACYIFEND OFF}{$ENDIF}` compiles. An `{$ELSEIF}` makes
   any chain an `$IF` one: `{$IFDEF X}{$ELSEIF Y}{$IFEND}` compiles and
@@ -796,9 +754,8 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 - Symbols come from `{$DEFINE}`, project options, built-ins (`MSWINDOWS`,
   `CPUX64`, etc.) and the program's application type (`CONSOLE`, below).
 - ⚠️ *The built-in set is the compiler's, and the documentation's list is wrong
-  in both directions.* Probed on every installed dcc 37.0 with `--no-config`
-  over 1056 symbols (every one the Studio source tests plus the documented
-  ones), 2026-09-29. Every target defines `CONDITIONALEXPRESSIONS`, `UNICODE`,
+  in both directions.* dcc 37.0 with `--no-config`,
+  2026-09-29. Every target defines `CONDITIONALEXPRESSIONS`, `UNICODE`,
   `VER370`, `DCC`, `NATIVECODE`, `MANAGED_RECORD`, `WEAKREF`, `WEAKINTFREF` and
   `WEAK_NATIVEINT`; then:
 
@@ -819,8 +776,8 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   RTL takes other branches for the difference: `System.SysUtils` declares
   `TNativeIntHelper`/`TNativeUIntHelper` only `{$IF not defined(WEAK_NATIVEINT)}`
   (so there are none - §15.3.2), `System.TypInfo` and
-  `System.Generics.Collections` have `WEAKREF` code. Not probed here: Linux64,
-  WinArm64 (no compiler installed).
+  `System.Generics.Collections` have `WEAKREF` code. Not determined: the sets of the
+  Linux64 and WinArm64 compilers.
 - ⚠️ *The switch start state* (what `{$IFOPT}` sees before any directive) is the
   same on every target: `A C D G H I L N O P V X Y` on, the rest off - `N+`
   included, although `$N` has done nothing for decades. That is the
@@ -831,7 +788,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   `-$O-`, `DCC_DebugInformation=0` into `-$D0`, `DCC_SymbolReferenceInfo=1`
   into `-$YD`, `DCC_Alignment=4` into `-$A4` - so a Release configuration
   takes the `{$IFOPT D-}` branches (probed, dcc64 37.0 and msbuild,
-  2026-10-15, PasTree local/probe-b62 Q, ms).
+  2026-10-15).
 - ⚠️ *Where `CONSOLE` comes from.* It is no target's built-in: dcc defines
   it in every unit compiled with a program whose last live
   `{$APPTYPE CONSOLE}` stands before its `uses` clause (after it, the units
@@ -839,12 +796,9 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   back), but not in the program's own text. `-CC` (a `.dproj`'s
   `DCC_ConsoleTarget`) defines it in the program's text and in the units,
   unless the program's `{$APPTYPE GUI}` before `uses` takes it from the
-  units; `-CG` is the same as nothing (probed, dcc64 37.0, 2026-10-15,
-  PasTree local/probe-b62 con C1-C6).
+  units; `-CG` is the same as nothing (probed, dcc64 37.0, 2026-10-15).
 - ⚠️ *`{$DEFINE}`/`{$UNDEF}` (and switch changes) are LOCAL to the unit being
-  compiled* — a batch preprocessor must reset to the project define-set per
-  file. Leaking one unit's defines into the next mis-branches conditional
-  chains (empirically: System.ObjAuto.pas selects the wrong ASM variant).
+  compiled*: every unit starts from the project's symbols and switches.
 - ⚠️ *Undocumented dcc tolerances* (all shipped in `System.ObjAuto.pas`,
   verified against RTL 13.0 — a conforming parser must accept them):
   1. **Multiple `{$ELSE}` in one chain** — `{$IF}…{$ELSE}…{$ELSE OTHERCPU}…{$ENDIF}`
@@ -852,18 +806,16 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   2. **Trailing junk after a `{$IF}` expression** is ignored —
      `{$IF SizeOf(Extended) >= 10)}` (stray `)`) compiles. The rule is
      "the first complete expression decides": `{$IF Defined(A) Defined(B)
-     and Defined(C)}` (a missing `and`, in Spring4D) is `Defined(A)`,
+     and Defined(C)}` (a missing `and`) is `Defined(A)`,
      `{$IF 0 > 0)}` is False, `{$IF Defined(X) any words}` is `Defined(X)`,
      `{$IF SizeOf(Pointer) = 8 SizeOf(Integer) = 2}` is the first comparison.
      An operator left without its right operand is not junk: `{$IF not
      Defined(X) or}` is E2015 (probed, dcc64 37.0).
   3. Trailing text after `{$ELSE}`/`{$ENDIF}`/`{$IFEND}` is an ignored
      comment (`{$ENDIF OTHERCPU}`, `{$ELSE !CPUX86}`) — widely used.
-- ⚠️ *`{$IF}` sees unit constants:* the real compiler evaluates `$IF` with
+- ⚠️ *`{$IF}` sees unit constants:* the compiler evaluates `$IF` with
   visibility of constants/enums (`{$IF Ord(soBeginning) = STREAM_SEEK_SET}`,
-  `Xml.adomxmldom.pas`) — full evaluation is only possible **after** semantic
-  analysis. A standalone preprocessor must define a fallback policy for such
-  expressions (e.g. evaluate to False and flag).
+  `Xml.adomxmldom.pas`), by the rules below.
 - ⚠️ *What "visible to `{$IF}`" actually means — position, not existence.* The
   expression is evaluated against the symbol table **as of that point in the
   file**, so a constant is only usable if it is declared *textually above* the
@@ -882,8 +834,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   nested in it (`{$IF LC < 3}` takes the `{$ELSE}` branch in both, `{$IF LC
   = 5}` the true branch), and only an unrelated routine after it reads LC as
   unresolved (the abort to True, like the control `{$IF NOPE < 3}`). dcc64
-  37.0, 2026-10-31 (PasTree audit E1-14, local/probe-park/specfu/E1-14
-  P6.dpr prints Q_ELSE P_ELSE P_EQ5 R_TRUE CTRL_TRUE). Only an **untyped** constant
+  37.0, 2026-10-31. Only an **untyped** constant
   resolves: a `var`, a **typed** constant (`const C: Integer = 7`), a function
   and a type name all fail to resolve too. Qualified constants DO resolve
   normally (`{$IF UConst.QC > 1}`, `{$IF System.MaxInt > 1}`) — but a qualified
@@ -899,12 +850,9 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   is True, and `{$IF P3.Late > 1}` above `const Late` is E2003.
   `System.CompilerVersion` is the compiler's value like the bare name
   (System.pas declares it `0.0`, dcc assigns it), `System.RTLVersion`
-  System's constant. Probed dcc64 37.0, 2026-10-14 (PasTree
-  local/probe-b58 P1, P3, UQ).
+  System's constant. Probed dcc64 37.0, 2026-10-14.
 - ⚠️ *An unresolvable name does not evaluate to False — the verdict depends on
-  where it sits, and one case ABORTS the whole expression.* This is the single
-  most surprising rule in the pre-pass, and any tool that models `$IF` has to
-  reproduce it or it will silently pick the other branch:
+  where it sits, and one case ABORTS the whole expression:*
 
   | shape | verdict |
   |---|---|
@@ -924,8 +872,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   typed constant are the same to `{$IF}` - `V > 1`, `TC <> 7` and `TC = 7`
   (with `const TC: Integer = 7`) all abort True, while the untyped `UC <> 7`
   is False; `{$IF V}` bare is E2012. An error token stays one under `not`:
-  the inner False is not inverted (probed dcc64 37.0, 2026-10-14, PasTree
-  local/probe-b59 P1, P2).
+  the inner False is not inverted (probed dcc64 37.0, 2026-10-14).
 
   The True cases are an **abort**, not a value: the verdict propagates to the
   top of the directive and the rest of the expression is discarded. All four of
@@ -946,7 +893,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   applicable** the moment it has to feed `and`/`or`: `{$IF X >= '1.0'}`
   compiles and is False, `{$IF (X >= '1.0') and True}` does not compile.
 - *What `{$IF}` folds - a constant expression's full arithmetic* (probed
-  dcc64 37.0, 2026-10-14, PasTree local/probe-b59 P1, P2):
+  dcc64 37.0, 2026-10-14):
   - strings concatenate and compare as strings: `'ab' + 'cd' = 'abcd'` is
     True and `= 'zz'` False; a constant `cVer = '10.' + '5'` makes `cVer =
     '10.5'` True and `cVer >= '10.6'` False. A string against a number is
@@ -966,7 +913,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     `High(AnsiChar) = #255`, `High(Boolean)`, `High(NativeInt) >
     2147483647` on Win64), of an enum (`High(TE) = e3`, `Low(TE) = e1`) and
     of a subrange (`High(TSub) = 9`); `MaxInt` and `MaxLongint`. Further
-    (dcc64 37.0, 2026-11-13, PasTree local/probe-cov-preproc H1, Q1): a
+    (dcc64 37.0, 2026-11-13): a
     character subrange's bounds are characters (`High(TC) = 'z'`, `Low(TC) =
     'a'` with `TC = 'a'..'z'`); a static array type's are its first index's
     (`High(TA) = 7`, `Low(TA) = 2` with `TA = array[2..7] of Byte`; `array[TE]`
@@ -1012,11 +959,10 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     $FFFFFFFFFFFFFFFF`. A constant keeps a narrower type: `High(Integer) +
     1 > 0` is False with E2099 (an Integer overflow), `High(Cardinal) + 1 =
     4294967296` False with E2099 - every such shape is refused by dcc
-    (probed dcc64 and dcc32 37.0, 2026-11-13, PasTree
-    local/probe-cov-preproc I1-I3).
+    (probed dcc64 and dcc32 37.0, 2026-11-13).
   - `SizeOf` of a generic instantiation: `SizeOf(TPair<Byte, Int64>) = 16`
     with `TPair<K, V> = record Key: K; Value: V; end`, and a constant `C4 =
-    SizeOf(TPair<Byte, Byte>)` reads 2 (local/probe-b60 P1); the layout is
+    SizeOf(TPair<Byte, Byte>)` reads 2; the layout is
     9.1.2's.
 - *`Length` of a static array* is a constant in `{$IF}` even though the array
   is not: `Length(V)` of a `var V: array[0..7] of Byte` and of a typed
@@ -1034,45 +980,30 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   `array['a'..'e']` 5, `array[Boolean]` 2, `array[Byte]` 256 - an index
   type written qualified too: `array[UQX.TE]` 3, `array[UQX.TC]` over
   `TC = 'a'..'e'` 5, `array[System.Byte]` 256 (probed dcc64 37.0,
-  2026-11-13, PasTree local/probe-cov-preproc Q1) - a constant
+  2026-11-13) - a constant
   `A3: TArr` with `TArr = array[1..4] of Byte` 4, and `array[TE, 0..9]` its
   first dimension, 3. Length of an untyped string constant and of a string
   literal fold too: `const S = 'abc'` gives `Length(S) = 3`, and
   `Length('xy')` is 2. `Length(TArr)`, a type name, is E2029 (probed dcc64
-  37.0, 2026-10-14, local/probe-b58 P2).
+  37.0, 2026-10-14).
 - ⚠️ *`SizeOf` of an unresolvable type is `4`* — a real value, not an abort, so
   `{$IF SizeOf(TNoSuchType) <> 32}` is True while `{$IF SizeOf(TNoSuchType) = 32}`
   is False. `Declared(X)`/`Defined(X)` likewise answer a plain False and never
   abort, which is what makes the `{$IF not Declared(X)}` fallback idiom work at
-  all. (Every rule in these three bullets probed by executing both branches, on
-  dcc64 36.0 (D12) and 37.0 — byte-identical results, so this is long-standing
-  behaviour and not a recent change.)
-- ⚠️ *`Declared(X)` is the same circularity, and it is not a rare corner:* it
-  asks whether an identifier is in scope, and the scope is built from the token
-  stream this very directive decides. It is the standard portability guard —
-  `{$IF not declared(UInt64)} UInt64 = QWord; {$IFEND}` — so a fallback of
-  "False, and flag it" takes the wrong branch precisely where the name DOES
-  exist, which is the normal case on a current compiler. 81 sites in one
-  vendor's RTL+VCL+FMX sources.
-
-  Getting the right answer takes two stages, and the split is what makes the
-  cost bearable:
-  1. **Compiler-provided names can be answered immediately** — they need no
-     symbol table at all, and they cover the two commonest spellings
-     (`Declared(AnsiChar)`, `Declared(UInt64)`), which happen to sit in the
-     largest units. Only a POSITIVE is final here: a name the seed lacks may
-     still come from an import. So the query needs three states — yes, no, and
-     *ask someone else* — and the third records the name instead of guessing.
-  2. **Everything else needs a second pass** over just those units, once their
-     imports have been analyzed and before anything holds references into the
-     models being replaced.
-
-  Two details that are easy to get wrong, both found by implementing it:
+  all. (dcc64 36.0 and 37.0 agree.)
+- ⚠️ *`Declared(X)` asks whether an identifier is in scope at the directive* -
+  and the scope is built from the token stream this very directive decides.
+  It is the standard portability guard,
+  `{$IF not declared(UInt64)} UInt64 = QWord; {$IFEND}`, and it is True
+  wherever the name DOES exist, which is the normal case on a current
+  compiler. A compiler-provided name (`Declared(AnsiChar)`,
+  `Declared(UInt64)`) is declared in every unit, with no declaration read;
+  any other name is answered from the unit's imports and from its own
+  declarations above the directive:
   - the argument is a **designator, not an identifier**
-    (`Declared(System.Embedded)`, in a platform header unit). Stopping at the
-    dot asks about `System`, which is a unit name and answers True — the
-    opposite branch. It resolves by the qualifier rule above and never
-    errs: `Declared(UC.QC)`, `Declared(System.TObject)`,
+    (`Declared(System.Embedded)`, in a platform header unit). The whole
+    name is asked about, not its head `System`. It resolves by the
+    qualifier rule above and never errs: `Declared(UC.QC)`, `Declared(System.TObject)`,
     `Declared(SysInit.HInstance)`, `Declared(System.SysUtils.Exception)`,
     `Declared(System.Length)` (an intrinsic, 1.2.4) and `Declared(UC.TE.e1)`
     are True; `Declared(SysUtils.Exception)` with `uses System.SysUtils` (a
@@ -1082,7 +1013,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     answers by position like a bare name, from the unit-level declarations
     only: `Declared(UQ.Later)` above `const Later` is False, and in a routine
     declaring `const Loc`, `Declared(P3.Loc)` is False where `Declared(Loc)`
-    is True (probed dcc64 37.0, 2026-10-14, local/probe-b58 P1, P3, UQ).
+    is True (probed dcc64 37.0, 2026-10-14).
     A unit-qualified name is declared when EVERY segment after the unit
     resolves, member by member - a field too (`UCD.TR.F`), and neither
     `UCD.TE.e9` nor `UCD.TR.G`; the own unit's name the same, its head by
@@ -1094,23 +1025,15 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     import, or the own unit's declaration above the guard: `Declared(TL.x)`
     above `TL = (x)` is False) - and a longer name is False even when every
     part exists (`TO2.TIn.K` with a nested class `TIn` declaring `K`,
-    `TE.e1.Foo`). Probed dcc64 37.0, 2026-11-13, PasTree
-    local/probe-cov-preproc DQ, DQ2, DQ3, DQ4.
-  - the second pass must **not** consult the unit's OWN declarations WHOLE.
-    The guard idiom declares the name inside the text it guards, so
-    answering from the previous pass's model makes the answer flip every
-    round: declared, so skip the text, so not declared, so take the text.
-  - ...but dcc itself answers the unit's own names BY POSITION, like
+    `TE.e1.Foo`). Probed dcc64 37.0, 2026-11-13.
+  - dcc answers the unit's own names BY POSITION, like
     constants above: a name declared textually ABOVE the directive and in
     scope there is declared - in the interface or the implementation, and a
     routine's LOCAL declaration inside that routine's body (`var temp:
-    PTimSort;` then `{$IF Declared(temp)} temp := ts; {$IFEND}` in the body,
-    Spring4D) - while a name declared below, or inside its own `not
-    Declared` guard, is not until after it. Leaving the own scope out
-    entirely drops real code (a Windows header's guards over its own earlier
-    record types: E2065). A lookup of the own declarations that lie before
-    the directive's offset is exact and cannot oscillate: the guarded
-    declaration is always after its guard (probed, dcc64 37.0).
+    PItem;` then `{$IF Declared(temp)} temp := P; {$IFEND}` in the body)
+    - while a name declared below, or inside its own `not Declared` guard,
+    is not until after it (a Windows header's guards over its own earlier
+    record types rely on the first half). Probed, dcc64 37.0.
   - The scope is the one in effect at the directive (probed 2026-09-27,
     dcc64 37.0): in a routine's body its locals, parameters, local
     constants, the routine's own name and - in a method - the class's
@@ -1122,39 +1045,35 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     generic's bare name is NOT: with only `TG<T>` declared,
     `Declared(TG)` is False - the same rule that makes a bare name skip a
     same-named generic (16.1.2).
-  - "Above the directive" means in the stream being DECIDED, not in the
-    first pass's: an earlier guard the second pass flips can add or remove
-    a declaration a later guard asks about. FMX.Skia.Canvas declares a
-    record under `not DECLARED(RTLVersion132)` - guessed True on the first
-    pass, False once System answers - and asks `DECLARED(<that record>)`
-    before using it; read off the first-pass model, the use stays and the
-    record goes (E2003). A guard reads only what lies above it, so the
-    decisions settle top down: re-decide until the own-name answers agree
-    with the stream they produced.
+  - "Above the directive" means in the token stream as the directives
+    above it left it: an earlier guard adds or removes a declaration a
+    later guard asks about. With `{$IF not Declared(KFlag)} type TRec =
+    record end; {$IFEND}` and, below it, `{$IF Declared(TRec)}`, a unit
+    whose import declares `KFlag` has no `TRec`, and the second guard is
+    False. A guard reads only what lies above it, so the decisions settle
+    top down.
   - "Above" is the order of the stream, includes spliced in: an `{$I}`
     BELOW the directive puts its text below it, however the includer's
     own lines run. `{$IF Declared(Foo)} {$DEFINE HAS_FOO} {$IFEND}` then
     `{$I foo.inc}` (which declares `Foo`) then `{$IFNDEF HAS_FOO} const
     Bar = 1; {$ENDIF}` compiles with `Bar` declared: the guard is False.
     The `not Declared(Foo)` form takes its text (probed, dcc64 37.0,
-    2026-10-15, local/probe-b61 inc1, inc2).
-  - A unit the decided branch newly imports (`{$IF Declared(KFlag)} uses
+    2026-10-15).
+  - A unit the taken branch imports (`{$IF Declared(KFlag)} uses
     UNew; {$IFEND}`) is an import like any other: its own imports are part
     of the closure, its identifiers are checked, and its own guards are
     decided the same way - dcc64 reports an undeclared identifier in UNew
     and binds an inherited member a class in the importer takes through
-    UNew's ancestor from UNew's own import (probed, dcc64 37.0, 2026-10-15,
-    local/probe-b61 sub2, sub2b).
+    UNew's ancestor from UNew's own import (probed, dcc64 37.0, 2026-10-15).
   - The same holds for a constant's VALUE in a `{$IF}`: the declaration read
-    is the one in the decided stream, above the directive, else an
-    import's. Spring4D's shape: `{$IF not Declared(CPP_ABI_ADJUST)} const
+    is the one in that stream, above the directive, else an
+    import's. For example: `{$IF not Declared(CPP_ABI_ADJUST)} const
     CPP_ABI_ADJUST = 0; {$IFEND}` then `{$IF CPP_ABI_ADJUST > 0)}` - System
     declares `CPP_ABI_ADJUST = 3 * SizeOf(Pointer)` when it defines
     `CPP_ABI_SUPPORT` itself (`{$IF DEFINED(WIN64) or
     DEFINED(EXTERNALLINKER)}` in System.pas), so the guard drops the own 0
-    and dcc64 takes the second branch with 24, dcc32 not (0). Read off the
-    first pass's model - which guessed the guard the other way and holds the
-    own 0 - the value is stale (probed, dcc32/dcc64 37.0, 2026-09-30).
+    and dcc64 takes the second branch with 24, dcc32 not (0). (probed, dcc32/dcc64
+    37.0, 2026-09-30).
 - *AST:* conditional structure is usually resolved away before the syntax tree;
   optionally retained as trivia for tooling.
 
@@ -1178,8 +1097,8 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
 
 - ⚠️ Textual inclusion happens **before parsing** — the included tokens become part
   of the current unit's stream. Track an include stack for accurate source
-  positions/diagnostics. ⚠️ dcc has no insertion form (that is Free
-  Pascal's): `{$I %DATE%}` names a file, and without one is `F1026 File not
+  positions/diagnostics. ⚠️ dcc has no insertion form:
+  `{$I %DATE%}` names a file, and without one is `F1026 File not
   found: '%DATE%.pas'` (probed, dcc64 37.0, 2026-10-15). A missing include
   is F1026 and stops the compile.
 - Beware include cycles; cap recursion. dcc's is `E2245 Recursive include
@@ -1190,17 +1109,15 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
   `F1026 File not found: 'inc3.pas'`, and with only a bare `inc4` it is
   F1026 `'inc4.pas'` too - never the bare name, never `.inc`. A name with an
   extension of its own (`inc5.defs`) is read as written (probed, dcc64 37.0,
-  2026-10-15, PasTree local/probe-b63 ext P1-P7).
+  2026-10-15).
 - ⚠️ *Where the file is looked for - beside the UNIT, not beside the include
-  that names it.* dcc32/dcc64 37.0 probed with an elimination loop (every
-  candidate directory holds the file, each run deletes the one taken), for an
-  include named by the unit and for one named by an include, plain and with a
-  subdirectory (`sub\inner.inc`): beside the unit (or program) being compiled,
+  that names it.* For an include named by the unit and for one named by an include, plain
+  and with a subdirectory (`sub\inner.inc`), the order is: beside the unit (or program) being compiled,
   then the current directory, then `-I`, then the project file's directory -
   then F1026. Never beside the include file that names it, never on `-U`
   alone. So `inc\outer.inc` doing `{$I inner.inc}` reads the `inner.inc` next
   to the unit, not `inc\inner.inc`, and with only the latter present the unit
-  does not compile. (2026-09-30.)
+  does not compile. (dcc32 / dcc64 37.0, 2026-09-30.)
 - ⚠️ *A conditional never crosses an include boundary.* dcc64 37.0 probed
   (2026-10-02): an include that opens `{$IFDEF}`/`{$IF}` and leaves it open
   is `E2280 Unterminated conditional directive` at the include (live or
@@ -1233,7 +1150,7 @@ Save and restore the current set of switch-directive options as a stack.
 
 **Semantics & parsing notes**
 
-- Formalises the option **stack** the pre-pass already needs. `{$PUSHOPT}` snapshots
+- `{$PUSHOPT}` snapshots
   all switch options; `{$POPOPT}` restores the last snapshot.
 - Replaces ad-hoc per-switch save/restore (older `{$I+}{...}{$I-}` idioms).
 - A `{$POPOPT}` with no snapshot is a warning, not an error: `W1078
@@ -1242,8 +1159,7 @@ Save and restore the current set of switch-directive options as a stack.
   when the unit ends, is a warning too, reported at the end of the unit:
   `W1079 Previous {$PUSHOPT} on line 4 not restored`; the snapshot dies with
   the unit (its switches never reach an importer anyway, 1.3.1) - dcc64
-  37.0, 2026-10-30 (spec audit g1, local/probe-park/spec-audit/g1
-  PushOpen.dpr, UPush.pas).
+  37.0, 2026-10-30.
 
 ### 1.3.5 Compiler-version symbols
 
@@ -1273,8 +1189,7 @@ code.
   37.0.57242: `CompilerVersion = 37.0` and System's `RTLVersion = 37.0`
   hold, no `RTLVersion131`/`RTLVersion132` is declared), so "this version or
   later" is written `{$IF CompilerVersion >= 36}`, never as a list of
-  `VERnnn` (dcc64 37.0, 2026-10-30, spec audit g1,
-  local/probe-park/spec-audit/g1 VerSym.dpr). The pre-pass must seed these per
+  `VERnnn` (dcc64 37.0, 2026-10-30). The pre-pass must seed these per
   target so `{$IF}` evaluates correctly.
 - Cross-reference [Appendix A](A-version-history.md) for the version↔number map.
 
@@ -1302,8 +1217,7 @@ MessageDirective  = "{$MESSAGE" [ "HINT" | "WARN" | "ERROR" | "FATAL" ] StringLi
 
 **Semantics & parsing notes**
 
-Everything below is probed, dcc64 37.0 (dcc32 37.0 where said), 2026-11-27,
-PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
+Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
 
 - *Three states, two levels.* There is one state for all hints (on / off),
   one for all warnings (on / off / error), and one per warning identifier
@@ -1314,10 +1228,9 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   after `{$WARNINGS ON}` the `ERROR` is back), `{$WARNINGS ON}` does not
   bring back one switched off by `{$WARN X OFF}`, and under
   `{$WARNINGS ERROR}` a `{$WARN X ON}` is still an error and a
-  `{$WARN X OFF}` still silent (P3, the same under dcc32). Hints and
+  `{$WARN X OFF}` still silent (the same under dcc32). Hints and
   warnings are independent: a hint is reported under `{$WARNINGS OFF}`, a
-  warning under `{$HINTS OFF}`, and `{$WARNINGS ERROR}` leaves a hint a hint
-  (P5, P9).
+  warning under `{$HINTS OFF}`, and `{$WARNINGS ERROR}` leaves a hint a hint.
 - *A warning raised to an error keeps its number and changes its letter*:
   `E1000 Symbol 'Old' is deprecated`, `E1074`, `E1078`, `E1011`, `E1054`. It
   is an error in every respect - the unit does not compile (`F2063 Could not
@@ -1336,11 +1249,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   `''`. A directive E1030 rejects changes nothing. Text after the state
   word is ignored, a comma included: `{$WARN A OFF,B OFF}` switches A alone,
   `{$HINTS OFF,WARNINGS OFF}` the hints alone, `{$WARNINGS OFF junk}` is
-  `{$WARNINGS OFF}` (P1, P2, P13, P15).
+  `{$WARNINGS OFF}`.
 - *`DEFAULT` is the state the unit started in* for that identifier - the
   command line's, not the compiler's built-in one: under
   `-W-SYMBOL_DEPRECATED` a `{$WARN SYMBOL_DEPRECATED DEFAULT}` is off, under
-  `-W^SYMBOL_DEPRECATED` an error (P8).
+  `-W^SYMBOL_DEPRECATED` an error.
 - *Only warnings have identifiers* (Appendix C lists them with their
   numbers; the compiler's table runs `SYMBOL_DEPRECATED` = W1000 ...
   `MISSING_POPOPT` = W1079 in number order, then `XML_*` = W1201-W1208). A
@@ -1349,19 +1262,19 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   `EXPLICIT_STRING_CAST`, `EXPLICIT_STRING_CAST_LOSS`,
   `LOST_EXTENDED_PRECISION`, `IMMUTABLE_STRINGS`, `UNSAFE_VOID_POINTER`,
   `IMPLICIT_INTEGER_CAST_LOSS`, `IMPLICIT_CONVERSION_LOSS`,
-  `POINTER_CAST_NARROWER`, `POINTER_CAST_MIGRATION` (P14: W1047 only after
+  `POINTER_CAST_NARROWER`, `POINTER_CAST_MIGRATION` (W1047 only after
   `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`; the others in Appendix C).
 - *Scope: the unit, linearly* - exactly the option state of 1.3.1. A
   directive holds from where it is written to the end of the unit, through
   routine and class ends; one written in an include holds in the includer
-  after it (UC + off.inc); one written in the program file does not reach
-  the units it uses, whether before or after its `uses` (P7: `{$WARN
+  after it; one written in the program file does not reach
+  the units it uses, whether before or after its `uses` (`{$WARN
   SYMBOL_DEPRECATED OFF}{$HINTS OFF}` at the top of the .dpr silence the
   .dpr's own messages only); a unit's last state does not reach the next
   unit compiled (UA ends in `{$WARNINGS OFF}{$HINTS OFF}`, UB reports).
   Every unit starts from the command line's state.
 - *`{$PUSHOPT}` / `{$POPOPT}` (1.3.4) save and restore all three*: the hints
-  state, the warnings state and every identifier's (P9: `{$PUSHOPT}{$WARN X
+  state, the warnings state and every identifier's (`{$PUSHOPT}{$WARN X
   OFF}...{$POPOPT}`, the same with `{$WARNINGS OFF}`, with `{$HINTS OFF}`,
   and nested with `ERROR` outside and `OFF` inside).
 - ⚠️ *Which position's state decides is per message.* The directive
@@ -1370,28 +1283,28 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
 
   | Message | Reported at | State read at |
   |---|---|---|
-  | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.2) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not (P5, P6) |
-  | the same four, for a dispatched call's second message and a property's virtual accessor (2.5.2) | the `end` closing the routine | the token after that `end`: `C.V; {OFF} end {ON};` reports, `C.V; end {OFF};` does not, and an `{OFF} C.V; {ON}` around the call does not silence it (probe-b1 c03, e03) |
-  | the same four, for a class's method bound to an interface's (2.5.2) | the class's line, and the token ending the type section | that token, for both (probe-b1 f01) |
-  | W1004 - W1007 (a `uses` entry of a unit with a hint directive, 1.2.1) | the token after the unit's name | the unit's name: `{OFF} U {ON},` is silent, `U {OFF}, {ON}` reports (probe-b1 u03, u04, u09) |
-  | W1010 (a method hiding a virtual one, 12.2.3) | the method's name | the first token after the heading's `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`, `override`, `message`: `V5; {OFF} inline; {ON}` and `V; virtual; {OFF} abstract; {ON}` are silent, `V1; {OFF} virtual; {ON}` warns (probe-b2 a09, a10, a13, a24) |
-  | H2365, H2269 (an override's letter case, its visibility, 12.2.1) | the method's name; H2269 at the token after the binding directives when H2365 is said of the method too | the same token: `override; {OFF} final; {ON}` is silent, `{OFF} override {ON};` hints (probe-b2 e02, h07) |
-  | W1009 (a property hiding an inherited member, 13.1.1) | the `:` before the property's type | there: `property M3 {OFF} : {ON} Integer` is silent (probe-b2 b05, b06) |
-  | W1055 (`published` without RTTI, 13.2.1) | the first `published` of the class | the token after that word (probe-b2 c05) |
-  | W1020 (constructing a class with an abstract method, 12.2.4) | the token after the call | that token: `TA.Create {OFF}; {ON}` is silent (probe-b2 d03, d06) |
-  | H2509 (a type parameter named like a container's, 16.2.1) | the inner type parameter | there (probe-b2 f04) |
-  | W1029 (duplicate constructor, 11.3.1) | the line after the one the file ends on | the unit's final `end.` (probe-b2 g04) |
-  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | the token after the operator's right operand | the token after the right operand: `I + C {ON} > 0` and `I + {ON} C` warn, `I + C > 0 {ON} then` does not; `I > C {ON} then` warns, `I > C then {ON}` does not (UD) |
-  | W1012, W1013, W1018, W1071, W1072 (a constant outside its target, a literal 0 for a pointer, a case label, a value its target does not hold; 2.6.1, 10.1.2, 5.3.2) | the token AFTER the constant or the value - the `;`, `,`, `)`, `:` or `do` that follows it | that token: `{OFF} I := 3000000000 {ON};` and `I := {OFF} 3000000000 {ON};` warn, `I := 3000000000 {OFF}; {ON}` does not; `P := 0 {OFF}; {ON}` does not; `if B > 255 {OFF} then {ON}` does not (probe-b4 p1, p2) |
-  | W1057, W1058 (an implicit string cast, 7.3.2), W1014, W1061, W1062, W1063, W1064 (a constant truncated or narrowed, 7.1.3, 2.2.3) | the token AFTER the converted expression - the source of an assignment, an argument, an element - so the line of the `;`, `,` or `)` that follows it; for the operands of `+` or a comparison (4.7) the token after the RIGHT operand, for both | that token: `{OFF} U := A {ON};` and `U := {OFF} A {ON};` warn, `U := A {OFF}; {ON}` does not; `P(A {OFF}, {ON} A2)` does not; `U := A {OFF} + {ON} U2;` warns, `U := A + U2 {OFF}; {ON}` does not; `if A = U {OFF} then {ON}` does not (probe-b3 p01, p02, p03) |
-  | W1059, W1060, W1044 (a string cast, 4.10) | the token after the cast's `)` | that token: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not (p03) |
-  | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not (p03) |
-  | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns (p03) |
-  | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not (P13) |
-  | W1035, W1036 (return value undefined, variable not initialized), H2077 (value never used) | the function's `end`, the use, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not (P4, P5, UD) |
-  | H2164 (variable never used, 3.3.1) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) (probe-b6 s01-s12, v01, v02) |
-  | H2219 (private symbol never used, 11.2.1) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none (probe-b6 s01, s03-s05) |
-  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 (P16) |
+  | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.2) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not |
+  | the same four, for a dispatched call's second message and a property's virtual accessor (2.5.2) | the `end` closing the routine | the token after that `end`: `C.V; {OFF} end {ON};` reports, `C.V; end {OFF};` does not, and an `{OFF} C.V; {ON}` around the call does not silence it |
+  | the same four, for a class's method bound to an interface's (2.5.2) | the class's line, and the token ending the type section | that token, for both |
+  | W1004 - W1007 (a `uses` entry of a unit with a hint directive, 1.2.1) | the token after the unit's name | the unit's name: `{OFF} U {ON},` is silent, `U {OFF}, {ON}` reports |
+  | W1010 (a method hiding a virtual one, 12.2.3) | the method's name | the first token after the heading's `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`, `override`, `message`: `V5; {OFF} inline; {ON}` and `V; virtual; {OFF} abstract; {ON}` are silent, `V1; {OFF} virtual; {ON}` warns |
+  | H2365, H2269 (an override's letter case, its visibility, 12.2.1) | the method's name; H2269 at the token after the binding directives when H2365 is said of the method too | the same token: `override; {OFF} final; {ON}` is silent, `{OFF} override {ON};` hints |
+  | W1009 (a property hiding an inherited member, 13.1.1) | the `:` before the property's type | there: `property M3 {OFF} : {ON} Integer` is silent |
+  | W1055 (`published` without RTTI, 13.2.1) | the first `published` of the class | the token after that word |
+  | W1020 (constructing a class with an abstract method, 12.2.4) | the token after the call | that token: `TA.Create {OFF}; {ON}` is silent |
+  | H2509 (a type parameter named like a container's, 16.2.1) | the inner type parameter | there |
+  | W1029 (duplicate constructor, 11.3.1) | the line after the one the file ends on | the unit's final `end.` |
+  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | the token after the operator's right operand | the token after the right operand: `I + C {ON} > 0` and `I + {ON} C` warn, `I + C > 0 {ON} then` does not; `I > C {ON} then` warns, `I > C then {ON}` does not |
+  | W1012, W1013, W1018, W1071, W1072 (a constant outside its target, a literal 0 for a pointer, a case label, a value its target does not hold; 2.6.1, 10.1.2, 5.3.2) | the token AFTER the constant or the value - the `;`, `,`, `)`, `:` or `do` that follows it | that token: `{OFF} I := 3000000000 {ON};` and `I := {OFF} 3000000000 {ON};` warn, `I := 3000000000 {OFF}; {ON}` does not; `P := 0 {OFF}; {ON}` does not; `if B > 255 {OFF} then {ON}` does not |
+  | W1057, W1058 (an implicit string cast, 7.3.2), W1014, W1061, W1062, W1063, W1064 (a constant truncated or narrowed, 7.1.3, 2.2.3) | the token AFTER the converted expression - the source of an assignment, an argument, an element - so the line of the `;`, `,` or `)` that follows it; for the operands of `+` or a comparison (4.7) the token after the RIGHT operand, for both | that token: `{OFF} U := A {ON};` and `U := {OFF} A {ON};` warn, `U := A {OFF}; {ON}` does not; `P(A {OFF}, {ON} A2)` does not; `U := A {OFF} + {ON} U2;` warns, `U := A + U2 {OFF}; {ON}` does not; `if A = U {OFF} then {ON}` does not |
+  | W1059, W1060, W1044 (a string cast, 4.10) | the token after the cast's `)` | that token: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not |
+  | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not |
+  | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns |
+  | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not |
+  | W1035, W1036 (return value undefined, variable not initialized), H2077 (value never used) | the function's `end`, the use, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not |
+  | H2164 (variable never used, 3.3.1) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) |
+  | H2219 (private symbol never used, 11.2.1) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none |
+  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 |
 
   The rule behind the first rows is the one-token lookahead of 1.3.1's
   "Read at": a message the parser raises when it has finished a construct
@@ -1403,7 +1316,7 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   holding the error, of every later one and of the unit's own variables -
   the ones of the routines before it are; a parse-time warning (W1000),
   `{$MESSAGE}` and H2219 (decided where names are bound, 11.2.1) still
-  are (UD, P9; probe-b6 e01, e02).
+  are.
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown
@@ -1411,7 +1324,7 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   source's: after `-W-` a `-W+ID` reports nothing in either order. The
   command line is every unit's start state and a source directive overrides
   it from its position on: `{$WARNINGS ON}` under `-W-`, `{$WARN X ON}`
-  under `-W-X` or `-W^X` (P7, P8).
+  under `-W-X` or `-W^X`.
 - *The project file.* MSBuild's DCC task turns `DCC_Hints` = `false` into
   `-H-`, `DCC_Warnings` = `false` into `-W-` and `error` into `-W^`, and each
   `DCC_<ID>` = `error` into `-W^ID` and, for the other two values, only what
@@ -1432,7 +1345,7 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   `POINTER_CAST_MIGRATION`, `POPOPT_WITH_NO_MATCHING`, `MISSING_POPOPT`)
   are reachable from the source and `DCC_AdditionalSwitches` alone. Any
   other value fails the build before dcc runs (`DCC_Hints` = `junk`:
-  MSB4030) (M1.dproj, msbuild 37.0).
+  MSB4030) - msbuild 37.0.
 - *`{$MESSAGE}`.* With no kind word or with `HINT` it is `H1054 <text>`,
   with `WARN` `W1054 <text>`, with `ERROR` `E1054 <text>` (the compile goes
   on), with `FATAL` `F1054 <text>` (it stops). The kind word is
@@ -1445,14 +1358,8 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   the hint form too - while `ERROR` (and `{$WARNINGS ERROR}`) raises the
   `WARN` form alone to E1054 and leaves the hint a hint. The hint form
   also answers to `{$HINTS OFF}`, the `WARN` form to `{$WARNINGS OFF}`,
-  each not to the other's (P9, P15).
+  each not to the other's.
 - *W1074 switched off is W1025.* Under `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
   OFF}` an unknown attribute is `W1025 Unsupported language feature:
   'custom attribute'` instead, which answers to `UNSUPPORTED_CONSTRUCT`
-  (off: silent, error: E1025) and to `{$WARNINGS OFF}` (P11, P13).
-- A tool that reproduces the compiler's hints and warnings therefore keeps,
-  per unit, the start state from the project and a journal of the live
-  directives in preprocessing order (the `{$PUSHOPT}` stack with it), and
-  asks it by position - the position being the message's own row above
-  (PasTree: `PasTree.Warnings`, `TPasPreprocessed.WarnAt`, tests
-  WarningsSmoke).
+  (off: silent, error: E1025) and to `{$WARNINGS OFF}`.

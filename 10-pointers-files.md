@@ -55,8 +55,7 @@ type
   'TNode'` at the pointer, and dcc then also reports the later declaration
   as `E2004 Identifier redeclared: 'TNode'`. A target that is never declared
   is `E2003` as well. The target may be any type, a class included (`PFoo =
-  ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 PFwd.dpr, PFwd2.dpr).
+  ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30.
   What the `E2004` follows from: the undeclared target is entered into the
   section's scope as a placeholder. So, in that scope:
   - a later pointer or class-reference target of the same name - in the
@@ -72,28 +71,22 @@ type
     with a `TK` the enclosing block declares after the routine;
   - a later USE of the name as a type (`var V: TG`, before or after the
     later declaration) is `E2007 Constant or type identifier expected`.
-  dcc64 37.0, 2026-11-20 (local/probe-park/sa-decl P1-P4).
+  dcc64 37.0, 2026-11-20.
 - ⚠️ *Indexing a pointer to an array works WITHOUT the `^`* — `P: ^TSomeArray;
   ... P[I]` is legal and means `P^[I]`, dcc-verified both as an expression and
   as a `with` target, no `{$POINTERMATH}` required (that directive only
   extends the same courtesy to `PInteger`/`PByte`/... and other non-array
   typed pointers, §4.8). The element type is the array's, exactly as if the
-  `^` had been written. Real code relies on this routinely (`ImageData[i]`
-  over a `pPixelLine = ^TPixelLine` in image-decoding libraries; a
-  `Stack: ^TStackArray` local in a regex engine's bracket-matching pass), and
+  `^` had been written, and
   it holds whether the pointer type has a NAME of its own (`PSomeArray =
   ^TSomeArray`) or is written inline on the variable (`Stack: ^TStackArray`,
-  no separate pointer-type declaration at all) — a resolver that only chases
-  the array through a NAMED pointer type answers nothing for the inline
-  spelling, and every member reached through such an indexed `with` reads as
-  undeclared.
+  no separate pointer-type declaration at all).
 - ⚠️ *Selecting a member through a pointer works WITHOUT the `^` too* -
   `P: ^TRec; ... P.Id` means `P^.Id` for a pointer to a record or an
   `object`, whether the pointer type is named or written inline on the
   variable (System.Zip's `pField: ^TExtraField`, then `pField.FieldId`), and
   under `{$X-}` as well: it is not part of the extended syntax (dcc64 37.0,
-  probed 2026-10-08). A resolver must look the member up in the POINTEE; for
-  the inline spelling the pointee exists only as the declaration's type node.
+  2026-10-08). The member is looked up in the POINTEE.
 - *AST:* `PointerType { targetType }`.
 
 ### 10.1.2 Untyped `Pointer`
@@ -120,8 +113,7 @@ type
   reports each), a result, an initializer - and each is W1013, at the token
   after the constant. A named `K0 = 0`, `Integer(0)` and any other
   integer are `E2010`; `Pointer(0)` and `nil` say nothing; a class, an
-  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
-  lit, litarg, n3).
+  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0, 2026-11-28.
 - ⚠️ *Typed pointers are NOMINAL under the default `{$T-}`* (like arrays,
   8.1.1): every `^T` written in the source is its own type. `PInt2 = ^Integer`
   and System's `PInteger` are `E2010 Incompatible types: 'PInteger' and
@@ -135,9 +127,7 @@ type
   (all the above compile), while pointers to different bases stay apart
   (`C := @B` with `B: Byte` is E2010) and a `var` parameter still needs the
   identical type (`E2033 Types of actual and formal var parameters must be
-  identical: PInteger and PInt2`). dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 PCompat.dpr, PCompat2.dpr, PCompat3.dpr,
-  PCompat4.dpr).
+  identical: PInteger and PInt2`). dcc64 37.0, 2026-10-30.
 - *The message and the comparison* follow the arrays' rule (8.1.1): `E2008
   Incompatible types` when BOTH pointer types are anonymous - two inline
   `^Integer`, `^Integer` against `^PInteger` or `^string`, and under
@@ -157,7 +147,7 @@ type
   pointers to ONE base compare and assign whether named or anonymous; to
   two bases they are `E2008` (both anonymous) or `E2010`. The fields of one
   record list share a type (`F3, F4: ^Integer`), as variables do. dcc64
-  37.0, 2026-11-20 (PasTree local/probe-park/sa-compat P2.dpr, P3.dpr, P5.dpr).
+  37.0, 2026-11-20.
 - ⚠️ *The `{$T}` state that decides is the one where the value is PASSED.*
   A procedure `F(A: PI2)` declared under `{$T+}` still refuses a `PI`
   under `{$T-}` at the call, and one declared under `{$T-}` takes it from a
@@ -166,13 +156,12 @@ type
   class, number, string or Variant; only the predefined `PChar` /
   `PAnsiChar` are strings too (a `PC2 = ^Char` for string is E2010); a
   literal `0` (not a named constant of value 0) goes to every pointer. The
-  ranking of all of it is 6.3.1's pointers bullet. dcc64 37.0, 2026-11-06
-  (PasTree local/type-conv-2026-11/n7 Sets C, D).
+  ranking of all of it is 6.3.1's pointers bullet. dcc64 37.0, 2026-11-06.
 - Of the predefined typed pointers only `PByte` and the character pointers
   (`PChar`, `PWideChar`, `PAnsiChar`) carry `{$POINTERMATH}` semantics on their
   own (ch.04 §4.8); `PWord`, `PShortInt`, `PInteger`, `PCardinal`,
   `PUInt64`, `PNativeInt`, `PDouble` do not (`W + 1` is `E2015`; dcc64 37.0,
-  2026-10-30, spec audit g4, local/probe-park/spec-audit/g4 PArith6.dpr).
+  2026-10-30).
   See 10.1.4.
 
 ### 10.1.3 Manual allocation intrinsics
@@ -210,8 +199,7 @@ end;
   members and not in the caller's scope - and `New` has a function form
   whose first argument is a pointer type: `New(P, Init)`, `New(P,
   Init(5))`, `B := New(PObj, Init)`, `Dispose(P, Done)`. The rules are in
-  [ch.11 §11.5](11-classes.md#115-legacy-object-types) (PasTree audit
-  E1-26).
+  [ch.11 §11.5](11-classes.md#115-legacy-object-types).
 
 ### 10.1.4 What each pointer kind supports (comparison, `Inc`/`Dec`, arithmetic)
 
@@ -260,11 +248,8 @@ the next.
   `C - U`, `U - C`, `C < U` compile (System's `P - @Result[1]`, getmem.inc's
   `LMsgPtr > @LLeakMessage[...]`), while `C + U` is E2015, and so are a
   typed pointer against an untyped one (`B - @X[0]`, `B < @X[0]`, `P - U`)
-  and `@A[0] + 1` under `{$T-}`. dcc64 37.0, 2026-11-21 (PasTree
-  local/probe-park/sa4-types PM1.dpr - PM4.dpr).
-- dcc64 37.0, 2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4
-  PArith.dpr - PArith5.dpr, PMath.dpr; run-time
-  output for the step sizes).
+  and `@A[0] + 1` under `{$T-}`. dcc64 37.0, 2026-11-21.
+- dcc64 37.0, 2026-10-30.
 
 ---
 
@@ -312,8 +297,7 @@ var
   of T` must need no finalization: `file of string`, `file of Variant` and
   `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
   finalization - not allowed in file type`, while `file of ShortString` and
-  `file of TObject` compile. dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 FFile.dpr).
+  `file of TObject` compile. dcc64 37.0, 2026-10-30.
 - ⚠️ *Each of those in full:* an assignment TO a file is E2015 whatever the
   source - `T := '0'`, `T := nil`, an untyped `file` from a `Text` - where
   the assignment's own rule would say E2010; a record or a static array
@@ -325,7 +309,6 @@ var
   Text`). `file of` a named file type is E2002 as `file of file` is, and
   the element that needs finalization is named as written: `Type
   'IInterface'`, `'array of Integer'`, `'array[0..1] of string'` (a record
-  of a ShortString and an Integer compiles). dcc64 37.0, 2026-11-21
-  (PasTree local/probe-park/sa4-types FF1.dpr, FF2.dpr).
+  of a ShortString and an Integer compiles). dcc64 37.0, 2026-11-21.
 - Listed for completeness; modern code uses `TStream` (RTL, out of scope).
 - *AST:* `FileType { elementType? }`.

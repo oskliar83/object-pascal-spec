@@ -126,7 +126,7 @@ var
   need the width, but a *semantic/type* layer does — record the nominal name and
   resolve width per target.
 - ⚠️ *`Int8`/`Int16`/`Int32`/`UInt8`/`UInt16`/`UInt32` are real `System`-seeded
-  aliases*, not book/documentation-only names — dcc-verified, dcc32 37.0:
+  aliases* — dcc-verified, dcc32 37.0:
   `System.pas` declares `Int8 = ShortInt`, `Int16 = SmallInt`, `Int32 = Integer`,
   `UInt8 = Byte`, `UInt16 = Word`, `UInt32 = Cardinal`, and all six resolve with
   **no `uses` clause at all** (`SizeOf` confirms 1/2/4/1/2/4 bytes respectively) —
@@ -136,9 +136,7 @@ var
   a bare reference with no `uses` clause (and even `uses System.Types;`) is
   `E2003 Undeclared identifier`; it resolves only via `uses Winapi.ActiveX;`
   (`LargeInt = Int64`, unconditionally — `SizeOf` = 8 on this Win32 build).
-  This contradicts a plausible-sounding claim that `LargeInt` is
-  platform-width-dependent (32-bit on 32-bit targets): as declared and as
-  probed here, it is a plain alias of `Int64` and does not vary with target
+  It is a plain alias of `Int64` and does not vary with target
   width. Treat it as a Windows-interop alias requiring an explicit `uses`,
   not as a `System`-level integer type name.
 - *Literal typing:* an integer literal takes the smallest predefined type holding
@@ -190,8 +188,7 @@ BoolType = "Boolean" | "ByteBool" | "WordBool" | "LongBool" ;
   overloads for `Boolean`, `ByteBool`, `WordBool` and `LongBool`,
   `P(Bo and Bo2)`, `P(I > 0)`, `P(True)` are `E2251 Ambiguous overloaded call
   to 'P'`; only a VARIABLE (`P(Bo)`, `P(BB)`) picks its own overload.
-  dcc64 37.0, 2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2
-  A3.dpr, C3.dpr, C4.dpr).
+  dcc64 37.0, 2026-10-30.
 
 ### 2.2.3 Character types
 
@@ -216,8 +213,7 @@ CharType = "Char" | "AnsiChar" | "WideChar" ;
   character types: `UCS2Char = WideChar;` is an ordinary alias, and
   `UCS4Char = Cardinal;` is an INTEGER type (7.1.7). With `D: UCS2Char` and
   `C: UCS4Char`, `D := 'a'` compiles and `C := 'a'` is `E2010 Incompatible
-  types: 'Cardinal' and 'Char'`. dcc64 37.0, 2026-10-31 (PasTree audit
-  E1-45, local/probe-park/specfu/E1-45 U4.dpr).
+  types: 'Cardinal' and 'Char'`. dcc64 37.0, 2026-10-31.
 
 - ⚠️ *Version-sensitive aliasing:* before Delphi 2009 `Char = AnsiChar` (1 byte);
   from 2009 `Char = WideChar` (2 bytes). A spec-accurate parser targeting multiple
@@ -233,7 +229,7 @@ CharType = "Char" | "AnsiChar" | "WideChar" ;
   is W1061 where the code page lacks U+00E9); the other way,
   `W1063 Widening given AnsiChar constant (#$E9) to WideChar lost
   information`, is said only where the compiler code page is multi-byte and
-  the byte no character of it (7.3.2). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 mx/lit, idxlit, litcmp, s07).
+  the byte no character of it (7.3.2). dcc64 and dcc32 37.0, 2026-11-28.
 - A single-quote 1-char literal is `Char`-compatible (B.6.1) - in
   parentheses too, and an inline `if` whose branches are each such a
   literal or a Char value: `Ch := ('x')`, `Ch := if B then 'a' else 'b'`,
@@ -268,8 +264,7 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *An element may carry attribute groups* (dcc64 37.0, 2026-11-20, PasTree
-  spec audit g6 A03, CB): `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)` and an
+- ⚠️ *An element may carry attribute groups* (dcc64 37.0, 2026-11-20): `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)` and an
   anonymous `var V: ([Tag] v1, v2)` compile, the groups standing before the
   element's name, any number of them (`[A][B(1)] e2`). They are checked as
   any group is (19.3.2): an unknown name is `W1074 Unknown custom attribute`,
@@ -278,8 +273,7 @@ type
   `(e1, [Tag] )`, is one `E2029 Identifier expected but ')' found`.
 - *Explicit values* make the enum *non-contiguous* (a "sparse" enum). A sparse enum
   is still an **ordinal type and usable everywhere one is** — as an array index, a
-  `set of` base, a `case` selector and a `for` counter. (An earlier revision of
-  this section claimed the opposite; dcc32 37.0 accepts
+  `set of` base, a `case` selector and a `for` counter. (dcc32 37.0 accepts
   `array[(spA = 0, spB = 10, spC = 99)] of Integer` and `set of` that type. What
   can still fail is the `set of` *cardinality* rule — an explicit value above 255
   is `E2028`, §2.4.1 — not sparseness.)
@@ -297,7 +291,7 @@ type
   - An explicit ordinal may name an EARLIER value of the same enumeration
     bare even when the values are scoped: `{$SCOPEDENUMS ON} TE = (seA = 3,
     seB = seA + 2)` compiles (`TE.seA + 2` too). dcc32 / dcc64 37.0,
-    2026-10-13 (PasTree audit B43, B4-12).
+    2026-10-13.
   - The state is **positional**, not per-unit: one unit routinely toggles it
     around a group of declarations, so "honour at the declaration site" means
     tracking WHERE each `{$SCOPEDENUMS}` directive sits in the token stream,
@@ -311,15 +305,13 @@ type
     unreachable by any spelling. dcc-verified under `{$SCOPEDENUMS ON}`:
     `TNeededToDo = set of (SetChecked, CallClick)` still admits bare
     `Include(S, SetChecked)`, while a named enum's bare value in the same unit
-    is `E2003`. Real code depends on it — that declaration is `FMX.StdCtrls`'
-    `TCustomSwitch`, and the unit carries `{$SCOPEDENUMS ON}` at line 14.
-  - ⚠️ *Ignoring the directive is worse than a missing diagnostic* — a leaked
-    value can SHADOW a type visible through the implicit `System` scope or a
-    used unit, silently corrupting resolution downstream: `System.Threading`
+    is `E2003`. That declaration is `FMX.StdCtrls`' `TCustomSwitch`, in a
+    unit under `{$SCOPEDENUMS ON}`.
+  - ⚠️ *A scoped value hides nothing* - not a type visible through the
+    implicit `System` scope or a used unit either: `System.Threading`
     (whole unit under `{$SCOPEDENUMS ON}`) declares `TLoopStateFlags =
-    (Exception, …)`; injected, that `Exception` VALUE captures the heritage
-    reference in `EAggregateException = class(Exception)`, and every
-    inherited-member lookup below it fails.
+    (Exception, …)`, and the `Exception` of `EAggregateException =
+    class(Exception)` below it is still the class.
 - ⚠️ *"Enclosing scope" for a TYPE nested inside a class/record/interface is NOT
   that struct's own member scope — it is the struct's OWN enclosing scope,
   climbing past every level of nesting, all the way to the `interface`/
@@ -349,7 +341,7 @@ type
     the section too - bare in TG<T>'s own method bodies, in an unrelated
     class's methods, in the main block and in another unit that uses this
     one. The type's parameter list opens no namespace the values stay
-    behind. dcc32 / dcc64 37.0, 2026-10-13 (PasTree audit B41, A3-04).
+    behind. dcc32 / dcc64 37.0, 2026-10-13.
 - ⚠️ *An injected value is a declaration of the scope it is injected into*,
   and it clashes there like any name - `E2004` (dcc64 37.0, probed 2026-09-27):
   with a `var`, `const`, `type`, routine or `label` of the same name declared
@@ -385,8 +377,7 @@ type
   it, and the lower bound itself does not matter (`(c1 = 5, c2 = 9)` and
   `(o1 = 1, o2 = 256)` are 1 and 2 bytes). When `Low < 0` it is the SIGNED
   range: ShortInt, SmallInt, then 4 bytes - `(v1 = -1, v2 = 200)` is 2 bytes
-  although 200 would fit a byte unsigned. dcc64 37.0, 2026-10-31 (PasTree
-  audit E1-50, local/probe-park/specfu/E1-50 BB.dpr prints `1222414 12412`).
+  although 200 would fit a byte unsigned. dcc64 37.0, 2026-10-31.
   On top of
   that, `{$Z2}`/`{$Z4}`/`{$MINENUMSIZE n}` (§1.3.1) raises the result to a
   floor — a directive-state fact the type-layout pass must consult per
@@ -441,7 +432,7 @@ type
   subrange of its value's ordinal type, folded as a constant: an argument
   of it ranks by that range as any subrange's (6.3.1: a `6..20` takes
   F(ShortInt) over F(Byte) over F(SmallInt), the `Chr` one F(Char) over
-  F(string)). dcc64 37.0, 2026-11-13 (PasTree local/cov-exprs-2026-11 m7).
+  F(string)). dcc64 37.0, 2026-11-13.
 - ⚠️ *Where the upper bound ends* (dcc64 37.0, probed 2026-09-27). Both
   bounds are whole expressions (`ConstExpr`), relational operators included -
   `T = False..1 < 2` and `T = False..1 = 1` are valid, with the bounds
@@ -470,7 +461,7 @@ type
   and so does a condition: `if W then` is `E2012`. `Pred` / `Succ` / `Low` /
   `High` of an enumeration or Char subrange give the BASE type (`Succ(W)` is
   `TDay`; dcc's E2010 prints `Enumeration`, but `P(High(TES))` takes
-  `P(X: TE)` - dcc64 37.0, 2026-10-30, spec audit g2 D1.dpr); of an integer
+  `P(X: TE)` - dcc64 37.0, 2026-10-30); of an integer
   subrange `Integer` - the step rule of 4.11.4, which owns these result types.
 - ⚠️ *The HOST of an integer subrange* is the first of ShortInt, Byte,
   SmallInt, Word, Integer, Cardinal, Int64 that holds its bounds: `0..127`
@@ -486,9 +477,7 @@ type
   subrange's own bounds (2.6.1, W1071 / W1072). A builtin type is its own
   host; `NativeInt` / `NativeUInt` are Integer / Cardinal on Win32 and
   Int64 / UInt64 on Win64, and every rule that reads a host differs between
-  the two compilers there and nowhere else. dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
-  cmp_*, op_*, assign: 43 operand types against each other under every
-  operator, on both compilers).
+  the two compilers there and nowhere else. dcc64 / dcc32 37.0, 2026-11-28.
 - *AST:* `Subrange { lo, hi, baseType }`.
 
 ---
@@ -530,17 +519,14 @@ RealType = "Real" | "Single" | "Double" | "Extended" | "Comp" | "Currency" | "Re
   `O(X: Double)` are two overloads, not a duplicate. This is unlike a true
   alias: `LongInt` to a `var Integer` and `WideChar` to a `var Char`
   compile. A type layer must not put Real into Double's identity group.
-  dcc64 37.0, 2026-10-31 (PasTree audit E1-44,
-  local/probe-park/specfu/E1-44 RL.dpr, `-DBAD` for the errors, RO.dpr).
+  dcc64 37.0, 2026-10-31.
 - `Currency` is a 64-bit integer scaled by 10 000 (4 decimal places) — exact
   decimal arithmetic for money; not a binary float.
 - `Comp` is a legacy 64-bit integer-valued float; avoid in new code.
 - ⚠️ *`Real48` and `Comp` are COMPILER-PROVIDED, not declared in `System.pas`* —
-  so a semantic layer must seed both names itself, and a grep of the RTL source
-  will mislead you into thinking otherwise: `System.pas` mentions `Real48` only
+  `System.pas` mentions `Real48` only
   in a `NODEFINE` directive (a C++ header-generation hint) and inside comments.
-  dcc resolves both in a unit with no `uses` clause, and long-lived code still
-  uses them. Same family of trap as the
+  dcc resolves both in a unit with no `uses` clause. Same family as the
   intrinsic ROUTINES in B.4.3, several of which appear in the source only as
   record FIELDS.
 - ⚠️ *`Extended80` is compiler-provided too* - the 10-byte x87 storage type,
@@ -638,7 +624,7 @@ end;
   (`S := ['a', C]`), `case C of`. A constant element of the constructor
   that is no byte character is `W1061` (2.2.3) whatever the left operand:
   `AC in [#$4E2D]`. Reported at the token after the right operand (1.3.6).
-  dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s07, p03).
+  dcc64 and dcc32 37.0, 2026-11-28.
 - Set *values* are written with the set-constructor `[ … ]` (B.9), which collides
   syntactically with array indexing — disambiguated by position.
 - Operators: `+` (union), `-` (difference), `*` (intersection), `in`,
@@ -711,16 +697,8 @@ type
     in the interface and in the implementation section;
   - nested in a class, when the outer `X` comes from a USED unit - `public
     type TMode = TMode;` over `ra`'s TMode is E2086, and dcc64 then stops
-    with `F2084 Internal Error: AV00A11FB3(009F0000)-R00000010-0`.
-  dcc64 37.0, 2026-10-31 (PasTree audit E1-35,
-  local/probe-park/specfu/E1-35: R.dpr / rb.pas and R3.dpr / rd.pas for the
-  unit level, R2, R4, R5 for the nested used-unit case, R6.dpr / rf.pas
-  for the same-unit case that compiles).
-
-  A resolver that binds the right side AFTER declaring the left gets a type
-  whose definition is itself: no error, and every member reached through it
-  silently missing. In the re-export case the lookup has to exclude the
-  symbol being declared.
+    with `F2084 Internal Error`.
+  dcc64 37.0, 2026-10-31.
 - *AST:* `TypeAlias { name, baseType, distinct: bool }`.
 
 ### 2.5.2 Hint directives on type declarations
@@ -760,9 +738,8 @@ Everything below is the rule of the four warnings a hint directive causes -
 W1000 (`deprecated`), W1001 (`library`), W1002 (`platform`), W1003
 (`experimental`), [C.2.1-C.2.4](C-diagnostics.md) - and applies to every
 declaration that takes one, not to types alone (variables and constants 3.1,
-routines 6.5.1, fields and methods 11.x, a unit's heading 1.2.1). Probed,
-dcc64 37.0 (dcc32, dccosx64, dccaarm64 where said), 2026-11-27, PasTree
-local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
+routines 6.5.1, fields and methods 11.x, a unit's heading 1.2.1).
+dcc64 37.0 (dcc32, dccosx64, dccaarm64 where said), 2026-11-27.
 
 - *What is marked.* The symbol the directive is written on. Several
   directives mark it with each (`procedure P; deprecated; platform;`,
@@ -776,7 +753,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   `abstract`: `virtual; deprecated; abstract;` compiles, `deprecated;
   virtual;` and `virtual; abstract; deprecated;` are `E2169 Field definition
   not allowed after methods or properties` (the word is read as the next
-  field) [c04, c07, c08, c09, c06, c03].
+  field).
 - *The members of a marked type are marked with it* - for a class, an
   interface, an `object`, a class helper and a record helper: `C.M`, `C.F`,
   `C.Prop`, `TOld.ClassProc`, `TOld.NestedConst`, `Intf.M` report the MEMBER
@@ -793,7 +770,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   that line and nothing where `TAlias` is used); its members still are,
   being the class's (`TAlias.OwnProc`). An enumeration's values are not
   marked by the type (`oeA` of a deprecated enumeration is silent, `TOldEnum.oeA`
-  reports the type) [a03, b01, c01, e08, a05, a15, e06].
+  reports the type).
 - *An implementation heading's directive.* A standalone routine's
   implementation heading may write one the interface declaration does not
   (`procedure C; platform;` in the implementation): the symbol is marked
@@ -803,7 +780,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   `deprecated 'text'` on both keeps the interface's text. A METHOD's
   implementation heading (`procedure TC.M; deprecated;`) does not mark the
   method - `C.M` is silent everywhere - and only silences its own body, see
-  the context rule [c10, c13, g03, a12].
+  the context rule.
 - *A use is every place the name is bound* (3.3.2), read after overload
   resolution - the routine a call's arguments chose, the one of a
   procedural target's signature for a name with no call (`P := Ov`, `P :=
@@ -823,8 +800,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   after `inherited` (named or bare), and for the INTERFACE's method named
   in a resolution clause (`function I.M = Impl;` reports a marked `I.M`).
   A `with` changes nothing. A generic type is named with its arity
-  (`'TOldG`1'`); `TG<TOld>` reports `TOld` [a01, a02, a05, a10, b05, c05,
-  e06, u07, a04].
+  (`'TOldG`1'`); `TG<TOld>` reports `TOld`.
 - ⚠️ *The declaration's own name is no use, and in the declaring unit a
   directive holds from the END of its declaration.* A class naming itself
   in its members, a forward class used before its completion (`TFwd =
@@ -835,7 +811,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   the qualifier). One exception to the order: the target of a pointer type
   declared BEFORE the marked type (`PF = ^TFwd2;` above `TFwd2 = class ...
   end deprecated`) is reported - dcc resolves it at the end of the type
-  section [a03, a12].
+  section.
 - ⚠️ *A type named through its unit is reported in a type position and not
   in an expression.* `var X: U.TOld;`, `class(U.TOldC)`, `array of U.TOld`,
   `on U.EOld do`, `[U.OldAttribute]` report; `U.TOld(I)`, `C is U.TOldC`,
@@ -843,7 +819,7 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   `TList<U.TOld>.Create` and the `U.TOldC` of `U.TOldC.Make` do not (the
   member `Make` still does). A routine, a variable or a constant named
   through its unit reports as without it. This is the compiler's gap, not a
-  rule to rely on [c01, e01, e02].
+  rule to rely on.
 - ⚠️ *The place silences its own kind.* A message of a kind is not reported
   inside the body - local declarations and statements, nested routines and
   anonymous methods included, the heading excluded - of
@@ -856,9 +832,9 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
   body: `procedure TC.OldM` (declared `deprecated` in a class that is not)
   reports the `OldF` it reads and its own recursive call. The kinds are
   independent - a `deprecated` routine reports the `platform` symbols it
-  uses, and the reverse [a03, b02, c02, g03, u05].
+  uses, and the reverse.
 - ⚠️ *Messages dcc raises where no name stands.* They are the uses the
-  compiler makes itself; each is at parity only as far as stated.
+  compiler makes itself.
   - *A dispatched call is reported a second time.* A call of a marked
     `virtual` / `dynamic` instance method - not a class method, not a
     constructor, not after `inherited`, not one declared `overload` - is
@@ -867,14 +843,12 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
     call. A property read or written through such an accessor is silent at
     the use and reported there too (`C.P := C.P + 1` over a virtual
     deprecated `GetP` / `SetP`: both at the `end`). That second message
-    answers to the state after the `end` (1.3.6), not to the one at the call
-    [a02, a15, c03, e03, c14, g02].
+    answers to the state after the `end` (1.3.6), not to the one at the call.
   - *An `override` of a marked method is reported at the override's name* -
     `procedure V1; override;` over `procedure V1; virtual; deprecated;`, the
     text included - unless the ancestor declares the method `overload`
     (then no override of the set reports, whichever it overrides). The
-    override itself is not marked: a call through the descendant is silent
-    [a02, a15, e06, g02].
+    override itself is not marked: a call through the descendant is silent.
   - *A class's method bound to an interface's.* A class that lists an
     interface binds each of the interface's methods (the base interfaces'
     too) to a method of its own or of an ancestor, by name and signature or
@@ -884,32 +858,29 @@ local/warnings/probe-b1 (`src/*.txt`, a probe's name in brackets).
     token - a class under `{$WARN SYMBOL_DEPRECATED OFF}` is reported when
     the section's end is past the `ON`. A descendant does not repeat its
     ancestor's interfaces. The interface's own marked method implemented by
-    an unmarked one reports nothing [f01, e07, a02].
-  - *Not at parity in PasTree* (docs/coverage.md): a marked class operator
+    an unmarked one reports nothing.
+  - *Reported too:* a marked class operator
     (`A + B`, an `Implicit` / `Explicit` conversion - dcc names it
     `'&op_Addition'`, `'&op_Implicit'`, ...), the `GetEnumerator` /
     `MoveNext` / `Current` of a `for ... in`, a name in a `{$IF}`
     expression (`{$IF Declared(OldProc)}` reports), and the abstract method
-    W1020 names (`TC.Create` over a marked abstract method reports it)
-    [b04, a16, c11, c12].
+    W1020 names (`TC.Create` over a marked abstract method reports it).
 - *Where and under which state.* The message stands on the line of the
   name. dcc prints a use in a type position, a member named through its
-  type (`TC.OldClassM`) and an operator twice - the same line and text; a
-  tool compares rows, not counts. The state read is the token after the
+  type (`TC.OldClassM`) and an operator twice - the same line and text.
+  The state read is the token after the
   name (1.3.6). The state at the DECLARATION is irrelevant: a symbol
   declared under `{$WARN SYMBOL_DEPRECATED OFF}` or `ERROR` warns where it
   is used like any other. The text is `Symbol '<name>' is deprecated`, with
   `: '<text>'` when the directive writes one - the literal's value (`'it''s'`
   prints `it's`), an empty one included (`deprecated ''` prints `: ''`); the
   name is the bare declared name, never qualified. Every target compiler
-  reports `platform` alike - dcc32, dcc64, dccosx64, dccaarm64 [a11, a13,
-  c04, e01].
+  reports `platform` alike - dcc32, dcc64, dccosx64, dccaarm64.
 - *From a compiled unit.* A `.dcu` carries the directives of every symbol,
   of the unit heading, the members' share of their type's, and one written
   on an implementation heading alone: a program compiled against the `.dcu`
   gets the rows it gets from the source. One loss: `deprecated ''` is
-  stored as `deprecated`, and dcc itself then prints no text [b07, c04
-  with the sources removed, local/warnings/probe-b1/dcuonly.sh].
+  stored as `deprecated`, and dcc itself then prints no text.
 
 ---
 
@@ -936,8 +907,7 @@ Three distinct relations the semantic layer must implement: **type identity**
     why `type T = type Integer` differs from `Integer`.
   - Subrange types are compatible with their base and with every other
     subrange of the same base - overlap is not required: with `TA = 1..5`
-    and `TB = 10..20`, `A := B` of two variables compiles with no diagnostic
-    (spec audit g2 A4.dpr).
+    and `TB = 10..20`, `A := B` of two variables compiles with no diagnostic.
   - ⚠️ *Numeric narrowing needs NO cast* (dcc-verified, dcc32 37.0): assigning a
     wider ordinal to a narrower one (`SmallInt := Int64Var`) is plain assignment-
     compatible, not a type error. A *variable* source silently truncates (or
@@ -947,8 +917,7 @@ Three distinct relations the semantic layer must implement: **type identity**
     narrowing: `I := D` is `E2010 Incompatible types: 'Integer' and 'Double'`
     (`Trunc`/`Round`).
   - ⚠️ *A CONSTANT source out of the target's range is an ERROR unless the
-    target is a 32- or 64-bit integer.* (This note used to call it a warning
-    throughout.) `E1012 Constant expression violates subrange bounds`: `B :=
+    target is a 32- or 64-bit integer.* `E1012 Constant expression violates subrange bounds`: `B :=
     300` (Byte), `Sh := 200`, `W := 70000`, `W := -1`, `B := 255 + 1`, a
     user subrange (`A := 0`, `A := 10` for `1..5`, an enumeration subrange's
     `E := e3`), a constant argument (`PB(300)` for `X: Byte`), and any
@@ -960,8 +929,7 @@ Three distinct relations the semantic layer must implement: **type identity**
     exact split is the next note's). A cast
     silences both (`B := Byte(300)` compiles, truncating), and a non-constant
     operand anywhere does too (`B := A + 300`). dcc64 and dcc32 37.0,
-    2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2 A5.dpr, A6.dpr,
-    A9.dpr).
+    2026-10-30.
     The rule is one for every place a constant goes to an ordinal target:
     an assignment, an initialized declaration (`var X: Byte := 300`, `const
     K: Byte = 300`, `var G: Byte = 256`), a routine's argument, a `for`
@@ -973,8 +941,7 @@ Three distinct relations the semantic layer must implement: **type identity**
     base: `S := [256]` and `I in [1, 300]` are E1012, while `S := [11]` for
     a `set of 1..10` compiles. An inferred variable has the literal's type:
     after `var Y := 3000000000` (a Cardinal) `Y := -1` is E1012, after `var
-    Q := 300` (an Integer) `Q := -1` compiles. dcc64 37.0, 2026-11-21
-    (local/probe-park/sa4-const R1, R2, R5, P1; spec audit g1 LitVar).
+    Q := 300` (an Integer) `Q := -1` compiles. dcc64 37.0, 2026-11-21.
     The same rule, same verdicts (E1012, W1012 for a 32/64-bit target), at
     the places that are assignments in all but name: a parameter's DEFAULT
     value (`B: Byte = 300`, `S: TSub = 9` for `1..5`, `C: Cardinal = -1`;
@@ -986,19 +953,17 @@ Three distinct relations the semantic layer must implement: **type identity**
     - one report a line, as everywhere: `(1, 300, 2, 400)` on one line is
     one E1012, the same table over two lines two - a short string's index
     (7.1.3) and a `[...]` for a set whose type is written in place (`W:
-    set of Byte = [1, 256]`, `W := [0, 300]`). dcc64 37.0, 2026-11-26
-    (PasTree local/sa10-2026-11/probes/e E1-E5). A constant folded from a
+    set of Byte = [1, 256]`, `W := [0, 300]`). dcc64 37.0, 2026-11-26.
+    A constant folded from a
     cast (`TSub(3) + 10`) or from `Low` / `High` of a static array variable
-    (`A[Low(A) - 1]`) is checked alike (E2 lines 27-28), and so is a
+    (`A[Low(A) - 1]`) is checked alike, and so is a
     constant argument of an overloaded routine against the parameter of
     the overload chosen (`PO(300)` for `PO(B: Byte)` beside `PO(S:
-    string)`, E1 line 25).
+    string)`).
   - ⚠️ *E1012 or W1012: by the constant's own size and the target's host*
     (2.2.5), which the note above states only for the common cases. A
-    constant outside the target's range is judged so (dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
-    lit, lit0, litarg, litconstarg, tconst, ivar, defpar, litinl, litres,
-    litexit, litfor, litopen: 76 constants into 43 targets at each site, the
-    same verdicts at every one and on both compilers):
+    constant outside the target's range is judged so (dcc64 / dcc32 37.0, 2026-11-28; the
+    same verdicts at every site and on both compilers):
     - a constant whose own type is 64-bit - its value is below
       -2147483648 or above 4294967295, or a cast or an intrinsic says so
       (`Int64(-1)`, `Trunc(X)`, `High(Int64)`) - is `E1012` for a target
@@ -1047,14 +1012,11 @@ Three distinct relations the semantic layer must implement: **type identity**
     an enumeration 'unsigned 16-bit integer', 'signed 8-bit integer'; `not
     X` keeps X's name. One quirk: the value of `+ - * div mod or xor`
     over a UInt64 and a signed operand (the W1073 mix of 4.2.1) reports
-    no loss at all (`B := Sh + U64` is the W1073 alone). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
-    assign, valarg, constarg, result, exit, inl, openarr, forv, opl_*, n2).
+    no loss at all (`B := Sh + U64` is the W1073 alone). dcc64 / dcc32 37.0, 2026-11-28.
     The row stands at the token after the value.
   - ⚠️ *Assignment-compatibility IS the implicit conversion of a lone value
     parameter of a routine that is not overloaded.* `d := v` and `F(v)`
-    against `procedure F(A: T)` compile for the same pairs - 2,870 of
-    2,870 (70 values - variables of 39 types, literals, constants, results,
-    casts, fields, properties, elements, operators - against 41 types), so
+    against `procedure F(A: T)` compile for the same pairs, so
     6.3.1's conversions are this relation's, and a candidate of an overload
     set takes LESS than it (6.3.1: a typed pointer or a PChar to a class
     reference, a PChar to a ShortString, an interface to the untyped
@@ -1064,8 +1026,7 @@ Three distinct relations the semantic layer must implement: **type identity**
     of an Integer over a `set of TE` and `for AC in S` of an AnsiChar over a
     string are `E2010`) are this relation too - except that a set of
     characters walks byte characters any character variable takes (5.5.2:
-    `for C in S` of a Char over a `set of AnsiChar` compiles). Its edges,
-    observed:
+    `for C in S` of a Char over a `set of AnsiChar` compiles). Its edges:
     - between two types: a Char and an AnsiChar VARIABLE convert neither way
       (`E2010`), a WideChar is Char; an enumeration and its subranges, and
       two subranges of one, convert whatever their ranges (`E := ES`, `ES :=
@@ -1100,15 +1061,14 @@ Three distinct relations the semantic layer must implement: **type identity**
       (5.7): `A := TB.Create` for `A: TA` is `E2010 'TA' and 'TB'` as `A :=
       TB.Create()` is, and `H := TC2.Create` for `H: TC<string>`, `TC2 =
       class(TC<Integer>)`, `E2010 'TC<string>' and 'TC2'` (dcc64 37.0,
-      2026-11-27, PasTree local/probe-park/gaps G5, G6) - unlike a
+      2026-11-27) - unlike a
       procedure named alone, which is its address;
     - by the value: a one-character literal goes to Char, WideChar and
       AnsiChar (`AC := 'a'`, `C := Chr(65)`), a longer one to no character
       (`C := 'ab'`, `C := #13#10` are `E2010`); a string literal or a true
       string constant to PChar / PAnsiChar (`PC := KS`; a TYPED one is
       `E2010`) and to a static array of Char it does not overflow (`CA :=
-      'ab'` and `CA := 'abcd'` for `array[0..3] of Char`; longer literals not
-      probed); an integer constant 0 -
+      'ab'` and `CA := 'abcd'` for `array[0..3] of Char`); an integer constant 0 -
       a literal or folded from literals - to every pointer (`P := 0`, `PI :=
       0`, `PC := 0`, `P := 0 + 0`), never to a class or a procedural type,
       and a named `K0 = 0` to none (`E2010`); `@X` under `{$T-}` to every
@@ -1119,9 +1079,7 @@ Three distinct relations the semantic layer must implement: **type identity**
       it has one (`G := IA` without one is `E2232`); a string literal goes to
       a TGUID only as a typed constant or an initialized global (`var G:
       TGUID = '{...}'`), not in a statement or an inline variable (`E2010`).
-    dcc64 37.0, 2026-11-06 (local/type-conv-2026-11/m2: Set A 2,870
-    assignments, Set N the same as calls of a routine that is not
-    overloaded, Sets X and Y 377 shapes).
+    dcc64 37.0, 2026-11-06.
   - *The declarations that take a value take what the assignment takes,*
     and dcc reports the same `E2010 Incompatible types: 'Dst' and 'Src'` at
     the value: an initialized variable (`var GS: string = 5`, `var GI:
@@ -1132,12 +1090,5 @@ Three distinct relations the semantic layer must implement: **type identity**
     Pointer = nil` compile. A `for` loop reports one `E2010` for its counter
     whichever bounds fail (`for C := 0 to 10` of a Char: one, 'Char' and
     'Integer'); a `for-in` reports the variable against the element
-    ('Byte' and 'Char' for `for B in S`). dcc64 37.0, 2026-11-07 (PasTree
-    local/type-conv-2026-11/diag/fix DgBad, DgOkP).
-    *Implementation note (PasTree):* the project's cross pass checks all of
-    these through the assignment's one test (CrossType's CheckAssigns over
-    XConvX) and withholds a verdict over a side typed too loosely to judge
-    (an overload choice's result, an open generic, a type declared below
-    the statement); an inline variable with no type is inferred and never
-    checked; an aggregate `(...)` is not judged.
+    ('Byte' and 'Char' for `for B in S`). dcc64 37.0, 2026-11-07.
 - *AST:* no node; this drives the type-checker pass.

@@ -50,45 +50,26 @@ type
   one class** (first position) followed by interfaces.
 - Omitted ancestor ⇒ `TObject`. Only the WHOLE list can be omitted: a list
   that starts with an interface is `E2021 Class type required`
-  (`TFoo = class(IInterface)`, dcc64 37.0, `probe-b19` Q5; the same body
+  (`TFoo = class(IInterface)`, dcc64 37.0; the same body
   under `class(TObject, IInterface)` compiles) - the first entry of a
-  class's heritage list is always its ancestor. A tool indexing descendants
-  must still give a class with NO list its implicit TObject edge: that is
-  the most common class there is.
+  class's heritage list is always its ancestor.
 - ⚠️ *An INHERITED member outranks a unit-level routine of the same name inside a
   method body* — including one in the method's OWN unit, and including one
   declared in the `implementation` section right next to it. dcc-verified on
   `FMX.Dialogs.Win`, which compiles: `TCustomFileDialog` declares a 1-parameter
   method `GetFileNames`, the implementation section declares a 4-parameter
   procedure of the same name, and `GetFileNames(FShellItems)` inside the
-  descendant `TCustomFileOpenDialog.GetResults` means the METHOD. A resolver that
-  joins only a class's OWN member scope into a method body binds the global and
-  then reports the call as `E2035 Not enough actual parameters` — the diagnostic
-  points at the argument count, but the defect is the binding.
-  - *The same holds against a PREDEFINED name* - stated, with its probe, in
+  descendant `TCustomFileOpenDialog.GetResults` means the METHOD.
+  - *The same holds against a PREDEFINED name* - stated in
     11.4.1 ("A member - including an INHERITED one - outranks a
     compiler-PREDEFINED name"). Beyond that section's `Text`, it covers
     `property Word: string` (bare `Word` in a descendant's method is the
     property, not the type) and any member named `Real`, `Insert`, `Delete`,
-    `Copy`, `Round`, ... which component code is full of.
+    `Copy`, `Round`, ...
   - *And against a USED UNIT's name.* A dotted `uses` makes the unit reachable
     by its LAST segment, so `uses Some.Header` puts `Header` in scope as a unit
     — but a bare unit name is never a value, so in a class with a `Header`
-    member the member wins. The shape is common wherever a library splits a unit
-    family by dotted prefix and names a property after one of the leaf units.
-    - ⚠️ *An implementation that exempts "namespace tokens" from
-      undeclared-identifier reporting must apply that exemption AFTER the member
-      walk, not before it.* Tested first, the exemption skips exactly the names
-      that had a member to find, and the failure is silent: the qualifier types
-      as nothing, so a `with` over it opens no scope and every name in the body
-      is reported instead.
-  - ⚠️ *Consequence for an implementation that resolves inherited members in a
-    LATER pass than it type-checks:* the early pass sees the predefined name,
-    types the expression from it, and reports an assignment as `E2010
-    Incompatible types`. A later pass can fix the binding but cannot unsay the
-    diagnostic. The type checker therefore must not judge an assignment whose
-    operand resolved to a TYPE NAME — that is a mis-binding, not a type
-    mismatch, and a compiler has separate errors for a type used as a value.
+    member the member wins.
 - ⚠️ *Assignment compatibility between a class and its ancestor is covariant,
   one direction only* (dcc-verified, dcc32 37.0: with `TAnimal = class; TDog =
   class(TAnimal);` and `A: TAnimal; D: TDog;`, `A := D;` compiles, but
@@ -99,10 +80,7 @@ type
   is not proof of the object's actual runtime type. See §12.4.1.
 - ⚠️ *The ancestor may be a NESTED type named through its outer one*, commonly
   from another unit: `TMemoTextSettings = class(TTextSettingsInfo.
-  TCustomTextSettings)` (`FMX.Memo`, and the same line in eight sibling units).
-  Failing to resolve that reference is silent and disproportionate — the class is
-  left with NO ancestry, so every inherited member its methods touch becomes a
-  false `E2003`, and only the members it happens to REDECLARE keep working.
+  TCustomTextSettings)` (`FMX.Memo`).
 - *AST:* `ClassType { ancestor, interfaces[] }`.
 
 ### 12.1.2 `inherited`
@@ -131,28 +109,27 @@ end;
   `inherited M;` and `Z := inherited P;` compile, while a field (`inherited
   F := 1`), a class var, a nested type (`SizeOf(inherited TN)`) or a class
   constant (`inherited K`) is `E2096 Method identifier expected` (dcc64 37.0,
-  2026-10-15, PasTree local/probe-cc P7).
+  2026-10-15).
 - ⚠️ *Bare `inherited`* (no name) calls the ancestor method of the **same name**,
-  forwarding the **same arguments** — the resolver must reconstruct the current
-  method's signature. `inherited Foo(x)` names an explicit ancestor method.
+  forwarding the **same arguments**. `inherited Foo(x)` names an explicit ancestor method.
 - ⚠️ *Bare `inherited` takes selectors directly:* `inherited.AsExtended`
-  (FMX.Grid.Style.pas) — allow a selector chain on the bare form.
+  (FMX.Grid.Style.pas) - a selector chain may follow the bare form.
 - ⚠️ *A bare `inherited` is a value:* the call of the method it names, typed
   by that method's result - `Result := inherited + 1` over an ancestor `V:
   Integer` returning 7 gives 8, and `I := inherited.X` reads the X of the
-  record the ancestor's `G: TR` returns (I1 below).
+  record the ancestor's `G: TR` returns.
 - ⚠️ *Inside a nested routine* (or an anonymous method) of a method, a bare
   `inherited` still means the enclosing **method** - its name and its
   arguments, not the nested routine's. In `procedure TN.Fin; procedure Inner;
   begin inherited; end;` it calls TBase.Fin, though TBase declares an `Inner`
   too; in `function TN.W(A: Integer): Integer; function Sub(B: Integer):
-  Integer; begin Result := inherited + B; end;` it passes W's `A` (I2: W(4)
+  Integer; begin Result := inherited + B; end;` it passes W's `A` (W(4)
   is `40 + 1`).
 - ⚠️ *The arguments a bare `inherited` passes are the method's DECLARED
   parameters*, which the implementation of a non-overloaded method may leave
   unwritten: `procedure TDer.Foo; begin inherited; end;` for a declared
   `procedure Foo(A: Integer);` calls TBase's `Foo(A: Integer)`, not the
-  parameterless `Foo` overload beside it (I1). Among the ancestor's
+  parameterless `Foo` overload beside it. Among the ancestor's
   overloads, those arguments pick the one called.
 - ⚠️ *In a helper's method* (15.3.1) no helper is ever what `inherited`
   means - neither the helper itself nor its ancestor helpers. A named
@@ -161,8 +138,8 @@ end;
   extended type's **ancestor**. With `TH0 = class helper for TMid` declaring
   `St`, `TH = class helper(TH0) for TMid` declaring `St` and `Fin`, and TMid
   overriding TBase's virtual `St`: in TH.St, `inherited St` runs TMid.St and a
-  bare `inherited` TBase.St; in TH.Fin a bare `inherited` runs TBase.Fin (I1
-  prints `TH.St/TMid.St/TBase.St`). Since a helper's method hides the
+  bare `inherited` TBase.St; in TH.Fin a bare `inherited` runs TBase.Fin.
+  Since a helper's method hides the
   extended type's method of the same name for every caller (15.3.3), this is
   how a helper "patches" a method and still calls the original.
 - ⚠️ *In a `message` method* (12.3.1) a bare `inherited` calls the ancestor's
@@ -170,12 +147,9 @@ end;
   when there is none - the name rule above does not apply there. The id is
   compared by VALUE: with `message MBase + 1` in TBase.WMFoo and in
   TMid.MyFoo, MyFoo's bare `inherited` runs WMFoo, and TMid.MyBar's (`MBase +
-  2`, no ancestor handler) runs TBase.DefaultHandler (dcc64 37.0, 2026-10-30,
-  runtime output of local/probe-park/e244 MI.dpr; PasTree audit E2-44).
-- *Evidence:* dcc64 37.0, 2026-10-12, runtime output of PasTree's
-  local/probe-b30 I1.dpr (the value, declared-arity and helper rules) and
-  I2.dpr (the nested-routine rule); the message-id rule from the PasTree
-  audit's runtime probe (E1-22, 2026-09-30).
+  2`, no ancestor handler) runs TBase.DefaultHandler (dcc64 37.0, 2026-10-30).
+- *Evidence:* dcc64 37.0, 2026-10-12, for the value, declared-arity, helper
+  and nested-routine rules.
 - `inherited` is a **reserved word** (§B.4.1) and may appear as the head of a
   `Designator` (§B.8).
 - *AST:* `Inherited { methodName?, args? }`.
@@ -199,7 +173,7 @@ virtual method while remaining polymorphic.
 
 - ⚠️ *Signature match required:* `override` must match the ancestor's `virtual`/
   `dynamic` signature exactly; otherwise it is an error (use `reintroduce`/
-  `overload` to deliberately diverge). Resolver checks against the ancestor VMT.
+  `overload` to deliberately diverge).
 - ⚠️ *The `override` errors, by cause:*
   - no inherited method of that name: `E2137 Method 'Nope' not found in base
     class`;
@@ -215,9 +189,7 @@ virtual method while remaining polymorphic.
   `= 1` compiles, and a call `A.W` takes the default of the STATIC type: 1
   through a `TA` variable, 2 through a `TB`, both running TB.W), and
   visibility (a `private` override of a `public` virtual compiles, and the
-  base-typed call still dispatches to it). dcc64 37.0, 2026-10-30 (spec
-  audit g4, local/probe-park/spec-audit/g4 IOvr.dpr, IOvr2.dpr; run-time
-  output for the dispatch and defaults).
+  base-typed call still dispatches to it). dcc64 37.0, 2026-10-30.
 - ⚠️ *How dcc finds the method an `override` overrides:* by its SIGNATURE,
   up the whole ancestry, nearest first. The signature is the head
   (procedure or function), class or instance, the parameter count, each
@@ -238,7 +210,7 @@ virtual method while remaining polymorphic.
   virtual`), a `const` or `out` mode against value or `var`, a parameter
   more, a procedure over a function - and an overload set without the
   signature is `E2137 Method 'Ov' not found in base class`. dcc64 37.0,
-  2026-11-21 (local/probe-park/sa4-classes sem S7, S10, tests CD; bigflat).
+  2026-11-21.
 - ⚠️ *`H2365 Override method TB.foo should match case of ancestor
   TA.Foo`:* an `override` whose name is spelled in another letter case
   than the method that INTRODUCED the slot - the declaration its chain of
@@ -259,8 +231,7 @@ virtual method while remaining polymorphic.
   read at the first token after the binding directives - `v4; {$HINTS OFF}
   override {$HINTS ON};` and `override {OFF}; {ON}` hint, `override;
   {OFF} final; {ON}` and `override; {OFF}` before the class's `end` do
-  not (12.2.3 has the rule of that token). dcc64 37.0, 2026-11-27 (PasTree
-  local/warnings/probe-b2 e01-e03).
+  not (12.2.3 has the rule of that token). dcc64 37.0, 2026-11-27.
 - ⚠️ *`H2269 Overriding virtual method 'TV.Pub' has lower visibility
   (protected) than base class 'TU' (public)`:* reported only for a class
   declared in the INTERFACE section of a unit - a class of a program or of
@@ -288,11 +259,9 @@ virtual method while remaining polymorphic.
   'TPersistent' (public)`. Reported at the line of the name - but, when
   H2365 is reported for the same method, at the line of the token after
   its binding directives (the next declaration's, the class's `end`).
-  State as H2365. dcc64 37.0, 2026-11-27 (probe-b2 h01, h04, h07,
-  k02, k03).
+  State as H2365. dcc64 37.0, 2026-11-27.
 - A call through a base-typed reference dispatches to the most-derived `override`.
-- ⚠️ *Which slot an `override` joins - the chain a "find overrides" tool
-  walks* (dcc64 37.0, probed 2026-10-10, `probe-b19` Q1, Q2):
+- ⚠️ *Which slot an `override` joins* (dcc64 37.0, probed 2026-10-10):
   - a descendant that redeclares the name `virtual` (or `dynamic`) without
     `override` starts a NEW slot (W1010 `hides virtual method of base
     type`), and so does `reintroduce; virtual`: with `TA.Draw; virtual`,
@@ -308,8 +277,8 @@ virtual method while remaining polymorphic.
     TG.Draw;
   - which of these a class does is decided per overload, by that
     declaration's own directives, never by its siblings'.
-- ⚠️ *In an `object` type (11.5) a descendant's `virtual` IS the override*
-  (`probe-b19` Q3, Q4): `TO2 = object(TO1) procedure M; virtual; end` over
+- ⚠️ *In an `object` type (11.5) a descendant's `virtual` IS the override*:
+  `TO2 = object(TO1) procedure M; virtual; end` over
   `TO1.M; virtual` is late-bound through a `^TO1` (prints TO2's), and
   `procedure M; override;` there is not a directive - `override` reads as
   a field after a method: `E2037 Declaration of 'M' differs from previous
@@ -330,7 +299,7 @@ slower calls) — semantically identical, an optimization trade-off.
 **Semantics & parsing notes**
 
 - Overridden with `override` just like `virtual`. The choice is performance/size,
-  not behaviour — record the binding kind but treat polymorphism identically.
+  not behaviour.
 
 ### 12.2.3 `reintroduce`
 
@@ -355,23 +324,21 @@ function Create(X: Integer): TThing; reintroduce; overload;
   one; calls through a base reference still hit the ancestor version. Often paired
   with `overload`.
 - `reintroduce` on a method that hides nothing (no ancestor member of that
-  name) is accepted silently - no error, no hint (dcc64 37.0, 2026-10-30,
-  spec audit g4, local/probe-park/spec-audit/g4 IOvr.dpr, `TB.Fresh`).
+  name) is accepted silently - no error, no hint (dcc64 37.0, 2026-10-30).
 - ⚠️ *What it silences: `W1010 Method 'M' hides virtual method of
   base type 'TA'`* (`HIDDEN_VIRTUAL`). A METHOD declared in a class with
   neither `reintroduce` nor `override` - a procedure, function,
   constructor, destructor, class or `static` method, a generic method;
   plain or with `virtual`, `dynamic`, `abstract`, `overload`,
   `message`, `inline` - is checked against the member its name finds in
-  the ancestors. dcc64 37.0, 2026-11-27 (PasTree local/warnings/probe-b2
-  a01-a24):
+  the ancestors. dcc64 37.0, 2026-11-27:
   - *The lookup is the member lookup from the ancestor* (3.3.2): nearest
     class first, a class helper in scope for a class before that class's
     own members (15.3.3), and only VISIBLE members - a `strict private`
     one, and a `private` one of another unit, are passed over and the
     search goes on above them (`TC.V` over a private non-virtual `TB.V`
-    of another unit is W1010 for `TA`'s). The helper is not an oversight
-    of the probe: a helper for TA declaring `M` - a method or a function
+    of another unit is W1010 for `TA`'s). A helper counts in full:
+    a helper for TA declaring `M` - a method or a function
     of another shape - silences `TC = class(TA) procedure M;` over the
     virtual `TA.M`, for the classes declared after the helper, in its
     unit or one using it; a helper for a class in between applies only
@@ -403,7 +370,7 @@ function Create(X: Integer): TThing; reintroduce; overload;
     silent, `E(X: string); overload` is W1010 for TA's and `E(X:
     Integer); overload` for TB's; over `TB.G(X: Integer); override` of a
     `TA.G` declared without `overload`, `TC.G(X: Char); overload` is
-    W1010 for TB (probe-b2 k01).
+    W1010 for TB.
   - One message per declaration (two overloads matching two virtual ones:
     two), naming the class that declares the hidden method - the nearest
     override's, not the introducer's - and the method as THAT declaration
@@ -479,14 +446,11 @@ procedure Speak; virtual; abstract;
   does not count). A BODY for an abstract method, legal or not, is `E2136 No
   definition for abstract method 'Ab' allowed` at the implementation's
   heading, and it satisfies nothing (`static; abstract;` with a body is
-  E2167 + E2136 + E2065). dcc64 37.0, 2026-11-21
-  (local/probe-park/sa4-classes sem S3, S6, S11-S14, S19-S22, tests CD2;
-  spec audit g5 C02abstract).
+  E2167 + E2136 + E2065). dcc64 37.0, 2026-11-21.
 - ⚠️ *`inherited` aimed at an abstract method:* a BARE `inherited` in the
   override is compiled to nothing - no call, no exception (the method goes
   on); a NAMED `inherited Ab` compiles and raises `EAbstractError` when it
-  runs. dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 IAbs.dpr, IOvr2.dpr; run-time output).
+  runs. dcc64 37.0, 2026-10-30.
 - ⚠️ *The compile-time signal and the run-time signal are two different
   mechanisms, firing at two different sites* (dcc-verified, dcc32 37.0).
   Constructing an instance of a class with an unoverridden abstract method
@@ -497,8 +461,7 @@ procedure Speak; virtual; abstract;
   actually *calling* the abstract method on such an instance raises
   `EAbstractError` (RTL runtime error 210 if unhandled) - the exception
   fires only if and when that method is invoked.
-- ⚠️ *W1020 exactly* (`CONSTRUCTING_ABSTRACT`; dcc64 37.0, 2026-11-27,
-  PasTree local/warnings/probe-b2 d01-d06):
+- ⚠️ *W1020 exactly* (`CONSTRUCTING_ABSTRACT`; dcc64 37.0, 2026-11-27):
   - *The call*: a constructor called through a TYPE's name - `TA.Create`,
     with arguments (`TA.Make(1)`), through the unit (`U.TA.Create`), an
     alias, a generic instance, in parentheses (`(TA).Create`), a nested
@@ -570,8 +533,8 @@ procedure DoIt; override; final;
 
 **Semantics & parsing notes**
 
-- `sealed`/`final` are **directives** (B.4.2). The resolver must reject a class
-  deriving from a `sealed` class, and an `override` of a `final` method.
+- `sealed`/`final` are **directives** (B.4.2). A class deriving from a
+  `sealed` class and an `override` of a `final` method are errors (below).
 - ⚠️ *Where the class modifiers stand* (dcc-verified, dcc64 37.0,
   2026-09-30): `abstract` and `sealed` follow `class` or `object` (an
   object type takes both too) right after the word, before the ancestors -
@@ -590,10 +553,10 @@ procedure DoIt; override; final;
   `class sealed packed` does not. Deriving from a sealed class is `E2353
   Cannot extend sealed class`.
 - `final` needs a virtual slot: on a static method (`procedure NF; final;`)
-  - and on a `message` one (`message 8; final;`, sem S3) - it is `E2351
+  - and on a `message` one (`message 8; final;`) - it is `E2351
   Final methods must be virtual or dynamic`, at the word; overriding a
   `final` one is `E2352 Cannot override a final method`. dcc64 37.0,
-  2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4 IOvr.dpr).
+  2026-10-30.
 - *AST:* `isSealed` on class, `isFinal` on method.
 
 ---
@@ -632,8 +595,7 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   `class procedure` are each `E2138 Invalid message parameter list`. A
   handler for the same id in a descendant needs no `override` and may have
   another name (TB's `M3` for id 100 replaces TA's `M2` under `Dispatch`;
-  its bare `inherited` reaches `M2`, 12.1.2). dcc64 37.0, 2026-10-30 (spec
-  audit g4, local/probe-park/spec-audit/g4 IMsg.dpr, IOvr2.dpr).
+  its bare `inherited` reaches `M2`, 12.1.2). dcc64 37.0, 2026-10-30.
 - *AST:* `MethodDecl { …, messageId }`.
 
 ---
@@ -673,6 +635,5 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
   type; the hard cast `TCat(D)` compiles. An interface operand takes a class
   target (`I is TDog`, `I as TObject` compile), but a class operand cannot
   be tested against an interface TYPE with `is` (`O is IInterface`: `E2015
-  Operator not applicable to this operand type`). dcc64 37.0, 2026-10-30
-  (spec audit g4, local/probe-park/spec-audit/g4 IIsAs.dpr).
+  Operator not applicable to this operand type`). dcc64 37.0, 2026-10-30.
 - *AST:* `IsExpr`, `AsExpr`, `TypeCastExpr` (ch.04 §4.10).

@@ -57,8 +57,7 @@ type
   type indexes an integer-indexed array (`S[I64]` compiles). A DYNAMIC
   array's index type is `NativeInt`: a Char index is `E2010 'Int64' and
   'Char'` on dcc64, `'Integer' and 'Char'` on dcc32, and a negative constant
-  (`D[-1]`) is `E1012` too. dcc64 / dcc32 37.0, 2026-10-30 (spec audit g3,
-  local/probe-park/spec-audit/g3 ArrIdx.dpr).
+  (`D[-1]`) is `E1012` too. dcc64 / dcc32 37.0, 2026-10-30.
 - Static arrays are **value types** (copied on assignment, no reference counting).
 - ⚠️ *Array compatibility is NOMINAL, not structural.* Two independently-declared
   array types with identical shape and element type are still two distinct,
@@ -88,20 +87,18 @@ type
     TArray<Integer> (an overload pair of them is `E2004`), and no distinct
     copy of an instance can be declared (`type TArray<Integer>` is `E2574
     Instantiated type can not be used for TYPE'd type declaration`). What
-    each converts to in a call is 6.3.1 (*Arrays*). dcc64 37.0, 2026-11-06
-    (PasTree local/type-conv-2026-11/n6 Sets A, C).
+    each converts to in a call is 6.3.1 (*Arrays*). dcc64 37.0, 2026-11-06.
   - *Comparison:* `=` / `<>` between two static arrays is `E2015 Operator
     not applicable to this operand type`, even of one type - unless both
     are arrays of a character, which compare as strings whatever their
     types and bounds (`C1 = C2` of two `array[0..3] of Char` types, of two
-    `array[1..3] of Char`, of two `array[0..3] of AnsiChar` compile; P5);
-    between two
-    dynamic arrays of ONE type it compiles (it compares the references), of
+    `array[1..3] of Char`, of two `array[0..3] of AnsiChar` compile);
+    between two dynamic arrays of ONE type it compiles (it compares the references), of
     two types it is the assignment's error with the operands in order:
     `D1 = D2` is `E2010 'TDA' and 'TDA2'`, `A1 = G1` `E2010 'array of
     Integer' and 'TArray<Integer>'`, two anonymous ones `E2008`. At run
     time `A := [1, 2]; B := [1, 2]` gives `A = B` False, and after `B := A`
-    True (DynEq.dpr).
+    True.
   - *The message:* dcc reports `E2008 Incompatible types` (no names) when
     BOTH types are anonymous, and `E2010` naming both otherwise. An
     anonymous array is named by its shape: `array of Integer`,
@@ -119,10 +116,7 @@ type
     `T1 := []`, `C1 := ['a']` of an `array[0..3] of Char`, a field `R.F :=
     [1]`, and an anonymous static array (`'array[0..1] of Integer' and
     'Set'`).
-  - dcc64 37.0, 2026-11-20 (PasTree local/probe-park/sa-compat P1.dpr,
-    P2.dpr, P4.dpr).
-  - dcc64 37.0, 2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3
-    ArrCompat.dpr).
+  - dcc64 37.0, 2026-10-30 and 2026-11-20.
 - *AST:* `StaticArrayType { indexTypes[], elementType }`.
 
 ### 8.1.2 Multidimensional static arrays
@@ -215,11 +209,8 @@ end;
   array — `SetLength(A, 2, 3)` takes one length per dimension — and both
   `A[0][1]` and the comma form `A[1, 2]` compile (dcc-verified); the
   `M[i, j]` ≡ `M[i][j]` normalisation and the root-first indexing rule are
-  8.1.2's and cover the dynamic form (`TJag`) as well.
-  - *Implementation note:* written inline, the two nest as one array-type node
-    inside another, so an element walk that peels a single level answers "array
-    of T" where the index count says the caller wanted T. Peel to the innermost
-    while the element is itself an inline array.
+  8.1.2's and cover the dynamic form (`TJag`) as well. An inline `array of
+  array of T` has the element type `array of T`.
 - *AST:* `DynamicArrayType { elementType }`.
 
 ### 8.2.2 Dynamic array concatenation & literal init
@@ -246,7 +237,7 @@ B := A + [4, 5];       // concatenation (XE7+)
   context, sharing syntax with set constructors (§B.9). The target **type**
   disambiguates set vs. array — the type-checker decides; the parser keeps a
   generic "bracket constructor" node.
-- ⚠️ *The target type does not reach into parentheses* (dcc64 37.0, probed
+- ⚠️ *The target type does not reach into parentheses* (dcc64 37.0,
   2026-09-26). With `A: TArray<Integer>`, `A := [X] + A` and `A := [X, X]`
   compile, but `A := ([X] + A)` and `F(([X] + A))` (a `TArray<Integer>`
   parameter) are `E2008 Incompatible types`, and `A := ([X, X])` is `E2010
@@ -262,7 +253,7 @@ B := A + [4, 5];       // concatenation (XE7+)
   `E2008` (an element is not an array - write `D + [1]`); `Copy(S, 0, 2)`
   and `SetLength(S, 2)` of a static array are `E2008`. `Concat(D, D2, [1])`
   and `[1] + [2]` assigned to a `TArray<Integer>` compile. The rest of the
-  rule, probed with it: a static array on either side of `+` is E2008 (`S +
+  rule: a static array on either side of `+` is E2008 (`S +
   D`, `S + S2`); two dynamic array types are one only through an alias (`D
   + TIA2` with `TIA2 = TArray<Integer>`, `TBytes + TArray<Byte>` compile;
   `TIA = array of Integer` against `TArray<Integer>` is `E2010
@@ -270,9 +261,7 @@ B := A + [4, 5];       // concatenation (XE7+)
   (`DS + 'a'` over `TArray<string>`, `D + nil`); a static array of no
   characters is E2008 as `Insert`'s array, `Delete`'s and any of `Concat`'s
   (`Concat(D, S)`), while `Copy` of an `array[..] of Char` is a string's
-  Copy and compiles (local/probe-park/sa4-types AO1.dpr, dcc64 37.0,
-  2026-11-21). dcc64 37.0,
-  2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3 ArrOps.dpr).
+  Copy and compiles. dcc64 37.0, 2026-10-30 and 2026-11-21.
 - *AST:* `ArrayLiteral { elements[] }` (or shared `BracketConstructor`).
 - `Insert(Item, DynArray, Index)` and `Delete(DynArray, Index, Count)` are
   intrinsics that mutate a **dynamic array** in place — inserting a value (or,
@@ -320,13 +309,13 @@ The RTL leans on it: `TBytes.Create($EF, $BB, $BF)` (System.SysUtils),
 
 - The qualifier must be the **TYPE**. `A.Create(1, 2)` through a *variable* of
   that type is `E2671 Record, object, class type, or type helper required`
-  (dcc32 37.0-probed) — the same error a **static** array gets:
+  (dcc32 37.0) - the same error a **static** array gets:
   `TStat = array[0..1] of Byte; TStat.Create(1, 2)` is rejected.
 - There is no member to resolve, so a name resolver must special-case the form
   rather than look `Create` up: the result type is the array type itself,
   exactly as a real constructor yields its class.
 - The parentheses are part of the form: a paren-less `A := TBytes.Create;` is
-  `E2029 '(' expected but ';' found` (dcc64 37.0, probed 2026-10-12), so the
+  `E2029 '(' expected but ';' found` (dcc64 37.0, 2026-10-12), so the
   type belongs to the CALL - `var B := TBytes.Create($EF, $BB)` is a TBytes,
   `TMyArr.Create(R)[0].Fld` reaches the element.
 - Aliases hide it — `TBytes` is `TArray<Byte>` is `array of T` — so "is this a
@@ -360,8 +349,7 @@ The RTL leans on it: `TBytes.Create($EF, $BB, $BF)` (System.SysUtils),
   `procedure P(const Arr: array of Integer)`, `P(Slice(S, 3))` compiles and `Arr`
   inside `P` has `Length(Arr) = 3` covering `S[0]..S[2]`. ⚠️ NOT of a dynamic
   array: `P(Slice(D, 3))` with `D: TArray<Integer>` is `E2016 Array type
-  required` (dcc64 37.0, 2026-10-30, spec audit g3,
-  local/probe-park/spec-audit/g3 SliceDyn.dpr). Where `Slice` may stand at all is 4.11's rule
+  required` (dcc64 37.0, 2026-10-30). Where `Slice` may stand at all is 4.11's rule
   (`E2193`); `Slice` is an intrinsic, not a declared symbol.
 - What else an open-array parameter accepts - a single variable as a
   one-element array, constants (`E2192`), the rules inside the callee - is

@@ -72,8 +72,7 @@ CodePageStringType = "type" "AnsiString" "(" ConstExpr ")" ;  (* only as a TypeD
   parameter `const S: AnsiString(1251)` `E2029 ';', ')' or '=' expected but
   '(' found`, and `var V: type AnsiString(1251);` `E2029 Type expected but
   'TYPE' found`. A variable takes the code page through the named type
-  (`StringCodePage(V)` is 1251). dcc64 37.0, 2026-10-31 (PasTree audit
-  E1-07, local/probe-park/specfu/E1-07 Q1-Q8).
+  (`StringCodePage(V)` is 1251). dcc64 37.0, 2026-10-31.
 - `RawByteString` (7.1.5) is the code-page-agnostic variant.
 
 ### 7.1.3 `ShortString` / `string[N]`
@@ -110,8 +109,7 @@ type TName = string[20];   // ShortString of capacity 20
   1), `High(S5) = 5` - the capacity, not the length - `SizeOf(S5) = 6`,
   `High(ShortString) = 255`. A literal longer than the capacity is truncated
   with `W1014 String constant truncated to fit STRING[5]`. dcc64 37.0,
-  2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3 ShortS.dpr,
-  StrConv.dpr).
+  2026-10-30.
 - *W1014, where.* Wherever a constant is converted to a `string[N]` (7.3.2's
   sites): an assignment, a value or `const` argument, a default parameter
   value, `Result :=` and `Exit('...')`, a typed constant, an initialized
@@ -121,7 +119,7 @@ type TName = string[20];   // ShortString of capacity 20
   (`#65#66#67#68`) - and N the capacity of the target as declared (a
   variable's own `string[2]` written in place: `STRING[2]`). Silent: a
   constant that fits, a cast `TS3('abcdef')`, `S + 'abcdef'` (no constant),
-  a comparison. dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s09, s06).
+  a comparison. dcc64 and dcc32 37.0, 2026-11-28.
 
 ### 7.1.4 `WideString`
 
@@ -246,7 +244,7 @@ C := S[0];      // first char when zero-based
   `type AnsiString` all index to **`AnsiChar`**. It decides overloads: with
   `F(C: WideChar)` declared before `F(C: AnsiChar)`, `F(A[1])` of an
   AnsiString calls the AnsiChar one, `F(U[1])` of a string the WideChar one
-  (dcc64 37.0, 2026-10-12, PasTree's local/probe-b31 S1.dpr); a PAnsiChar's
+  (dcc64 37.0, 2026-10-12); a PAnsiChar's
   `P[0]` and `P^` are AnsiChar too.
   ⚠️ dcc's overload choice has one oddity here: beside an `AnsiString`
   overload, `F(PA[0])` of a PAnsiChar, `F(S20[1])` of a `string[N]`, `F(Cy[1])`
@@ -257,7 +255,7 @@ C := S[0];      // first char when zero-based
   ShortString, string, WideString, Variant (an AnsiChar variable's with
   AnsiChar moved from first to below AnsiString; `SS[1]` of a ShortString
   and `U8[1]` of a UTF8String rank as an AnsiChar variable - dcc64 37.0,
-  2026-11-13, PasTree local/cov-exprs-2026-11 m8); with
+  2026-11-13); with
   no AnsiString overload all of them take AnsiChar, and every one of them
   infers `AnsiChar` (dcc64 37.0, 2026-10-12). A `for ... in` over a string
   walks the same character type (5.5.2 lists the kinds).
@@ -265,12 +263,10 @@ C := S[0];      // first char when zero-based
   is `E2157 Element 0 inaccessible - use 'Length' or 'SetLength'` (under
   the default 1-based mode); on a `string[5]` `S5[6]` is `E1012 Constant
   expression violates subrange bounds`, while `S5[0]` is legal - 7.1.3.
-  dcc64 37.0, 2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3
-  ShortS.dpr). The range is 0..N for every short string, read or written:
+  dcc64 37.0, 2026-10-30. The range is 0..N for every short string, read or written:
   `S5[-1]`, `S5[6] := 'a'`, a named `TS5 = string[5]`'s `T5[6]`, a `const
   A: TS5` parameter's `A[7]`, and ShortString's 0..255 (`SS[256]` is
-  E1012, `SS[255]` compiles). dcc64 37.0, 2026-11-26 (PasTree
-  local/sa10-2026-11/probes/e E4).
+  E1012, `SS[255]` compiles). dcc64 37.0, 2026-11-26.
 - *`W1068 Modifying strings in place may not be supported in the future`*
   (`IMMUTABLE_STRINGS`, off by default): an element of a LONG string as the
   target of a write - `S[I] := C` of a `string`, a `WideString`, an
@@ -278,7 +274,7 @@ C := S[0];      // first char when zero-based
   `var` parameter's, `Result[1]`), the element passed for a `var` / `out`
   parameter, `Inc(S[1])`. Silent: a short string's element, a `PChar`'s, a
   static array's, `PChar(S)[0] := C`, `Read(S[1])`. For the assignment the
-  state is read at the token after `:=` (1.3.6). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 s08, p03).
+  state is read at the token after `:=` (1.3.6). dcc64 and dcc32 37.0, 2026-11-28.
 - ⚠️ *`S.Chars[i]` (the record-helper property, §7.4.1) is a separate, ALWAYS
   0-based, read-only path — unaffected by `{$ZEROBASEDSTRINGS}`.* `S[1]` under
   the default directive and `S.Chars[0]` name the same character; flip
@@ -309,12 +305,9 @@ buffer (reference-counted) until mutated (copy-on-write).
   behaviour, transparent to the parser.
 - ⚠️ *`SetLength` on `string` does NOT zero-fill new characters* — the opposite
   of the dynamic-array guarantee (§8.2.1). Growing a string's length can expose
-  leftover heap garbage in the newly-added positions. Confirmed (dcc-verified,
-  dcc32 37.0): after freeing a 50-char buffer (dropping its last reference,
-  `S := ''`) to dirty the allocator, then `S := 'AB'; SetLength(S, 20)`, the
-  bytes beyond the original 2 characters were **not** reliably zero — one
-  position read back `90` (`'Z'`, a leftover byte from the freed buffer)
-  rather than `0`. Code that needs zeroed character storage after `SetLength`
+  leftover heap garbage in the newly-added positions: after `S := 'AB';
+  SetLength(S, 20)` the characters beyond the original 2 are not reliably
+  zero (dcc32 37.0). Code that needs zeroed character storage after `SetLength`
   must zero it explicitly (e.g. `FillChar`) — do not port the array guarantee
   over to strings.
 - ⚠️ *A `const string` parameter is NOT reference-counted — it borrows the
@@ -326,17 +319,14 @@ buffer (reference-counted) until mutated (copy-on-write).
   bump. If the callee calls back into code that reassigns/frees the caller's
   original variable — dropping what was, for a `const` parameter, the buffer's
   *only* counted reference — the buffer can be freed while the `const`
-  parameter still refers to it. Reproduced as an outright crash (dcc-verified,
-  dcc32 37.0): a `procedure TestConst(const S: string)` captures `PChar(S)`,
-  then calls a helper that reassigns the caller's global string variable
-  (dropping the last other reference to `S`'s buffer) and churns the allocator
-  with a burst of same-size allocations; the very next use of `S` inside
-  `TestConst` raises `EInvalidPointer: Invalid pointer operation`. The same
-  test with the parameter changed to plain `S: string` (by value) does **not**
-  crash — the callee's own copy kept its own reference alive throughout. This
-  is a genuine language-level hazard, not merely a book claim: `const string`
-  buys performance (no ref-count traffic) at the cost of the callee being
-  unable to outlive a caller-side mutation during the call.
+  parameter still refers to it: a `procedure TestConst(const S: string)` that
+  calls a helper reassigning the caller's global string variable (dropping
+  the last other reference to `S`'s buffer) may fail on its next use of `S`
+  with `EInvalidPointer: Invalid pointer operation`, while the same routine
+  with plain `S: string` (by value) keeps its own reference alive throughout
+  (dcc32 37.0). `const string` buys performance (no ref-count traffic) at
+  the cost of the callee being unable to outlive a caller-side mutation
+  during the call.
 
 ### 7.3.2 Implicit conversions between string, character and `PChar` types
 
@@ -351,7 +341,7 @@ the code page changes; the character and pointer types are stricter.
 
 **Semantics & parsing notes**
 
-- *Assignment matrix* (`:=`, likewise a value argument; dcc64 37.0):
+- *Assignment matrix* (`:=`, likewise a value argument; dcc64 37.0, 2026-10-30):
 
   | target := source | verdict |
   |---|---|
@@ -407,8 +397,7 @@ the code page changes; the character and pointer types are stricter.
   `TCy := A` for `TCy = type AnsiString(1251)` is silent where the compiler
   code page is 1251 and the two rows elsewhere; under `--codepage:65001`
   `U8 := A` is silent and `A := C1252` two rows. `RawByteString` meets every
-  code page, both ways. A tool that knows no code page must take the
-  system's, as dcc does.
+  code page, both ways.
   **The names.** A source is named by its own type - an alias by the type it
   names (`TMyAnsi = AnsiString`: `'AnsiString'`), a distinct type by its own
   name (`TS5 = string[5]`: `'TS5'`, `type string`: `'TDS'`, a character
@@ -434,10 +423,7 @@ the code page changes; the character and pointer types are stricter.
   reports the conversions of the CHOSEN overload alone (6.3.1).
   **Operators** - 4.7. **Position** - 1.3.6: the row stands at the token after
   the converted expression, and the state is read there.
-  dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3: mx/assign, valarg,
-  constarg, openarr, result, exit, inl, tconst, defpar - 484 pairs each, one
-  matrix; n01, s01 - s06, c01, p01, p02; the client-free library units of
-  gate-b3/real).
+  dcc64 and dcc32 37.0, 2026-11-28.
 - ⚠️ *Constants convert at compile time, and are judged by their
   characters.* A string or character constant - a literal, a true constant,
   a `+` of them, a constant cast (`AnsiString('abc')`, System's
@@ -467,10 +453,7 @@ the code page changes; the character and pointer types are stricter.
   information`, a Char array `W1064 Widening given AnsiString constant lost
   information`; in a single-byte code page neither is ever said. A typed
   constant (`const K: AnsiString = 'x'`) and a `resourcestring` are
-  variables of their type for all of this. dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3: mx/lit, litarg, tconst, ivar, defpar under code pages
-  1252, 1251, 932, 65001 and `{$HIGHCHARUNICODE ON}`; r01, r04, s06, s07).
-- dcc64 37.0, 2026-10-30 (spec audit g3, local/probe-park/spec-audit/g3
-  StrConv.dpr).
+  variables of their type for all of this. dcc64 and dcc32 37.0, 2026-11-28.
 
 ---
 
@@ -520,8 +503,8 @@ if S.StartsWith('http') then
   error a bare `string.Create` gets with no helper active at all. Confirmed
   with `System.SysUtils` in `uses` (dcc-verified, dcc32 37.0):
   `string.Create('X', 5)` yields `'XXXXX'` (5 copies of the character);
-  `string.Copy(S1)` yields a value equal to `S1` (`S1 = S2` is `True`) — the
-  book's point being it forces a genuine copy rather than an aliasing
+  `string.Copy(S1)` yields a value equal to `S1` (`S1 = S2` is `True`) - it
+  forces a genuine copy rather than an aliasing
   assignment, though since `string` assignment is already copy-on-write, this
   mainly documents intent at the call site rather than changing observable
   behaviour before the first write.

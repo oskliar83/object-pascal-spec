@@ -33,7 +33,7 @@ before and after a variable's value (`Integer deprecated = 6 deprecated` -
 (`E2029 ';' expected but identifier 'deprecated' found`), and a hint
 between a typed constant's type and its `=` (`E2029 '=' expected but
 identifier 'deprecated' found`) - unlike a variable's. dcc64 37.0,
-2026-10-31 (PasTree audit E1-04, local/probe-park/specfu/E1-04 U3-U9).
+2026-10-31.
 
 ---
 
@@ -109,8 +109,7 @@ var
   positions.
 - ⚠️ *Procedural-type variables put the calling convention after the `;`, and
   may still carry an initializer after it:*
-  `SSL_COMP_free_compression_methods : procedure; cdecl = nil;`
-  (IdSSLOpenSSLHeaders.pas). The directives are the procedural type's (6.6.1)
+  `FreeMethods: procedure; cdecl = nil;`. The directives are the procedural type's (6.6.1)
   and the initializer is the variable's - a name in it is a reference like any
   other. A typed constant (`const C: procedure; cdecl = CP;`), an inline const
   and an inline var (`var P: procedure; stdcall := SP;`) take the same shape
@@ -136,7 +135,7 @@ is **inferred**.
 InlineVarStmt = "var" { AttributeGroup } IdentList [ ":" TypeRef ] [ ":=" Expression ] ";" ;
 (* note ':=' here, an executable initializer, vs '=' for a section ConstExpr.
    AttributeGroup (ch.19 §19.3.2): `var [A] I := 1;` compiles - dcc64 37.0,
-   2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6 C3.dpr, C6.dpr).
+   2026-10-30.
    Multiple names are legal: `var V, S: string;` — System.SysUtils.pas.
    TypeRef is the FULL B.11 production, structural forms included — see the
    notes below. *)
@@ -160,7 +159,7 @@ end;
   so is one initialized from a constant declared as such a sum - where the
   constant alone keeps its type: `var X := sLineBreak`, `var X := KA` and
   `var X := AnsiString('a')` are AnsiStrings, `var X := KAC` an AnsiChar
-  (seen through 7.3.2's W1057 at `U := X`). dcc64 and dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b3 r01).
+  (seen through 7.3.2's W1057 at `U := X`). dcc64 and dcc32 37.0, 2026-11-28.
 - ⚠️ *Two different initializer tokens:* a classic section `VarDecl` uses `= ConstExpr`
   (constant, compile-time); an inline `var` statement uses `:= Expression` (runtime,
   any expression). Parse them differently based on context (statement position ⇒
@@ -172,9 +171,8 @@ end;
 - ⚠️ *For-header exception:* a `for var K := ...` counter / `for var E in ...`
   element is scoped to **the loop statement itself**, NOT to the enclosing block —
   two sibling loops may reuse the same name without a redeclaration error
-  (dcc-verified: two consecutive `for var LWord in ...` loops compile fine). A
-  resolver applying the general to-end-of-block rule to for-header declarations
-  produces false E2004. See 05 §5.5.1/§5.5.2.
+  (dcc-verified: two consecutive `for var LWord in ...` loops compile fine).
+  See 05 §5.5.1/§5.5.2.
 - ⚠️ *No redeclaration within one body:* an inline `var`/`const` or a `for var`
   counter may not take a name its body already holds - `E2004 Identifier
   redeclared` (dcc64 37.0, probed 2026-09-27). A routine's body holds its
@@ -220,15 +218,14 @@ end;
   initializer still see the outer name it hides - `var G: Integer :=
   G.Count;` reads a global `G: TStringList`, `var X: Integer := X.Length;` a
   global string X, and `var Parent := Parent as TForm` the inherited
-  property. dcc32 / dcc64 37.0, 2026-10-13 (PasTree audit B43, A2-09).
+  property. dcc32 / dcc64 37.0, 2026-10-13.
 - *A sole statement is a block:* `if B then var A := 1;`, `case N of 1: var
   C := 2; end;`, `while B do var D := 3;` (and an `else` or `with` body) scope
   the variable to that statement - a later `var A` in the enclosing block is
   no redeclaration. The initialization section (and a unit's legacy `begin`)
   is a block as well: its inline var is visible from its declaration on, so
   `var GHidden := 5` there, hiding a used unit's GHidden, leaves the routines
-  above the section reading the used unit's. dcc32 / dcc64 37.0, 2026-10-13
-  (PasTree audit B43: B4-10, A4-06).
+  above the section reading the used unit's. dcc32 / dcc64 37.0, 2026-10-13.
 - *Type inference:* with `:=` and no `: TypeRef`, the type is the static type of the
   initializer expression. `var X := 1` ⇒ `Integer`.
 - ⚠️ *What a LITERAL initializer infers (dcc 37.0, dcc32 and dcc64, printing
@@ -257,15 +254,15 @@ end;
     UInt64)` over `F(X: Integer)`, and with `C(X: Double)` declared before
     `C(X: Int64)` the call `C(18446744073709551615)` takes `C(Double)` while
     `C(5000000000)` takes `C(Int64)`. dcc64 37.0, 2026-11-05 (the inferred
-    types and both C calls dcc32 37.0 alike; PasTree 0.148.1, both typers).
+    types and both C calls dcc32 37.0 alike).
   - a real literal is `Extended` on Win32. **On Win64 a real literal written
     without an exponent, with at most four fractional digits and inside
     Currency's range is `Currency`**: `1.5`, `0.1`, `2.0`, `1.50`, `-1.5`,
     `1.5 + 1.5` and `922337203685477.5807` ⇒ Currency, while `3.14159`,
     `1.50000`, `1e3`, `1.5e0`, `922337203685478.0` and `A / 2` ⇒ Extended.
     `TCurrencyHelper` exists in System.SysUtils, so `X.ToString` compiles
-    either way, but `X.Exponent` is E2003 on Win64. Probed on Win64 only;
-    the other 64-bit targets are assumed to share it (Extended is
+    either way, but `X.Exponent` is E2003 on Win64. Not determined:
+    whether the other 64-bit targets share it (Extended is
     Double-sized there too).
   - a string literal denoting exactly one UTF-16 unit is `Char` (`'a'`,
     `''''`, `#65`, `#$41`, `^M`); anything else is `string` (`''`, `'ab'`,
@@ -283,7 +280,7 @@ end;
   compiles, does not run Foo, and gives X a type the compiler names
   `Procedure` (`SizeOf(X)` is 8 on Win64) that cannot be called - `X;` is
   `E2014 Statement expected, but expression of type 'Procedure' found`.
-  dcc64 37.0, 2026-11-09 (pastree-lsp completion audit, a `compile` probe).
+  dcc64 37.0, 2026-11-09.
 - ⚠️ *Only one name may be initialized:* `var X, Y := 5;` is `E2196 Cannot
   initialize multiple variables` (dcc 37.0), and so is the typed
   `var X, Y: Integer := 5;` (dcc64 37.0). A type or an initializer is
@@ -354,8 +351,7 @@ var
   local variable, a parameter (`var L: Byte absolute A;` over a parameter
   `A`), a record variable's field (`absolute R.F`), a typed constant, and
   several names at once (`var Z1, Z2: Byte absolute G;`). dcc64 and dcc32
-  37.0, 2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2 B1.dpr,
-  B2.dpr).
+  37.0, 2026-10-30.
 - *AST:* `VarDecl { …, absolute: target }`.
 
 ### 3.1.5 `threadvar`
@@ -383,8 +379,7 @@ ThreadVarSection = "threadvar" VarDecl { VarDecl } ;
   thread). Reject `= ConstExpr` here: `threadvar T: Integer = 5;` is `E2194
   Cannot initialize thread local variables`; a `threadvar` section in a
   routine is `E2189 Thread local variables cannot be local to a function`.
-  dcc64 37.0, 2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2
-  B1.dpr).
+  dcc64 37.0, 2026-10-30.
 - *AST:* mark the `VarDecl` with `storage = threadlocal`.
 
 ---
@@ -421,8 +416,7 @@ const
 
 - The RHS must be a constant expression (B.10) - `E2026 Constant expression
   expected` otherwise. What folds (dcc64 37.0, probed 2026-11-02, each as
-  `const X = <expr>;` - PasTree local/const-intrinsics-2026-11 p1, p7, p8,
-  p10: 272 expressions, then the rest of the intrinsic table):
+  `const X = <expr>;`):
   - a literal, `nil`, `True` / `False`, an enumeration value, a true
     constant; an operator over constants (`N + 1`, `not N`, `N shl 2`, `N =
     5`, `N in [1..5]`, `KS + 'x'`, `KC + KC`, `KSet + [eC]`) and a set
@@ -487,9 +481,7 @@ const
   Byte(5)`, `KTD = Default(Integer)`, `KTP = Ptr(0)` and `KNil = nil` are
   typed (`[KTI]` takes `TArray<Integer>`, `FI(KTB)` the Byte overload),
   `KTH = High(Integer)` is by value (`[KTH]` takes `array of const`). dcc64
-  37.0, 2026-11-02 (local/const-intrinsics-2026-11 p2: 272 expressions
-  against 15 `array of const` / `TArray<T>` pairs in both declaration
-  orders, 8,160 calls, none decided by the order; p4, p9).
+  37.0, 2026-11-02 (the declaration order of the overloads decides nothing).
 - *Constant type:* inferred from the expression. What an inline `var X := C`
   gets from it follows the literal rules of 3.1.3: `100` ⇒ Integer,
   `5000000000` ⇒ Int64, `'a'` ⇒ Char, `'abc'` ⇒ string, `1.5` ⇒ Extended on
@@ -497,21 +489,15 @@ const
   member access on it sees - is narrower; see below.
 - ⚠️ *A true constant HAS a type for member access:* `const CI = 100;`
   then `CI.ToString`, and `const CS = 'abc';` then `CS.Length`, both compile
-  (dcc 37.0) — the helper is looked up on the constant's type, so a resolver
-  must record it rather than treat the constant as untyped.
+  (dcc 37.0) — the helper is looked up on the constant's type.
   Hint directives after the value change nothing: `CDep = 'abc' deprecated;`,
   `CPlat = 'xyz' platform;`, `CNum = 5 deprecated 'x';` are typed like the
-  unhinted constant (`CDep.Bogus` is `E2003`, `var L := CDep` is a string);
-  each hint is a node after the initializer, which is therefore not the
-  declaration's last child. dcc32 / dcc64 37.0, 2026-10-13 (PasTree audit
-  B42, A3-28; local/probe-b42).
+  unhinted constant (`CDep.Bogus` is `E2003`, `var L := CDep` is a string).
+  dcc32 / dcc64 37.0, 2026-10-13.
 - ⚠️ *An initializer that is an OPERATOR over other constants has a type
   too,* by the operator rules of 4.2.1: `const KindA = 'S'; KindB = 'T';
   Kinds = KindA + KindB;` is a `string`, and `Kinds.CountChar(C)` binds to
-  TStringHelper. A resolver that types only literal initializers leaves every
-  constant built from named constants - a common way to spell a character
-  class - with no type, and every member reached through it with no
-  declaration.
+  TStringHelper.
 - ⚠️ *The constant's own type is narrower than what `var X := C` infers*
   (dcc32 and dcc64 37.0, probed 2026-09-25 by reading which record helper a
   member access binds to - each System.SysUtils helper's `MaxValue`
@@ -555,10 +541,9 @@ const
     member binds to - and so, for a member one sibling lacks (`Exponent` is
     not on TCurrencyHelper), whether it binds at all.
 - ⚠️ *An equality comparison is a constant expression:* `const B = S =
-  'abc';` is a Boolean constant. Token by token it also reads as a
+  'abc';` is a Boolean constant - not a
   declaration whose initializer is missing, followed by the next declaration
-  `S = 'abc';` - a parser that recovers from a missing initializer must not
-  take that reading when the name after the first `=` is on the same line.
+  `S = 'abc';`.
 - A set constructor (`const S = [1, 2]`, `[meA, meB]`) and `nil` give an
   ANONYMOUS type. A constant `[]` passed to a generic method, or used as the
   initializer of an inline `var`, crashes dcc 37.0 with `F2084 Internal
@@ -597,8 +582,7 @@ const
   `{$J+}` (default off in modern code) it can be assigned to at runtime — a
   directive-dependent semantic, so the directive state at the declaration matters.
   Under `{$J-}` an assignment is `E2064 Left side cannot be assigned to`,
-  as one to a true constant always is (`K := 1`; dcc64 37.0, 2026-11-21,
-  local/probe-park/sa4-const P2).
+  as one to a true constant always is (`K := 1`; dcc64 37.0, 2026-11-21).
   The state is read at the first token of the constant's TYPE, and makes it
   a variable for a `var` parameter too: `F(TC)` binds `F(var A: Integer)`
   over `F(A: Int64)` for a `{$J+}` TC, the Int64 one for a `{$J-}` one
@@ -609,16 +593,13 @@ const
   (`G: Integer = KT`) and a `case` label `KT:` are each `E2026 Constant
   expression expected`. What reads only its type or address folds:
   `SizeOf(KT)`, `High(KT)` and `K2: Pointer = @KT` compile. dcc64 and dcc32
-  37.0, 2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2 B3.dpr,
-  A4.dpr).
+  37.0, 2026-10-30.
 - Structured typed constants use **parenthesised aggregate** initializers:
   records `(Field: val; …)`, arrays `(a, b, c)`, sets `[…]`.
 - ⚠️ *A record aggregate's `Field` names are NOT ordinary identifier
   references* — resolved structurally against the declared type's own
-  fields, not by scope lookup (a semantic layer that treats `Field` in
-  `(Field: val; …)` as a normal reference and looks it up in the enclosing
-  scope chain will false-E2003 on it, since a field name generally isn't
-  declared anywhere reachable that way — real bug, found on
+  fields, not by scope lookup (a field name generally isn't
+  declared anywhere reachable that way:
   `UtilWindowClass: TWndClass = (style: 0; lpfnWndProc: ...)`,
   System.Classes.pas). Applies equally to a `var` with an initializer
   (3.1.2), not just `const` — the same aggregate grammar. A nested aggregate
@@ -632,8 +613,7 @@ const
   anonymous record (`array[0..1] of record P, Q: Integer; end`), the type of
   a record field (`Inner: array[0..1] of TRec`), or a record type from
   another unit; a label naming no field of the element type is E2003, for a
-  `const` and for an initialized `var` alike (dcc64 37.0, probed 2026-10-15,
-  PasTree local/probe-b66 P1-P3). A set aggregate has no labels.
+  `const` and for an initialized `var` alike (dcc64 37.0, probed 2026-10-15). A set aggregate has no labels.
   ⚠️ A label naming a member of the record that is no instance field - a
   method, a property, a member constant, a `class var` - is `E2461
   Identifier 'P' is not an instance field`; a variant part's fields and its
@@ -663,8 +643,7 @@ const
   constant's field value. For a scalar value (`Integer = (1 + 2)`, a string,
   a set, a `Byte` element) the parentheses are an ordinary expression. So a
   parser can tell the aggregate from a parenthesized expression only by the
-  declared type; mORMot's character tables are written this way (probed on
-  dcc64 37.0).
+  declared type (dcc64 37.0).
 - *AST:* `TypedConstDecl { name, type, value, writeable }`.
 
 ### 3.2.3 `resourcestring`
@@ -700,17 +679,16 @@ resourcestring
 - *Always a `string`, whatever the literal:* `SComma = ','` is no Char as a
   true constant of one character would be - `R1.Substring(0)` compiles, `var
   V := R1` infers a string, and `F(R1)` takes F(string) over F(Char). dcc32 /
-  dcc64 37.0, 2026-10-13 (PasTree audit B42, A3-29).
+  dcc64 37.0, 2026-10-13.
 - *A resourcestring is no constant itself:* a non-string value (`R1 = 5`) is
   `E2010 Incompatible types: 'string' and 'Integer'`; a value naming another
   resourcestring (`R3 = 'x' + R2`) is `E2026 Constant expression expected`,
   while one over a true string constant (`R4 = KS + 'z'`) compiles. A
   `resourcestring` section is legal in a routine's declaration part too.
-  dcc64 37.0, 2026-10-30 (spec audit g2, local/probe-park/spec-audit/g2
-  B1.dpr). Nor does it fold inside a constant expression (3.2.1): `var V
+  dcc64 37.0, 2026-10-30. Nor does it fold inside a constant expression (3.2.1): `var V
   := Hi(Length(RS))` is a Word, as for a string variable, where `Hi(Length(
   KS))` of a true string constant is an Integer (4.11.4) - dcc64 37.0,
-  2026-11-03 (PasTree review of 0.146.7-0.146.13).
+  2026-11-03.
 - *AST:* `ResourceStringDecl { name, value }`.
 
 ---
@@ -748,10 +726,9 @@ Where a name is visible and how long its storage lives.
   procedure is finalized only at the routine's own exit, after the nested
   block has already finished. The same early-finalization timing applies to
   compiler-generated temporaries holding intermediate expression results
-  inside the sub-block. A resolver/codegen that always emits finalization at
-  routine exit is therefore wrong for any managed local declared inside a
-  nested block — it must finalize at the innermost enclosing `CompoundStmt`'s
-  end that the declaration is scoped to (mirrors the 3.1.3 for-header
+  inside the sub-block. A managed local declared inside a
+  nested block is finalized at the end of the innermost enclosing
+  `CompoundStmt` the declaration is scoped to (as with the 3.1.3 for-header
   exception: scope AND lifetime both follow the narrowest enclosing block).
 - *Globals* (unit `var`) live for program duration; `interface`-section vars are
   visible to importing units, `implementation`-section vars are unit-private (ch.01).
@@ -759,25 +736,25 @@ Where a name is visible and how long its storage lives.
   order in one place. The parser builds scopes; resolution is a separate
   pass, but it depends on **declaration position** for inline vars.
 - *A variable never used - `H2164 Variable '%s' is declared but never used
-  in '%s'`* (dcc64 / dcc32 37.0, 2026-11-28, PasTree local/warnings/probe-b6;
+  in '%s'`* (dcc64 / dcc32 37.0, 2026-11-28;
   appendix [C.4.4](C-diagnostics.md)). The question dcc asks is not "is the
   name written anywhere" but "does the code generated for the routine name
   the variable", after the compiler has folded what it folds:
   - **Which variables.** A routine's `var` section, an inline `var` (3.1.3),
-    a unit's `implementation`-section `var`, a program's or library's `var`
-    (a1, c1, g1). Never: a parameter, `Result`, a unit's `interface`
+    a unit's `implementation`-section `var`, a program's or library's `var`.
+    Never: a parameter, `Result`, a unit's `interface`
     variable, a `threadvar` (3.1.5), a typed constant, a variable declared
     `absolute` (3.1.4 - and its target counts as used by that declaration
     alone: `X: Integer; Y: Integer absolute X;` with no statement is silent
-    for both, a2 P8), an initialized variable of a unit or program (3.1.2:
-    data, g1), a `for` loop's own inline counter or element, an `on E:`
+    for both), an initialized variable of a unit or program (3.1.2:
+    data), a `for` loop's own inline counter or element, an `on E:`
     handler's variable, a variable of a record type that declares
     `Initialize`, `Finalize` or `Assign` (9.4.1: its storage is set up by
-    code, i1 P2). An inline `var` is judged only when it has NO initializer
+    code). An inline `var` is judged only when it has NO initializer
     (with one it is assigned - `H2077`) and its type is not managed: `var S:
     string;`, an interface, a dynamic array, a `Variant`, a method
     reference, a record or array holding one are silent, where the same
-    declaration in a `var` section is reported (i1 P1; the inline form is
+    declaration in a `var` section is reported (the inline form is
     initialized at its statement, which is code naming it).
   - **What is a use.** Any occurrence in code that is generated: a read, a
     write (`V := 1` alone is `H2077 Value assigned to 'V' never used`, never
@@ -785,38 +762,38 @@ Where a name is visible and how long its storage lives.
     at all"), `@V`, a `var` / `out` / `const` / untyped argument, a field or
     method reached through it, the control variable of a `for`, a name in an
     `asm` statement, a use in a nested routine or an anonymous method even
-    when that routine is never called (c1 Outer2), a use only inside a
-    routine that is itself never called (b1, c1).
+    when that routine is never called, a use only inside a
+    routine that is itself never called.
   - **What is not.** (a) An argument of an intrinsic the compiler answers
     itself: `SizeOf(V)` with any designator (`SizeOf(V.X)`, `SizeOf(V[0])`,
     `SizeOf(P^)`), `Low(V)` for every type, `High(V)` and `Length(V)` where
     the answer is a constant - a static array, a `ShortString`'s `High`, an
     ordinal - but not for a dynamic array or a long string, where they read
     the variable; `IsManagedType(V)`, `GetTypeKind(V)`, `NameOf(V)`,
-    `{$IF Declared(V)}` (b1 U07-U22, b2 U01-U12, U50-U53). (b) Code a
+    `{$IF Declared(V)}`. (b) Code a
     constant condition removes: the branch `if False then` / `if True then
     .. else` does not take, a `while False do` body, a `for` over an empty
     constant range (`H2135`), the operand a constant `and` / `or` never
     reaches (`if False and (V = 1)`, `if True or V`), and the condition
     itself; the constant may be a literal, a true constant, `not`, a
     comparison of constants (`SizeOf(Char) = 1`, `1 > 2`), a `case` over a
-    constant selector (b1 U24, U27, b2 U14-U23, U36-U39). Code after `Exit`
+    constant selector. Code after `Exit`
     is NOT removed (`Exit; V := 1` is H2077). (c) `Assert(V = 0)` under
     `{$C-}`, `Initialize(V)` / `Finalize(V)` of a type that needs none
     (`H2243`). (d) The target of a `with` whose body reads no member through
     it: `with V do GX := 1`, `with V do ;`, and for `with V, W do X := 1`
     the target that X is not a member of - a `with` over a variable computes
     nothing by itself. `with V[I] do`, `with P^ do`, `with V.Create do` do
-    compute (wi1, x_wi1). (e) Text in a branch `{$IFDEF}` drops.
+    compute. (e) Text in a branch `{$IFDEF}` drops.
   - **Routines written in assembler** (`procedure P; var V: Integer; asm ..
     end;`, 6.10) report nothing; a Pascal body with an `asm` statement
-    reports the locals the statement does not name (dcc32, asm32).
+    reports the locals the statement does not name (dcc32).
   - **Where and under what name.** The row stands at the variable's name;
     an inline variable's at the token that ends its body - the `end` of the
     routine or anonymous method, a program's final `end`, for a unit's
     initialization part the word `finalization` (or the final `end`), for
     the finalization part the final `end` - several rows on that one line,
-    in declaration order (c1, i1). The second `%s` is the routine: its own
+    in declaration order. The second `%s` is the routine: its own
     name for a standalone or nested routine (`Inner`, never `Outer.Inner`);
     `TType.Method` with every enclosing type for a method (`TObj.TInner.IM`;
     an operator by its name, `TRec.Implicit`; a class constructor
@@ -835,35 +812,34 @@ Where a name is visible and how long its storage lives.
     path after the method's name: `n01.TGen`1.GM<T>.[0]`,
     `n01.TGen2`2.GM<A,B>.[0]`, `n02.TU.M1<T>.[0]`; the unit's or program's
     name for their own variables and for the initialization part or main
-    block; the literal `Finalization` for a finalization part (c1, n1, n2).
+    block; the literal `Finalization` for a finalization part.
   - **Settings.** Read once per routine, at the token after the final `end`
     of the OUTERMOST routine - a nested routine's and an anonymous method's
     rows answer to the state after the enclosing routine's `end`, not their
-    own (s1 A5, A6, v1 Q1-Q3); for a unit's own variables and its
+    own; for a unit's own variables and its
     initialization / finalization parts at the unit's closing `end` when it
     has such a part, else at the `.` after it; for a program's variables
-    and main block at its closing `end` (s3-s12, v1, v2). A `{$HINTS OFF}`
+    and main block at its closing `end`. A `{$HINTS OFF}`
     around the declaration alone changes nothing.
   - **After an error.** dcc stops saying H2164 once the unit has an error:
     routines that end before the first error's line are reported, the
     routine holding it and every later one are not, nor the unit's own
-    variables (e1, e2). A unit that failed also ends the program's
+    variables. A unit that failed also ends the program's
     compilation (`F2063`), so nothing is said of the program's routines.
   - **Object files.** A unit variable an object file linked with `{$L}`
-    names is used by that file; nothing in the source shows it (a library
-    unit of the frozen client declares nine tables only its object files
-    read: no row).
+    names is used by that file; nothing in the source shows it (a unit
+    whose tables are read only by its object files gets no row).
   - ⚠️ **dcc32's limit.** The 32-bit compiler says H2164 of at most the
     first 31 variables its code generator numbers in a routine, and again
     from the 128th on - `var V1..V300: Integer` unused reports V1-V31 and
-    V128-V300 (a12, a13). The numbers go first to what is used and may live
+    V128-V300. The numbers go first to what is used and may live
     in a register - `Self` (two for a constructor, none for a `static`
     method), every parameter, a function's `Result` unless it is a record,
     each used local of a simple type (ordinal, pointer, class, floating
     point) whose address is not taken and that is not passed by reference -
     and then to the unused locals in declaration order, whatever their type;
-    a used string, record, array, interface, variant does not take one
-    (k01: 30 shapes, 909 rows). The code generator's own temporaries are
+    a used string, record, array, interface, variant does not take one.
+    The code generator's own temporaries are
     numbered with the used ones: one for the bound of a `for` that is no
     literal (shared by every such loop of the routine), one for anonymous
     methods, one per `with` target that is no plain variable, one per
@@ -871,12 +847,10 @@ Where a name is visible and how long its storage lives.
     inline (`L[I]` of a `TList<T>`), one per `Length` / `High` of a string
     or dynamic array and one more from the second on; a non-inline call, a
     `case`, a `try`, a string concatenation, an interface temporary take
-    none (x_k02: 31 shapes, 1,739 rows). That list is what was probed, not
-    the whole of it: in one routine of the Studio's samples, dense with
-    inline helper calls, dcc32 is silent about an unused record variable
-    that the count above still places 23rd (dcc64 reports it). dcc64 has
-    no such limit. A checker that targets Win32 parity must model it; one
-    that wants the true answer must not.
+    none. That list is not the whole of it: in a routine dense with
+    inline helper calls dcc32 can be silent about an unused record variable
+    that the count above still places under 31 (dcc64 reports it). dcc64 has
+    no such limit.
 - *AST:* no dedicated node; scope tables are built from declaration nodes.
 
 ### 3.3.2 Name resolution order
@@ -892,9 +866,8 @@ reports when the declaration carries a hint directive - `deprecated`,
 `platform` - is 2.5.2: the use is the binding, after overload resolution.)
 The rules for single
 constructs live in their chapters; this section is the order they fit into,
-and the general approach behind it - the one place to read before changing
-a resolver. Every step below is dcc-verified (dcc64 37.0) unless it says
-otherwise; the probes are cited in the bullets and the sections referenced.
+and the general approach behind it. Every step below is dcc-verified
+(dcc64 37.0) unless it says otherwise.
 
 **The general approach**
 
@@ -902,9 +875,7 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    name decides.** The search does not go on to find a "better" candidate -
    a wrong kind, a wrong type or a wrong argument list in the scope that
    declares the name is an error there (`E2010`, `E2250`, `E2029`), not a
-   reason to look further. This is what makes most of the hazards below
-   hazards: a resolver that keeps searching after a hit, or that searches
-   in another order, binds something that compiles - and is not dcc's.
+   reason to look further.
 2. **Three exceptions, each a filter on a candidate, not a reordering of the
    chain** - the candidate is passed over and the search goes on:
    - a TYPE of another generic arity than the reference is written with
@@ -933,12 +904,11 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    implementation-section variable, type or routine declared below it is
    `E2003`, and so is a nested routine naming a local of its enclosing
    routine declared after it (`procedure A; procedure B; begin L := 1; end;
-   var L: Integer; ...` - dcc64 37.0, 2026-10-15, PasTree local/probe-cc
-   U3a-U3d). Within one `type` section the same holds - `TA = record X: TB;
+   var L: Integer; ...` - dcc64 37.0, 2026-10-15). Within one `type` section the same holds - `TA = record X: TB;
    end; TB = Integer;`, `array[0..K]` above `const K`, `class(TD)` above
-   `TD` are each `E2003` (P10a-P10c) - with three exceptions, each completed
+   `TD` are each `E2003` - with three exceptions, each completed
    in that section: a pointer's target (`PB = ^TB` above `TB`, §10.1.1), a
-   class reference's (`TDClass = class of TD` above `TD = class`, P10d), and
+   class reference's (`TDClass = class of TD` above `TD = class`), and
    a class or interface named after its forward `TFoo = class;` (§11.1.1).
    The one thing position never limits is a structured type's members: a
    method body sees all of them, wherever they are declared.
@@ -955,14 +925,12 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    nested routine's `GV` above its enclosing routine's local, a field `F:
    TX` and a constant `C = KX` above the section's or a later section's
    declaration all take the used unit's; below the declaration the unit's
-   own (dcc64 37.0, 2026-11-07, PasTree local/type-conv-2026-11/late
-   P1, P2, P4, P5). Vcl.ActnMenus relies on it: its cracker
+   own (dcc64 37.0, 2026-11-07). Vcl.ActnMenus relies on it: its cracker
    `TCustomActionControlClass = class(TCustomActionControl)` lies below
    the method headings naming Vcl.ActnMan's class reference of that name.
    An implementation heading written BELOW such a declaration takes it
-   and differs from a declaration made above it: `E2037`
-   (local/type-conv-2026-11/m2/dbg/late). Probed again (dcc64 37.0,
-   2026-11-13): with a used unit's `TX = Int64`, a class's `M(A: TX)` and
+   and differs from a declaration made above it: `E2037` (dcc64 37.0,
+   2026-11-13). With a used unit's `TX = Int64`, a class's `M(A: TX)` and
    `Q(const S: string; A: TX)`, and the implementation's `TX = Byte` above
    `procedure TK.M(A: TX)` and `procedure TK.Q(const S: UnicodeString; A:
    TX)`, each heading is `E2037 Declaration of 'M' differs from previous
@@ -978,7 +946,7 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    = class of TBase; TX = Byte; TBase = class ... end` make `PX` a
    pointer to the section's Byte and `TBC` its TBase (assigning the used
    unit's `TBase` to it is `E2010`), and after `TBase = class;` a field
-   `B: TBase` is the section's class (P3, P5).
+   `B: TBase` is the section's class.
 4. **A qualifier's head is an ordinary bare name** (§1.2.3): `A.B` looks up
    `A` by this same order - a member, a local, a with target's member named
    like a unit hides the unit there - and only then `B` in what `A` is.
@@ -988,8 +956,7 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    head is still the unit. With an inherited property `uA` and a unit `uA`
    declaring `TX`, a field `F: uA.TX` and `procedure TKid.M(A: uA.TX)`
    compile, while `var L: uA.TX` in M's var section is `E2007` and
-   `uA.TX.XF` in its statements `E2018` (probed 2026-10-13, dcc64 37.0,
-   probe-b48 P1-P4).
+   `uA.TX.XF` in its statements `E2018` (dcc64 37.0, 2026-10-13).
    A head spelling the unit's OWN name makes `B` a unit-level declaration
    of either section made so far, never a member of the enclosing type
    (§1.1, the module-name bullet).
@@ -1007,8 +974,8 @@ otherwise; the probes are cited in the bullets and the sections referenced.
 2. **The routine's own block, then the enclosing routines' blocks
    outward**: inline vars (from their declaration), locals, local
    constants and types, parameters, `Result` in a function (a field named
-   `Result` in the method's class does not hide it - probed 2026-10-07,
-   `x-f49\order`: `Result := 5` in `function TK.R: Integer` compiles beside
+   `Result` in the method's class does not hide it - probed 2026-10-07:
+   `Result := 5` in `function TK.R: Integer` compiles beside
    a `Result: string` field), nested routines. A nested routine sees its
    enclosing routine's locals ahead of Self's members (probed: an
    enclosing method's local `V` over the field `Self.V`).
@@ -1030,17 +997,16 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    `TB.N` over `TA.N`), each with its ancestry. Step 4 counts only what the
    unit has declared ABOVE the reference: a unit constant or routine
    declared below the method does not hide the outer member (probed
-   2026-10-07, `x-f52\probe` UP: `KA` is TOuter's with the unit's `KA`
+   2026-10-07: `KA` is TOuter's with the unit's `KA`
    after the method), while one declared between the outer type and the
-   method does - in the method's `var` section too (UQ3: `L: TX` is the
+   method does - in the method's `var` section too (`L: TX` is the
    unit's `TX = Integer` declared after TOuter, not `TOuter.TX = string`).
    A GENERIC type's own type parameters rank at this step as well, not
    with the type's members in step 3: in a method body of `TGen<T>`, a
-   unit-level type `T` declared above the body is what `T` means (UG,
-   UG2 - see the declaration rules below). A generic METHOD's own type
+   unit-level type `T` declared above the body is what `T` means
+   (see the declaration rules below). A generic METHOD's own type
    parameters do not: with a unit `U = Int64` above, `TK.Sz<U>`'s `var L:
-   U` and `Sz2<U>(A: U)`'s `A` are the parameter (2 bytes for `Sz<Word>`;
-   `x-f53probe` P4).
+   U` and `Sz2<U>(A: U)`'s `A` are the parameter (2 bytes for `Sz<Word>`).
 6. **The used units**: the implementation section's `uses` before the
    interface section's (probed 2026-10-07: `F` of a unit in the
    implementation `uses` over `F` of one in the interface `uses`), and in
@@ -1059,8 +1025,8 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    implementation entry naming such a unit keeps that early place: every
    implementation entry not entered early outranks it, the interface
    entries do not; two entered early rank in the reverse of the order they
-   were first named. dcc64 37.0, probed 2026-11-14 (PasTree
-   local/probe-usesorder; an external routine and an ordinary one alike):
+   were first named. dcc64 37.0, probed 2026-11-14
+   (an external routine and an ordinary one alike):
    uA and WinB both declare `function F` and `const K`; uMid's interface
    uses WinB and declares `TRecM = TRecB`, `TProcM = TProcB` (WinB's record
    and procedural type). A unit whose interface uses uMid and whose
@@ -1080,7 +1046,7 @@ otherwise; the probes are cited in the bullets and the sections referenced.
    named is uMid's). Entering makes nothing visible: with WinB unlisted,
    `WinB.K` stays `E2003`. With WinC's `TRecC` aliased too, `TR = record
    C: TRecMC; B: TRecM; end` (WinC's first) and `uses WinB, WinC` bind
-   WinB's - the reverse of the clause. Real code meets it through the VCL:
+   WinB's - the reverse of the clause. The VCL shows it:
    an interface naming Vcl.SvcMgr's `TServiceController` (an alias of
    Winapi.WinSvc's `THandlerFunction`) as a method's result enters
    Winapi.WinSvc, so an implementation's `uses OwnApi, ..., WinSvc` binds a
@@ -1102,7 +1068,7 @@ type, a class constant's value, a method's parameter and result types, and
 the same heading repeated on the method's implementation) the chain is
 steps 4 to 7 with the TYPE's own members in step 5's place - after the
 unit's declarations made so far, not before them as in a method body.
-dcc64 37.0, probed 2026-10-07 (`x-f52\probe` UQ, UQ4, UR):
+dcc64 37.0, probed 2026-10-07:
 
 - with a unit-level `TX = Int64` and `KX = 10` above `TOuter = class type
   TX = Byte; const KX = 1; C = KX; var F: TX; procedure P(A: TX); end`,
@@ -1121,45 +1087,45 @@ dcc64 37.0, probed 2026-10-07 (`x-f52\probe` UQ, UQ4, UR):
   declared above `TGen<T> = class F: T; end` makes `F` an Int64 for
   `TGen<Word>` - in the method bodies as well (`var L: T` is 8 bytes), so a
   type parameter named like a unit type declared above the generic is that
-  unit type everywhere in it (`x-f52\probe` UG). "So far" is literal: with
+  unit type everywhere in it. "So far" is literal: with
   the unit's `T = Int64` declared BELOW TGen, `F` is the parameter (2 bytes
   for `TGen<Word>`) and a method body written below that declaration still
-  takes the unit's `T` (8 bytes) - UG2.
+  takes the unit's `T` (8 bytes);
 - the type's own members still come BEFORE the used units and System
-  (`x-f53probe` P1: with a used unit's `TX = Int64` and `KX = 10`,
+  (with a used unit's `TX = Int64` and `KX = 10`,
   TOuter's own `TX = Byte`, `KX = 1` and even a nested `Integer = Word`
   are what its field types and constants name) - only the unit's own
   declarations made so far are put ahead of them;
 - the type's ancestors being out of reach, a USED unit's declaration is
   what such a name means: `G: TY` and `const C = KB` in `TDer =
   class(TBase)` take a used unit's `TY = Int64` and `KB = 70` over TBase's
-  `TY = Byte` and `KB = 7`, whichever order the `uses` lists them in (P8);
+  `TY = Byte` and `KB = 7`, whichever order the `uses` lists them in;
   while a type NESTED in TDer takes TBase's - an outer type's ancestry
-  ranks before the used units (P11: `TDer.TSub`'s `S: TY` is TBase's
+  ranks before the used units (`TDer.TSub`'s `S: TY` is TBase's
   Byte with the used unit's `TY = Int64` beside it);
 - "the same heading repeated on the implementation" is literal too: a
   unit-level `TX = Int64` declared between `TOuter = class type TX = Byte;
   procedure P(A: TX); end` and `procedure TOuter.P(A: TX)` - after TOuter
   in the interface, or in the implementation - makes the implementation's
   `A` the unit's Int64 against the declaration's Byte: `E2037 Declaration
-  of 'P' differs from previous declaration` (P3);
+  of 'P' differs from previous declaration`;
 - records alike (`TR = record type TX = Byte; var F: TX; end` below a unit
   `TX = Int64`: `F` is 8 bytes), and so are a parameter's DEFAULT value
   (`function D(A: Integer = KX)` is 10), a property's TYPE (`property PP:
   TX read FF` is an Int64; an ancestor's `TY` there is `E2003`) and the
   values of its `index` and `default` specifiers (`index KX`, `default KX`
-  are 10) - P5, P9, P10;
+  are 10);
 - but NOT the names of a property's ACCESSORS - `read`, `write`,
   `stored`: those are member lookups, the type's own and its ancestors'
   members first (`property P: Integer read F` is the field `F` with a
   unit variable `F` declared above the type; `read FB` naming an
-  ancestor's field compiles) - P6, P7.
+  ancestor's field compiles).
   The same for the target of a method resolution clause (`function
-  IGet.Get = GetIt;` names an inherited `GetIt` - `x-f53ixture` PE).
+  IGet.Get = GetIt;` names an inherited `GetIt`).
 - A variant part's branch LABELS (§9.1.3) are looked up from where the
   record is declared, the record's own fields not in scope: a label `A`
   with a tag field `A` and no constant `A` around is `E2003` (dcc64 37.0,
-  2026-11-25, PasTree local/probe-park/sa7-rvar V8, V9).
+  2026-11-25).
 
 **After a dot** (`A.B`), `B` is looked up in what `A` denotes, by the same
 first-hit rule: a unit's interface (plus the intrinsics for `System`, plus
@@ -1183,35 +1149,23 @@ constant, type, a bare enum value - only through U itself: U in a `uses`
 clause (step 6) or U = `System`/`SysInit` (step 7). A MEMBER of U's types
 - and an enum value written after its type - is reached through whatever
 names the type, and the type travels through other units' interfaces.
-dcc64 37.0, probed 2026-10-18 (PasTree `local/probe-s10`), a program C
+dcc64 37.0, probed 2026-10-18, a program C
 using only V, whose INTERFACE uses U (`TFoo = class procedure M; end`,
 `TCol = (cRed, cBlue)`, `function NewFoo: TFoo`):
 
-- compile: `var X := GetFoo; X.M` (P1), `with GetFoo do M` (P2),
-  `GetList.First.M` through V's `TFooList = TList<TFoo>` (P3), V's class
-  helper for TFoo (P4), `TBar.Create.M` through V's `TBar = class(TFoo)`
-  (P5), `TFooAlias.Create.M` through V's `TFooAlias = TFoo` (P10),
-  `TColAlias.cRed` through V's `TColAlias = TCol` (P8) - an enum value
+- compile: `var X := GetFoo; X.M`, `with GetFoo do M`,
+  `GetList.First.M` through V's `TFooList = TList<TFoo>`, V's class
+  helper for TFoo, `TBar.Create.M` through V's `TBar = class(TFoo)`,
+  `TFooAlias.Create.M` through V's `TFooAlias = TFoo`,
+  `TColAlias.cRed` through V's `TColAlias = TCol` - an enum value
   qualified by an alias of its type is U's value with U unlisted;
 - through a second hop too: W's interface uses only V and declares
-  `function GetW: TFooAlias`; a program using only W compiles `GetW.M`
-  (P7);
-- E2003: the bare `NewFoo` and `uU.NewFoo` (P9 - a unit qualifier is a
-  `uses` entry's identifier, §1.2.3), the bare `cRed` (P8b);
+  `function GetW: TFooAlias`; a program using only W compiles `GetW.M`;
+- E2003: the bare `NewFoo` and `uU.NewFoo` (a unit qualifier is a
+  `uses` entry's identifier, §1.2.3), the bare `cRed`;
 - through a unit V2 that uses U only in its IMPLEMENTATION nothing of U
   is reachable - its interface cannot name U's types: `GetObj.M` on its
-  `TObject` result is E2003, `(GetObj as TFoo)` E2003 on `TFoo` (P6).
-
-So every use of U's declarations lies in a set computable from the `uses`
-graph alone. Let I(U) be U and every unit whose interface `uses` reaches U
-through interface `uses` alone: a unit-level declaration of U can be
-named only in U and the units listing U in either clause (every unit for
-`System` and `SysInit`); a member, or an enum value, only in I(U) and the
-units with a `uses` entry, in either clause, into I(U). That is the
-search set of a Find References over code an analyzer has not analyzed
-yet: nothing outside it can name the declaration. (U's own interface
-helper, §15.3.3, adds no unit: it applies only where a value of U's type
-is reached, which is inside the set.)
+  `TObject` result is E2003, `(GetObj as TFoo)` E2003 on `TFoo`.
 
 **The steps in detail**
 
@@ -1228,9 +1182,7 @@ is reached, which is inside the set.)
   the unit's routines: `Pick(5)` against an inherited `Pick(A: Boolean);
   overload` beside a unit-level `Pick(A: Integer); overload` is E2250, the
   ancestor in the same unit or another (contrast 6.3.1's search on through the
-  USED units). A resolver that joins only the class's own members into the
-  body and falls to the unit scope binds the unit's declaration wherever the
-  class itself lacks the name (System.Classes' `WriteError` for TStream's).
+  USED units).
 
 *The visibility filter.*
 
@@ -1279,9 +1231,8 @@ is reached, which is inside the set.)
     `TScrollBarStyleHook.TScrollWindow.WMPaint`'s `StyleServices` is
     Vcl.Themes' function only because Vcl.StdCtrls calls
     `StyleServices(Self)` bare earlier - its outer type's ancestor TStyleHook
-    has an instance `StyleServices`. A resolver ranking by scope alone binds
-    the outer member there; one that rewrites the earlier calls qualified
-    turns a compiling unit into an E2124.
+    has an instance `StyleServices`; the earlier calls written qualified
+    would make the unit an E2124.
 
 *Names looked up by another rule than the order above.*
 

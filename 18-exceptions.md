@@ -24,16 +24,9 @@ The `;` after the last handler is optional, before `end` and before `else`
 alike; between two handlers it is required (`on A do X on B do Y` is
 `E2066 Missing operator or semicolon`), and it is a single `;`, not a
 statement separator around empty statements (`on E: Exception do ; ; end` is
-`E2029 'END' expected but ';' found`). dcc64 37.0, 2026-10-30 (spec audit
-g6, local/probe-park/spec-audit/g6 X01.dpr, X08.dpr, X10.dpr, X11.dpr).
-After that E2066 dcc's recovery reads on in its own way, and the errors it
-adds are no rule: `on E: Exception do G := 1 on E: EAbort do G := 2; end;`
-gives `E2010 Incompatible types: 'Exception' and 'class of EAbort'` (the
-second handler's `E: EAbort` read as a value going to E) and `E2029 '.'
-expected but ';' found` (the `try`'s `end` taken for the block's); without
-the second `E:` only the E2029 follows. A checker reports the E2066 and need
-not imitate the rest (dcc64 37.0, 2026-11-22, PasTree
-local/probe-park/sa5-exprs x2).
+`E2029 'END' expected but ';' found`). dcc64 37.0, 2026-10-30.
+Only that E2066 is the rule; the errors dcc reports after it are its
+recovery (dcc64 37.0, 2026-11-22).
 
 ---
 
@@ -71,14 +64,14 @@ end;
   statement list cannot take an `else`: `except S; else T end` is `E2153 ';'
   not allowed before 'ELSE'`, also when S is an `if` without `else`, and
   `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
-  37.0, probed 2026-10-10).
+  37.0, 2026-10-10).
 - ⚠️ `try` blocks **cannot** have both `except` and `finally` directly — nest them
   (`try try … finally … end except … end`). Reject a single `try` with both parts.
   dcc reads the statement list after `except` up to `end` and fails at the
   `finally`: `try S except T finally U end` is `E2029 'END' expected but
-  'FINALLY' found` (dcc64 37.0, 2026-10-30, spec audit g6, X09.dpr).
-  ⚠️ The same rule holds for any statement list (dcc64 37.0, 2026-11-20,
-  PasTree local/probe-park/sa-parser T1-T8): a `finally`, `except` or
+  'FINALLY' found` (dcc64 37.0, 2026-10-30).
+  ⚠️ The same rule holds for any statement list (dcc64 37.0, 2026-11-20): a
+  `finally`, `except` or
   `until` that ends no construct of the list is `E2029 '<word>' expected
   but '<found>' found` at that word, `<word>` being what the list's own
   construct ends with - `END` after an `except` or `finally` part (an `on`
@@ -86,26 +79,16 @@ end;
   (5.5.4). `try S finally T except U end`, `try S except T except U end`,
   `try S except on E: X do T; finally U end` and `begin S; except T; end`
   are 'END' expected at the second word; `begin S; until C; end` is 'END'
-  expected but 'UNTIL'. What dcc reports after it is a cascade; an
-  error-tolerant parser reads on past the word, and the statements after it
-  keep their nodes.
+  expected but 'UNTIL'. What dcc reports after it is its recovery, not a
+  rule.
 - ⚠️ *Only the FIRST token decides the shape:* `except ; on E: Exception do
   ... end` is a catch-all statement list whose second statement starts with
   the identifier `on` - `E2003 Undeclared identifier: 'on'` (dcc64 37.0,
-  2026-10-30, spec audit g6, local/probe-park/spec-audit/g6 X08.dpr).
-  The `E2029 'END' expected but 'DO' found` dcc adds after it is a cascade
-  of its recovery, not a rule of the handler syntax: past the error at `on`
-  (E2003, or E2066 at `E` when `on` is declared) dcc restarts a statement
-  at `E` and reads `E:` as a LABEL - `G := 1 L: G := 2` with `L` used as a
-  label later is E2066 then `E2073 Label already defined: 'L'` - with no
-  E2003 for an undeclared `E` (alone, `E: G := 2` is `E2003 Undeclared
-  identifier: 'E'`). What it reports at the `do` then depends on the
-  statement it read after the label: `on E: Exception do` and `G E:
-  Exception do` give 'END' expected at the `do`, `G := G E: G := 2 do`
-  gives none there, `on E do` and `on E: Exception;` nothing past the
-  first error. An error-tolerant parser reports the first error and reads
-  on from the next `;`. dcc64 37.0, 2026-11-22 (PasTree
-  local/probe-park/sa5-cascade H1-H20).
+  2026-10-30).
+  With `on` declared the error is `E2066 Missing operator or semicolon` at
+  `E`. The `E2029 'END' expected but 'DO' found` dcc may add after either
+  is its recovery, not a rule of the handler syntax (dcc64 37.0,
+  2026-11-22).
 - *AST:* `TryExceptStmt { body, handlers[], elseBody?, catchAll? }`.
 
 ### 18.1.2 `on E: EType do` exception filters
@@ -135,37 +118,33 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Handler order matters:* handlers are tried top-to-bottom; a base-class handler
-  placed before a derived one shadows it. The resolver/analyzer may warn; semantics
-  follow source order. dcc itself gives no diagnostic: `on E: Exception do A;
+  placed before a derived one shadows it; semantics
+  follow source order. dcc gives no diagnostic: `on E: Exception do A;
   on E: EAbort do B;` compiles clean and runs A for an EAbort (dcc64 37.0,
-  2026-10-30, spec audit g6, X04.dpr).
+  2026-10-30).
 - ⚠️ *The handler type must be a class type:* `on E: Integer`, an interface
   (`on E: IFoo`), a record and a class reference (`on E: TClass`) are each
   `E2021 Class type required`; any class is accepted, `TObject` included, and
   the `TypeRef` may be unit-qualified (`on E: System.SysUtils.Exception`) or a
-  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30 (spec
-  audit g6, local/probe-park/spec-audit/g6 X01.dpr, X08.dpr). ⚠️ The
-  generic instance is checked, not compiled: X08 stops at a syntax error
-  before code generation, and a routine with `try except on X: EGen<Integer>
-  do ; end` alone stops dcc64 37.0 with `F2084 Internal Error: G16451` (with
-  a `raise EGen<Integer>.Create` after it, `AV00D4F404`) - code that
-  compiles never has one (2026-11-21, PasTree's local/probe-park/sa4-flow
-  R2, R3).
+  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30. ⚠️ The
+  generic instance passes the type check only: a routine with `try except
+  on X: EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal
+  Error: G16451` (2026-11-21).
 - The bound identifier `E` is scoped to that handler's `Statement`; the instance is
   **freed automatically** when the handler exits (do **not** `Free` it).
   `E` is an ordinary assignable variable: `E := nil` compiles (hint `H2077
   Value assigned to 'E' never used`) and changes nothing the RTL does - a
   bare `raise` after it still re-raises the original exception (dcc64 37.0,
-  2026-10-30, spec audit g6, X04.dpr).
+  2026-10-30).
 - `else` (no type) catches anything unmatched.
 - ⚠️ *except-`else` vs `if`-`else`:* an `else` right after a handler whose
   statement is an `if` without `else` is that `if`'s (5.3.1) -
   `on E: EAbort do if A then B else C` runs C for an EAbort when A is False
   and lets any other exception propagate; the except part gets the `else` only
-  after a `;` or after the `if`'s own `else` branch (dcc64 37.0, probed
+  after a `;` or after the `if`'s own `else` branch (dcc64 37.0,
   2026-09-26). After any other statement no `;` is needed: `on E: Exception
   do G := 1 else G := 2; end` is a handler and the except part's `else`
-  (dcc64 37.0, 2026-10-30, spec audit g6, X08.dpr).
+  (dcc64 37.0, 2026-10-30).
 - *AST:* `ExceptOn { varName?, excType, body }`.
 
 ---
@@ -211,14 +190,13 @@ end;
   begin end; finally ...`) is NOT checked - dcc compiles it clean, so the rule
   needs a non-empty guarded statement list. dcc stops at the first E2126 in a
   compilation (one is reported however many there are). dcc64 37.0,
-  2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6 F1-FI.dpr,
-  X06.dpr).
+  2026-10-30.
   "Leaving" is lexical: the search for the loop (Break, Continue) or the
   routine (Exit) passes the `finally` part; it ends at a routine or an
   anonymous method. Without a loop at all a `Break` there is E2097 instead
-  (5.6). dcc64 37.0, 2026-11-21 (PasTree's local/probe-park/sa4-flow P2).
+  (5.6). dcc64 37.0, 2026-11-21.
 - `goto` into or out of a `try` statement is E2127, reported at the label
-  (see 5.6.4; dcc64 37.0, 2026-10-30, spec audit g6, X05.dpr): `E2127 'GOTO
+  (see 5.6.4; dcc64 37.0, 2026-10-30): `E2127 'GOTO
   L1' leads into or out of TRY statement, FOR-IN statement whose enumerator
   has destructor, or a block containing local variable` - the goto named,
   at the label's line. "Into or out of" is per PART: a goto and its label in
@@ -302,11 +280,7 @@ raise E at ReturnAddress;           // raise at a specific address
   begin try N; except raise; end; end; end;                        // legal
   ```
 
-  *Evidence:* dcc64 37.0, 2026-10-29, PasTree's local/probe-m-b/b418
-  pa.dpr: E2145 on A (the nested routine), B (the literal's own body), I (a
-  literal inside it) and K (a nested function); none on C (`var`), D
-  (plain), E (`const` and `type`), F and H (a `try ... except` inside) and J
-  (a plain literal around one that declares a routine).
+  dcc64 37.0, 2026-10-29.
 - `raise` **transfers ownership** of the exception object to the RTL — do not free
   the raised instance.
 - ⚠️ *The raised expression must be a class INSTANCE:* `raise 5`, an
@@ -318,12 +292,10 @@ raise E at ReturnAddress;           // raise at a specific address
   required`; `at P`, `at @P`, `at ReturnAddress` compile). `at` is a clause
   word only after an exception expression: in `raise at P;` it is read as the
   operand, an identifier (`E2003 Undeclared identifier: 'at'`). dcc64 37.0,
-  2026-10-30 (spec audit g6, local/probe-park/spec-audit/g6 X02.dpr, X12.dpr,
-  X07.dpr). `P` is then a stray operand - `E2066 Missing operator or
+  2026-10-30. `P` is then a stray operand - `E2066 Missing operator or
   semicolon` (chapter 05's missing-separator rule) where `at` names a
   variable, hidden behind the E2003 where it names nothing; with `at`
-  declared, `raise at at P` compiles (dcc64 37.0, 2026-11-20,
-  local/probe-park/sa2-stmt R1-R3).
+  declared, `raise at at P` compiles (dcc64 37.0, 2026-11-20).
 - *AST:* `RaiseStmt { exception?, atAddr? }` (no `exception` ⇒ re-raise).
 
 ---
@@ -347,9 +319,8 @@ the broadest meaningful set.
   `Exception` descendant. Non-`Exception` objects can technically be raised but are
   outside normal handling: `raise TObject.Create` compiles, is not caught by
   `on E: Exception`, and is caught by `on E: TObject` and by the except
-  part's `else` (dcc64 37.0, 2026-10-30, spec audit g6,
-  local/probe-park/spec-audit/g6 X02.dpr, X04.dpr).
-- *Not parsing* — informs the type-checker's expectations for `on … do` types.
+  part's `else` (dcc64 37.0, 2026-10-30).
+- *Not parsing* — a convention for the types of `on … do` handlers.
 
 ---
 

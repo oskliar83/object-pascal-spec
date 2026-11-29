@@ -54,11 +54,7 @@ type
   A global/unit-level record variable's fields read as zero before any
   assignment, because static/BSS storage is zero-filled by the loader. A
   **local** record variable has no such guarantee: its fields hold whatever was
-  last on that stack slot. Confirmed (dcc-verified, dcc32 37.0): a global
-  `TRec` read before assignment shows `0` for every field; a local `TRec` in a
-  procedure called right after another procedure that fills its own same-shaped
-  local with `$7F7F7F7F` reads back `2139062143` (`$7F7F7F7F`) for every
-  field — genuine leftover garbage, not a fluke of a "clean" stack. A semantic
+  last on that stack slot (dcc32 37.0). A semantic
   layer must not assume a local record reads as zero pre-assignment; only a
   record with a managed `Initialize` operator (§9.4.1) gets a real init
   guarantee on the stack.
@@ -72,19 +68,12 @@ type
     end = ((offset: 0; minimum: 16), (offset: 32; minimum: 48));
   ```
 
-  Its fields are ordinary members: `with TAB[I] do offset` resolves. The
-  awkward part is for a semantic layer — a type with no name cannot be
-  identified by name, so an implementation that keys types by `(unit, symbol)`
-  needs a SYNTHETIC symbol created where the inline type is collected. Giving it
-  only a member scope is not enough: everything that answers "what type is this
-  expression?" answers with a symbol, and without one the array's element type
-  simply does not exist. The synthetic symbol must stay unnamed and unbound, so
-  nothing can resolve to it or be shadowed by it.
+  Its fields are ordinary members: `with TAB[I] do offset` resolves.
 - ⚠️ *A field missing its `;` before the next one is an error, not a run-on.*
   The `;` may only be left out before the `end` (`A: Integer end`); in
   `A: Integer` NEWLINE `B: Integer;` dcc reads `B` where a hint directive may
   stand after the type and reports `E1030 Invalid compiler directive: 'B'` - in
-  a record, a class and a `var` section alike (dcc64 37.0, probed 2026-10-10).
+  a record, a class and a `var` section alike (dcc64 37.0, 2026-10-10).
   A parser recovering from it keeps `B` as the next field.
 - *AST:* `RecordType { fields[], members[], variantPart? }`.
 
@@ -120,17 +109,13 @@ type
   `end align {$IFDEF CPU64BITS} 16 {$ELSE} 8 {$ENDIF};`
   (System.SysUtils.pas). The operand is a constant expression; a parser must
   accept `align` (contextual word) after the closing `end`.
-  It SETS the record's own alignment to N (dcc64 37.0, probed 2026-10-10,
-  `probe-b18` P3): with `const CAl = 16`, `record A: Byte; end align CAl` is
+  It SETS the record's own alignment to N (dcc64 37.0, 2026-10-10): with `const CAl = 16`, `record A: Byte; end align CAl` is
   16 bytes; it lowers as well as raises - `record A: Int64; end align 4`
   placed after a `Byte` in an outer record starts at offset 4 (the outer
   record is 12); and it is ignored under `packed` (`packed record A: Byte;
-  end align 16` is 1). The operand comes AFTER the member list: a tool that
-  reads a record's children must not take a trailing name there for a
-  heritage entry (only an `object`'s or `class`'s `( ... )` before the
-  members is one).
-- ⚠️ *The layout rule itself,* needed by anything that answers
-  `{$IF SizeOf(TRec) = N}` (1.3.2) without compiling. Three steps:
+  end align 16` is 1). The operand comes AFTER the member list.
+- ⚠️ *The layout rule itself,* which decides
+  `{$IF SizeOf(TRec) = N}` (1.3.2). Three steps:
 
   1. each field starts at the next offset that is a multiple of
      `Min(the field's own alignment, the current CAP)`;
@@ -150,9 +135,7 @@ type
      placed by step 1 like any field, at `Min(N, the outer cap)`: the align-4
      Int64 record after a Byte sits at offset 4 (the outer record is 12),
      the align-16 Byte record after a Byte at offset 8 (the outer record is
-     24). dcc64 37.0, 2026-10-31 (PasTree audit E1-47,
-     local/probe-park/specfu/E1-47 Al.dpr prints `16 8 24 1 4 12 4 8 8`,
-     A32.dpr).
+     24). dcc64 37.0, 2026-10-31.
 
   A scalar's alignment is `Min(its size, 8)`. `Extended` is the one type where
   size and alignment differ: 10 bytes on Win32, aligned to 8, so
@@ -165,9 +148,6 @@ type
   dcc64 as on dcc32. `array[0..$7FFFFFFE] of Byte` compiles,
   `array[0..$7FFFFFFF] of Byte` and a record of two `array[0..$3FFFFFFF] of
   Byte` fields (exactly 2^31) are `E2100 Data type too large: exceeds 2 GB`.
-  So a layout walk can keep its running offset in an `Integer` once it
-  refuses any step that would pass `High(Integer)` - such a type does not
-  exist to be measured.
 - ⚠️ *The alignment CAP is a ceiling, not a forced alignment, and it is
   positional.* `{$A1|2|4|8|16}`, the long `{$ALIGN 1|2|4|8|16}`, and
   `{$A-}`/`{$A+}` (= 1 and 8) all set it, and a unit routinely brackets one
@@ -179,21 +159,17 @@ type
   nothing - `record A: Byte; {$A1} B: Integer; end` is 8, and `record
   {$A1} procedure M; {$A8} var A: Byte; B: Integer; end` is 5: such a
   directive takes effect for the declarations after the record (dcc64 37.0,
-  2026-10-14, PasTree local/probe-b60 P1). Re-probed: `record procedure M;
+  2026-10-14). Likewise `record procedure M;
   {$A1} var A: Byte; B: Integer; end` is 8, and `{$A1} record {$A8} A:
   Byte; B: Integer; end` is 8 - a directive between `record` and the first
-  member decides, in either direction (dcc64 37.0, 2026-10-31, PasTree audit
-  E1-47, local/probe-park/specfu/E1-47 A5.dpr prints `5 8 8 8`).
+  member decides, in either direction (dcc64 37.0, 2026-10-31).
 
   Because no builtin's natural alignment exceeds 8, `{$ALIGN 16}` produces
   layouts identical to `{$ALIGN 8}` — it raises a ceiling nothing reaches.
-  Only 4, 2 and 1 change anything. `{$ALIGN 32}` is **not** valid (E1030);
-  FastMM4 ships one, but inside an `{$IFDEF FPC}` branch.
+  Only 4, 2 and 1 change anything. `{$ALIGN 32}` is **not** valid (E1030).
 
   Measured for `record A: Byte; B: Int64; end`: cap 16 or 8 → 16, cap 4 → 12,
-  cap 2 → 10, cap 1 or `packed` → 9. (All of 9.1.2's numbers here come from
-  compiling ~56 record and type shapes for Win32 and Win64 and printing
-  `SizeOf` at run time.)
+  cap 2 → 10, cap 1 or `packed` → 9.
 - ⚠️ *What each field kind contributes,* since alignment is **not** derivable
   from size:
 
@@ -222,9 +198,8 @@ type
   builtin of the same name - with `Text = Byte` and `Single = Word` in the
   unit, `record A: Byte; T: Text end` is 2 and `record A: Byte; S: Single
   end` 4. (Character subranges, sets, the cap and these two: dcc64 37.0,
-  2026-10-14, PasTree local/probe-b60 P1-P3.) The name resolves in the
-  record's REAL scope, 3.3.2's order (dcc64 37.0, 2026-11-13, PasTree
-  local/probe-cov-preproc L1, L2): a type of a USED unit named like a
+  2026-10-14.) The name resolves in the
+  record's REAL scope, 3.3.2's order (dcc64 37.0, 2026-11-13): a type of a USED unit named like a
   builtin wins over the builtin, System being searched after every used
   unit (`Single = Word` and `Text = Byte` in a used unit make the same two
   records 4 and 2); a routine's local type wins over the unit's (`TLoc =
@@ -246,8 +221,8 @@ type
 - ⚠️ *`SizeOf` of a CLASS type is the reference, not the instance* —
   `SizeOf(TObject)` is 4/8. The instance size is `TObject.InstanceSize`.
 - ⚠️ *`class var` members contribute neither size nor alignment, and a record
-  with no instance fields at all is **0** bytes.* Both matter to a layout
-  pass, and the second is a real answer rather than a degenerate one:
+  with no instance fields at all is **0** bytes.* The second is a real
+  answer rather than a degenerate one:
   `record class var Q: Integer; end` is 0. Remember that the section RUNS ON
   (15.1.2) — in `record class var Q: Integer; A: Byte; end` the `A` is a class
   var too, so that record is 0 bytes as well, and `TR.A := 2` compiles.
@@ -314,16 +289,15 @@ type
   (vs. statement context). The tag field is optional (`case OrdinalType of` with no
   name).
 - *Variant labels are constant EXPRESSIONS:* `-1: (A: Integer)`, `1 + 1: (B:
-  Byte)` and a parenthesized `(-1): (...)` all compile (dcc64 37.0, probed
+  Byte)` and a parenthesized `(-1): (...)` all compile (dcc64 37.0,
   2026-09-26) - a `(` opening a label is no enumerated type, unlike one
   opening a subrange TYPE (2.2.5). A label that is no constant (a
   variable, a type name) is `E2026 Constant expression expected`, one of
   another type than the tag `E2010 Incompatible types: 'Integer' and
   'Char'`, and a value an earlier branch already has `E2027 Duplicate tag
   value` (`0:` twice, a constant `C = 0` after `0:`) - dcc64 37.0,
-  2026-11-25, PasTree local/probe-park/sa7-rvar Y1, G2.
-  ⚠️ *The labels in full* (dcc64 37.0, 2026-11-25, PasTree
-  local/sa8-2026-11 L1-L8), as a case statement's (5.3.2) but with codes
+  2026-11-25.
+  ⚠️ *The labels in full* (dcc64 37.0, 2026-11-25), as a case statement's (5.3.2) but with codes
   of their own. One error a label, in this order: `E2026` for a label no
   constant - a variable, a typed constant (`KT: Integer = 3`), a type name
   (`TObject:`), `A + 1` over a variable; `E2010 'Tag' and 'Label'`, the tag
@@ -340,8 +314,7 @@ type
   after `97`, `Integer(5)` after `5`, `TE(1)` after `e1`), and not across
   a nested part, whose values are its own. A cast and an intrinsic dcc
   folds are constants (`Ord('a'):`, `SizeOf(Integer):`, `High(Byte):`).
-  ⚠️ Probed further (dcc64 37.0, 2026-11-26, PasTree local/sa9-2026-11
-  L9, L10): a cast to an enumeration or a subrange keeps its argument's
+  ⚠️ Also (dcc64 37.0, 2026-11-26): a cast to an enumeration or a subrange keeps its argument's
   value - `TE(1)` after `e1` and `e2` after `TE(2)` are E2027, `TE(5)` is
   E1012 for `(e0, e1, e2)`, `1` after `TS(1)` is E2027 for `TS = 1..5`,
   `e1` after `TES(1)` for `TES = e1..e2`; a cast to a whole
@@ -376,25 +349,21 @@ type
   storage and is freely readable and assignable (`R.Tag := 1`). dcc-verified
   both ways — the assignment compiles, and naming the tag grows `SizeOf` by
   the tag type's width (12 vs 8 for the same record with an anonymous `case
-  Integer of`). A semantic layer must therefore DECLARE the name; treating it
-  as a reference makes it read as an undeclared identifier (real bug, found
-  on `System.Curl.pas`'s `case data: Integer of` and 7 more RTL tag names,
-  one of them an *escaped* reserved word: `case &type: POINTER_INPUT_TYPE of`
-  in `Winapi.Windows`).
+  Integer of`). The tag's name is therefore a declaration, not a reference;
+  it may be an *escaped* reserved word: `case &type: POINTER_INPUT_TYPE of`
+  in `Winapi.Windows`.
 - ⚠️ *Whether the tag is named cannot be decided from the node kind* — an
   anonymous `case Integer of` also leads with a plain identifier (the type
   name). The `:` after it is the only discriminator.
 - ⚠️ *The tag type is a full `OrdinalType`, not merely a type NAME:* besides a
   named reference it may be an **inline anonymous enum** — as in the example
   above, `case Kind: (skCircle, skRect) of` — or a **subrange** (`case Tag:
-  0..9 of`). A parser that accepts only a type name here fails on the `(` and
-  then desynchronises: the branch LABELS get read as field names and
-  `(Radius: Double)` as an enum type.
+  0..9 of`).
 - ⚠️ *The grammar takes ANY type there; the check comes later, at the labels*
-  (dcc64 37.0, probed 2026-09-28): `case T: Double of 0: (...)` and `case S:
+  (dcc64 37.0, 2026-09-28): `case T: Double of 0: (...)` and `case S:
   set of Byte of [1]: (...)` compile (the set tag is a real 32-byte field),
   `case A: array[0..1] of Byte of 0:` is E2010 at the label, and a pointer,
-  file, string or procedural tag crashes the compiler (F2084 internal error).
+  file, string or procedural tag is not usable (dcc stops with F2084).
   So an `of` inside the tag type is no end of it: `set of Byte of` is one tag
   type and its `of`. A `(` opening it is an enum, as everywhere a type starts
   (`case T: (1)..(5) of` is E2029).
@@ -407,16 +376,13 @@ type
 - ⚠️ *The variant part is LAST, and nothing managed may stand in it.* A
   field after the part (`case Integer of 0: (I: Integer); A: Integer; end`)
   is read as a further branch label: `E2003 Undeclared identifier: 'A'`.
-  ⚠️ Probed further (dcc64 37.0, 2026-11-20, PasTree local/probe-park/sa2-decl
-  V1-V6): the branch then lacks its `(`, and the second error lands on the
+  ⚠️ Also (dcc64 37.0, 2026-11-20): the branch then lacks its `(`, and the second error lands on the
   record's `end`, by what the branch still wants there: `A: Integer;` then
   `end` is `E2029 Type expected but 'END' found`; more fields after it
   (`A: Integer; B: Byte; end`) give `')' expected but 'END' found`; no `;`
   (`A: Integer end`) `',' or ':' expected but 'END' found`, and a `string`
   type (`A: string;`, `A, B: string;`) `')' expected but 'END' found`.
-  ⚠️ The line's own errors, probed further (dcc64 37.0, 2026-11-25,
-  PasTree local/probe-park/sa7-rvar V1-V17, W1-W7, X1-X8, Z1-Z7, T1-T9,
-  U1-U2): its names up to the `:` are LABELS, constant expressions looked
+  ⚠️ The line's own errors (dcc64 37.0, 2026-11-25): its names up to the `:` are LABELS, constant expressions looked
   up from where the record is declared - its own fields, the tag among
   them, are not in scope (`case A: Integer of ... A: Integer;` is `E2003
   Undeclared identifier: 'A'`, and no E2004 against the tag). dcc raises,
@@ -435,7 +401,7 @@ type
   the line declare nothing - no E2004, no E2154 for `A: string;` - and
   their types are not resolved (`A: TTypo;` is E2003 at `A` alone).
   ⚠️ The labels of such a line are judged as the part's own, with its
-  values (dcc64 37.0, 2026-11-26, PasTree local/sa9-2026-11 S1-S14), each
+  values (dcc64 37.0, 2026-11-26), each
   error at the token after the label and under the 10 columns: after `0:
   (...)`, `A: Integer;` with `const A = 0` is `E2027` alone (the `(` error
   two columns on is dropped), `X: Integer;` for a variable `E2026`, `C:
@@ -450,24 +416,20 @@ type
   ⚠️ *dcc drops an error 10 columns or fewer after the last one it showed
   on the same line*, whatever the errors are: `X := Y + Z;` with all three
   undeclared is one E2003 at `X`; `X1 := Y1 +       Z1;` shows `X1` and
-  `Z1` (17 columns apart) but not `Y1`; `P(Q, R);` shows `P` alone
-  (sa7-rvar G1). An error on the next line is shown however close its
-  column (T4). A label line split over lines (`A` NEWLINE `: Integer;`)
+  `Z1` (17 columns apart) but not `Y1`; `P(Q, R);` shows `P` alone.
+  An error on the next line is shown however close its
+  column. A label line split over lines (`A` NEWLINE `: Integer;`)
   also shows `E2027 Duplicate tag value` at the `:` - the undeclared
   label's value repeats the `0` branch's - which on one line falls inside
   the 10 columns. Before any branch (`case T: Byte of` NEWLINE `A: Integer;`)
-  the same text is one more such label for dcc. Both are also what the
-  author types the next field into, so a tolerant tree may keep `A` a
-  field, as long as the diagnostics are dcc's.
+  the same text is one more such label for dcc.
   A branch field that needs finalization is refused per kind: `E2154 Type
   'string' needs finalization - not allowed in variant record` (also an
   interface, a `Variant`, a dynamic array, a record holding one), and a
   custom managed record (9.4) gets its own code, `E2651 Type 'TM' is
   managed record - not allowed in variant record`. A class reference is
-  fine (`0: (O: TObject)`). dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 RVar.dpr, RVar2.dpr, RVar3.dpr).
-  Probed further (dcc64 37.0, 2026-11-21, PasTree
-  local/probe-park/sa4-records C1, C2), one report per field declaration
+  fine (`0: (O: TObject)`). dcc64 37.0, 2026-10-30.
+  Also (dcc64 37.0, 2026-11-21), one report per field declaration
   (`0: (A, B: string)` is one), at its line, at every nesting depth:
   - E2651 wins wherever a custom managed record is reached: a record
     holding one as a field (`THM = record M: TM end`; with a `string`
@@ -492,8 +454,7 @@ type
   branch's fields, at every nesting depth, are members of the same record and
   must collect into its one member scope.
 - All variant branches **overlay the same memory** (a union); no runtime checking.
-- ⚠️ *The layout rules,* measured by printing real field OFFSETS (inferring
-  them from `SizeOf` alone is not enough to separate these three):
+- ⚠️ *The layout rules:*
 
   1. a NAMED tag is placed with **its own** alignment but does **not** raise
      the record's alignment. `record A: Byte; case T: Int64 of 0: (X: Byte); end`
@@ -552,8 +513,7 @@ type
   static` (a record has no metaclass to pass as `Self`). A record cannot
   declare a destructor either: `E2465 A record cannot introduce a
   destructor`.
-  Probed further (dcc64 37.0, 2026-11-21, PasTree
-  local/probe-park/sa4-records B2, B3, E1): `class constructor` and
+  Also (dcc64 37.0, 2026-11-21): `class constructor` and
   `class destructor` compile in a record (generic too), as do `class
   var`, `class property` and `class function F: Integer; static;
   inline;`. A RECORD HELPER (15.3) takes `protected` and `published`
@@ -567,11 +527,9 @@ type
   `E2064 Left side cannot be assigned to`, but `R.Bump` - a method that
   increments `X` - compiles, and so does `Get.Bump` on a function result.
   Whether the caller sees the change depends on how `const` passed the
-  record: the 4-byte `TR` of the probe reached the callee as a copy on
-  Win64 - the callee prints 2, the caller still reads 1. A checker must not
-  flag the method call.
-- dcc64 37.0, 2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4
-  RVis.dpr, RVis2.dpr, RCtor.dpr, RConst.dpr).
+  record: a 4-byte `TR` reaches the callee as a copy on
+  Win64 - the callee sees 2, the caller still reads 1.
+- dcc64 37.0, 2026-10-30.
 - `Self` inside a record method is the record instance (by reference for `var`-like
   methods).
 - *AST:* same member nodes as classes, on a `RecordType`.
@@ -605,14 +563,12 @@ type
   constructor whose parameters ALL have defaults (`constructor Create(A:
   Integer = 0)`) is refused too, as `E2471 Possibly parameterless
   constructors not allowed on record types` - the test is "callable with no
-  arguments" (`TR2.Create`). dcc64 37.0, 2026-10-30 (spec
-  audit g4, local/probe-park/spec-audit/g4 RCtor.dpr).
+  arguments" (`TR2.Create`). dcc64 37.0, 2026-10-30.
   One parameter without a default is enough, wherever it stands: `Create(A:
   Integer; B: Integer = 0)`, `Create(const A: array of Integer)`,
   `Create(var A: Integer)` and `Create(out A: string)` all compile, each
   an overload beside the others; `overload` does not excuse a
-  parameterless one (dcc64 37.0, 2026-11-21, PasTree
-  local/probe-park/sa4-records B2, B3). A `class constructor` is no
+  parameterless one (dcc64 37.0, 2026-11-21). A `class constructor` is no
   instance constructor and takes none.
 - A record constructor does not allocate (value type); it initialises an instance.
 
@@ -669,8 +625,7 @@ type
   FMX.Graphics.pas — the name position after `operator` (and after `.` in the
   qualified form) must accept keywords.
 - ⚠️ *An operator name is not a member name:* `class operator Negative`
-  beside `property Negative: Boolean read IsNegative` compiles (RudysBigNumbers'
-  `Velthuis.BigIntegers.BigInteger` ships exactly that pair), and so does a
+  beside `property Negative: Boolean read IsNegative` compiles, and so does a
   field, a method (`function Negative: Boolean`, `procedure Negative`) or a
   nested constant of the operator's name, declared before or after the
   operator. The two are neither a redeclaration (no E2004) nor overloads of
@@ -680,16 +635,13 @@ type
   identifier: 'Negative'` - operators are reached only through their operator
   token or conversion. Between themselves operators still overload as
   routines do: a second `class operator Negative(const V: R): R` with
-  identical parameters is E2252. (dcc64 37.0, probed 2026-09-24.) Nor does
+  identical parameters is E2252. (dcc64 37.0, 2026-09-24.) Nor does
   a BARE name in the record's own methods reach an operator: with `class
   operator Round` and `class operator Inc` declared, `Result := Round(V)`
   and `Inc(I)`, `Inc(I, 2)` in a method of the record call System's
   (`Round(3.7)` gives 4, the integer is incremented), although the method
   body's scope chain passes the record's members before System (dcc64
-  37.0, 2026-10-12, local/probe-b34 P1).
-  *Implementation note:* a resolver that files operators in the member name
-  table must not let one clash with, chain onto, or shadow a same-named
-  member - the member owns the name.
+  37.0, 2026-10-12).
 - *At the use site* the candidates for `A op B` are the operators of the
   matching name declared by EITHER operand's type: `A + B2` over a `TA` and a
   `TB2` calls `TB2.Add(const A: TA; const B: TB2): TB2` when only TB2 declares
@@ -702,7 +654,7 @@ type
   member access on that result. `and`/`or`/`xor` map to `LogicalAnd`/
   `BitwiseAnd` (etc.; which one when both exist: next bullet), unary
   `-`/`+`/`not` to `Negative`/`Positive`/
-  `LogicalNot`. (dcc64 37.0, probed 2026-10-08.)
+  `LogicalNot`. (dcc64 37.0, 2026-10-08.)
   An operand converts to an operator's parameter exactly as an argument
   does, ranked alike (6.3.1): beside `Add(TC, Integer): TC` and `Add(TC,
   Double): string` a Byte or an Integer takes the Integer one, a Single or a
@@ -712,21 +664,14 @@ type
   `Subtract(const A: TC; B: TS)` through TS's `Implicit(A: Integer): TS` -
   and an `Explicit` never does: with only `Explicit(A: Integer): TE`,
   `C - I` against `Subtract(const A: TC; B: TE)` is `E2015 Operator not
-  applicable to this operand type`. dcc64 37.0, 2026-11-07 (PasTree
-  local/type-conv-2026-11/mig4/probes op1, op2).
-  *Implementation note (PasTree):* RecordOperatorX scores each operand by
-  its type with the call's rule (ArgFitCanon, ranked; no node, so a literal
-  operand ranks as a variable of its type); the result is typed only when
-  the best-scoring candidates agree on it - an unknown operand or a real
-  tie between results leaves the expression untyped rather than guessed.
+  applicable to this operand type`. dcc64 37.0, 2026-11-07.
 - ⚠️ *`and`/`or`/`xor` have TWO operator names each, and the `Bitwise` one
   wins.* `A and B` calls `LogicalAnd` when the record declares only that,
   `BitwiseAnd` when it declares only that, and `BitwiseAnd` when it declares
   both (likewise `or` -> `LogicalOr`/`BitwiseOr`, `xor` ->
-  `LogicalXor`/`BitwiseXor`; printed at run time). Unary `not` has only
+  `LogicalXor`/`BitwiseXor`). Unary `not` has only
   `LogicalNot`: `class operator BitwiseNot` is no operator name. dcc64 37.0,
-  2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4 RAnd.dpr,
-  RAnd2.dpr, RNot.dpr).
+  2026-10-30.
 - *Declaration errors:* a name not in `OperatorName` (`class operator
   Foo(...)`, `BitwiseNot`) is `E2393 Invalid operator declaration`; a known
   name with the wrong arity is `E2517 Operator 'Add' must take 2
@@ -735,14 +680,11 @@ type
   In a CLASS (dcc64, a desktop target) `class operator` is not even
   recognised: `E2123 PROCEDURE, FUNCTION, PROPERTY, or VAR expected` - the
   "records only" rule of ch.04 §4.12 is a syntax rule there. dcc64 37.0,
-  2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4 ROpCls.dpr,
-  ROpAr.dpr).
-  The arity is fixed per name (dcc64 37.0, 2026-11-21, PasTree
-  local/probe-park/sa4-records A1, A2, B1): ONE parameter for `Implicit`,
+  2026-10-30.
+  The arity is fixed per name (dcc64 37.0, 2026-11-21): ONE parameter for `Implicit`,
   `Explicit`, `Negative`, `Positive`, `Inc`, `Dec`, `LogicalNot`, `Trunc`
   and `Round`; TWO for every binary name, `In`, `Include` and `Exclude`
-  among them (`Include` and `Exclude` are operator names, though missing
-  from most lists). The lifecycle operators have codes of their own
+  among them (`Include` and `Exclude` are operator names). The lifecycle operators have codes of their own
   instead of E2517: `Initialize` with more than one parameter is `E2640
   Initialize operator only allowed in record type and takes one out
   parameter`, `Finalize` `E2641 ... takes one var parameter`, `Assign`
@@ -750,13 +692,13 @@ type
   and takes two parameters` (their modes: 9.4.1). Every check is on the
   declaration, at its line; the result type is not checked here.
   An implementation header `class operator TR.Foo(...)` of a record whose
-  last segment is no operator name is E2393 too, at the heading (D2: with
+  last segment is no operator name is E2393 too, at the heading (with
   no declaration). An invalid name in the record's declaration also
   throws dcc's reading of the rest of the record off - E2029 / E2058 /
   E2086 follow on that and the next lines, their wording changing with
   the shape (`';' expected but ':' found` at the result type, `Identifier
   expected but 'CONST' found` at a `const` parameter), and the record's
-  later operator headings are E2393 for want of their declarations (D3);
+  later operator headings are E2393 for want of their declarations;
   a checker reports the E2393 and need not imitate that recovery.
   The cascade follows no rule a checker could state: the same record with
   `BitwiseNot(A: TN): TN` gives `',' or ')' expected but ':' found` and
@@ -764,22 +706,21 @@ type
   `';' expected but 'END' found`, with `Foo(A, B: TN): Integer` `';'
   expected but ':' found`, and `Foo(A: TN): TN` followed by `procedure M;`
   `E2070 Unknown directive: 'M'` and then `E2004 Identifier redeclared:
-  'TN'` at `procedure TN.M` (dcc64 37.0, 2026-11-22, PasTree
-  local/probe-park/sa5-cascade O1, O2, O6, O7). The same holds after the
+  'TN'` at `procedure TN.M` (dcc64 37.0, 2026-11-22). The same holds after the
   E2123 in a class: dcc reads `Add(A, B: TC): TC;` as a field list (`','
   or ':' expected but '(' found`, then at the `;`, then `Type expected but
-  'END' found` at the class's `end`, O5), and in ROpCls its reading of the
+  'END' found` at the class's `end`), and its reading of the
   next record and of `class operator TC.Add ... begin ... end;` (taken as
   the program's main block, `'.' expected but ';' found`) is that
   cascade's. A class that declares no operator at all is a different case:
   `class operator TC.Add(...)` below `TC = class end` is `E2003 Undeclared
   identifier: 'Add'` (and `'Result'` in its body), as any method heading
-  with no declaration (O3; the rule is 11.1.3's). So is `class operator
+  with no declaration (the rule is 11.1.3's). So is `class operator
   TR.Subtract` for a record declaring operators but not that one, and
-  `class operator TS.Implicit` for a record with none (sa6-small O1, O2);
+  `class operator TS.Implicit` for a record with none;
   a header of a declared operator with another parameter list is E2037.
   `class operator` is refused (E2123) in a class, a class helper and an
-  `object` alike; a RECORD helper declares one without complaint (E1).
+  `object` alike; a RECORD helper declares one without complaint.
 - ⚠️ *Only the operand records' own operators apply.* An operator with a
   record operand is `E2015 Operator not applicable to this operand type`
   unless a `class operator` of an operand's record takes the operands: a
@@ -792,16 +733,11 @@ type
   a STRING type against a string operand: with `Implicit(A: TS): string`,
   `S + RS`, `RS + S`, `'ab' + RS`, `RS = 'ab'` and `RS < S` compile, while
   against a Char (`'a' + RS`, `RS = 'a'`) and between two such records (`RS
-  + RS`) it is E2015 (PasTree local/probe-park/sa5-exprs r5; real code
-  writes `'... ' + R + ' ...'` for a response record); a declared
+  + RS`) it is E2015; a declared
   operator the operands do not fit is E2015 as well (`A + A` beside
   `Add(A: TA; B: Integer)`, while `A + 1` compiles). A RECORD HELPER's
   `class operator` counts as the record's own: `Q + Q` compiles with
-  `record helper for TQ` declaring `Add(A, B: TQ)`. dcc64 37.0, 2026-11-22
-  (spec audit g4 ROpAr.dpr; PasTree local/probe-park/sa5-exprs r2-r4).
-  PasTree reports the cases where no operand record declares an operator
-  of the name and arity, no helper is active for it and it declares no
-  `Implicit`; not a misfit or a Variant operand.
+  `record helper for TQ` declaring `Add(A, B: TQ)`. dcc64 37.0, 2026-11-22.
 - `Implicit`/`Explicit` define conversions to/from other types — they drive
   implicit/explicit cast resolution.
 - ⚠️ *`Implicit` converts by its SIGNATURE, through one operator; `Explicit`
@@ -833,12 +769,7 @@ type
     first for an Integer, the second for a string or a Char, and is E2251
     for a Variant.
   How such a conversion ranks against the built-in ones and against
-  another user conversion is 6.3.1. dcc64 37.0, 2026-11-05 (PasTree
-  local/type-conv-2026-11/n2, Sets X and Z).
-  *Implementation note (PasTree):* the one conversion rule set
-  (TSemaConvView.UserConv - the project's UserConvX and the unit typer
-  alike) reads the operators this way; `HasImplicitOperator` counts
-  `Implicit` only.
+  another user conversion is 6.3.1. dcc64 37.0, 2026-11-05.
 - ⚠️ *A failed user conversion says nothing about operators.* Where one
   value goes to one type - an assignment, an initialized variable or typed
   constant, a lone parameter of a routine that is not overloaded - every
@@ -871,25 +802,7 @@ type
   TP2's own `Implicit: TX2` and TX3's `Implicit(TP2)` reach). A cast to a
   record with neither operator for the value is `E2089 Invalid typecast`
   (`TX(5)`, `TK(S)`). dcc reports the line; every report above is the
-  statement's only one. dcc64 37.0, 2026-11-07 (PasTree
-  local/type-conv-2026-11/diag p1 c01-c20, p2 d01-d17, p3 e01-e12).
-  *Implementation note (PasTree):* the project's E2010 keeps dcc's wording
-  and adds a second line, TSemaDiag.Note, built by ConvNoteX when a record
-  is on either side: the `Explicit` that would take the value ("converts
-  ... by an explicit cast only (class operator TB.Explicit(Integer):
-  TB)"), the operator a chain would need ("conversion operators do not
-  chain: ..."), else the types the record converts from or to, or that it
-  declares no `Implicit`. E2250 is reported where the whole verdict is
-  typed reliably - a unit's own set of plain routines, no member set, no
-  generic, untyped, `var` / `out` or array parameter, every parameter and
-  argument of a known category, every argument a plain typed value - with
-  the candidates in the note. E2251 is reported in the same subset where
-  the selection's two best candidates tie on fits above no evidence (`F(I)`
-  for an Integer beside F(Single) and F(Currency), 6.3.1's Single =
-  Currency), the tied pair in the note: with 6.3.1's leftovers ranked
-  (PasTree local/type-conv-2026-11/lane-d), the subset holds no tie on the
-  two large corpora that compile, after the known-category rule took out
-  20 ties over a distinct `type UINT_PTR` (HWND) read as no category.
+  statement's only one. dcc64 37.0, 2026-11-07.
 - *`nil` reaches a record through `Implicit`:* with `class operator
   Implicit(Value: Pointer): TPtrRec` (or a class parameter - the RTL's
   TResourceValue has `Implicit(const Value: TStream)`), `Q := nil` compiles
@@ -937,14 +850,13 @@ ManagedOp = "class" "operator" "Initialize" [ "(" "out" Ident ":" TypeRef ")" ] 
                   ( "const" "[" "Ref" "]" | "var" ) Ident ":" TypeRef ")" ";" ;
 (* pre-13.0: explicit param required; 13.0: optional (implicit Self).
    The RTL uses the "out" form: class operator Initialize(out Dest: TLightweightMREW).
-   The modes are fixed (dcc64 37.0, 2026-10-30, spec audit g4 RMgd.dpr, RMgd2.dpr):
+   The modes are fixed (dcc64 37.0, 2026-10-30):
    Initialize(var ...) is E2644 "The parameter of Initialize operator must be a out
    parameter of the container type", Finalize(out ...) E2645 (... "must be a var
    parameter"), and an Assign source passed plain "const" or by value is E2618
    "Second parameter of Assign operator must be a const[Ref] or var parameter of
    the container type".
-   Probed further (dcc64 37.0, 2026-11-21, PasTree local/probe-park/sa4-records
-   B1, B2): Initialize's one parameter must be `out` AND of the record's own
+   Also (dcc64 37.0, 2026-11-21): Initialize's one parameter must be `out` AND of the record's own
    type - `const`, by value and `out A: Integer` are all E2644; Finalize's
    `var` likewise (E2645 for const, by value, `var A: Integer`). Assign's first
    parameter must be `var` of the record (`out` or `const` there is E2617
@@ -976,9 +888,8 @@ type
   type-checker must track "is managed".
 - `Initialize` runs on every instance creation (locals, fields, array elements);
   `Finalize` on destruction; `Assign` replaces the default field-copy.
-- ⚠️ *Parameter-passing matrix — which operators fire on a call.* Probed with a
-  `TMgd` record whose `Initialize`/`Finalize`/`Assign` each print a marker
-  (dcc-verified, dcc32 37.0):
+- ⚠️ *Parameter-passing matrix - which operators fire on a call,* for a
+  managed record `TMgd` (dcc32 37.0):
   - **By value** (`procedure P(M: TMgd)`): the callee's local parameter slot
     gets `Initialize`, then `Assign` copies the caller's argument into it —
     `M` inside `P` is a genuine independent copy — and `Finalize` runs on that
@@ -1004,9 +915,9 @@ type
   needed. A local managed-record variable that has already had `Initialize`
   run, in a procedure that then raises before reaching its own end, still gets
   `Finalize` called on unwind, before the exception reaches its handler
-  (dcc-verified, dcc32 37.0: a local `TMgd` created, then `raise
-  Exception.Create(...)` immediately after — the `Finalize` marker prints
-  *before* the `except` block's own output). The compiler emits the same
+  (dcc32 37.0: a local `TMgd` created, then `raise
+  Exception.Create(...)` immediately after - `Finalize` runs
+  *before* the `except` block). The compiler emits the same
   implicit cleanup a `try-finally` would, scoped to every managed local in the
   unwound frames; no explicit `try-finally` is required to guarantee it, unlike
   a plain (unmanaged) object reference which leaks if not freed in a
@@ -1047,5 +958,4 @@ type
   names (the implicit `Self`): `class operator Initialize; begin X := 5; end` sets
   the local's `X` (a later `Writeln(A.X)` prints 5) and the parameterless
   `Finalize` reads it back - the implementation header is
-  `class operator T1.Initialize;` with no list. dcc64 37.0, 2026-10-30 (spec
-  audit g4, local/probe-park/spec-audit/g4 RMgd.dpr).
+  `class operator T1.Initialize;` with no list. dcc64 37.0, 2026-10-30.

@@ -4,8 +4,7 @@ The language's memory model: storage regions, manual object lifetime, the set of
 **managed types** with automatic lifetime, reference counting, weak/unsafe
 references, and the historical mobile ARC era.
 
-Mostly *semantics* (codegen), little new syntax — but a parser's consumers (a
-type-checker / lifetime analyzer) need this model.
+Mostly *semantics* (codegen), little new syntax.
 
 ---
 
@@ -25,8 +24,8 @@ on the **stack**; objects, dynamic arrays, and `New`-allocated data live on the
 
 **Semantics & parsing notes**
 
-- Determines lifetime/finalization codegen, not syntax. The analyzer classifies
-  each declaration's storage from its scope (ch.03 §3.3.1).
+- Determines lifetime/finalization codegen, not syntax. A declaration's
+  storage follows from its scope (ch.03 §3.3.1).
 
 ---
 
@@ -60,8 +59,7 @@ end;
 - ⚠️ *Current model (all platforms, 10.4+):* manual. The `try…finally`/`Free` idiom
   (ch.18) is the canonical pattern. Ownership (e.g. `TComponent.Owner`,
   `OwnsObjects`) is an RTL convention, not a language rule.
-- A lifetime analyzer built on this AST should flag created-but-not-freed objects
-  (heuristic), but the language does not enforce it.
+- The language does not enforce that a created object is freed.
 - ⚠️ *`FreeAndNil` nils the CALLER's variable; `Free` cannot.* `Obj.Free`
   dispatches to `Destroy`, which knows only `Self` — it has no way to reach back
   into the caller's variable and clear it, so `Obj` is still a (now-dangling)
@@ -73,8 +71,7 @@ end;
   FIRST and frees afterwards (`Temp := Obj; TObject(Pointer(@Obj)^) := nil;
   Temp.Free;` in System.SysUtils): a destructor reached through
   `FreeAndNil(G)` already sees `G = nil`, one reached through `G.Free` sees
-  `G` still set (dcc64 37.0, 2026-10-30, spec audit g6,
-  local/probe-park/spec-audit/g6 D02.dpr). Pre-10.4 it took
+  `G` still set (dcc64 37.0, 2026-10-30). Pre-10.4 it took
   an untyped `var` pointer instead; the `const [ref] TObject` form is what lets
   it accept any `TObject`-descended reference while still writing back to the
   exact variable passed (dcc-verified, dcc32 37.0: `Obj.Free;` leaves `Obj`
@@ -83,7 +80,7 @@ end;
   compatibility rule as the next bullet.
 - `TObject.DisposeOf` — `Free`'s ARC-era sibling — is still declared, `inline`,
   and `deprecated 'Use Free instead'` (dcc-verified, dcc32 37.0; dcc64 37.0
-  2026-10-30, D01.dpr: a call is the WARNING `W1000 Symbol 'DisposeOf' is
+  2026-10-30: a call is the WARNING `W1000 Symbol 'DisposeOf' is
   deprecated: 'Use Free instead'`, not a hint). Under the current (10.4+)
   manual model its body is simply `Free;` — it
   only differed from `Free` on the historical mobile-ARC compilers (§20.5),
@@ -110,8 +107,7 @@ end;
   wider/more-derived reference is safe — while `var`'s read/write contract
   cannot be relaxed the same way. The contract is only the compiler's: a
   cast through the address (`TBase(Pointer(@A)^) := nil`) compiles, and is
-  exactly how `FreeAndNil` writes back (dcc64 37.0, 2026-10-30, spec audit
-  g6, local/probe-park/spec-audit/g6 D03.dpr). This is precisely why
+  exactly how `FreeAndNil` writes back (dcc64 37.0, 2026-10-30). This is precisely why
   `FreeAndNil` (above)
   can be declared `const [ref] Obj: TObject` and still accept any
   `TObject`-descended variable.
@@ -158,11 +154,10 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
 
 - ⚠️ *"Is this type managed?"* is a core type-system query: managed fields force the
   enclosing record/array to also get finalize codegen; managed types are
-  zero-/nil-initialized on entry and finalized on scope exit. The type-checker must
-  compute managedness transitively.
+  zero-/nil-initialized on entry and finalized on scope exit. Managedness
+  is transitive.
 - ⚠️ *The exact set, as the compiler's own `IsManagedType(T)` reports it*
-  (dcc64 37.0, 2026-10-30, spec audit g6, local/probe-park/spec-audit/g6
-  W02.dpr, run): managed - `string`, `AnsiString`, `WideString`,
+  (dcc64 37.0, 2026-10-30): managed - `string`, `AnsiString`, `WideString`,
   `Variant`, `OleVariant`, a dynamic array, an interface, a `reference to`
   type, a record with a managed field, a record with an `Initialize`
   operator (no managed field needed), a static array of a managed element;
@@ -171,9 +166,8 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
   a record whose only field is `[unsafe] I: IInterface` is NOT managed, one
   with `[weak] I: IInterface` is (and `HasWeakRef` is True for it), one with
   `[weak] O: TObject` is neither (see 20.6.1). `IsManagedType` and
-  `HasWeakRef` are the compile-time intrinsics to model (ch.04 §4.11).
-- *More of the same set* (dcc64 37.0, 2026-10-30, `IsManagedType` run,
-  PasTree audit E2-40 / E3-45, local/probe-park/e345 MG.dpr):
+  `HasWeakRef` are the compile-time intrinsics that report it (ch.04 §4.11).
+- *More of the same set* (dcc64 37.0, 2026-10-30):
   - NOT managed: a sized short string `string[20]`, and a record or static
     array built on one; a distinct alias `type ShortString`; a record whose
     only managed member is a `class var` (it lives in global storage); a
@@ -207,8 +201,7 @@ implemented via `TInterfacedObject`).
 
 - ⚠️ *Object-vs-interface aliasing hazard* (ch.14 §14.3.1): holding both an object
   reference and interface references to the same instance can free it prematurely.
-- The compiler inserts `_Release` calls at scope exit for interface locals — the
-  analyzer should model this for correctness checks.
+- The compiler inserts `_Release` calls at scope exit for interface locals.
 
 ---
 
@@ -228,8 +221,8 @@ broke cycles.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Removed in 10.4* — all platforms returned to the manual model. A parser
-  targeting current Delphi should treat object ARC as **historical**. Code written
+- ⚠️ *Removed in 10.4* — all platforms returned to the manual model. Object
+  ARC is **historical**. Code written
   for ARC (relying on auto-free) may leak under the unified model.
 - `[weak]`/`[unsafe]` (20.6) survived; with object references no longer
   counted, only their effect on interface references remains (20.6.1).
@@ -262,7 +255,7 @@ type
 **Semantics & parsing notes**
 
 - These are **attributes** (ch.19 syntax), parsed as `[weak]`/`[unsafe]` before the
-  field. The semantic layer changes ref-count codegen: `[weak]` registers for
+  field. The compiler changes ref-count codegen: `[weak]` registers for
   zeroing, `[unsafe]` does nothing on assign/release.
 - ⚠️ *Placement check:* `[weak]` is only allowed on a field or variable of a
   class or interface type - `[weak] FI: Integer;` and `[weak] FA:
@@ -270,11 +263,9 @@ type
   variables of type class or interface: FI`. It is accepted on a local
   variable (`var [weak] O: TObject;`) and on a parameter (`const [weak] I:
   IInterface`). `[unsafe]` has no such check (`[unsafe] FS: string;`
-  compiles). dcc64 37.0, 2026-10-30 (spec audit g6,
-  local/probe-park/spec-audit/g6 M4.dpr, M5.dpr, M6.dpr, M8.dpr, M9.dpr,
-  MA.dpr).
+  compiles). dcc64 37.0, 2026-10-30.
 - ⚠️ *On an object reference `[weak]` is accepted and does nothing* (dcc32 and dcc64
-  37.0, 2026-10-30, spec audit g6, W01.dpr and W02.dpr, run): after
+  37.0, 2026-10-30): after
   `O.Free` a `[weak] FW: TObject` field still holds the dangling pointer,
   exactly like a plain or `[unsafe]` field, and `HasWeakRef` of a record
   whose field is `[weak] O: TObject` is False. A `[weak] FI: IInterface`
@@ -290,12 +281,10 @@ type
   22.0 (11) and 23.0 (12) show the same defines. Object ARC, and with it
   object `[weak]` zeroing, ended in 10.4 Sydney (§20.5.1); from then on
   Embarcadero documents weak references as available only for interface
-  references. dcc 37.0 / 23.0 / 22.0, 2026-10-30 (spec audit v,
-  local/probe-park/spec-audit/v UArc.pas, `{$MESSAGE}` per define).
-- *Parser/analyzer consequence:* code that still guards on `AUTOREFCOUNT`,
+  references. dcc 37.0 / 23.0 / 22.0, 2026-10-30.
+- *Consequence:* code that still guards on `AUTOREFCOUNT`,
   `NEXTGEN` or `WEAKINSTREF` takes its `{$ELSE}` branch on every current
-  target, so an analyzer that models `[weak]` object fields as auto-nilled
-  is modelling a compiler that no longer exists.
+  target.
 - *AST:* attribute on the `FieldDecl`; analyzer flags strong reference cycles that
   these resolve.
 
@@ -317,8 +306,7 @@ Low-level allocation for pointers — recap of [ch.10 §10.1.3](10-pointers-file
 
 - ⚠️ `New`/`Dispose` are managed-aware (init/finalize the pointed-to type's managed
   fields); `GetMem`/`FreeMem` are **raw** (no init/finalize) — mixing them with
-  managed types leaks/corrupts. The analyzer should pair allocs with frees and flag
-  raw allocation of managed-field types.
+  managed types leaks/corrupts.
 - These are by-reference intrinsics (ch.04 §4.11); first argument must be an lvalue
   pointer - except in `New`'s function form, `P := New(PObj, Init)`, whose
   first argument is a pointer TYPE.
@@ -326,8 +314,7 @@ Low-level allocation for pointers — recap of [ch.10 §10.1.3](10-pointers-file
   pointer to a legacy `object`, `New(P, Init(1))`, `P := New(PObj,
   Init(2))` and `Dispose(P, Done)` call a constructor or destructor of the
   pointee type, and `Init` / `Done` are looked up in that type's members
-  (its ancestry included). A resolver that binds them as ordinary
-  expressions in the caller's scope reports a false `E2003`. The full rule,
+  (its ancestry included), not as ordinary expressions in the caller's
+  scope. The full rule,
   with its errors (E2601, E2080), is in [ch.11
-  §11.5](11-classes.md#115-legacy-object-types). dcc64 37.0, 2026-10-31
-  (PasTree audit E3-44, local/probe-park/specfu/E1-26 PO.dpr).
+  §11.5](11-classes.md#115-legacy-object-types). dcc64 37.0, 2026-10-31.

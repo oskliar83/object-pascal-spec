@@ -54,8 +54,7 @@ type
   inline variable, `Declaration expected but '=' found` for a typed
   constant, each followed by recovery errors. A variable named `reference`
   is legal. Name the type: `type TP = reference to procedure; var R: TP`.
-  dcc64 37.0, 2026-11-21 (spec audit g3 NestP; PasTree's
-  local/probe-park/sa4-flow RT1-RT14).
+  dcc64 37.0, 2026-11-21.
 - ⚠️ Distinct from `of object` method pointers (ch.06): a `reference to` value is an
   **interface-backed closure** that can **capture local state**, is
   reference-counted, and is *not* a simple `(code, Self)` pair. Keep the kind on
@@ -77,19 +76,18 @@ type
   ```
   (and, symmetrically, assigning an `IMyCallback` instance to a `TFuncInt`
   variable gives `E2010 Incompatible types: 'TFuncInt' and 'IMyCallback'` as
-  well). A resolver must track `reference to` types as their own nominal kind —
-  never unify them with a structurally-matching user interface just because both
-  lower to "interface with one method called Invoke".
+  well). A `reference to` type is its own nominal kind - never the same type
+  as a structurally matching user interface, although both are an interface
+  with one method called `Invoke`.
   - *...yet a CLASS may list it as an interface.* `TMy = class(TInterfacedObject,
     TProc)` with a `procedure Invoke;` compiles, an instance assigns to a `TProc`
     variable, and `P()` (or bare `P;`) runs `TMy.Invoke`. Assign through a
     typed variable: `P := TMy.Create;` is `E2010 Incompatible types:
     'System.SysUtils.TProc' and 'TObject.Create'` - against a procedural
     target, `TMy.Create` is read as the constructor itself (a method
-    reference), not called. dcc64 37.0, 2026-10-30 (spec audit g5,
-    local/probe-park/spec-audit/g5 A03.dpr).
+    reference), not called. dcc64 37.0, 2026-10-30.
 - ⚠️ *What else converts to a `reference to` type, and what does not* (dcc64
-  37.0, 2026-10-30, spec audit g5, local/probe-park/spec-audit/g5 A02.dpr):
+  37.0, 2026-10-30):
   with `R: TProc<Integer>`, a global procedure `R := Glob`, an instance method
   `R := C.M`, a class method `R := TC.CM`, a static class method `R :=
   TC.SM`, and an `of object` variable `R := MP` all compile (signatures
@@ -99,8 +97,8 @@ type
   variable passes to a non-overloaded `H(A: TProc<Integer>)` and the reverse
   - but an overload set takes a `reference to` value for its own type alone:
   a lone `F(A: TProc<Integer>); overload;` is `E2250` for it (6.3.1, the
-  procedural-types bullet; dcc64 37.0, 2026-11-06, PasTree
-  local/type-conv-2026-11/n5 Sets A and C). A routine NESTED in the current one is refused with
+  procedural-types bullet; dcc64 37.0, 2026-11-06). A routine NESTED in the
+  current one is refused with
   the capture error, `R := Nested` - `E2555 Cannot capture symbol 'Nested'`
   (17.3.1). The same for an argument to a `reference to` parameter
   (`Take(Nested)`) and a nested FUNCTION for a `TFunc<Integer>` (`F := NF`,
@@ -110,8 +108,7 @@ type
   nested routine's owner's `end`), and reports one per compilation: the
   next appears once the first is gone. Written in parentheses the nested
   routine is called (`TakeMy((B))` is `E2035 Not enough actual
-  parameters`). dcc64 37.0, 2026-11-20 (local/probe-park/sa-decl W1-W10,
-  X1, NR.dpr).
+  parameters`). dcc64 37.0, 2026-11-20.
 - *AST:* `AnonMethodType { kind: proc|func, params[], resultType?,
   directives[] }` - `reference to procedure stdcall` keeps its convention,
   and only written into the type: no run after a `;` (6.6.1).
@@ -157,7 +154,7 @@ P(42);
   captured[] }`.
 - ⚠️ *Directives may stand before the body* - `function(ErrorCode: HResult;
   ...): HResult stdcall begin` (FMX.WebBrowser.Win.pas) - and the literal's
-  type follows them (dcc64 37.0, probed 2026-09-27): the conventions, `far`,
+  type follows them (dcc64 37.0, 2026-09-27): the conventions, `far`,
   `near`, `export`, `assembler` and `varargs`; `overload` there crashes dcc
   (`F2084 Internal Error: E17608`), a hint is `E1030`, a `;` before them
   `E2029`. A `stdcall` literal assigned to a plain `reference to function`
@@ -187,9 +184,7 @@ P(42);
     `Make(AProc: TProc)`, `Make(procedure begin end)` calls the `TProc` one;
     with `Take(AProc: TProc)` and `Take(AProc: TProc<Integer>)`,
     `Take(procedure(X: Integer) begin end)` calls `TProc<Integer>` and
-    `Take(procedure begin end)` calls `TProc`. A resolver that scores the
-    literal as merely "some procedural value" ties every such pair and picks
-    by declaration order.
+    `Take(procedure begin end)` calls `TProc`.
   - *The result type does not choose:* two `reference to` types differing
     only in their result (`TFn = reference to function(X: Integer):
     Integer`, `TPr = ...: string`) are E2250 for a literal of either result
@@ -197,11 +192,10 @@ P(42);
     overload `F9(X: TPr)` loses to `F9(X: Integer)` for a literal returning
     string (E2010 at the use of the Integer result) - an overload set that
     compiles never tells a literal's result type apart (dcc64 37.0,
-    2026-11-13; PasTree local/cov-exprs-2026-11 ii).
+    2026-11-13).
   - *Parentheses change nothing:* `Make((procedure begin end))` — the usual
     way a multi-line literal argument gets written — resolves exactly like the
-    bare literal. A resolver testing the ARGUMENT node for the literal shape
-    must look through the parenthesis node first.
+    bare literal.
 - ⚠️ *A literal as an inline `var`'s initializer types the variable by the
   literal's own signature* - an anonymous procedural type no declaration
   names. Inside a routine, `var F := function: TA begin ... end;` makes `F()`
@@ -209,12 +203,10 @@ P(42);
   `F.OnlyA` read TA's member, `F().Nope` and `F.Nope` are `E2003 Undeclared
   identifier: 'Nope'`. A literal invoked where it is written is no call:
   `X := (function: TA begin ... end)().B;` is `E2066 Missing operator or
-  semicolon`. dcc64 37.0, 2026-10-30 (PasTree audit E3-39,
-  local/probe-park/e339 AL.dpr, local/probe-m-d P3.dpr). Without the outer
+  semicolon`. dcc64 37.0, 2026-10-30. Without the outer
   parentheses too: `Writeln(function: Integer begin Result := 7 end());` is
   `E2066` at the `(` after `end`, then `E2054 Illegal type in Write/Writeln
-  statement` for the literal itself (dcc64 37.0, spec audit g1
-  AnonCall2.dpr).
+  statement` for the literal itself (dcc64 37.0).
 - ⚠️ *A function returning a `reference to` value needs a double call to invoke
   the closure* (dcc-verified, dcc32 37.0). Given
   `function GetShowMethod: TIntProc;` (`TIntProc = reference to procedure(N: Integer)`):
@@ -235,10 +227,10 @@ P(42);
     closure value, the second `()` invokes that closure with argument `3`.
     This chained-call form compiles and runs correctly; it is the idiomatic
     one-liner alternative to a temporary variable.
-  - A resolver must therefore special-case "call expression whose *result
-    type* is itself invokable, followed immediately by another argument
-    list" as a **second, independent call** on the intermediate result — not
-    reinterpret it as one call with the wrong arity.
+  - A call expression whose *result type* is itself invokable, followed
+    immediately by another argument list, is therefore a **second,
+    independent call** on the intermediate result - not one call with the
+    wrong arity.
   - ⚠️ By contrast, a *plain variable* of a parameterless `reference to
     procedure` type (not a function call) **does** invoke when referenced
     bare in statement position - `P;` calls the closure exactly like `P();`
@@ -248,9 +240,7 @@ P(42);
     type 'TProc' found` however it is declared - `var M: TProc := L; M;`,
     `var N: TProc; N := L; N;`, the inferred `var Q := L; Q;` - and so is a
     FIELD (`O.F;` with `F: TProc`); both need `()` (`M2();`, `O.F();`
-    compile). dcc64 37.0, 2026-10-31 (PasTree audit E1-11,
-    local/probe-park/specfu/E1-11 PC.dpr prints `L L L L L`; `-DINL` and
-    `-DFLD` for the E2014 lines). The ambiguity of a bare call is otherwise
+    compile). dcc64 37.0, 2026-10-31. The ambiguity of a bare call is otherwise
     real only for the bare-call-of-a-function-with-a-procedural-result-type
     case documented above.
 
@@ -291,13 +281,11 @@ end;
   captured locals into a heap frame whose lifetime is tied to the closure's
   ref count.
 - ⚠️ *Loop-variable capture gotcha:* capturing a `for`-loop counter captures the
-  single shared variable — a frequent bug. A semantic-analysis warning candidate.
+  single shared variable — a frequent bug.
   dcc gives no warning: three literals `function: Integer begin Result := I;
-  end` stored in `for I := 0 to 2` print `3 3 3` (dcc64 37.0, 2026-10-30,
-  spec audit g5, local/probe-park/spec-audit/g5 A04.dpr).
+  end` stored in `for I := 0 to 2` print `3 3 3` (dcc64 37.0, 2026-10-30).
 - ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`* (dcc64
-  37.0, 2026-10-30, spec audit g5, local/probe-park/spec-audit/g5
-  A01p1.dpr-A01p10.dpr): every parameter passed by reference - `var` (also a
+  37.0, 2026-10-30): every parameter passed by reference - `var` (also a
   `var S: string`, and when only its address `@V` is taken), `out`, an
   untyped `const U`, `const [ref] C`, and an open array `const A: array of
   Integer` - and a routine nested in the enclosing one (17.1.1). Value
@@ -310,8 +298,7 @@ end;
   literal refuses the outer routine's `var` parameter as the outer one does;
   a routine declared INSIDE the literal, and the literal's own `var`
   parameter, are its own. dcc stops at the first E2555 of a routine (dcc64
-  37.0, 2026-10-30, PasTree audit E3-16, local/probe-park/e316 C1-C11,
-  V.dpr).
+  37.0, 2026-10-30).
 - ⚠️ *Own scope, own `Result`:* an anonymous method body owns its locals and its
   OWN implicit `Result` (typed by the literal's result type). Two sibling
   literals may declare the same local name (dcc-verified:
@@ -319,15 +306,13 @@ end;
   `Result :=` inside a `function: Boolean` literal binds to the LITERAL's
   Boolean result even when the enclosing function returns `string`
   (System.SysUtils TraverseDirectory callbacks). The enclosing routine's
-  `Result` is NOT capturable (dcc E2555 "Cannot capture symbol 'Result'") — a
-  resolver that lets the enclosing `Result` leak into the literal's body
-  produces false E2010.
+  `Result` is NOT capturable (dcc E2555 "Cannot capture symbol 'Result'").
   Only the enclosing FUNCTION's implicit Result is hidden that way: inside a
   procedure, `Result` in a literal is whatever the name means there - a field,
   a property (`property Result: TList` of the method's class), a local - and
   the literal captures it like any other name (`P := procedure begin
   Result.Clear; end` compiles, `Result.Bogus` is `E2003`). dcc32 / dcc64
-  37.0, 2026-10-13 (PasTree audit B43, B4-16).
+  37.0, 2026-10-13.
   A function literal's own `Result` follows the routine rule of 03 §3.1.3: a
   parameter named `Result` is `E2004`, reported where the literal's body
   starts - its first local declaration (`var X: Integer;` between the
@@ -336,7 +321,7 @@ end;
   literal has no `Result` to collide with (`procedure(Result: Integer)`
   compiles), and neither does a procedural type's parameter list
   (`reference to function(Result: Integer): Integer`). dcc64 37.0,
-  2026-10-25 (PasTree audit D2-04).
-- The resolver must compute the **capture set** (which enclosing locals/`Self` are
-  referenced) to model lifetime; record it on the AST node.
+  2026-10-25.
+- The **capture set** (which enclosing locals/`Self` are referenced) decides
+  which variables' lifetime is extended.
 - *AST:* `captured[]` listing captured symbols on the `AnonMethod`.

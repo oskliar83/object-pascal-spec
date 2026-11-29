@@ -54,20 +54,19 @@ type
   too: with `const SID_IFoo = '{...}';` in scope, `IFoo = interface [SID_IFoo]`
   compiles (dcc64-verified 2026-08). The production is `"[" ConstExpr "]"`,
   constrained semantically to a compile-time string in GUID format.
-- ⚠️ *Any constant expression, ONE of them* (dcc64 37.0, probed 2026-10-01): a
+- ⚠️ *Any constant expression, ONE of them* (dcc64 37.0, 2026-10-01): a
   qualified constant `[U.SID]`, a concatenation `['{...-' + '...}']`,
   `[SID + '']`, a parenthesized `[(SID)]` and `[(TBox.K)]` (a record's
-  constant) all compile and are the GUID (RTTI, probed 2026-10-14);
+  constant) all compile and are the GUID (RTTI, 2026-10-14);
   `['{...}', 'x']` is E2029; a string not in GUID format is `E2204 Improper
   GUID syntax`. A typed `TGUID` constant compiles but is NOT the GUID: `[GT]`
   with `const GT: TGUID = '{...}'` is `W1074 Unknown custom attribute: 'GT'`
-  and the interface's GUID is null (a correction: the 2026-10-01 probe
-  checked only that it compiles).
+  and the interface's GUID is null.
 - ⚠️ *Its names are looked up AROUND the type, not in it* (dcc64 37.0,
-  probed 2026-10-12): with a unit `const S = '{...}'` and `IFoo = interface
+  2026-10-12): with a unit `const S = '{...}'` and `IFoo = interface
   [S] function S: Integer; end`, the GUID is the constant's - the
   interface's own member `S` does not hide it - and an unknown name is
-  `E2003` (`[NoSuchX]`). A rename of the constant must rewrite the clause.
+  `E2003` (`[NoSuchX]`).
 - ⚠️ *GUID or attribute is decided by TYPE, in the first bracket only:* `[X]`
   right after the head (and ancestor) is the GUID when X is a string or TGUID
   constant, and the first member's attribute group when X is an attribute
@@ -77,7 +76,7 @@ type
   is a GUID written after an attribute group (the interface then has no
   GUID). A parser cannot decide `[X]` from syntax alone.
 - ⚠️ *A name there is looked up as an attribute's* (dcc64 37.0, RTTI-probed
-  2026-10-14, PasTree local/probe-b56 G1, G2): `[X]` and `[U.X]` take the
+  2026-10-14): `[X]` and `[U.X]` take the
   `XAttribute` suffix first, through the whole search order (§19.3.2), the
   bare `X` only when that finds nothing, and what is found decides:
   - an attribute class - the first member's attribute, no GUID: `[Mark]`,
@@ -109,26 +108,22 @@ type
   members are implicitly public. Properties list only accessor method names.
   A visibility word is `E2210 'private' directive not allowed in in interface
   type` (sic), a field `E2209 Field declarations not allowed in interface
-  type`. dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 I04.dpr).
+  type`. dcc64 37.0, 2026-10-30.
 - ⚠️ *What needs the GUID:* `Intf as INoGuid` and `Supports(X, INoGuid)` are
   `E2232 Interface 'INoGuid' has no interface identification` - a GUID-less
   interface can be reached only statically (assignment from an implementing
   class or a descendant interface) or by a hard cast `INoGuid(I)`, which
-  compiles. dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 I01.dpr, I01b.dpr).
+  compiles. dcc64 37.0, 2026-10-30.
 - ⚠️ *An interface TYPE NAME as a value is its GUID:* `Supports(X, IFoo)`
   passes IFoo to `const IID: TGUID`. It converts to TGUID and, through it,
   to a record whose `Implicit` takes a TGUID - to nothing else, not to the
   interface type itself or IInterface (an interface VARIABLE converts to
   neither TGUID nor such a record). The name of an interface without a GUID
   is `E2232` in every argument position, even where the overload set offers
-  a TObject or a Pointer parameter. dcc64 37.0, 2026-11-06 (PasTree
-  local/type-conv-2026-11/n3 Set A; the ranking is 6.3.1). The routine
+  a TObject or a Pointer parameter (the ranking is 6.3.1). The routine
   need not be declared: `Supports(O, INoGuid)` with no SysUtils in `uses`
   is `E2003 Undeclared identifier: 'Supports'` AND the E2232 - the
-  argument is read as a value whatever the head is (dcc64 37.0, spec audit
-  g5 I01.dpr line 17).
+  argument is read as a value whatever the head is. dcc64 37.0, 2026-11-06.
 - Default ancestor of an `interface` is `IInterface` (≡ `IUnknown`); a
   `dispinterface` has `IDispatch` instead (14.1.2).
 - *AST:* `InterfaceType { ancestor, guid?, members[] }`.
@@ -155,8 +150,7 @@ A dispatch interface for OLE Automation; members are dispatched by `dispid`.
   `D._AddRef` compile on `D: IDisp` with only `procedure Bar; dispid 2;`
   declared, while `D.NoSuchMember` is `E2003`. A member lookup on a
   dispinterface climbs to System.IDispatch (11.1.1, "the implicit root is
-  System's declaration"). dcc64 37.0, 2026-10-31 (PasTree audit E1-36,
-  local/probe-park/specfu/E1-36 D1.dpr, `-DCTRL` for the E2003, D3.dpr).
+  System's declaration"). dcc64 37.0, 2026-10-31.
 
 ---
 
@@ -187,20 +181,19 @@ type
 
 - ⚠️ *Multiple interfaces, one class ancestor:* the parenthesised list is
   `( ClassAncestor, IFace1, IFace2, … )` — this is how Object Pascal gets
-  "multiple inheritance of interface". The resolver must match each interface
-  method to a class method by name+signature.
+  "multiple inheritance of interface". Each interface method is matched to a
+  class method by name and signature.
 - Implementing class usually descends from `TInterfacedObject` (provides
   ref-counted `IInterface`).
-- ⚠️ *How a method is matched* (dcc64 37.0, 2026-10-30, spec audit g5,
-  local/probe-park/spec-audit/g5 I08.dpr, I09.dpr): by name and an exactly
+- ⚠️ *How a method is matched* (dcc64 37.0, 2026-10-30): by name and an exactly
   equal parameter list - `procedure B(S: string)` does not implement `B(const
   S: string)`. Visibility does not matter (a `strict private` method
   implements, and runs through the interface); a public method INHERITED from
   an ancestor that lists no interface counts; a `class` method does not. Any
   interface method left unmatched is `E2291 Missing implementation of
   interface method IFoo.A`, one error per method, reported at the class.
-  - *What counts as an implementation* (dcc64 37.0, 2026-11-21, PasTree
-    local/sa4-intf I1, X1): every method of every listed interface AND of
+  - *What counts as an implementation* (dcc64 37.0, 2026-11-21): every
+    method of every listed interface AND of
     its ancestor interfaces - listing `IDer = interface(IBase)` asks for
     `IBase.A` too, and `class(TObject, IBase)` asks for IInterface's
     `QueryInterface`, `_AddRef` and `_Release`, three errors. A method of a
@@ -223,8 +216,7 @@ type
   `Supports(D, IBase)` is False and `D as IBase` raises `EIntfCastError` even
   though `D: IDer` assigns statically to an `IBase` (interface to ancestor
   interface needs no QueryInterface). Listing `IDer, IBase` makes all three
-  work. dcc64 37.0, 2026-10-30 (spec audit g5,
-  local/probe-park/spec-audit/g5 I02.dpr).
+  work. dcc64 37.0, 2026-10-30.
   - *The lists of the ANCESTOR classes count:* a class reaches every
     interface its own list or any ancestor class's list names, through any
     number of classes that list nothing (`T3 = class(T2)` with `T2 =
@@ -236,8 +228,7 @@ type
     delegation (14.4.1) is still a listed interface. The first item of the
     list must be a class (`class(IA)` is `E2021 Class type required`).
     How these conversions rank against a class ancestor, Pointer, Variant
-    and each other is 6.3.1. dcc64 37.0, 2026-11-06 (PasTree
-    local/type-conv-2026-11/n3, Sets A and C).
+    and each other is 6.3.1. dcc64 37.0, 2026-11-06.
 - *AST:* `interfaces[]` on the `ClassType`.
 
 ### 14.2.2 Method resolution clauses
@@ -276,10 +267,8 @@ type
   arguments** — dcc-verified in the RTL: `function IEnumerable<string>.
   GetEnumerator = GetEnumeratorStr;` (System.IOUtils), `IEnumerable<T>` variants
   (System.JSON). The `<...>` here is a type-argument REFERENCE to the implemented
-  interface — semantic analysis must NOT treat it as generic parameter
-  declarations the way it does for a qualified method implementation header
-  (`TList<T>.Add` in 16 §16.3); doing so declares bogus symbols (`string`, `T`)
-  into the class scope and yields false E2004.
+  interface - it declares no type parameters, unlike the `<T>` of a qualified
+  method implementation header (`TList<T>.Add` in 16 §16.3).
   The interface name is matched WITH its argument count, arity being part of
   the identity (16.1.2): beside `IGen = interface function GetA: Integer;
   end` and `IGen<T> = interface(IGen) function GetT: T; end`, `function
@@ -289,20 +278,17 @@ type
   included*: `function IFoo.GetB = DoGetB;` with GetB declared in IFoo's
   ancestor IBase, and `function IFoo._AddRef = MyAddRef;` (IInterface's), are
   valid - and the interface may live in another unit than the class. dcc32 /
-  dcc64 37.0, 2026-10-13 (PasTree audit B41: A4-04, E3-11; local/probe-b41
-  mr).
+  dcc64 37.0, 2026-10-13.
   The interface must be in the class's OWN interface list: `procedure
   IBar.B = A1;` in a class listing only IFoo is `E2003 Undeclared
   identifier: 'IBar'` although IBar is a declared type - and so is
   `procedure IFoo.A = X;` in a descendant of a class that lists IFoo, when
   the descendant does not list it again; an interface method that does not
-  exist is `E2003` on its name (`IFoo.Zzz`). dcc64 37.0, 2026-10-30 (spec
-  audit g5, local/probe-park/spec-audit/g5 I03.dpr, I03b.dpr). An ANCESTOR
+  exist is `E2003` on its name (`IFoo.Zzz`). dcc64 37.0, 2026-10-30. An ANCESTOR
   of a listed interface is not in the list either: `procedure IBase.A = X;`
   in `class(TInterfacedObject, IDer)` is `E2003 Undeclared identifier:
   'IBase'`. A clause in error maps nothing - the method is still due, E2291
-  beside the E2003 (dcc64 37.0, 2026-11-21, PasTree local/sa4-intf I1,
-  X1).
+  beside the E2003 (dcc64 37.0, 2026-11-21).
 - ⚠️ *The class-method name is NOT always checked* (dcc-probed, dcc32 37.0,
   2026-09-16; UNDOCUMENTED): when an inherited member already satisfies the
   interface method AND that member is declared in an ancestor class which
@@ -313,9 +299,7 @@ type
   declaring class do not matter. The same clause is `E2003 Undeclared
   identifier` when the satisfying member is declared in an interface-less
   ancestor (even with an interface-declaring class further up), or when
-  nothing implements the method. Real code ships the ignored form (a third-party layout unit, two
-  clauses naming a method that exists nowhere). A tolerant analyzer should not
-  report the name under an interface-declaring ancestor.
+  nothing implements the method.
 
 ---
 
@@ -336,8 +320,7 @@ object self-destructs when the count hits zero (when implemented via
 **Semantics & parsing notes**
 
 - ⚠️ *Mixing object and interface references to the same instance is dangerous* —
-  the ref count can drop to zero while an object reference still exists. A known
-  hazard the type-checker can warn about, not parse.
+  the ref count can drop to zero while an object reference still exists.
 - Interface variables are auto-released at scope exit (compiler inserts
   `_Release`).
 - ⚠️ *Reference counting is per-class, not a fixed language guarantee* —
@@ -351,11 +334,11 @@ object self-destructs when the count hits zero (when implemented via
   implementing a custom interface, assigned to an interface variable that then
   goes out of scope/is set to `nil`, is **not** destroyed — `ClassName` is still
   readable on it afterward and it must be freed manually; a `TInterfacedObject`-
-  descended equivalent under the identical test IS destroyed at that point.) A
-  resolver/lifetime-checker cannot assume "reachable only through an interface
-  variable" implies "will be freed by refcounting" — it depends on which
+  descended equivalent under the identical test IS destroyed at that point.) So
+  "reachable only through an interface
+  variable" does not imply "will be freed by refcounting" - it depends on which
   `_AddRef`/`_Release` the object's ancestor chain provides.
-- Detailed model → [ch.20 §20.x](20-memory-management.md).
+- Detailed model → [ch.20 §20.4.1](20-memory-management.md).
 
 ### 14.3.2 Weak & unsafe interface references
 
@@ -388,8 +371,7 @@ type
   current compiler, the mobile ones included, accepts `[weak]` there but does
   nothing with it: the field is not zeroed when the object is freed (`W.O =
   nil` is FALSE after `O.Free`). The full rules - placement,
-  `E2584`, `HasWeakRef` - are owned by §20.6.1. dcc64 37.0, 2026-10-30 (spec
-  audit v, local/probe-park/spec-audit/v V1.dpr; g6 W01.dpr).
+  `E2584`, `HasWeakRef` - are owned by §20.6.1. dcc64 37.0, 2026-10-30.
 - The parser treats them as attributes on the field; the semantic layer changes
   ref-count codegen.
 
@@ -441,8 +423,7 @@ type
   having no ref-count of its own, the outer class still frees the delegate
   itself in its destructor through a plain object field (never an interface
   field for the delegate).
-- ⚠️ *What an `implements` property must be* (dcc64 37.0, 2026-10-30, spec
-  audit g5, local/probe-park/spec-audit/g5 I06.dpr, I06b.dpr): the
+- ⚠️ *What an `implements` property must be* (dcc64 37.0, 2026-10-30): the
   interface must be in the class's list (`E2265 Interface 'IBar' not
   mentioned in interface list`); the property must be readable (`write`
   only: `E2261 Implements clause only allowed for readable property`); an
@@ -451,10 +432,10 @@ type
   'IBar' and 'IFoo'` - the property's type first; `P: IDer ... implements
   IBase` with IDer descending from IBase compiles); one interface takes one
   `implements` (`E2257 Duplicate implements clause for interface 'IFoo'`).
-  The E2010 of I06.dpr's `property P2: IFoo read FB implements IFoo` is the
-  READER's, not the clause's: `FB: IBar` does not fit the `IFoo` property
-  (`'IFoo' and 'IBar'`). Which errors still delegate (dcc64 37.0,
-  2026-11-21, PasTree local/sa4-intf I3): a reader of the wrong type and a
+  The E2010 of `property P2: IFoo read FB implements IFoo` with `FB: IBar`
+  is the READER's, not the clause's: the field does not fit the `IFoo`
+  property (`'IFoo' and 'IBar'`). Which errors still delegate (dcc64 37.0,
+  2026-11-21): a reader of the wrong type and a
   duplicate do - the interface counts as implemented, no E2291; a
   property type of another interface does not, and an E2261 clause undoes
   the delegation of its interface even after a good clause - E2291 for
@@ -463,14 +444,13 @@ type
   class procedure A; end` (no interface list) compiles, and `F.A` runs
   `TPlain.A` - the methods are matched by name in the property's class.
 - ⚠️ *Class-typed and interface-typed delegation differ when the outer class
-  has a method of its own* (same date, I07.dpr): with IFoo = `A`, `B` and the
+  has a method of its own* (same date): with IFoo = `A`, `B` and the
   outer class declaring `B`, delegation through a CLASS-typed property
   (`Inner: TInner ... implements IFoo`) answers `F.B` with the OUTER `B` and
   `F.A` with the delegate's - the outer class's own methods win, the delegate
   fills the rest; through an INTERFACE-typed property (`Inner: IFoo ...
   implements IFoo`) every call goes to the delegate and the outer `B` is
-  ignored. A resolver mapping interface methods to bodies must apply the
-  outer class's own matches first only in the class-typed case.
+  ignored.
 - *AST:* `PropertyDecl { …, implements: [IFace] }`.
 
 ---
@@ -498,26 +478,25 @@ across interface and class types (via `QueryInterface`).
   not a runtime `False` (dcc-verified, dcc32 37.0: `E2015 Operator not
   applicable to this operand type`). The same holds with an OBJECT on the
   left: `X is IG` is E2015 for `X: TImplG` whose class lists IG, and for a
-  `TInterfacedObject` or `TObject` variable alike (a correction: this bullet
-  used to allow object-to-interface `is`; dcc64 37.0, 2026-10-30, spec audit
-  g5, local/probe-park/spec-audit/g5 I05.dpr, I01c.dpr). The test is
+  `TInterfacedObject` or `TObject` variable alike (dcc64 37.0, 2026-10-30).
+  The test is
   `Supports(X, IG)`.
   `Obj as IG` compiles only when `Obj`'s STATIC class implements some
   interface (it then has `QueryInterface`): `IO as IG` with `IO:
   TInterfacedObject` and `C as IG` with `C: TComponent` compile, while a
-  `TObject` variable or a class with no interface in its chain is E2015 (same
-  probes, I01b.dpr). `as` a GUID-less interface is E2232 only where it
+  `TObject` variable or a class with no interface in its chain is E2015.
+  `as` a GUID-less interface is E2232 only where it
   needs that query: a class that lists the interface converts statically
   (`Self as IAsyncResult` in System.Net.Socket, IAsyncResult having no
   GUID), and so does a `reference to` value cast to the interface it is
   (`TComparison<T>(...) as IComparer<T>` in System.Devices); from another
-  interface it is E2232 (`I as INoGuid`). dcc64 37.0 compiles the RTL
-  units named (PasTree wide gate, 2026-11-21). `F as IBar`, by contrast, DOES work
+  interface it is E2232 (`I as INoGuid`). dcc64 37.0, 2026-11-21.
+  `F as IBar`, by contrast, DOES work
   interface-to-interface — it compiles and performs `QueryInterface` under the
   hood (dcc-verified: `(F as IBar).Bar` runs correctly), and so does
   `Supports(F, IBar, B)`, the RTL's recommended non-raising equivalent
-  (dcc-verified). A resolver must reject `is` whenever its right operand is an
-  interface type while still allowing `as` (and `Supports`) for the identical
+  (dcc-verified). So `is` is refused whenever its right operand is an
+  interface type, while `as` (and `Supports`) are allowed for the identical
   pair.
 - ⚠️ *Interface references cast back to their underlying object* — for an
   interface backed by a genuine Object-Pascal object (never a COM server, which
