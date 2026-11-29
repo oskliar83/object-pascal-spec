@@ -14,11 +14,15 @@ Statements are the executable units inside a routine body, between `begin` and
 Statement           = [ LabelId ":" ] ( SimpleStatement | StructuredStatement ) ;
 StatementList       = Statement { ";" Statement } ;
 
-SimpleStatement     = Assignment | CallStatement | GotoStmt | (* empty *) ;
+SimpleStatement     = Assignment | CallStatement | GotoStmt
+                    | RaiseStmt                          (* ch.18 *)
+                    | InlineVarStmt | InlineConstStmt    (* 10.3; 3.1.3 *)
+                    | (* empty *) ;
 StructuredStatement = CompoundStmt | IfStmt | CaseStmt
                     | ForStmt | ForInStmt | WhileStmt | RepeatStmt
-                    | WithStmt | TryStmt | RaiseStmt     (* TryStmt/RaiseStmt → ch.18 *)
+                    | WithStmt | TryStmt                 (* TryStmt → ch.18 *)
                     | AsmStmt ;                          (* inline assembly → ch.06 §6.10 *)
+(* InlineVarStmt and InlineConstStmt are 3.1.3's productions. *)
 ```
 
 > **Parser note:** the `;` is a statement **separator**, not a terminator, so an
@@ -105,8 +109,12 @@ Invokes a procedure, function (discarding the result), or method as a statement.
 **Grammar**
 
 ```ebnf
-CallStatement = Designator [ "(" [ ActualParams ] ")" ] ;
-ActualParams  = Expression { "," Expression } ;
+CallStatement = Designator ;
+(* A Designator (B.8) whose last selector is a call "(" [ ActualParams ] ")",
+   or one with no call selector that names a routine - the call without
+   parentheses, below. The "inherited" head is included: `inherited;`,
+   `inherited Foo(1);` (12.1.2). *)
+ActualParams  = Expression { "," Expression } ;   (* B.8's ExprList in a call selector *)
 ```
 
 **Example**
@@ -126,9 +134,7 @@ Obj.Method;
   (assignment to a `procedure of object` var, `@`-free event hookup) it is a
   *reference*; otherwise it is a *call*. The parser must defer this to semantic
   analysis with the operand type known.
-- *`@` operator:* `@Foo` / `Foo` distinctions interact with the typed-`@` mode
-  `{$T}` / `{$TYPEDADDRESS}` (under `{$T+}`, `PB := @I` with `PB: ^Byte`, `I:
-  Integer` is `E2008 Incompatible types`). dcc64 37.0, 2026-10-30.
+- *`@Foo`* is never a call: it is the routine's address (4.8).
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
   no arg list) - relevant for the reference-vs-call decision.
@@ -223,15 +229,22 @@ else
   resp. for an exception of type T - and a second `else` goes on to the case or
   the except part; after a `;` (`1: if A then B; else C`) it is theirs (dcc64
   37.0, 2026-09-26).
-- ⚠️ *No `;` before `else`:* a semicolon after the `then`-branch terminates the
-  `if` statement, leaving `else` orphaned → syntax error. The parser must treat a
-  `;` immediately before `else` as an error (common mistake worth a clear
-  diagnostic).
+- ⚠️ *A `;` after the `then`-branch ends the `if`.* The `else` that follows
+  is then `E2153 ';' not allowed before 'ELSE'` (`if A then X; else Y`) -
+  unless that `;` also ends a branch of a `case` statement, whose `else`
+  part it then opens (5.3.2): `case I of 1: if A then X; else Y end` and
+  `case I of 1: while A do if B then X; else Y end` compile, the `else`
+  being the case's. The `if` must be the branch's own statement or the tail
+  of it: inside a compound statement of the branch (`1: begin if A then X;
+  else Y end`) and in a `repeat` list (`repeat if A then X; else Y until
+  B`) it is E2153. The `except` part: 18.1.1. dcc64 / dcc32 37.0,
+  2026-11-29.
 - *Type rule:* the condition must be `Boolean` (Object Pascal does not coerce
   integers to Boolean here): `E2012 Type of expression must be BOOLEAN`. The
   same rule holds for `while`, `until` and an inline `if`'s condition; what is
   accepted besides Boolean (any `ByteBool`/`WordBool`/`LongBool`, a
-  `Variant`, a record with `Implicit` to Boolean) is stated once in 2.1.1 /
+  `Variant`, a record with `Implicit` to Boolean, a record with `class
+  operator True` - 9.3.1) is stated once in 2.1.1 /
   2.2.2. dcc64 37.0, 2026-10-30.
 - *AST:* `IfStmt { cond, thenStmt, elseStmt? }`. Distinct node from the inline-`if`
   *expression* (5.4.1).
@@ -315,6 +328,14 @@ end;
   `0..3000000000`: its low 32 bits are 4294967295; `4294967296` cuts to
   0 and is the W1012 alone). Both rows stand at the token after the label.
 - *`else`, not `otherwise`:* the keyword of the default branch is `else`.
+- *At least one branch; the `else` part may be empty.* `case I of end` is
+  `E2029 Expression expected but 'END' found` and `case I of else S end`
+  `E2029 Expression expected but 'ELSE' found`, while `case I of 1: ; else
+  end` and `case I of 1: S; else ; end` compile; the `else` part is a
+  statement list (`else S1; S2; end`). One `;` may stand between the last
+  branch and `else` or `end`: `case I of 1: ;; else S end` is `E2029
+  Expression expected but ';' found` (the first `;` is the separator, the
+  second starts a branch). dcc64 / dcc32 37.0, 2026-11-29.
 - ⚠️ *case-`else` vs `if`-`else`:* an `else` right after a branch whose
   statement is an `if` without `else` is that `if`'s (5.3.1); the case gets
   one only after a `;` or after the `if`'s own `else` branch. A nested `case`
@@ -388,10 +409,9 @@ Caption := if Connected then 'Online' else 'Offline';
   (`C1 else C2` of two TB descendants TB, a TB grandchild with a TB child
   TB, unrelated classes TObject; dcc64 37.0, 2026-11-13); a
   set constructor the other branch's set type (`St else [e1]` TES). An
-  integer THEN branch with a real ELSE branch is `E2010` (`if C then 1 else
-  2.5`), and so is a Currency branch with an integer one; with two VARIABLES
-  an Integer and a Double are `E2010` in either order (`if B then I else D`,
-  `if B then D else I`, assigned or inferred; dcc64 37.0, 2026-11-13).
+  integer branch with a real one is the `E2010` above in either order,
+  constants and variables alike, assigned or inferred, and so is a Currency
+  branch with an integer one (dcc64 37.0, 2026-11-13).
 - *Evaluation:* short-circuit - only the selected branch is evaluated (contrast
   with the `IfThen` RTL functions, which evaluate both arguments).
 - ⚠️ *Extent and precedence* (dcc64 37.0, 2026-09-26): the inline `if` is
@@ -488,6 +508,11 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
   (5.5.2). dcc64 37.0, 2026-10-30.
 - *Bounds evaluated once:* both bounds are computed **before** the first
   iteration and not re-evaluated.
+- *Zero iterations:* the body does not run when the start is past the limit
+  (greater for `to`, less for `downto`). With constant bounds that say so
+  the loop is removed with `H2135 FOR or WHILE loop executes zero times -
+  deleted` (`for I := 3 to 1 do`, `for I := 1 downto 3 do`; `for I := 1 to
+  1 do` runs once and is silent). dcc64 / dcc32 37.0, 2026-11-29.
 - ⚠️ *Counter is read-only in the body:* assigning to the loop variable inside the
   body is a compile error; its value **after** normal completion is undefined.
   Reading it after the loop warns `W1037 FOR-Loop variable 'I' may be
@@ -764,9 +789,10 @@ for I := 0 to Count - 1 do
 
 **Semantics & parsing notes**
 
-- *Binds to* the innermost loop; error if used outside any loop.
-- *AST:* may stay `Call("Break")` until a lowering pass rewrites it to
-  `BreakStmt { targetLoop }`.
+- *Binds to* the innermost loop; outside any loop it is `E2097` (the 5.6
+  note).
+- *AST:* `Call` with the callee Break - an ordinary call node; the loop it
+  leaves is found in semantic analysis.
 
 ### 5.6.2 `Continue`
 
@@ -796,8 +822,14 @@ end;
 
 **Semantics & parsing notes**
 
-- Same intrinsic/shadowing rules as `Break`. `AST: ContinueStmt { targetLoop }`
-  after lowering.
+- Same intrinsic/shadowing rules as `Break`; `E2097` outside a loop.
+- *`Continue` transfers to the loop's test,* not to its top: in a `for` to
+  the counter's step and bound test, in a `for-in` to the next `MoveNext`,
+  in a `while` to the condition, and in a `repeat` to the `until` condition,
+  which is evaluated and may end the loop (`repeat Inc(I); Continue until
+  Done(I)` evaluates `Done` after every pass). dcc64 / dcc32 37.0,
+  2026-11-29.
+- *AST:* `Call` with the callee Continue, as for Break (5.6.1).
 
 ### 5.6.3 `Exit` / `Exit(value)`
 
@@ -866,7 +898,7 @@ Unconditional jump to a declared label.
 ```ebnf
 LabelDeclSection = "label" LabelId { "," LabelId } ";" ;
 GotoStmt         = "goto" LabelId ;
-LabelId          = Ident | ?digit-sequence? ;   (* numeric labels are legal & historic *)
+LabelId          = Ident | IntLiteral ;   (* a number is a label by its spelling, not its value *)
 ```
 
 **Example**
@@ -884,8 +916,20 @@ end;
 **Semantics & parsing notes**
 
 - *`goto` and `label` ARE reserved words* (unlike Break/Continue/Exit).
-- *Label declaration:* every target label must be declared in a `label` section of
-  the same block; numeric labels (digit sequences) are permitted. A label number is read as written, hex included: `label $A; goto $A;` compiles (dcc64 37.0, 2026-10-01) while `label 010` and `goto 10` are different labels (E2003) - the label is its text, not its value. Any number of digits is accepted (`99999`); a negative or real number is E2029, two labels without a comma too (E2029), a label set twice E2073, a label declared and used but never set E2074.
+- *Label declaration:* every target label must be declared in a `label`
+  section of the same block. A label is an identifier or an integer literal
+  of any form - decimal, hex (`label $A; goto $A;`) or binary (`label %101`),
+  with any number of digits (`99999`). dcc64 37.0, 2026-11-29.
+  - A numeric label is its SPELLING, not its value: `010` and `10` are two
+    labels that one `label 10, 010;` declares side by side, and `goto 10`
+    with only `label 010` declared, or `goto 05` for a label `5`, is
+    `E2003 Undeclared identifier`. The spelling is compared without regard
+    to letter case and to digit separators: `$a` is `$A`, and `1_0` is `10`
+    (`label 10, 1_0;` is `E2004 Identifier redeclared: '10'`). dcc64 37.0,
+    2026-11-29.
+  - A negative or real number is `E2029`; two labels without a comma too.
+  - A label set twice is `E2073 Label already defined`.
+  - A label declared and used but never set is `E2074`.
 - *Jump restrictions:* never **out of / into** a procedure or function. Into a
   structured statement dcc is more permissive than standard Pascal, and not
   uniformly (dcc64 37.0, 2026-09-26): a `goto` INTO a compound
@@ -945,13 +989,13 @@ Writeln('never reached');
   `finalization` section still runs. With `Halt(3)` called inside a `try` /
   `finally` statement, neither the `finally` part nor any statement after
   the call executes, a used unit's `finalization` section does, and the
-  process exit code is 3 (dcc32 37.0; dcc64 37.0, 2026-10-30).
+  process exit code is 3 (dcc32 37.0; dcc64 37.0, 2026-10-30). The
+  `finally` part's own rule is 18.2.1's.
 - *Distinguish from `Exit`:* `Exit` leaves only the current routine and still runs
   enclosing `finally` blocks on the way out; `Halt` leaves the whole program,
   runs none of the pending `finally` blocks, and runs the units'
   finalization.
-- *AST:* may stay `Call("Halt")` until a lowering pass rewrites it to
-  `HaltStmt { exitCode? }`.
+- *AST:* `Call` with the callee Halt, as for Break (5.6.1).
 
 ---
 
@@ -960,7 +1004,7 @@ Writeln('never reached');
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | - (officially discouraged by the style guide) |
+| **Deprecated** | - |
 | **Status** | ⚠️ Legacy |
 
 Opens a scope in which the members of one or more records/objects are accessible
@@ -969,7 +1013,11 @@ without qualification.
 **Grammar**
 
 ```ebnf
-WithStmt = "with" Designator { "," Designator } "do" Statement ;
+WithStmt = "with" Expression { "," Expression } "do" Statement ;
+(* A target is parsed as a full expression - `with Obj as TSub do`, `with
+   R1 + R2 do` over a record's Add operator compile; an operator the
+   operands do not have is E2015 (`with not R do`), not a syntax error. What
+   a target must be is semantic: the notes below. *)
 ```
 
 **Example**
@@ -1039,7 +1087,7 @@ end;
     C do K := 7` over a target without K still is. dcc32 / dcc64 37.0,
     2026-10-13.
   - *Not every name in the body is looked up there:* the dispatch name of a
-    named argument (`Ov.Add(Source := X)`, 4.10.1) is the OLE call's, never a
+    named argument (`Ov.Add(Source := X)`, 4.11.3) is the OLE call's, never a
     member or an enclosing name - `with L do Ov.Add(Nonexistent := 1)`
     compiles - and a `goto` target is a label (5.6.4). dcc32 / dcc64 37.0,
     2026-10-13.
@@ -1078,12 +1126,14 @@ end;
   nesting gives both the right-to-left body precedence and the "target sees the earlier
   targets" scoping, because an inner `with`'s target sits inside the outer
   `with`'s body.
-- *Targets* must be record/object/interface-typed designators. Anything else is
+- *Targets:* which types open a scope is stated once, under *Which targets
+  those are* below. A target of any other type - a literal and `nil`
+  included (`with 5 do`, `with nil do`) - is
   `E2018 Record, object or class type required`, and dcc then reports every
   member in the body as `E2003 Undeclared identifier` as well, since the
   scope never opened: so for `with V.rgrc do` where `rgrc` is an `array of
   TRect` - indexing it (`V.rgrc[0]`) is what makes the target legal.
-- A designator here includes the forms that reach a structured value indirectly:
+- A target may be any of the forms that reach a structured value indirectly:
   a dereference (`P^`), an index (`Arr[I]`), a
   member chain (`P^.rgrc[0]`), an `as` cast, a *constructor call* - which yields
   its CLASS, not a result type, in both the paren-less (`TFoo.Create`) and
@@ -1175,11 +1225,11 @@ end;
   with scope* - the scope covers the body only. `with A.B do` resolves `A`
   and `B` outside, so an identifier inside a target expression must not be
   looked up among the target's own members.
-- *Full precedence order for an unqualified name in the body:* innermost
-  `with` before outer ones; within one `with`, targets right-to-left; then -
-  because the with scope is opened *inside* the enclosing body - the
-  enclosing method's own and inherited members; then used units; then the
-  implicit `System`/`SysInit` units.
+- *Order for an unqualified name in the body:* the with scopes first -
+  innermost `with` before outer ones; within one `with`, targets
+  right-to-left - and then, because the with scope is opened *inside* the
+  enclosing body, the name resolves by 3.3.2 from the enclosing position,
+  exactly as it would outside the `with`.
 - ⚠️ *The override rule holds in QUALIFIER position too, against a used UNIT's
   name.* An undotted `uses` entry is a name in the outermost scope (1.2.3),
   and a with member outranks it exactly as it outranks a global. In a unit

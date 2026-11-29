@@ -14,12 +14,12 @@ parser sees.
 ```ebnf
 SourceFile = Program | Unit | Package | Library ;
 
-Program    = "program" QualifiedIdent [ "(" IdentList ")" ] ";"
-             [ UsesClause ] ProgramBody "." ;
+Program    = [ "program" [ QualifiedIdent ] [ "(" IdentList ")" ] ";" ]
+             [ UsesClause ] ProgramBody "." ;       (* heading optional, 1.1.1 *)
 Unit       = "unit" QualifiedIdent [ HintDirectives ] ";"
              InterfaceSection ImplementationSection
              ( InitSection | "end" ) "." ;
-Library    = "library" QualifiedIdent ";" [ UsesClause ] ProgramBody "." ;
+Library    = "library" [ QualifiedIdent ] ";" [ UsesClause ] ProgramBody "." ;
 ProgramBody = Block | { DeclSection } "end" ;   (* main "begin" optional, 1.1.1 *)
 Package    = "package" QualifiedIdent ";" [ RequiresClause ] [ ContainsClause ] "end" "." ;
 ```
@@ -42,9 +42,9 @@ code.
 **Grammar**
 
 ```ebnf
-Program     = "program" QualifiedIdent [ "(" IdentList ")" ] ";"
+Program     = [ "program" [ QualifiedIdent ] [ "(" IdentList ")" ] ";" ]
               [ UsesClause ] ProgramBody "." ;
-ProgramBody = Block | { DeclSection } "end" ;
+ProgramBody = Block | { DeclSection } "end" ;       (* Block, DeclSection: B.12 *)
 ```
 
 **Example**
@@ -68,6 +68,16 @@ end.
   `program P(Foo); begin Foo := 1; end.` is E2003, and
   `program P(Input); var Input: Integer;` compiles. A `library` takes none
   (`library L(A);` is E2029 `';' expected but '(' found`).
+- *The heading is optional, and so is the name inside it* (dcc64 37.0,
+  2026-11-29): a file that starts at `uses`, at a declaration or at `begin`
+  is a program (`begin Writeln(1); end.` alone compiles), and `program;`,
+  `program (A);` and `library;` compile. Such a module has no name of its
+  own: messages call it `PROGRAM` (`H2164 Variable 'X' is declared but never
+  used in 'PROGRAM'`), and nothing qualifies its declarations - the file's
+  name written as a qualifier is `E2003`. A heading that is written ends in
+  `;` (`program P begin` is `E2029 ';' expected but 'BEGIN' found`). A
+  unit's heading is required: a file that starts at `interface` is `E2029
+  'UNIT' expected but 'INTERFACE' found`, and `unit;` is `E1038` (1.1.2).
 - ⚠️ The file ends with `end.` - the trailing **`.`** terminates the compilation
   unit; tokens after it are ignored. Not even lexed for errors: a change
   note after `end.` with an apostrophe (`don't`) is no E2052, only `W1011
@@ -113,6 +123,11 @@ A reusable compilation unit (`.pas`) with a public `interface` and a private
 ```ebnf
 InterfaceSection      = "interface" [ UsesClause ] { InterfaceDecl } ;
 ImplementationSection = "implementation" [ UsesClause ] { ImplDecl } ;
+InterfaceDecl         = ConstSection | TypeSection | VarSection   (* ch.03, ch.02 *)
+                      | ProcHeading { CallDirective } ";" { Directive [ ";" ] }
+                                              (* a heading with no body, ch.06 *)
+                      | ExportsClause ;                           (* 1.1.3 *)
+ImplDecl              = DeclSection ;                             (* B.12 *)
 InitSection           = "initialization" StatementList
                         [ "finalization" StatementList ] "end"
                       | "begin" StatementList "end" ;   (* legacy: begin..end as init *)
@@ -153,6 +168,10 @@ end.
   implementation: `E2004` and `E2086`.
 - *Forward completeness:* routines declared in `interface` must be defined in
   `implementation`; the interface declaration acts as an implicit forward.
+- *What the interface takes:* constants, `resourcestring`s, types, variables,
+  `threadvar`s, routine headings and `exports`; a `label` declaration there
+  is `E2049 Label declaration not allowed in interface part`, while the
+  implementation takes one (dcc64 37.0, 2026-11-29).
 - `initialization`/`finalization` are reserved words; the legacy bare `begin … end`
   before `end.` is an older equivalent of `initialization`. It takes no
   `finalization` part: `begin S; finalization T; end.` is `E2029 'END'
@@ -169,8 +188,8 @@ end.
   `unit MyProject.Unit1;` must live in `MyProject.Unit1.pas`) - dcc-verified,
   dcc32 37.0: a file `Foo.pas` containing `unit Bar;` fails with
   `E1038 Unit identifier 'Bar' does not match file name`, and any program that
-  `uses` it fails to build at all (`F1027`/`F2063 Could not compile used
-  unit`). It does NOT apply to a program, a library or a package: `program
+  `uses` it fails to build at all (`F2063 Could not compile used unit`). It
+  does NOT apply to a program, a library or a package: `program
   Zed;` in `Q.dpr` builds `Q.exe`, `library Zed;` in `Q.dpr` builds `Q.dll`,
   and `package Zed;` in `Q.dpk` builds `Q.bpl` beside `Zed.dcp` (the `.dcp`
   takes the package's name, which a `requires` clause names) - dcc64 37.0,
@@ -216,8 +235,11 @@ bundle of units (BPL).
 **Grammar**
 
 ```ebnf
-ExportsClause = "exports" ExportEntry { "," ExportEntry } ";" ;
-ExportEntry   = QualifiedIdent [ "(" ParamList ")" ] [ "index" ConstExpr ] [ "name" ConstExpr ] [ "resident" ] ;
+Library        = "library" [ QualifiedIdent ] ";" [ UsesClause ] ProgramBody "." ;
+Package        = "package" QualifiedIdent ";" [ RequiresClause ] [ ContainsClause ] "end" "." ;
+ExportsClause  = "exports" ExportEntry { "," ExportEntry } ";" ;
+ExportEntry    = QualifiedIdent [ "(" FormalParams ")" ]          (* FormalParams: ch.06 *)
+                 [ "index" ConstExpr ] [ "name" ConstExpr ] [ "resident" ] ;
 RequiresClause = "requires" QualifiedIdent { "," QualifiedIdent } ";" ;
 ContainsClause = "contains" ContainsEntry { "," ContainsEntry } ";" ;
 ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
@@ -253,6 +275,12 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
   `in 'path'` (dcc-verified: the RTL's own BuildWinRTL.dpk,
   `System.SysUtils in 'sys\System.SysUtils.pas'`). A `.dpk`'s contains-list is
   therefore a full uses-like dependency graph, analyzable like a program's.
+- *A package file is its heading and the two clauses, nothing else* (dcc64
+  37.0, 2026-11-29): `requires` first, then `contains`, each at most once
+  and each optional - `package P; end.` and a package with `contains` alone
+  compile. `contains` before `requires`, a second `requires` or `contains`,
+  a `uses` clause, a declaration (`const X = 1;`) and a `begin` are each
+  `E2029 'END' expected but ... found`.
 - *AST:* `Library` / `Package`.
 
 ---
@@ -329,7 +357,15 @@ uses
 - The `in 'file'` form binds a unit name to a source path - in a program's
   or a library's `uses` (`.dpr`) and in a package's `contains` (1.1.3); in a
   unit's `uses` it is `E2029 ',' or ';' expected but 'IN' found` (dcc64
-  37.0, 2026-10-30).
+  37.0, 2026-10-30). The path is one string literal in any spelling of B.6 -
+  `in 'U'#117'.pas'`, `in #85'.pas'`, a multiline literal - and not a
+  constant expression: `in 'U' + '.pas'` is `E2029 ',' or ';' expected but
+  '+' found` (dcc64 37.0, 2026-11-29).
+- The unit a file of an `in` clause declares must be the clause's name:
+  `uses foo in 'bar.pas'` over `unit bar` is `F2085 Unit name mismatch:
+  'foo' 'bar'`, fatal, with no position; a file whose unit name differs
+  from its own file name is E1038 first (1.1.2), then `F2063` (dcc64 37.0,
+  2026-11-29).
 - ⚠️ *A declaration may be spelled like a used unit's name:* it is legal,
   not E2004. An undotted entry is an identifier (§1.2.3), and a declaration
   of its name HIDES the bare unit name from that point on (dcc64 37.0:
@@ -386,9 +422,9 @@ Unit names may be dotted (`System.SysUtils`); the leading segments form a
 **Semantics & parsing notes**
 
 - ⚠️ A dotted name is **one unit identifier**, not member access - `System.Classes`
-  is the unit `System.Classes`, parsed as a `QualifiedIdent` in `uses`/qualified
-  references. Disambiguate `unit.scope.symbol` references by trying the longest
-  matching unit name first.
+  is the unit `System.Classes`, parsed as a `QualifiedIdent` in `uses`. In a
+  reference `A.B.C`, which leading segments are the unit is decided by
+  1.2.3's rule.
 - *Unit scope names* (a project setting) let `Classes` resolve to `System.Classes`
   implicitly. This is configuration the resolver consults; the parser just records
   the dotted name.
@@ -425,9 +461,10 @@ an EARLIER candidate with a file of its own wins over a later one that is
 pinned - with `Forms.pas` on the search path, `uses Forms` is that unit and
 the pinned `Acme.Forms` is not reached (dcc64 37.0, probed 2026-10-10).
 
-An unresolvable name is fatal: `F1027 Unit not found` (dcc64 37.0 words it
-`F2613 Unit 'X' not found.`, from a program's `uses` and from a unit's
-alike).
+A name no step resolves is fatal: `F2613 Unit 'X' not found.`, from a
+program's `uses` and from a unit's alike. `F1027 Unit not found: 'System' or
+binary equivalents (.dcu)` is said of `System` alone, when the search path
+does not hold it (dcc64 / dcc32 37.0, 2026-11-29).
 
 ⚠️ **A unit may exist only inside a package's `.dcp`, and is then found only
 through a LINKED package.** A `.dcp` holds the compiled units of a package
@@ -453,10 +490,15 @@ with `lib\win64\release` on `-U`:
 
 #### Where the default lists come from
 
-⚠️ **The compiler has no built-in unit scope names or aliases.** They come from
-the project template, not from dcc - verified: `dcc32 --no-config` on a program
-whose only import is `System` fails with `F1027 Unit not found: 'System'`. A
-bare `.dpr`/`.dpk` compiled without them finds no legacy unqualified import.
+⚠️ **The compiler has no built-in unit scope names or aliases.** They come
+from its configuration - the command line, the project - and not from dcc:
+with `--no-config` and the library directory on `-U`, `uses System.SysUtils`
+compiles, and `uses SysUtils`, `uses WinTypes` and `uses
+Generics.Collections` are each `F2613 Unit '...' not found.` The compiler's
+own configuration file (`dcc64.cfg` beside it) carries the library path and
+a few aliases and no scope names: plain `dcc64` reads `uses WinTypes` as
+`Windows` (`F2613 Unit 'Windows' not found.`) and finds no `SysUtils` (dcc64
+37.0, 2026-11-29).
 
 The IDE builds both lists in two groups - a platform-neutral base plus a
 Windows-conditioned group that comes first (unit scope names as written into a
@@ -489,9 +531,16 @@ disambiguate.
 **Semantics & parsing notes**
 
 - ⚠️ The dotted-name ambiguity is real: `A.B.C` could be unit `A.B` member `C`,
-  unit `A` member `B` member `C`, or namespaced unit `A.B.C`. Resolution tries
-  unit-name matches greedily, then falls back to member access. Keep the raw
-  dotted token list on the AST so the resolver can re-segment.
+  unit `A` member `B` member `C`, or namespaced unit `A.B.C`. The rule: the
+  HEAD identifier is looked up like any other name (3.3.2; the third bullet
+  below); when nothing nearer than the unit level takes it, the LONGEST
+  dotted prefix that spells a unit qualifier - a `uses` entry as written,
+  `System`, `SysInit`, the unit's own name - is the unit, and the rest are
+  members. With units `A` (a record variable `B` with a field `C`) and `A.B`
+  (a constant `C`) both used, in either order, `A.B.C` is the constant; with
+  `A` alone used it is the field; and a local variable `A` takes the name
+  from both (dcc64 37.0, 2026-11-29). Keep the raw dotted token list on the
+  AST so the resolver can re-segment.
 - ⚠️ *A unit qualifies by the name WRITTEN in the `uses` entry - whole, never
   its last segment.* An undotted entry is an identifier in the outermost scope:
   with `uses Log` (resolved by `-NS Ns` to `Ns.Log`), `Log.Tail` qualifies and
@@ -600,8 +649,19 @@ directives that set compiler options.
 **Grammar**
 
 ```ebnf
-SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
-                | "{$" LongOption ( "ON" | "OFF" | Value ) "}" ;
+SwitchDirective = "{$" SwitchGroup "}" | "{$" LongSwitch "}" ;
+SwitchGroup     = SwitchItem { "," SwitchItem }
+                  [ "," ( LongSwitch | ?a parameter directive? ) ] ;
+SwitchItem      = SwitchLetter ( "+" | "-" )
+                | "A" ( "1" | "2" | "4" | "8" | "16" ) | "Z" ( "1" | "2" | "4" )
+                | "D" ( "0" | "1" | "2" ) | "YD" ;
+SwitchLetter    = "A" .. "Z" ;
+LongSwitch      = LongOption ( "ON" | "OFF" | Value ) ;
+LongOption      = ?a directive's long name - the tables below? ;
+Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE CONSOLE? ;
+(* Every directive production of 1.3 stands for both spellings of B.2.2,
+   "{$ ... }" and "(*$ ... *)". Letters, names and state words are
+   case-insensitive: {$r+,q+}, {$optimization On}. *)
 ```
 
 **Semantics & parsing notes**
@@ -611,8 +671,75 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
   `{$SCOPEDENUMS}` (ch.02), `{$POINTERMATH}`/`{$TYPEDADDRESS}` (ch.04),
   `{$M}`/RTTI, `{$ALIGN}`/packing (ch.09), and `{$MINENUMSIZE n}`/`{$Z}` -
   ⚠️ the latter changes the **storage size of enumerated types** (interop headers
-  set `{$MINENUMSIZE 4}`). Track current switch state as a stack keyed by source
-  position.
+  set `{$MINENUMSIZE 4}`). The state at a position is the linear option state
+  described below.
+- *The forms* (dcc64 37.0, 2026-11-29):
+  - *Switch or parameter.* A letter is a switch when `+` or `-` (or its
+    digit) follows it IMMEDIATELY; with anything else after it, it is the
+    parameter directive of the same letter: `{$I+}` sets IOCHECKS and `{$I
+    -}` names an include (`F1026 File not found: '-.pas'`), `{$R +}` a
+    resource (`E1026 File not found: '+.RES'`), `{$L +}` an object file
+    (`'+.OBJ'`); `{$M+}` beside `{$M 16384,1048576}`, `{$D+}` beside `{$D
+    'text'}`. A digit takes no blank either (`{$A 8}`, `{$Z 4}`: `E1030
+    Invalid compiler directive: '$A 8'`; the long forms `{$ALIGN 8}`,
+    `{$MINENUMSIZE 4}` do), and only the digits of the grammar exist
+    (`{$A3}`, `{$A32}`, `{$Z3}`, `{$Z8}`, `{$D3}`, `{$B1}`, `{$YX}`: E1030).
+    A letter with no parameter form and a blank after it is accepted and
+    changes nothing (`{$B +}`).
+  - *A group* is items joined by commas with no blank: `{$R+,Q+}` sets
+    both. `{$R+, Q+}` is `E1030 Invalid compiler directive: '$ '`, `{$R-,}`
+    and `{$Q+,R}` are E1030 too; whatever else follows an item ends the
+    directive unread - `{$R+ ,Q+}` and `{$R+junk}` set R alone. The LAST
+    item may be a long form or a parameter directive: `{$R+,OVERFLOWCHECKS
+    ON}` sets both, `{$R-,I file.inc}` includes the file.
+  - *A long form takes one option and needs its word.* What follows the
+    state word is ignored: `{$RANGECHECKS ON,Q+}` and `{$RANGECHECKS OFF,
+    OVERFLOWCHECKS OFF}` change R alone. `{$RANGECHECKS}`, `{$RANGECHECKS
+    +}` and `{$RANGECHECKS+}` are `E1030 Invalid compiler directive:
+    'RANGECHECKS'`, and so is a word the option does not take
+    (`{$MINENUMSIZE ON}`, `{$APPTYPE BOGUS}`).
+  - *An unknown directive is an error, not a comment*: `{$FOOBAR}` in live
+    text is `E1030 Invalid compiler directive: 'FOOBAR'`; in a skipped
+    branch it is not read (1.3.2).
+- *The letters.* Every letter `A` .. `Z` is a switch: its `+` and `-` forms
+  compile and `{$IFOPT}` reads it. Their long forms, and the state a unit starts in
+  with no configuration, on every target (dcc64 37.0, 2026-11-29):
+
+  | Letter | Long form | Start |
+  |---|---|---|
+  | `A` | `ALIGN` (`ON`, `OFF`, 1, 2, 4, 8, 16; ch.09) | on |
+  | `B` | `BOOLEVAL` (ch.04) | off |
+  | `C` | `ASSERTIONS` | on |
+  | `D` | `DEBUGINFO` | on |
+  | `G` | `IMPORTEDDATA` | on |
+  | `H` | `LONGSTRINGS` | on |
+  | `I` | `IOCHECKS` | on |
+  | `J` | `WRITEABLECONST` (3.2.2) | off |
+  | `L` | `LOCALSYMBOLS` | on |
+  | `M` | `TYPEINFO` (19.1.1); `{$METHODINFO ON}` reads as `M+` too, and `{$TYPEINFO OFF}` does not take that back | off |
+  | `O` | `OPTIMIZATION` | on |
+  | `P` | `OPENSTRINGS` (6.2.2) | on |
+  | `Q` | `OVERFLOWCHECKS` | off |
+  | `R` | `RANGECHECKS` | off |
+  | `S` | `STACKCHECKS` | off |
+  | `T` | `TYPEDADDRESS` (4.8) | off |
+  | `U` | `SAFEDIVIDE` | off |
+  | `V` | `VARSTRINGCHECKS` | on |
+  | `W` | `STACKFRAMES` | off |
+  | `X` | `EXTENDEDSYNTAX` | on |
+  | `Y` | `REFERENCEINFO`, `DEFINITIONINFO` (`{$YD}`) | on |
+  | `Z` | `MINENUMSIZE` (1, 2, 4 - no `ON` / `OFF`; ch.02) | off |
+  | `E`, `F`, `K` | none | off |
+  | `N` | none | on |
+
+  Long forms that take `ON` / `OFF` and move no letter: `DENYPACKAGEUNIT`,
+  `EXCESSPRECISION`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`,
+  `HIGHCHARUNICODE`, `HINTS`, `IMPLICITBUILD`, `INLINE`, `LEGACYIFEND`,
+  `OBJEXPORTALL`, `OLDTYPELAYOUT`, `POINTERMATH`, `REALCOMPATIBILITY`,
+  `SCOPEDENUMS`, `STRINGCHECKS`, `STRONGLINKTYPES`, `VARPROPSETTER`,
+  `WARNINGS`, `WEAKLINKRTTI`, `ZEROBASEDSTRINGS`. `DESIGNONLY` and `RUNONLY`
+  are `E2224 $DESIGNONLY and $RUNONLY only allowed in package unit`
+  elsewhere.
 - ⚠️ *Where each switch is read.* A switch that changes a name or a type is
   read at one position of the construct it governs, not at its
   declaration's in general (probed, dcc64 37.0, 2026-11-13):
@@ -654,21 +781,23 @@ SwitchDirective = "{$" SwitchLetter ( "+" | "-" ) "}"
   applied in order, an include's at its `{$I}` (probed, dcc64 37.0,
   2026-10-15).
 
-**Directive families a parser must at least recognise & skip** (heavily used in
-the RTL):
+**Directive families** - the ones with no effect on the token stream are
+still directives the compiler knows; a name it does not know is E1030 (the
+forms, above):
 
 | Family | Directives | Effect |
 |---|---|---|
-| Switches | `{$X+}`/`{$X-}`, long `{$OPTIMIZATION ON}` | option state (stacked; see `{$PUSHOPT}`) |
-| Conditionals | `{$IFDEF}` `{$IF}` `{$IFOPT}` `{$ELSE(IF)}` `{$ENDIF}` `{$DEFINE}` `{$UNDEF}` | include/exclude token ranges (1.3.2) |
+| Switches | `{$X+}`/`{$X-}`, long `{$OPTIMIZATION ON}` | the option state of this section; saved and restored by `{$PUSHOPT}` / `{$POPOPT}` (1.3.4) |
+| Language switches with no letter | `{$SCOPEDENUMS}` (ch.02), `{$POINTERMATH}` (ch.04, ch.10), `{$ZEROBASEDSTRINGS}` (7.2.1: the index base and `Low` / `High` of `string`, `AnsiString`, `WideString`; read at the indexing expression; default OFF), `{$HIGHCHARUNICODE}`, `{$INLINE}`, `{$TEXTBLOCK NATIVE\|CR\|LF\|CRLF}` (B.6.3) | part of the option state |
+| Conditionals | `{$IFDEF}` `{$IF}` `{$IFOPT}` `{$ELSE(IF)}` `{$ENDIF}` `{$IFEND}` `{$DEFINE}` `{$UNDEF}`, `{$LEGACYIFEND}` | include/exclude token ranges (1.3.2) |
 | Inclusion & linking | `{$I file}` / `{$INCLUDE}`, `{$L file.obj}` / `{$LINK}`, `{$R res}` / `{$RESOURCE}` | splice source / link object files / bind resources |
 | Warnings & messages | `{$WARN ident ON\|OFF\|ERROR\|DEFAULT}`, `{$WARNINGS ON\|OFF\|ERROR}`, `{$HINTS ON\|OFF}`, `{$MESSAGE HINT\|WARN\|ERROR\|FATAL 'txt'}` | diagnostics control (1.3.6) |
-| Packaging | `{$WEAKPACKAGEUNIT}`, `{$DENYPACKAGEUNIT}`, `{$IMPLICITBUILD}` | package/BPL behaviour |
+| Packaging | `{$WEAKPACKAGEUNIT}`, `{$DENYPACKAGEUNIT}`, `{$IMPLICITBUILD}`, `{$DESIGNONLY}`, `{$RUNONLY}`, `{$LIBPREFIX}` / `{$LIBSUFFIX}` / `{$LIBVERSION}`, `{$DESCRIPTION}` | package/BPL behaviour |
 | C++Builder interop | `{$HPPEMIT}`, `{$EXTERNALSYM}`, `{$NODEFINE}`, `{$OBJTYPENAME}` | .hpp header generation only - safe to skip |
 | IDE-only | `{$REGION 'x'}` / `{$ENDREGION}` | code folding; no compile effect |
 | RTTI & layout | `{$RTTI}` (ch.19), `{$M}`, `{$METHODINFO}`, `{$ALIGN}`, `{$MINENUMSIZE}` | metadata & memory layout |
-| Output/binary | `{$APPTYPE CONSOLE\|GUI}`, `{$SETPEFLAGS}`, `{$IMAGEBASE}`, `{$SONAME}`/`{$SOPREFIX}`/`{$SOVERSION}` (Linux), `{$E ext}` | executable/library output shaping |
-| Codegen misc | `{$EXCESSPRECISION}` (x64 floats), `{$VARPROPSETTER}` (COM Variant setters), `{$LEGACYIFEND}` (see 1.3.2 ⚠️) | target-specific codegen / grammar switches |
+| Output/binary | `{$APPTYPE CONSOLE\|GUI}`, `{$SETPEFLAGS}`, `{$SETPEOPTFLAGS}`, `{$SETPEOSVERSION}`, `{$SETPESUBSYSVERSION}`, `{$IMAGEBASE}`, `{$MINSTACKSIZE}` / `{$MAXSTACKSIZE}`, `{$SONAME}`/`{$SOPREFIX}`/`{$SOSUFFIX}`/`{$SOVERSION}` (Linux), `{$E ext}` / `{$EXTENSION}` | executable/library output shaping |
+| Codegen misc | `{$EXCESSPRECISION}` (x64 floats), `{$VARPROPSETTER}` (COM Variant setters), `{$STRONGLINKTYPES}`, `{$WEAKLINKRTTI}`, `{$OBJEXPORTALL}`, `{$NOINCLUDE}` | target-specific codegen |
 
 ### 1.3.2 Conditional compilation
 
@@ -689,6 +818,11 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
             | "{$IFOPT" SwitchLetter ( "+" | "-" ) "}"      (* test a switch state *)
             | "{$ELSE}" | "{$ENDIF}" | "{$IFEND}"
             | "{$DEFINE" Ident "}" | "{$UNDEF" Ident "}" ;
+(* Both spellings of B.2.2, names case-insensitive (1.3.1). Before the
+   closing brace each directive but $IFOPT takes text that is not read:
+   after the Ident, after the first complete ConstExpr, after ELSE, ENDIF
+   and IFEND (notes below). In the ConstExpr, Defined "(" Ident ")" tests a
+   conditional symbol and Declared "(" Designator ")" a declaration. *)
 ```
 
 **Example**
@@ -707,6 +841,25 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   parsed** (their tokens are skipped entirely, including unbalanced constructs). A
   parser that tokenises first and parses later must apply conditional exclusion
   during/before tokenisation.
+- *A skipped branch is still scanned as Pascal tokens*, and that decides
+  where it ends: a directive counts only outside a comment and a string
+  (dcc64 37.0, 2026-11-29).
+  - An `{$ENDIF}` in a `//` comment, inside `'{$ENDIF}'`, inside `(* ... *)`
+    or after a plain `{` does not close the branch. A `{` or `(*` comment
+    runs to its own closer and can swallow the real `{$ENDIF}` (then E2280).
+  - A `'` opens a string that ends at its closing quote or at the end of
+    the line, with no E2052 (a skipped `don't { or this` is harmless). A
+    multiline literal (B.6.3) is one string: an `{$ENDIF}` on a line of it
+    is text. A quote after a `^` opens a string too - no caret character
+    (B.6.2) is read - and an `asm` body is scanned the same way (6.10).
+  - Of the directives in skipped text only the conditional ones are read.
+    An opener nests; a closer is checked against `{$LEGACYIFEND}` (below);
+    an `{$IF}` / `{$ELSEIF}` expression is still evaluated for its errors -
+    `{$IF 1}` there is E2012, `{$IF System.Nope > 1}` E2003, an `{$ELSEIF
+    1}` after a taken branch E2012 - while an unresolvable bare name
+    reports nothing; `{$IFDEF}` with no symbol is E2173. Every other
+    directive, known or unknown, is not read: a skipped `{$FOOBAR}`, `{$I
+    nosuch.inc}`, `{$MESSAGE FATAL 'x'}` or `{$DEFINE}` reports nothing.
 - `{$IF}` evaluates a **compile-time constant expression** that may use
   `Defined(X)`, `Declared(X)`, and predefined consts like `CompilerVersion`.
 - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}` read the **leading
@@ -726,9 +879,12 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   is one identifier. The Kelvin sign and the long s still match neither `k`
   nor `s`.
 - `{$IFOPT X+}`/`{$IFOPT X-}` tests the current **state of a switch directive**
-  (e.g. `{$IFOPT R-}` = "if range checking is off") - ties the conditional
-  pre-pass to the switch-state stack of 1.3.1. Used in the RTL (`System.pas`,
-  `System.Variants`).
+  (e.g. `{$IFOPT R-}` = "if range checking is off") - the option state of
+  1.3.1 at the directive. Used in the RTL (`System.pas`, `System.Variants`).
+  It takes one letter and its sign, nothing else: a long name (`{$IFOPT
+  RANGECHECKS+}`), a group (`{$IFOPT R+,Q-}`), a blank before the sign, a
+  digit and a missing sign are each `E1030 Invalid compiler directive:
+  '$IFOPT'` (dcc64 37.0, 2026-11-29).
 - ⚠️ *`{$IF}` terminator rules & `{$LEGACYIFEND}`:* historically `{$IF}` had to be
   closed with `{$IFEND}` (not `{$ENDIF}`). Modern compilers accept `{$ENDIF}` for
   `{$IF}` **unless** `{$LEGACYIFEND ON}` is in effect, which re-imposes the strict
@@ -813,6 +969,28 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
      Defined(X) or}` is E2015 (probed, dcc64 37.0).
   3. Trailing text after `{$ELSE}`/`{$ENDIF}`/`{$IFEND}` is an ignored
      comment (`{$ENDIF OTHERCPU}`, `{$ELSE !CPUX86}`) - widely used.
+- *Errors of the structure* (dcc64 37.0, 2026-11-29):
+  - a conditional still open at the end of the unit, or of an include
+    (1.3.3): `E2280 Unterminated conditional directive`, fatal;
+  - `{$ELSE}`, `{$ELSEIF}`, `{$ENDIF}` or `{$IFEND}` with no conditional
+    open: `E1030 Invalid compiler directive: '$ELSE'` (`'$ELSEIF'`,
+    `'$ENDIF'`, `'$IFEND'`);
+  - `{$ELSEIF}` after the `{$ELSE}` of its chain: `E2029 $IFEND expected but
+    $ELSEIF found` - although a second `{$ELSE}` is accepted (tolerance 1);
+  - an `{$IF}` / `{$ELSEIF}` expression that is a constant and no Boolean:
+    `E2012 Type of expression must be BOOLEAN` (`{$IF 1}`, `{$IF 1 + 1}`,
+    `{$IF 1.5}`, `{$IF 'a'}`);
+  - `{$IFDEF}`, `{$DEFINE}` or `{$UNDEF}` with no symbol: `E2173 Missing or
+    invalid conditional symbol in '$IFDEF' directive` (`'$DEFINE'`,
+    `'$UNDEF'`);
+  - `Defined` takes one identifier in parentheses: `Defined(A.B)` is `E2029
+    ')' expected but '.' found`, `Defined(1X)` and `Defined()` `E2029
+    Identifier expected`, `Defined NOPE` `E2029 '(' expected`;
+  - the 33rd conditional nested in 32 open ones, of any kind and in live or
+    skipped text: `E2279 Too many nested conditional directives`;
+  - a directive's name ends at a blank or at a character no name holds:
+    `{$IFDEFNOPE}` is `E1030 Invalid compiler directive: 'IFDEFNOPE'`, while
+    `{$IF(1=1)}` and `{$ELSEIF(1=1)}` compile.
 - ⚠️ *`{$IF}` sees unit constants:* the compiler evaluates `$IF` with
   visibility of constants/enums (`{$IF Ord(soBeginning) = STREAM_SEEK_SET}`,
   `Xml.adomxmldom.pas`), by the rules below.
@@ -1090,7 +1268,9 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 **Grammar**
 
 ```ebnf
-IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
+IncludeDirective = "{$" ( "I" | "INCLUDE" ) FileRef "}" ;
+FileRef          = QuotedString                          (* B.6.1: may hold blanks *)
+                 | ?the characters up to the closing brace, no blank among them? ;
 ```
 
 **Semantics & parsing notes**
@@ -1103,6 +1283,23 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
   is F1026 and stops the compile.
 - Beware include cycles; cap recursion. dcc's is `E2245 Recursive include
   file <path>`, fatal.
+- *The name's form* (dcc64 37.0, 2026-11-29). At least one blank stands
+  between `I` / `INCLUDE` and the name (`{$Iq02.inc}` is `E1030 Invalid
+  compiler directive: 'Iq02'`; `{$I+}` / `{$I-}` are the IOCHECKS switch,
+  1.3.1), and blanks around the name are not part of it. A name in quotes
+  may hold blanks (`{$I 'my file.inc'}`); an unquoted one is everything up
+  to the brace, a comma included (`{$I q.inc,R+}` is `F1026 File not found:
+  'q.inc,R+'`). A name, quoted or not, followed by a blank and more text
+  includes NOTHING and reports nothing: `{$I q.inc junk}`, `{$I 'q.inc'
+  junk}`, `{$I my file.inc}` and `{$I nosuch.inc junk}` all compile as if
+  the directive were not there.
+- *No token crosses the boundary of an include* (dcc64 37.0, 2026-11-29): a
+  comment the include leaves open is `E2057` at the include's end and the
+  includer's `}` after the `{$I}` an `E2038 Illegal character`; a string
+  left open is `E2052` there; an include ending in `12` followed by `34` in
+  the includer is two numbers (`E2066`). Tokens themselves splice freely: an
+  include ending in `Writeln('a'` and an includer going on with `, 'b');` is
+  one statement.
 - ⚠️ *A name with no extension gets `.pas`* - before it is looked for
   anywhere, quoted or not, `-I` included: `{$I inc2}` reads `inc2.pas` with a
   file named plain `inc2` beside it, `{$I inc3}` with only `inc3.inc` is
@@ -1137,7 +1334,15 @@ IncludeDirective = "{$I" FileRef "}" | "{$INCLUDE" FileRef "}" ;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Save and restore the current set of switch-directive options as a stack.
+Save and restore the option state of 1.3.1 as a whole; the saved states form
+a stack.
+
+**Grammar**
+
+```ebnf
+PushOptDirective = "{$PUSHOPT}" ;
+PopOptDirective  = "{$POPOPT}" ;      (* text after either word is not read *)
+```
 
 **Example**
 
@@ -1150,9 +1355,17 @@ Save and restore the current set of switch-directive options as a stack.
 
 **Semantics & parsing notes**
 
-- `{$PUSHOPT}` snapshots
-  all switch options; `{$POPOPT}` restores the last snapshot.
-- Replaces ad-hoc per-switch save/restore (older `{$I+}{...}{$I-}` idioms).
+- `{$PUSHOPT}` saves the option state; `{$POPOPT}` restores the one saved
+  last, and the pairs nest (`{$PUSHOPT}{$PUSHOPT}{$R+}{$POPOPT}{$Q+}{$POPOPT}`
+  leaves R and Q as they were).
+- *Saved and restored* (dcc64 37.0, 2026-11-29): every switch letter, the
+  valued ones included (`{$ALIGN}`, `{$MINENUMSIZE}`); the long-named
+  switches with no letter (`{$SCOPEDENUMS}`, `{$POINTERMATH}`,
+  `{$LEGACYIFEND}` - 1.3.2); `{$TEXTBLOCK}` (B.6.3); the `{$RTTI}` setting
+  (a class declared after `{$PUSHOPT}{$RTTI EXPLICIT FIELDS([])}{$POPOPT}`
+  has its fields' RTTI again); and the hint and warning states (1.3.6).
+  *Not saved:* conditional symbols - a `{$DEFINE}` made between the two is
+  still defined after the `{$POPOPT}`.
 - A `{$POPOPT}` with no snapshot is a warning, not an error: `W1078
   {$POPOPT} with no matching {$PUSHOPT} in <file>`, and the compile goes on
   (probed, dcc64 37.0, 2026-10-15). The opposite, a `{$PUSHOPT}` still open
@@ -1213,6 +1426,7 @@ WarnDirective     = "{$WARN" WarnId ( "ON" | "OFF" | "ERROR" | "DEFAULT" ) "}" ;
 WarningsDirective = "{$WARNINGS" ( "ON" | "OFF" | "ERROR" ) "}" ;
 HintsDirective    = "{$HINTS" ( "ON" | "OFF" ) "}" ;
 MessageDirective  = "{$MESSAGE" [ "HINT" | "WARN" | "ERROR" | "FATAL" ] StringLiteral "}" ;
+WarnId            = ?a warning identifier of Appendix C: SYMBOL_DEPRECATED, ...? ;
 ```
 
 **Semantics & parsing notes**
@@ -1258,12 +1472,8 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   numbers; the compiler's table runs `SYMBOL_DEPRECATED` = W1000 ...
   `MISSING_POPOPT` = W1079 in number order, then `XML_*` = W1201-W1208). A
   hint `H2xxx` has none and answers to `{$HINTS}` alone. Most identifiers
-  start on; off by default are `UNSAFE_TYPE`, `UNSAFE_CODE`, `UNSAFE_CAST`,
-  `EXPLICIT_STRING_CAST`, `EXPLICIT_STRING_CAST_LOSS`,
-  `LOST_EXTENDED_PRECISION`, `IMMUTABLE_STRINGS`, `UNSAFE_VOID_POINTER`,
-  `IMPLICIT_INTEGER_CAST_LOSS`, `IMPLICIT_CONVERSION_LOSS`,
-  `POINTER_CAST_NARROWER`, `POINTER_CAST_MIGRATION` (W1047 only after
-  `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`; the others in Appendix C).
+  start on; the ones off by default are listed in C.1 ("Defaults") - W1047
+  is reported only after `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`.
 - *Scope: the unit, linearly* - exactly the option state of 1.3.1. A
   directive holds from where it is written to the end of the unit, through
   routine and class ends; one written in an include holds in the includer
@@ -1310,7 +1520,7 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   "Read at": a message the parser raises when it has finished a construct
   sees the state as of the token after it; a message of the flow analysis
   that runs when a routine is complete sees the state after its `end`.
-  Appendix C records the position for each message.
+  Appendix C gives the position in the items that have one.
 - *After the unit's first error the routine-end messages stop*: a W1035 or
   H2164 of a routine after an `E2003` is not reported - of the routine
   holding the error, of every later one and of the unit's own variables -
@@ -1335,15 +1545,9 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   `COMBINING_SIGNED_UNSIGNED64` is on in the compiler and off in the table,
   so its `true` passes `-W+COMBINING_SIGNED_UNSIGNED64` and its `false`
   passes nothing - the property cannot switch W1073 off. The values are case-insensitive
-  (`False`, `ERROR`); the `-W^` comes before the per-id switches. One
-  property is misnamed in `CodeGear.Delphi.Targets`: the identifier
-  `CVT_WIDENING_STRING_LOST` is read from `DCC_WIDENING_STRING_LOST`, and
-  `DCC_CVT_WIDENING_STRING_LOST` is ignored. Identifiers with no property
-  at all (`RLINK_WARNING`, `NON_PORTABLE_TYPECAST`, `UNSAFE_VOID_POINTER`,
-  `LOST_EXTENDED_PRECISION`, `LNKDFM_NOTFOUND`, `MOBILE_DELPHI`,
-  `OVERLOADING_ARRAY_PROPERTY`, `POINTER_CAST_NARROWER`,
-  `POINTER_CAST_MIGRATION`, `POPOPT_WITH_NO_MATCHING`, `MISSING_POPOPT`)
-  are reachable from the source and `DCC_AdditionalSwitches` alone. Any
+  (`False`, `ERROR`); the `-W^` comes before the per-id switches. Which
+  identifier has a property, the one property that is misnamed and the
+  identifiers that have none are C.1's ("MSBuild properties"). Any
   other value fails the build before dcc runs (`DCC_Hints` = `junk`:
   MSB4030) - msbuild 37.0.
 - *`{$MESSAGE}`.* With no kind word or with `HINT` it is `H1054 <text>`,
@@ -1359,7 +1563,4 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   `WARN` form alone to E1054 and leaves the hint a hint. The hint form
   also answers to `{$HINTS OFF}`, the `WARN` form to `{$WARNINGS OFF}`,
   each not to the other's.
-- *W1074 switched off is W1025.* Under `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
-  OFF}` an unknown attribute is `W1025 Unsupported language feature:
-  'custom attribute'` instead, which answers to `UNSUPPORTED_CONSTRUCT`
-  (off: silent, error: E1025) and to `{$WARNINGS OFF}`.
+- *W1074 switched off is W1025* - C.2.26.

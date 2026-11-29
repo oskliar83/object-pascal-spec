@@ -9,32 +9,34 @@ Shared productions (`TypeRef`, `Expression`) → [Appendix B](B-lexical-grammar.
 ## Chapter grammar umbrella
 
 ```ebnf
-AttributeGroup = "[" Attribute { "," Attribute } "]" ;
-Attribute      = TypeRef [ "(" [ ActualParams ] ")" ] ;   (* attribute class + ctor args *)
-RttiDirective  = "{$RTTI" RttiVisibilitySpec "}" | "{$M" ("+"|"-") "}" ;
-RttiVisibilitySpec = ( "EXPLICIT" | "INHERIT" ) { RttiClause } ;
+(* AttributeGroups, AttributeGroup, Attribute: 19.3.2 *)
+RttiDirective  = "{$RTTI" RttiVisibilitySpec "}"
+               | "{$M" ( "+" | "-" ) "}"
+               | "{$TYPEINFO" ( "ON" | "OFF" ) "}" ;      (* the long form of $M, 19.1.1 *)
+RttiVisibilitySpec = [ "EXPLICIT" | "INHERIT" ] { RttiClause } ;
+                 (* not empty; each clause at most once *)
 RttiClause     = ( "METHODS" | "FIELDS" | "PROPERTIES" ) "(" ConstExpr ")" ;
                  (* ConstExpr: a TVisibilityClasses constant *)
 ```
 
-Each clause at most once and in any order; `EXPLICIT` or `INHERIT` alone is
-legal. A bare `{$RTTI}`, an unknown clause word and a repeated clause are
-`E1030 Invalid compiler directive: 'RTTI'`; the argument is an ordinary
-constant expression - a set constructor (`[vcPrivate..vcPublished]`, `[]`)
-or a constant (`FIELDS(DefaultFieldRttiVisibility)`) - resolved like code
-(`[vcBogus]` is E2003, `FIELDS(5)` is `E2572 RTTI visibility set constant
-expression of type System.TVisibilityClasses expected`). dcc64 37.0,
-2026-10-30.
-The mode word is optional - `{$RTTI METHODS([vcPublic, vcPublished])}`
-compiles (the RTL writes it) - but it comes first: a mode word after a
-clause (`{$RTTI FIELDS([]) EXPLICIT}`), two of them (`EXPLICIT INHERIT`), a
-comma between clauses, a clause with no parentheses (`FIELDS`) or with
-unbalanced ones are E1030 too. The argument may be any constant expression of
-the set type (`[vcPublic] + [vcPrivate]`, a constant declared above); a
-string or a number there or inside the brackets (`FIELDS('x')`,
-`FIELDS([1])`) is E2572, and an undeclared name is E2003 - with a second
-element after it, E2572 as well (`[NoSuch1, NoSuch2]`). dcc64 37.0,
-2026-11-21.
+The mode word is optional and comes first; the clauses follow in any order,
+each at most once, with nothing between them. `EXPLICIT` or `INHERIT` alone
+is legal, and so is a clause with no mode word (`{$RTTI METHODS([vcPublic,
+vcPublished])}`). Every other shape is `E1030 Invalid compiler directive:
+'RTTI'`: a bare `{$RTTI}`, an unknown clause word, a repeated clause, a mode
+word after a clause (`{$RTTI FIELDS([]) EXPLICIT}`), two mode words
+(`EXPLICIT INHERIT`), a comma between clauses, a clause with no parentheses
+(`FIELDS`) or with unbalanced ones. The argument is an ordinary constant
+expression of the set type, resolved like code - a set constructor
+(`[vcPrivate..vcPublished]`, `[]`), a constant
+(`FIELDS(DefaultFieldRttiVisibility)`, one declared above), an expression
+(`[vcPublic] + [vcPrivate]`). An undeclared name in it is E2003
+(`[vcBogus]`); a value of another type, there or inside the brackets
+(`FIELDS(5)`, `FIELDS('x')`, `FIELDS([1])`), is `E2572 RTTI visibility set
+constant expression of type System.TVisibilityClasses expected` - reported
+beside the E2003 when a second element follows the undeclared one
+(`[NoSuch1, NoSuch2]`). What the directive means is in 19.2.1. dcc64 37.0,
+2026-10-30, 2026-11-21.
 
 ---
 
@@ -44,7 +46,7 @@ element after it, E2572 as well (`[NoSuch1, NoSuch2]`). dcc64 37.0,
 
 | | |
 |---|---|
-| **Introduced** | Delphi 1; `{$M}` published RTTI D1 |
+| **Introduced** | Delphi 1 (1995) |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -53,15 +55,53 @@ etc.; `published` members generate the classic RTTI used by streaming.
 
 **Semantics & parsing notes**
 
-- `{$M+}`/`{$TYPEINFO ON}` enables published RTTI for a class (and is implied by
-  descending from `TPersistent`). Directive state at the class declaration governs
-  what RTTI is emitted. `{$TYPEINFO ON}` is the same switch: a
+- `{$M+}`/`{$TYPEINFO ON}` enables published RTTI for a class. The rule is
+  per class: a class has it when it is declared in the `{$M+}` state or
+  descends from a class that has it (`TPersistent` is declared so; with
+  `{$M+} TBase = class end; {$M-} TDer = class(TBase) published ... end;`
+  TDer's `published` section draws no W1055 - dcc64 37.0, 2026-11-29).
+  Directive state at the class declaration governs what RTTI is emitted. `{$TYPEINFO ON}` is the same switch: a
   class declared under it takes a `published` section without the `W1055
   PUBLISHED caused RTTI ($M+) to be added to type` warning a plain class
   gets (dcc64 37.0, 2026-10-30). What
   `published` does without `{$M+}` (W1055), the published-member type
   restrictions and the `{$M+}` default visibility are owned by §13.2.1.
 - *Not parsing* beyond the directive; affects emitted metadata.
+
+### 19.1.2 `TypeInfo` and types without type information
+
+| | |
+|---|---|
+| **Introduced** | Delphi 1 (1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+The intrinsic `TypeInfo(T)` gives the address of the type's run-time
+description; a type that has none cannot be asked.
+
+**Example**
+
+```pascal
+type
+  TColor = (Red, Green);          // has type information
+  TFlag  = (fA = 1, fB = 3);      // assigned ordinals: none
+var P: Pointer;
+begin
+  P := TypeInfo(TColor);
+  P := TypeInfo(TFlag);           // E2134 Type 'TFlag' has no type info
+```
+
+**Semantics & parsing notes**
+
+- The argument is a type name (`E2133` otherwise) and the result is an
+  untyped `Pointer`: ch.04 4.11.
+- *An enumeration with assigned ordinals has no type information:*
+  `TypeInfo(TFlag)` for `TFlag = (fA = 1, fB = 3)` is `E2134 Type 'TFlag'
+  has no type info`. Ordinary enumerations, subranges, sets, records, static
+  arrays, procedural types, typed pointers and `Pointer`, the integer and
+  real types all have it. dcc64 37.0, 2026-11-29.
+- Published members need type information for their types; the restrictions
+  that follow are owned by 13.2.1.
 
 ---
 
@@ -89,7 +129,30 @@ visibilities emit extended RTTI.
 
 - ⚠️ The `{$RTTI …}` directive has a **structured argument grammar**
   (`EXPLICIT`/`INHERIT`, then `METHODS`/`FIELDS`/`PROPERTIES` with visibility
-  sets); it decides the emitted metadata.
+  sets); it decides the emitted metadata. The syntax is in the chapter
+  umbrella.
+- *What a directive governs* (dcc64 37.0, 2026-11-29). A unit has one
+  current visibility set per member kind, at its start the defaults (next
+  bullet), and a current mode, at its start `INHERIT`. A `{$RTTI}`
+  directive replaces the sets it names, leaves the others as they are, and
+  sets the mode when it has a mode word; it governs the types declared
+  after it, to the end of the unit or the next directive, and nothing in
+  another unit.
+  - A **record** always takes the unit's current sets (it has no ancestor).
+  - A **class** declared in the `EXPLICIT` mode takes the unit's current
+    sets, whatever its ancestor has.
+  - A **class** declared in the `INHERIT` mode takes its ANCESTOR's sets,
+    wherever the ancestor was compiled, and the clauses of the directive
+    add nothing to them: under `{$RTTI INHERIT METHODS([vcPrivate])}` a
+    descendant of `TObject` still has RTTI for its public methods only, and
+    a descendant of a class compiled under `{$RTTI EXPLICIT METHODS([])
+    FIELDS([]) PROPERTIES([])}` has none for any member, in a unit with no
+    directive as well.
+
+  So `{$RTTI EXPLICIT METHODS([vcPrivate])}` followed later by `{$RTTI
+  EXPLICIT FIELDS([vcPublic])}` leaves a type declared after the second
+  with private methods and public fields: the second directive did not
+  put METHODS back to its default.
 - Drives `TRttiContext`/`TRttiType` reflection; mostly an RTL concern.
 - ⚠️ *Default visibility differs by member kind* (dcc-verified, dcc32 37.0): with
   no `{$RTTI}` override, a `private` **field** is still visible via
@@ -172,18 +235,34 @@ type
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Attributes are written in `[ ]` immediately **before** the declaration they
-annotate (types, fields, methods, properties, parameters, generic type
-parameters, enumeration elements - 2.2.4).
+Attributes are written in `[ ]` immediately **before the NAME** of the
+declaration they annotate, inside its section: a type, a field, a method or
+routine, a property, a parameter, a generic type parameter, an enumeration
+element (2.2.4), a variable (global, local or inline), a field or the tag
+of a record's variant part. A constant takes none. Before a section keyword
+at unit or routine level a group is `E2289` - `[A] type T = class end;` is
+an error, `type [A] T = class end;` the form (the notes below give each
+position).
 
 **Grammar**
 
 ```ebnf
-AttributeGroup = "[" Attribute { "," Attribute } "]" ;
-Attribute      = [ Ident ":" ]                       (* target: Result *)
-                 ( TypeRef [ "(" [ ActualParams ] ")" ]
-                 | Expression [ ".." Expression ] ) ; (* dropped: W1074 *)
+AttributeGroups = AttributeGroup { AttributeGroup } ;
+AttributeGroup  = "[" Attribute { "," Attribute } "]" ;
+Attribute       = [ "Result" ":" ]                    (* the one target word *)
+                  QualifiedIdent [ "(" [ ActualParams ] ")" ]
+                | ?any other run of tokens up to "," or "]"? ;
+                                                      (* W1074, dropped *)
 ```
+
+`QualifiedIdent` (B.11), not `TypeRef`: an attribute class cannot be named
+with type arguments. `[TA<Integer>]` is `E2029 ',' or ']' expected` after a
+plain class `TA`; a generic class `TGA<T>` is not found by its bare name
+(`[TGA<Integer>]` and `[TGA]` are W1074, dropped), and an alias of an
+instance (`TGI = TGA<Integer>`, `[TGI]`) is `E2565 Cannot use parameterized
+or instantiated type as custom attribute`. Groups may follow one another
+and all attach to the same declaration (`[A] [B] TX = class end;` and
+`[A][B]` alike). dcc64 37.0, 2026-11-29.
 
 **Example**
 
@@ -199,16 +278,18 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ **`[ … ]` is overloaded three ways** and the parser must disambiguate by
-  **position**:
-  1. *Before a declaration* → an **attribute group** (this section).
-  2. *In an expression* → a **set / array constructor** (§B.9).
-  3. *The first bracket of an interface body* → a **GUID** or the first
-     member's attribute group, by what it names (§14.1.1) - the one place
-     the position does not decide.
-  Use the syntactic context (what precedes the `[`) to choose.
+- ⚠️ **Position decides what a `[` is.** Where a declaration may start - a
+  member, a type, a variable, a routine, a parameter, an enumeration
+  element, a generic parameter, a variant-part field - a `[` opens an
+  **attribute group**. Everywhere else it is what the context makes it: a
+  set or array constructor in an expression (B.9), an index, array bounds,
+  a short string's length, a property's parameter list. The one exception:
+  the first bracket of an interface body is a **GUID** or the first
+  member's attribute group, by what it names (14.1.1).
 - ⚠️ *A target before an attribute* (dcc64 37.0, 2026-10-14): `[Result: Tag]
-  function F` is F's result's attribute. The target is one attribute's, not the group's:
+  function F` is F's result's attribute. The compiler itself reads one such
+  attribute: `[Result: unsafe]` makes an interface result uncounted (20.6.1).
+  The target is one attribute's, not the group's:
   `[Tag, Result: Other]` targets Other only (RTTI lists a result's
   attributes before the routine's own). It compiles on a method and on a
   unit-level function; before a procedure, a field, a property, a type or a
@@ -229,12 +310,10 @@ type
   Integer;` gives F2 the attribute, no error); `class function` and a
   unit-level function take it too. Only when no function comes before the
   list ends is it `E2289 Unresolved custom attribute: TagAttribute` (the
-  class's name as declared, no quotes), reported where the list ends; and
-  once dcc has reported an E2289 it reports no later one in that compile
-  (each run of a source with several shows the first alone).
-  ⚠️ The rule is wider (dcc64 37.0, 2026-11-20): dcc reports an
-  E2289 only while the compile has reported NO error yet. Any error before
-  it hides it, not only an E2289: an `E2003` in a declaration above
+  class's name as declared, no quotes), reported where the list ends.
+  ⚠️ dcc reports an E2289 only while the compile has reported NO error yet
+  (dcc64 37.0, 2026-11-20), so a source with several shows the first
+  alone. Any error before it hides it, not only an E2289: an `E2003` in a declaration above
   (`var X: Undeclared;` NEWLINE `[TDbl(1)] type T4 = class end;` shows the
   E2003 alone), an attribute argument's `E2035` (`[TDbl] type T1 = ...`
   NEWLINE `[TDbl(1)] type T4 = ...`, also when the first group is taken by
@@ -294,7 +373,7 @@ type
     Integer := 1;` (W1074) in a statement list, compile.
 
   dcc64 37.0, 2026-10-30.
-- The attribute's `TypeRef` is resolved to a `TCustomAttribute` descendant; the
+- The attribute's name is resolved to a `TCustomAttribute` descendant; the
   `( … )` arguments must match one of its constructors (evaluated to build the
   attribute instance in RTTI). The match is ordinary constructor overload
   resolution with the ordinary errors: `[Tag(1.5)]` against `Create(I:
@@ -375,7 +454,10 @@ type
   makes `[Q]` `W1074 Unknown custom attribute: 'QAttribute'` beside a `Q =
   class(TCustomAttribute)`. A unit-qualified name takes the suffix the same
   way in that unit: `[UAt.Test(2)]` is `UAt.TestAttribute`. dcc64 37.0,
-  2026-10-12.
+  2026-10-12. A name that already ends in `Attribute` is treated no
+  differently: with `TableAttribute` and `TableAttributeAttribute` both
+  declared, `[TableAttribute]` is `TableAttributeAttribute` (dcc64 37.0,
+  2026-11-29).
   ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
   class's declaration and on the parameters of a method's implementation
   header, the class's OWN members are in scope (`[Qux]` for its nested
@@ -386,14 +468,18 @@ type
   used unit's `FooAttribute.Create(const S: string)` is that class's E2010.
   In the body (`var [Zed] L: Integer;`) the ancestors' members are in scope
   as for any name there. dcc64 37.0, 2026-11-13.
-- Attributes are only retained in binaries where extended RTTI is enabled
-  (`{$RTTI}`); otherwise they parse but emit nothing. ⚠️ Precisely: a
-  member's attributes go with that member's RTTI, a type's do not depend on
-  the visibility sets - under `{$RTTI EXPLICIT METHODS([]) FIELDS([])
+  The ARGUMENTS are resolved in the same scope as the name (dcc64 37.0,
+  2026-11-29): in a class's declaration `[Tag(KO)]` reads the class's own
+  constant `KO` when it is declared above the attribute (below it, `E2003
+  Undeclared identifier: 'KO'`), an ancestor's constant `KB` is E2003
+  there and must be qualified (`[Tag(TBase.KB)]`), and in a method's body
+  `var [Tag(KB)] L: Integer;` finds it unqualified.
+- *An attribute is emitted with the RTTI of what it annotates:* a type's
+  always, a member's when that member has extended RTTI (19.2.1).
+  Resolution and checking do not depend on it. Under `{$RTTI EXPLICIT METHODS([]) FIELDS([])
   PROPERTIES([])}` a class's own attribute is still returned by
   `GetAttributes` while its public field and method (and their attributes)
-  are gone. The attributes are resolved and checked either way (dcc64 37.0,
-  2026-10-30).
+  are gone (dcc64 37.0, 2026-10-30).
 - ⚠️ *Constructor arguments must be compile-time constant expressions*
   (dcc-verified, dcc32 37.0), because they are resolved at compile time to
   build the attribute instance in RTTI. With an attribute whose
@@ -524,7 +610,10 @@ type
   = 2` `...: 'QAttribute'`; an undeclared name (`[Undeclared]`,
   `[Undeclared.X]`), an expression (`[1 + 2]`, `['abc']`) and a target
   other than Result (`[Foo: TA]`) are `W1074 Unknown custom attribute`, no
-  name (dcc64 37.0, 2026-11-13).
+  name (dcc64 37.0, 2026-11-13). With `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
+  OFF}` the same attribute is reported as `W1025 Unsupported language
+  feature: 'custom attribute'` instead (C.2.26); it is an error only
+  behind a unit qualifier (E2003, above).
   A group's attributes are judged one by one (`[TA, 'x', TA(2)]` keeps both
   TAs), and so is a second GUID bracket after an interface's GUID (§14.1.1).
 - *AST:* attach `attributes: [ { type, args[] } ]` to the annotated declaration node;
@@ -534,7 +623,7 @@ type
 
 | | |
 |---|---|
-| **Introduced** | `[Ref]` ~XE2; `[weak]`/`[unsafe]`/`[volatile]` XE4 (mobile ARC), **all compilers 10.1 Berlin** |
+| **Introduced** | `[Ref]` Delphi XE2 (version not confirmed); `[weak]`/`[unsafe]`/`[volatile]` XE4 (mobile ARC), **all compilers 10.1 Berlin** |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -566,11 +655,19 @@ type
     compile clean). dcc64 37.0, 2026-10-30.
   - `[Volatile]` (fields/vars) - every access is a real memory access; no register
     caching/reordering. The RTL marks e.g. `TObject.FRefCount` with it.
-  - `[weak]` / `[unsafe]` (interface/object fields and variables) -
-    reference-counting opt-outs; full semantics, the E2584 placement check
-    included, in ch.20 §20.6 (ch.14 §14.3.2 summarizes).
-- Matching is by attribute-class identity in `System` (`VolatileAttribute` etc.),
-  not by the name's spelling.
+  - `[weak]` / `[unsafe]` (fields, variables and parameters; `[Result:
+    unsafe]` for a function's result) - reference-counting opt-outs; full
+    semantics, the E2584 placement check included, in ch.20 20.6 (ch.14
+    14.3.2 summarizes).
+- *A magic attribute is recognized after ordinary attribute name
+  resolution (19.3.2), by the class the name resolves to* -
+  `System.WeakAttribute`, `UnsafeAttribute`, `VolatileAttribute`,
+  `RefAttribute` - not by the name's spelling. A class of the same name
+  found first is an ordinary attribute: with a program's own `WeakAttribute
+  = class(TCustomAttribute)`, `[weak] FI: Integer` compiles with no E2584
+  and has no weak semantics (`HasWeakRef` is False), while `[System.Weak]`
+  and `[System.WeakAttribute]` on an interface field are the compiler's
+  (`HasWeakRef` True). dcc64 37.0, 2026-11-29.
 - *Related toolchain attributes:* `[HPPGEN('C++ decl')]` (emit a custom C++Builder
   header declaration) and
   `[Align(N)]` are likewise compiler-consumed. Ordinary attribute syntax; no

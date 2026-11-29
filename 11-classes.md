@@ -12,18 +12,39 @@ method bodies → [ch.06](06-routines.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-ClassType   = "class" [ Abstract ] [ "(" Ancestor [ "," InterfaceList ] ")" ]
-                { ClassSection }
-              "end"
-            | "class" "(" Ancestor [ "," InterfaceList ] ")"   (* complete, no members of its own *)
-            | "class" ;                              (* forward, 11.1.1 *)
-ClassSection = Visibility { ClassMember } ;
+ClassType    = "class" [ ClassModifier ] [ Heritage ] [ ClassBody "end" ] ;
+               (* "class" alone is the forward declaration; with a modifier or
+                  a heritage and no body it is a complete class with no
+                  members of its own - 11.1.1 *)
+ClassModifier = "abstract" | "sealed" ;             (* 12.2.4, 12.2.5 *)
+Heritage     = "(" Ancestor [ "," InterfaceList ] ")" ;   (* 12.1.1 *)
+Ancestor     = TypeName ;                           (* a class - for an interface, an
+                                                       object or a helper their own kind *)
+InterfaceList = TypeName { "," TypeName } ;         (* 14.2.1 *)
+ClassBody    = { ClassMember } { Visibility { ClassMember } } ;
+               (* the members before the first section word: default
+                  visibility, 11.2.1 *)
 Visibility   = [ "strict" ] ( "private" | "protected" ) | "public" | "published"
-             | "automated" ;   (* "strict public"/"strict published": E2375, 11.2.1 *)
-ClassMember  = FieldDecl | MethodDecl | PropertyDecl
-             | ConstDecl | TypeDecl | ClassVarDecl ;
-MethodDecl   = ( "procedure" | "function" | "constructor" | "destructor" )
-               Ident [ "(" FormalParams ")" ] [ ":" ResultType ] ";" { MethodDirective } ;
+             | "automated" ;   (* "strict" before another word: E2375, 11.2.1 *)
+ClassMember  = FieldDecl ";"                        (* before the section's first method
+                                                       or property, 11.1.2 *)
+             | "var" { FieldDecl ";" }              (* starts a new field list *)
+             | ClassVarDecl                         (* ch.15 *)
+             | "type" { TypeDecl }                  (* 11.4.1 *)
+             | "const" { ConstDecl }
+             | MethodDecl
+             | PropertyDecl                         (* ch.13; "class property": ch.15 *)
+             | MethodResolution ;                   (* 14.2.2 *)
+               (* each may carry attributes before it, ch.19 *)
+MethodDecl   = [ "class" ] MethodHead ";" { MethodDirective ";" } ;
+               (* "class operator": 9.3.1; "class constructor" / "class
+                  destructor": ch.15; MethodDirective and its order: 11.1.3,
+                  12 umbrella *)
+MethodHead   = "procedure" Ident [ GenericParams ] [ "(" [ FormalParams ] ")" ]
+             | "function" Ident [ GenericParams ] [ "(" [ FormalParams ] ")" ]
+               ":" ResultType                       (* the result is not optional
+                                                       here: E2023 *)
+             | ( "constructor" | "destructor" ) Ident [ "(" [ FormalParams ] ")" ] ;
 ```
 
 ---
@@ -130,9 +151,8 @@ type
   declared before TOuter, the later sibling is passed over and TA derives from
   that outer TB - a declaration of this same unit, which the lookup reaches by
   going on outward past the struct. dcc32 / dcc64 37.0, 2026-10-13.
-- The optional `[ Abstract ]` in the `ClassType` grammar above is the
-  class-level `abstract` directive (the same one in ch.12's `ClassHeader`
-  grammar) - it does **not** block instantiation of the class. See
+- The `abstract` of `ClassModifier` in the grammar above is the
+  class-level `abstract` directive - it does **not** block instantiation of the class. See
   [ch.12 §12.2.4](12-inheritance-polymorphism.md#1224-abstract-methods) for
   the compile-time warning that DOES fire, and only when an actual
   unoverridden `virtual; abstract` method is present.
@@ -186,9 +206,10 @@ initialized on construction.
   member of the SAME unit. It is E2168 when no visible inherited member has
   the name: an ancestor's `private` member of another unit, a `strict
   private` one in any unit. dcc64 37.0, 2026-11-22.
-  Not determined: `stored` is read otherwise -
-  a method declared below is silent in some declarations and `E2003
-  Undeclared identifier: 'IsS2'` in another. dcc64 37.0, 2026-11-21.
+  `stored` is the same lookup with another error: a function or a field
+  declared below the property, like a name declared nowhere, is `E2003
+  Undeclared identifier: 'IsBelow'` - with or without `write` and
+  `default`, in a `published` section too. dcc64 37.0, 2026-11-29.
 - *AST:* `FieldDecl { names[], type, visibility }`.
 
 ### 11.1.3 Methods
@@ -235,9 +256,9 @@ end;
 - ⚠️ *The directives of a method declaration come in one order.* In a class,
   record, object or helper body dcc reads them in four groups: `reintroduce`,
   then `overload`, then ONE binding word (`virtual`, `dynamic`, `override`,
-  `message N`), then the rest (`static`, `final`, `abstract`, `inline`, a
-  calling convention, `noreturn`, a hint directive), which follow in any
-  order. A word of an earlier group after a later one - `virtual; overload;`,
+  `message N`), then the rest (`static`, `inline`, a calling convention,
+  `noreturn`, a hint directive), which follow in any order; `abstract` and
+  then `final` end the list (below). A word of an earlier group after a later one - `virtual; overload;`,
   `stdcall; virtual;`, `static; virtual;`, `deprecated; overload;`,
   `virtual; message 5;`, a binding word or `overload` twice - is no directive
   there: it starts a FIELD, and dcc reports `E2169 Field definition not
@@ -263,11 +284,17 @@ end;
   That is dcc's recovery, not a rule of
   the class body. The heading's checks see only the
   directives before the word (`class procedure SP; static; virtual;` is the
-  E2169 alone, no E2376). The tail group has rules of its own after `final`
-  and `abstract`: after `final` only `inline` follows, after `abstract` only
-  `final` and `inline` (`abstract; final` is then `E2371 ABSTRACT and FINAL
-  cannot be used together`); what dcc reports for the others there varies
-  with what follows. An INTERFACE's method takes the words in any order
+  E2169 alone, no E2376). `abstract` and `final` end the list: nothing
+  follows `final`, and after `abstract` only `final` is read - a pair that
+  is `E2371 ABSTRACT and FINAL cannot be used together`. A directive word
+  after either (`abstract; stdcall;`, `abstract; deprecated;`, `abstract;
+  noreturn;`, `final; stdcall;`, `final; static;`, `final; abstract;`,
+  either word twice) starts a field, E2169 as above; a reserved word there
+  (`abstract; inline;`, `final; inline;`, `abstract; library;`, after
+  `virtual`, `dynamic` or `override` alike) is `E2029 'END' expected but
+  'INLINE' found`. Before them the tail is free: `virtual; stdcall;
+  abstract;`, `virtual; noreturn; abstract;` and `virtual; deprecated;
+  final;` compile (dcc64 37.0, 2026-11-29). An INTERFACE's method takes the words in any order
   (`procedure M; stdcall; overload;` compiles), and so does a unit-level
   routine (`function F: Integer; inline; overload;`, `procedure P;
   deprecated; overload;`). dcc64 37.0, 2026-11-21: every ordered pair of
@@ -275,6 +302,17 @@ end;
   abstract, inline, stdcall, deprecated, platform, experimental, noreturn,
   in an instance and a class method.
   `varargs` is no directive in a class body at all (E2169 after `cdecl;`).
+- *`inline` excludes a binding word:* a method that is `virtual`,
+  `dynamic`, `override` or a `message` method cannot be `inline` -
+  `virtual; inline;`, `dynamic; inline;`, `override; inline;`, `message 8;
+  inline;`, a class method's `virtual; inline;` are each `E2425 Inline
+  methods must not be virtual nor dynamic`. (`inline; virtual;` is the order
+  error above.) A method with no binding word takes it. dcc64 37.0,
+  2026-11-29.
+- *A record's method takes no binding word:* `virtual`, `dynamic` and
+  `message N` there are `E2379 Virtual methods not allowed in record
+  types`, `override` is `E1025 Unsupported language feature: 'override'`.
+  dcc64 37.0, 2026-11-29.
 - *AST:* `MethodDecl` header + linked body `Routine`.
 
 ---
@@ -286,7 +324,7 @@ end;
 | | |
 |---|---|
 | **Introduced** | basic D1; **`strict`** Delphi 2006; `published` D1 (RTTI) |
-| **Deprecated** | - |
+| **Deprecated** | `automated` (W1000) |
 | **Status** | ✅ Current |
 
 Visibility sections control member access. `strict` tightens `private`/
@@ -313,12 +351,29 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *The section words are DIRECTIVES, not reserved words* (dcc64 37.0,
-  probed 2026-10-13): only inside a class, record, object or interface body
+  probed 2026-10-13): only inside a class, record or object body
   do `private`, `protected`, `public`, `published`, `automated` and `strict`
   open a section. At unit or routine level they are ordinary names - `type
   Strict = Boolean; Automated = Byte; var Public: Integer; const Private =
   2;` and a routine's `var Published, Protected: Integer;` compile, and
   another unit's `Public := Get` uses them.
+- *Which sections a type takes* (dcc64 37.0, 2026-11-29):
+
+  | | `private`, `strict private`, `public` | `protected`, `strict protected` | `published` | `automated` |
+  |---|---|---|---|---|
+  | class | yes | yes | yes | yes, deprecated (W1000) |
+  | `object` | yes | yes | E2184 | E2184 |
+  | record | yes | E2184 | E2184 | E2169 |
+  | interface, dispinterface | E2210 | E2210 | E2210 | E2210 |
+
+  `E2184 PROTECTED section valid only in class types` (`PUBLISHED`,
+  `AUTOMATED` in its place) at the word. An interface has no sections at
+  all: a section word at the start of its body is `E2210 'public' directive
+  not allowed in in interface type` (sic); after a method the word is read
+  as that method's directive (`E2070 Unknown directive: 'private'`), and
+  `strict` as a field's name (E2209, 14.1.1). In a record `automated` is
+  `E2169 Field definition not allowed after methods or properties` at the
+  word, as a field's name too (`record automated: Integer; end`).
 - ⚠️ *Unit-level "friend" rule:* plain `private`/`protected` members are visible to
   **all code in the same unit** (Object Pascal has no separate `friend`). `strict
   private`/`strict protected` (2006+) restrict to the class / class+descendants.
@@ -378,8 +433,9 @@ type
   `published` section without it (W1055) counts for its descendants like
   one that was: both rules are 13.2.1's.
 - `strict` is a **directive** (B.4.2) preceding `private`/`protected` - only
-  those: `strict public` and `strict published` are `E2375 PRIVATE or
-  PROTECTED expected` (dcc64 37.0, 2026-10-30). One error per such marker, on
+  those: `strict public`, `strict published` and `strict automated` are
+  `E2375 PRIVATE or PROTECTED expected` (dcc64 37.0, 2026-10-30; `strict
+  automated` and an `object`'s `strict public` 2026-11-29). One error per such marker, on
   its line, in a class and a record alike; the second word still opens its
   section and the members under it raise nothing more (dcc64 37.0,
   2026-11-20).
@@ -457,9 +513,15 @@ type
   method written in one all count; an anonymous method in a program's main
   block does not (`E2362`), nor does a unit-level routine (dcc64 37.0,
   2026-10-15).
-- ⚠️ *Legacy fifth visibility - `automated`:* old OLE-Automation code may declare an
-  `automated` section (like `published` but generating Automation dispatch info).
-  Still accepted by the compiler; the word is a directive (B.4.2).
+- ⚠️ *Legacy fifth visibility - `automated`:* a class's section for OLE
+  Automation members (like `published` but generating Automation dispatch
+  info). Its members are accessible like `public` ones, from another unit
+  too. The word is a directive (B.4.2) and the section is deprecated: `W1000
+  Symbol 'AUTOMATED' is deprecated` at the word, for each such section. It
+  takes methods (a class method too), not fields - a field is `E2175 Field
+  definition not allowed in OLE automation section` - and only a class has
+  it (the table above); `strict automated` is E2375. dcc64 37.0, 2026-11-29
+  (the warning and the access: dcc32 too).
 - ⚠️ *Visibility words vs. member names (dcc-verified):* at **member-start**
   position, a bare `private`/`protected`/`public`/`published` is ALWAYS a
   section marker - `protected: string;` does not declare a field (E2029). But
@@ -568,8 +630,14 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Dual nature:* called on a **class** (`TCustomer.Create`) it allocates + runs
-  the body + returns the instance; called on an **instance** via `inherited` it
-  only runs the body (no allocation).
+  the body + returns the instance; called on an **instance** - `inherited
+  Create` in a descendant's constructor, or `A.Create` on an existing object -
+  it only runs the body (no allocation): `A := TA.Create; A.Create;` runs the
+  body twice on one object (dcc64 37.0, 2026-11-29).
+- *Through the type's name only a constructor or a class method is
+  called:* an instance method or a destructor there (`TA.M`, `TA.Destroy`)
+  is `E2076 This form of method call only allowed for class methods or
+  constructor` (dcc64 37.0, 2026-11-29).
 - Fields are zero-filled **before** the constructor body runs. If the constructor
   raises, the **destructor is called automatically** on the partially built object
   (ch.18 interaction).
@@ -633,7 +701,8 @@ end;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`destructor Destroy` (always `override`) finalizes and deallocates. Code calls
+A `destructor` finalizes and deallocates; a class overrides `Destroy`,
+`TObject`'s virtual destructor. Code calls
 `Free` (a `TObject` method that nil-checks then calls `Destroy`).
 
 **Example**
@@ -652,7 +721,11 @@ end;
   `Free`. The historic mobile **ARC** model (XE4-10.3) auto-freed - see
   [ch.20](20-memory-management.md). Treat ARC as historical 🧪.
 - `Destroy` should be declared `override`; `Free` is not virtual (it dispatches to
-  `Destroy`).
+  `Destroy`). The `override` is not enforced: `destructor Destroy;` without
+  it compiles with W1010 - a new method that hides TObject's (12.2.3), not
+  the one `Free` dispatches to. A destructor may have another name and
+  parameters (`destructor Done(X: Integer);` compiles). dcc64 37.0,
+  2026-11-29.
 - *AST:* `MethodDecl { kind: destructor, … }`.
 
 ### 11.3.3 The `Self` identifier
@@ -670,6 +743,22 @@ Inside an instance method, `Self` is the current instance; inside a class method
 
 - `Self` is an **implicit parameter**, not a reserved word - but the compiler
   injects it. Unqualified member names resolve against `Self` implicitly.
+- *What `Self` is, by the routine it stands in* (dcc64 37.0, 2026-11-29):
+  - a class's instance method: the instance;
+  - a class method: the class reference - an instance member through it is
+    `E2124 Instance member 'FX' inaccessible here`; a `class ... static`
+    method has none (`E2003 Undeclared identifier: 'Self'`);
+  - a record's method: the record itself, as a variable - `Self :=
+    Default(TR)` compiles and changes the caller's record;
+  - a helper's method: the value of the extended type (15.3.1);
+  - a routine nested in a method, and an anonymous method written in one:
+    the enclosing method's `Self`;
+  - a unit-level routine: no `Self` - the name is undeclared there (E2003)
+    and free to declare (`procedure P(Self: Integer)` compiles).
+- *`Self` cannot be redeclared in a method, and can be assigned:* a local
+  `var Self` or a parameter named `Self` in a method is `E2004 Identifier
+  redeclared: 'Self'`; `Self := nil` compiles in a class's instance method
+  and in a class method. dcc64 37.0, 2026-11-29.
 - *AST:* member accesses may be normalised to `Self.member` during resolution.
 
 ---
@@ -716,7 +805,8 @@ var C: TGrid.TCell;     // qualified access
   scope (`TGrid` at unit scope, `TCell` inside `TGrid`'s scope), not all at
   unit scope: a nested class's own name is invisible outside its outer
   class. See `06-routines.md` `ImplName` (arbitrary dotted chain) and
-  `16-generics.md` §"nested generic" for the same rule under generics.
+  16.2.1 (each segment carries its own type parameters) for the same rule
+  under generics.
 - ⚠️ *The DECLARATION of a nested type sees the members of every class it is
   nested in - and of each of those classes' ANCESTORS.* The same reach as the
   method-body rule below, one step earlier: it applies to the heritage clause
@@ -753,7 +843,7 @@ var C: TGrid.TCell;     // qualified access
   VISIBILITY, not a `Self` - an outer segment's (or its ancestor's) CLASS
   function/var/const is callable bare from the nested method's body, while
   its INSTANCE members resolve but fail with `E2124 Instance member
-  inaccessible here` (there is no enclosing-class instance to call them on).
+  'F' inaccessible here` (there is no enclosing-class instance to call them on).
   FMX uses the class-side case bare -
   `TWinGestureEngine.TRealTimeStylus.CustomStylusDataAdded` calls
   `IsGesture(...)`, a class function of `TGestureEngine`, the OUTER class's
@@ -803,7 +893,10 @@ The old Turbo-Pascal `object` type: a **value-type** OOP construct predating
 **Grammar**
 
 ```ebnf
-ObjectType = "object" [ "(" Ancestor ")" ] { ClassSection } "end" ;
+ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
+             (* ClassModifier, ClassBody: the chapter umbrella; of the section
+                words an object takes no "published" and no "automated" -
+                11.2.1 *)
 ```
 
 **Semantics & parsing notes**
@@ -831,7 +924,7 @@ ObjectType = "object" [ "(" Ancestor ")" ] { ClassSection } "end" ;
   identifier` (dcc64 37.0, probed 2026-10-10).
 - *Except overriding:* a descendant object overrides with `virtual`, and
   `override` is not a directive in an object (12.2.1).
-- *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.x;
+- *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.1.1;
   dcc64 37.0 compiles all of it): `inherited Val.A` in `TO2 = object(TO1)` types the ancestor's
   `Val`; `with Get do` in a TO2 method, where TO2's own `Get(A: Integer)`
   is an `overload` of TO1's parameterless `Get: TR1`, opens TR1; and a bare

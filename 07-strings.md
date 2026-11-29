@@ -7,12 +7,19 @@ indexing rules (a version-sensitive trap), and string literals (defined in
 ## Chapter grammar umbrella
 
 ```ebnf
-StringType = "string" [ "[" ConstExpr "]" ]      (* generic string / ShortString *)
-           | "AnsiString"                        (* a code page only via `type AnsiString(N)`, 7.1.2 *)
-           | "WideString" | "UnicodeString" | "RawByteString" | "UTF8String"
-           | "ShortString" ;
-PCharType  = "PChar" | "PAnsiChar" | "PWideChar" ;
+StringType         = "string" [ "[" ConstExpr "]" ] ;      (* string / short string, 7.1.1, 7.1.3 *)
+CodePageStringType = "type" TypeName "(" ConstExpr ")" ;   (* TypeName is System's AnsiString, 7.1.2 *)
 ```
+
+`string` is the one reserved word of the family. Every other string and
+character-pointer type - `AnsiString`, `WideString`, `UnicodeString`,
+`RawByteString`, `UTF8String`, `ShortString`, `PChar`, `PAnsiChar`,
+`PWideChar` - is a predefined identifier of System
+([B.4.3](B-lexical-grammar.md#b43-predefined-compiler-known-identifiers---the-third-category)),
+an ordinary `TypeName` in the grammar: a declaration in scope hides it (`type
+AnsiString = Integer; PChar = Byte;` compile, and a variable of that
+`AnsiString` is 4 bytes), while `type string = Integer;` is `E2029 Identifier
+expected but 'STRING' found` (dcc64 37.0, 2026-11-29).
 
 ---
 
@@ -43,6 +50,13 @@ S := 'Привет';
   `Char` situation, ch.02).
 - *Managed type:* automatic lifetime; no manual free. Affects codegen
   (init/finalize), not parsing.
+- `{$H-}` / `{$LONGSTRINGS OFF}` does not make `string` a short string: it
+  stays `UnicodeString` (`SizeOf` 8 on Win64 - dcc64 37.0, 2026-11-29; the
+  directive's row is in 1.3.1). A short string is written `string[N]` or
+  `ShortString` (7.1.3).
+- The string intrinsics - `Length`, `SetLength`, `Copy`, `Delete`, `Insert`,
+  `Concat`, `SetString`, `Str`, `Val` - are listed in B.4.3 and typed in
+  4.11.4.
 
 ### 7.1.2 `AnsiString` (with code page)
 
@@ -57,9 +71,11 @@ A managed 1-byte-per-element string carrying a code page.
 **Grammar**
 
 ```ebnf
-AnsiStringType     = "AnsiString" ;
-CodePageStringType = "type" "AnsiString" "(" ConstExpr ")" ;  (* only as a TypeDecl's right side *)
+CodePageStringType = "type" TypeName "(" ConstExpr ")" ;  (* only as a TypeDecl's right side *)
 ```
+
+`AnsiString` itself is a predefined identifier, a `TypeName`. The `TypeName`
+of the code-page form must resolve to System's `AnsiString`.
 
 **Semantics & parsing notes**
 
@@ -72,7 +88,16 @@ CodePageStringType = "type" "AnsiString" "(" ConstExpr ")" ;  (* only as a TypeD
   parameter `const S: AnsiString(1251)` `E2029 ';', ')' or '=' expected but
   '(' found`, and `var V: type AnsiString(1251);` `E2029 Type expected but
   'TYPE' found`. A variable takes the code page through the named type
-  (`StringCodePage(V)` is 1251). dcc64 37.0, 2026-10-31.
+  (`StringCodePage(V)` is 1251). dcc64 37.0, 2026-10-31. The declaration
+  takes no hint directive: `T = type AnsiString(1251) deprecated;` is `E2029
+  ';' expected but identifier 'deprecated' found` (dcc64 37.0, 2026-11-29).
+- The name after `type` is looked up like any type name and must be System's
+  `AnsiString`: `type System.AnsiString(1251)` and, with `TMy =
+  System.AnsiString`, `type TMy(1252)` compile and carry their code page;
+  any other type - `type Integer(5)`, `type UTF8String(1251)`, `type
+  RawByteString(1251)`, and `type AnsiString(1251)` below a `type AnsiString
+  = Integer` that hides System's - is `E2029 ';' expected but '(' found`
+  (dcc64 37.0, 2026-11-29).
 - `RawByteString` (7.1.5) is the code-page-agnostic variant.
 
 ### 7.1.3 `ShortString` / `string[N]`
@@ -94,11 +119,22 @@ type TName = string[20];   // ShortString of capacity 20
 **Semantics & parsing notes**
 
 - ⚠️ `string[N]` is a **distinct type form** - the `[N]` here is a *capacity*, not
-  indexing. Only allowed in a type position. Not managed (value type, fixed size).
+  indexing. Not managed (value type, fixed size).
+- *Where `string[N]` may be written:* as a declared type (`TS = string[10]`),
+  as the type of a variable, a field or a typed constant, as an array's or a
+  file's element type and as a generic argument in a type position
+  (`TG<string[10]>`). Nowhere else - name the type first: a parameter
+  (`procedure P(S: string[10])`, a procedural type's too) is `E2029 ';', ')'
+  or '=' expected but '[' found`, a function result and a pointer's target
+  (`^string[10]`, 10.1.1) `E2029 ';' expected but '[' found`, as is a
+  distinct `type string[5]`; a property's type is `E2128 INDEX, READ or
+  WRITE clause expected, but '[' found`, an inline `var L: string[5]`
+  `E2016 Array type required`, and a cast `string[10](S)` `E2029 '('
+  expected but '[' found` (dcc64 37.0, 2026-11-29).
 - `string` *without* `[N]` is the managed type (7.1.1). The presence of `[N]`
   changes the type entirely - the parser must branch on it.
-- Written inline - `Name: string[30]` in a packed record, a local `L:
-  string[10]`, a parameter - it is a `ShortString` like a named `TS =
+- Written inline - `Name: string[30]` in a packed record, a local variable
+  `L: string[10]` - it is a `ShortString` like a named `TS =
   string[N]`: `F(L)` takes `F(const S: ShortString)` beside `F(I: Integer)`,
   and `L[1]` is an `AnsiChar` (dcc32 / dcc64 37.0, 2026-10-12).
 - *Capacity and the length byte* (dcc64 37.0): `string[256]` is `E2056
@@ -132,6 +168,14 @@ type TName = string[20];   // ShortString of capacity 20
 A COM `BSTR`-compatible UTF-16 string; **not** reference-counted/copy-on-write
 (OLE-allocated). Use mainly for COM interop.
 
+**Semantics & parsing notes**
+
+- An element is a `Char`: `F(W[1])` takes `F(C: WideChar)` beside `F(C:
+  AnsiChar)`. Indexing is 1-based and follows `{$ZEROBASEDSTRINGS}` like a
+  `string`'s (7.2.1).
+- It converts to and from `string` silently (7.3.2).
+- dcc64 37.0, 2026-11-29.
+
 ### 7.1.5 `RawByteString`, `UTF8String`
 
 | | |
@@ -142,6 +186,16 @@ A COM `BSTR`-compatible UTF-16 string; **not** reference-counted/copy-on-write
 
 `UTF8String` is an `AnsiString` with code page CP_UTF8; `RawByteString` is a
 code-page-agnostic `AnsiString` used for byte-preserving parameter passing.
+
+**Semantics & parsing notes**
+
+- Both are DISTINCT types, declared by System in the code-page form of 7.1.2
+  (`type AnsiString(65001)` and `type AnsiString($FFFF)`), not aliases of
+  `AnsiString`: overloads on `AnsiString`, `UTF8String` and `RawByteString`
+  coexist and each value takes its own (6.3.1 ranks the rest). dcc64 37.0,
+  2026-11-29.
+- An element is an `AnsiChar` (7.2.1); the conversions between them, and
+  their warnings, are 7.3.2's.
 
 ### 7.1.6 `PChar` and pointer-to-char types
 
@@ -156,9 +210,9 @@ Null-terminated string pointers for C/OS interop: `PChar` (= `PWideChar` since
 
 **Semantics & parsing notes**
 
-- A `string` ↔ `PChar` conversion is allowed via cast and is a frequent interop
-  pattern; `PAnsiChar`/`PWideChar` also enable pointer math (`{$POINTERMATH}`,
-  ch.04).
+- A `PChar` converts to `string` implicitly; a `string` goes to `PChar` only
+  by a cast (`PChar(S)`; 7.3.2). The character pointers have pointer
+  arithmetic and indexing with no directive (10.1.4).
 - The three are compiler-provided (no declaration in `System.pas`) and point at
   their character: `P^`, `P[I]` and `(P + 1)^` of a `PChar` or `PWideChar` are
   `Char`, of a `PAnsiChar` `AnsiChar` - indexing needs no `{$POINTERMATH}`.
@@ -217,10 +271,10 @@ end;
 |---|---|
 | **Introduced** | 1-based Pascal; **`{$ZEROBASEDSTRINGS}`** Delphi XE3/XE5 (mobile) |
 | **Deprecated** | - |
-| **Status** | 🧪 Platform-historical |
+| **Status** | ✅ Current (default OFF) |
 
-`S[i]` accesses a character. Strings are **1-based** by default on desktop, but a
-directive (and the mobile NextGen compilers) made them **0-based**.
+`S[i]` accesses a character. Strings are **1-based** by default;
+`{$ZEROBASEDSTRINGS ON}` makes the long strings **0-based**.
 
 **Example**
 
@@ -232,10 +286,26 @@ C := S[0];      // first char when zero-based
 
 **Semantics & parsing notes**
 
-- ⚠️ *Directive-dependent base index.* `S[i]` semantics depend on
-  `{$ZEROBASEDSTRINGS}` state at that source position. A spec-accurate
-  type/bounds layer must track this directive. Prefer `Low(S)`/`High(S)` to stay
-  base-agnostic.
+- ⚠️ *Directive-dependent base index.* `{$ZEROBASEDSTRINGS ON|OFF}` is a
+  positional switch, OFF by default on every target (dcc32, dcc64, dccosx64,
+  dccosxarm64, dcciosarm64, dccaarm, dccaarm64 37.0: `S[0]` is E2157 with no
+  directive). Under ON:
+  - the index base and `Low` / `High` of every LONG string move - `string`,
+    `AnsiString`, `WideString`: `S[0]`, `A[0]`, `W[0]` are the first
+    character, `Low(S)` is 0 and `High(S)` `Length(S) - 1` (OFF: 1 and
+    `Length(S)`);
+  - a `ShortString` does not move (`SS[0]` is the length byte, `Low` 0,
+    `High` the capacity), nor does a `PChar` (`P[0]`);
+  - the intrinsics stay 1-based: `Copy(S, 1, 1)` is the first character and
+    `Pos('a', 'abc')` is 1;
+  - the constant-index check moves with the base: `S[-1]` is `E1012 Constant
+    expression violates subrange bounds` and `S[0]` compiles (OFF: `S[0]`
+    is E2157, below);
+  - the state is read at the indexing expression (at `Low` / `High`): ON and
+    OFF around single statements of one routine each decide their own.
+
+  `Low(S)` / `High(S)` are the base-agnostic bounds. dcc64 / dcc32 37.0,
+  2026-11-29.
 - Indexing yields the string type's **character type**; assignable for
   mutable string types (triggers copy-on-write unique-ification). ⚠️ That is
   `Char` (WideChar) only for `string` / `UnicodeString` and `WideString`: an
@@ -397,7 +467,8 @@ the code page changes; the character and pointer types are stricter.
   `TCy := A` for `TCy = type AnsiString(1251)` is silent where the compiler
   code page is 1251 and the two rows elsewhere; under `--codepage:65001`
   `U8 := A` is silent and `A := C1252` two rows. `RawByteString` meets every
-  code page, both ways.
+  code page, both ways. The same code page decodes a source file that has
+  no byte-order mark (B.1).
   **The names.** A source is named by its own type - an alias by the type it
   names (`TMyAnsi = AnsiString`: `'AnsiString'`), a distinct type by its own
   name (`TS5 = string[5]`: `'TS5'`, `type string`: `'TDS'`, a character
@@ -454,6 +525,60 @@ the code page changes; the character and pointer types are stricter.
   information`; in a single-byte code page neither is ever said. A typed
   constant (`const K: AnsiString = 'x'`) and a `resourcestring` are
   variables of their type for all of this. dcc64 and dcc32 37.0, 2026-11-28.
+
+### 7.3.3 Character arrays as strings
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A static array whose element is `Char` or `AnsiChar` (packed or not) is a
+string value where one is read, and takes a string CONSTANT where it is
+assigned.
+
+**Example**
+
+```pascal
+var
+  Buf: array[0..3] of Char;
+  S: string;
+  P: PChar;
+begin
+  Buf := 'abc';        // a constant of length 0..4
+  S := Buf;            // the array read as a string
+  P := Buf;            // zero-based only
+  if Buf = 'abc' then ;
+end;
+```
+
+**Semantics & parsing notes**
+
+- *To the array, `:=`.* A ZERO-BASED array (`array[0..3] of Char`,
+  `array[Boolean] of Char`) takes a string constant of any length from 0
+  up to its own (`''`, `'a'`, `'abc'`, `'abcd'`); the elements past the
+  constant's end are set to `#0`. A longer constant (`'abcde'`) is `E2010
+  Incompatible types: 'array[0..3] of Char' and 'string'`. An array with
+  another low bound (`array[1..4] of Char`, `array[5..8] of Char`, `packed
+  array[1..4] of AnsiChar`) takes only a constant of EXACTLY its length:
+  `'abc'` is E2010 (`... and 'string'`; a one-character constant is named
+  `'Char'`). The constant is a literal, a true constant or a `+` of them.
+- No string VALUE goes to a character array: `A := S` of a string variable
+  and `A := P` of a `PChar` are E2010 (`'array[0..3] of Char' and 'string'`
+  / `'PWideChar'`). An array of another element (`array[0..3] of Byte`)
+  takes no string constant either.
+- *From the array.* It is assigned to a string (`S := A`, whatever its low
+  bound), concatenated (`S + A`) and compared with a string, a literal or
+  another character array (`A = 'abc'`, `A = S`; 8.1.1). The conversion's
+  warnings name the array by its character (7.3.2).
+- Only a zero-based array goes to the character pointer of its element (`P
+  := A0`); `P := A1` of an `array[1..4] of Char` is `E2010 'PWideChar' and
+  'array[1..4] of Char'`.
+- The typed-constant form (`C: array[0..5] of AnsiChar = 'abc' + 'def'`,
+  and why not in parentheses) is in 3.2.2; how a character array ranks
+  among overloads (string, `PChar`, an open array) is in 6.3.1.
+- dcc64 37.0, 2026-11-29.
 
 ---
 

@@ -10,10 +10,15 @@ Builds on [ch.11](11-classes.md). Operator semantics for `is`/`as` are in
 ## Chapter grammar umbrella
 
 ```ebnf
-ClassHeader   = "class" [ "abstract" | "sealed" ] [ "(" Ancestor [ "," InterfaceList ] ")" ] ;
+(* the class head - "class" [ "abstract" | "sealed" ] [ Heritage ] - is
+   ClassType's, ch.11 umbrella *)
 MethodDirective = "virtual" | "dynamic" | "override" | "abstract" | "final"
                 | "reintroduce" | "overload" | "message" ConstExpr
-                | "static" | "inline" | CallConv ;
+                | "static" | "inline" | CallConv | "noreturn" | HintDirective ;
+                (* HintDirective: 2.5.2;
+                   in a class, record, object or helper body they come in one
+                   order - reintroduce, overload, one of virtual / dynamic /
+                   override / message, the rest, abstract, final - 11.1.3 *)
 ```
 
 ---
@@ -53,6 +58,13 @@ type
   (`TFoo = class(IInterface)`, dcc64 37.0; the same body
   under `class(TObject, IInterface)` compiles) - the first entry of a
   class's heritage list is always its ancestor.
+- *The list is one class, then interfaces, each once* (dcc64 37.0,
+  2026-11-29). A first entry that is no class - an interface, `Integer`, a
+  record, a `class of` type - is `E2021 Class type required`; the class
+  being declared itself (`TC = class(TC)`) `E2086 Type 'TC' is not yet
+  completely defined`; a second class (`class(TA, TB)`) `E2205 Interface
+  type required`; an interface listed twice (`class(TA, IFoo, IFoo)`)
+  `E2208 Interface 'IFoo' already implemented by 'TC'`.
 - ⚠️ *An INHERITED member outranks a unit-level routine of the same name inside a
   method body* - including one in the method's OWN unit, and including one
   declared in the `implementation` section right next to it. dcc-verified on
@@ -70,8 +82,8 @@ type
     by its LAST segment, so `uses Some.Header` puts `Header` in scope as a unit
     - but a bare unit name is never a value, so in a class with a `Header`
     member the member wins.
-- ⚠️ *Assignment compatibility between a class and its ancestor is covariant,
-  one direction only* (dcc-verified, dcc32 37.0: with `TAnimal = class; TDog =
+- ⚠️ *A descendant's value is assignment-compatible with a variable of an
+  ancestor's type, not the reverse* (2.6.1; dcc-verified, dcc32 37.0: with `TAnimal = class; TDog =
   class(TAnimal);` and `A: TAnimal; D: TDog;`, `A := D;` compiles, but
   `D := A;` fails as `E2010 Incompatible types: 'TDog' and 'TAnimal'`). A
   descendant-typed value can always be assigned or passed where the ancestor
@@ -92,6 +104,15 @@ type
 | **Status** | ✅ Current |
 
 Calls the ancestor's implementation of the current (or a named) method.
+
+**Grammar**
+
+```ebnf
+InheritedExpr = "inherited" [ Ident ] { Selector } ;
+                (* the Designator of B.8 whose head is "inherited"; the
+                   arguments of a named call are its first Selector; a
+                   statement or a value *)
+```
 
 **Example**
 
@@ -118,6 +139,27 @@ end;
   by that method's result - `Result := inherited + 1` over an ancestor `V:
   Integer` returning 7 gives 8, and `I := inherited.X` reads the X of the
   record the ancestor's `G: TR` returns.
+- *A bare `inherited` with no method to call* (dcc64 37.0, 2026-11-29).
+  As a STATEMENT, where no ancestor has a method of the method's name,
+  `inherited;` compiles to nothing - in a procedure, a function, a `class
+  ... static` method, a record's method and a method of an
+  `object` with no ancestor. As a VALUE the same `inherited` is an error:
+  `Result := inherited + 1` is `E2008 Incompatible types`, `Result :=
+  inherited` `E2010 Incompatible types: 'Integer' and 'procedure, untyped
+  pointer or untyped parameter'`. Where the ancestor HAS a method of the
+  name that does not take the method's parameters - `procedure P;` over the
+  ancestor's `P(X: Integer)`, `function G(A: Integer)` over its `G` - the
+  bare `inherited` is `E2008`, statement or value.
+- *A named `inherited X` is looked up from the ancestor*, never in the
+  class itself: `inherited Nope` is `E2003 Undeclared identifier: 'Nope'`,
+  and so is `inherited Q(A)` when only the class itself declares `Q`; in a
+  record's method and in an ancestor-less `object`'s every name is E2003.
+  dcc64 37.0, 2026-11-29.
+- *Outside a method there is no `inherited`:* in a unit-level routine,
+  bare or named, it is `E2075 This form of method call only allowed in
+  methods of derived types`. A NAMED `inherited CP` in a `class ... static`
+  method is E2075 too; the bare form there calls the ancestor's method of
+  the name. dcc64 37.0, 2026-11-29.
 - ⚠️ *Inside a nested routine* (or an anonymous method) of a method, a bare
   `inherited` still means the enclosing **method** - its name and its
   arguments, not the nested routine's. In `procedure TN.Fin; procedure Inner;
@@ -171,9 +213,10 @@ virtual method while remaining polymorphic.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Signature match required:* `override` must match the ancestor's `virtual`/
-  `dynamic` signature exactly; otherwise it is an error (use `reintroduce`/
-  `overload` to deliberately diverge).
+- ⚠️ *Signature match required:* `override` must match the SIGNATURE of the
+  ancestor's `virtual`/`dynamic` method - what that comprises, and what it
+  does not, is in the next two bullets; otherwise it is an error (use
+  `reintroduce`/`overload` to deliberately diverge).
 - ⚠️ *The `override` errors, by cause:*
   - no inherited method of that name: `E2137 Method 'Nope' not found in base
     class`;
@@ -191,9 +234,15 @@ virtual method while remaining polymorphic.
   visibility (a `private` override of a `public` virtual compiles, and the
   base-typed call still dispatches to it). dcc64 37.0, 2026-10-30.
 - ⚠️ *How dcc finds the method an `override` overrides:* by its SIGNATURE,
-  up the whole ancestry, nearest first. The signature is the head
+  among the declarations a CALL of the name would see from the direct
+  ancestor (6.3.1) - nearest class first, on through every declaration
+  that says `overload` (an `override` says what the method it overrides
+  says), and ending at the first class that declares the name WITHOUT
+  `overload`, whatever that declaration is. The signature is the head
   (procedure or function), class or instance, the parameter count, each
-  parameter's mode (value, `const`, `var`, `out`) and type, and the result.
+  parameter's mode (value, `const`, `var`, `out`) and type, the result and
+  the calling convention (`procedure CC(X: Integer); override; stdcall;`
+  over a `register` virtual is E2037).
   An override of one overload in between hides none of the others:
   TWinControl's `ChangeScale(M, D: Integer; isDpiChange: Boolean); override`
   leaves TControl's `ChangeScale(M, D: Integer); overload; dynamic` for
@@ -204,13 +253,25 @@ virtual method while remaining polymorphic.
   final is E2352, one with no `virtual`, `dynamic`, `override` or `message`
   E2170 (a `class ... static` method among them; a `message` method IS
   overridable - `procedure M(var Msg: Integer); override` over `message 5`
-  compiles). With none of the signature, the ancestry's ONE declaration of
-  the name (not overloaded) differing in any of those parts is E2037 -
-  class against instance (`procedure C; override` over `class procedure C;
-  virtual`), a `const` or `out` mode against value or `var`, a parameter
-  more, a procedure over a function - and an overload set without the
-  signature is `E2137 Method 'Ov' not found in base class`. dcc64 37.0,
-  2026-11-21.
+  compiles). With none of the signature, the declaration the search ended
+  at decides. A VIRTUAL method (one declaration, not overloaded) differing
+  in any of those parts is E2037 - class against instance (`procedure C;
+  override` over `class procedure C; virtual`), one parameter mode against
+  another, a parameter more, a procedure over a function. A method that is
+  not virtual, a field, a constant or a nested type of the name is E2170;
+  a property of the name, an overload set without the signature, and no
+  declaration at all are `E2137 Method 'Ov' not found in base class`.
+  dcc64 37.0, 2026-11-21.
+  So a class in between that declares the name without `overload` ends the
+  search for every class below it, whatever the ancestors above it hold.
+  With `TA.Draw; virtual` and `TC = class(TB) procedure Draw; override;`:
+  a `TB = class(TA)` declaring `procedure Draw(X: Integer);` (with
+  `reintroduce` or without), `procedure Draw; reintroduce;`, a field
+  `Draw: Integer`, `const Draw = 1` or `type Draw = Integer` makes TC's
+  line E2170; `procedure Draw(X: Integer); virtual;` (with `reintroduce`
+  or without) makes it E2037; a property `Draw` E2137; and `procedure
+  Draw(X: Integer); overload;` leaves `TA.Draw` to be overridden. dcc64
+  37.0, 2026-11-29.
 - ⚠️ *`H2365 Override method TB.foo should match case of ancestor
   TA.Foo`:* an `override` whose name is spelled in another letter case
   than the method that INTRODUCED the slot - the declaration its chain of
@@ -226,8 +287,8 @@ virtual method while remaining polymorphic.
   overload, the override of a `message` method. Nothing else is: the
   heading of the implementation (`procedure TB.FOO`), an `inherited foo`
   call, a method implementing an interface's (`bar` for `IFoo.Bar`,
-  `QUERYINTERFACE`), an accessor named in a property (`read GETX`; 2367
-  is not reproduced). Reported at the line of the NAME; the hints state is
+  `QUERYINTERFACE`), an accessor named in a property (`read GETX`; the
+  accessor's own message, 2367 of C.4.12, was not reproduced). Reported at the line of the NAME; the hints state is
   read at the first token after the binding directives - `v4; {$HINTS OFF}
   override {$HINTS ON};` and `override {OFF}; {ON}` hint, `override;
   {OFF} final; {ON}` and `override; {OFF}` before the class's `end` do
@@ -270,7 +331,8 @@ virtual method while remaining polymorphic.
     TB's slot, not TA's;
   - a redeclaration with no directive hides the slot for good below it:
     an `override` in its descendant is `E2170 Cannot override a non-virtual
-    method`;
+    method` - one case of the rule above (the search ends at a declaration
+    without `overload`);
   - `reintroduce; overload` with ANOTHER parameter list does not end the
     original slot: with `TF = class(TA) Draw(X: Integer); reintroduce;
     overload` and `TG = class(TF) Draw; override`, a `TA`-typed TG runs
@@ -353,7 +415,7 @@ function Create(X: Integer): TThing; reintroduce; overload;
     (the virtual above it is hidden already).
   - *A method declared WITH `overload`*: the overload set is searched, up
     the ancestry as a call would (through every `overload` declaration to
-    the first one without, 6.2), for the declaration with the same
+    the first one without, 6.3.1), for the declaration with the same
     parameter TYPES - a mode, the result and class-ness do not count:
     `Y(const X: Integer)`, `function R(X: Integer): Integer` and `class
     procedure S(X: Integer)` match `(X: Integer)`. W1010 when that one is
@@ -421,8 +483,8 @@ function Create(X: Integer): TThing; reintroduce; overload;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A `virtual; abstract` method declares a contract with no body; descendants must
-override it.
+A `virtual; abstract` method declares a contract with no body, for a descendant
+to override; nothing forces the override (W1020 below).
 
 **Example**
 
@@ -499,8 +561,7 @@ procedure Speak; virtual; abstract;
     and `TA.Create {OFF}.Free {ON};` are silent, `A := TA. {OFF} Create
     {ON};` is not. Two calls on a line are two rows.
 - ⚠️ *`abstract` as a class-level directive (`class abstract(Ancestor)` -
-  the `ClassHeader`/`ClassType` grammar's `[ "abstract" | "sealed" ]`/
-  `[ Abstract ]` option) is documentation only - it does NOT block
+  the `ClassModifier` of the `ClassType` grammar, ch.11) is documentation only - it does NOT block
   instantiation, unlike C++/Java* (dcc-verified, dcc32 37.0: `TFoo = class
   abstract(TBase)` with zero actual abstract methods - `TFoo.Create` compiles
   with no warning at all and the instance works normally). It is orthogonal
@@ -538,8 +599,9 @@ procedure DoIt; override; final;
 - ⚠️ *Where the class modifiers stand* (dcc-verified, dcc64 37.0,
   2026-09-30): `abstract` and `sealed` follow `class` or `object` (an
   object type takes both too) right after the word, before the ancestors -
-  `class sealed(TBase)`, a forward `class abstract;`, `class
-  sealed(TObject);` stopping at its ancestors. dcc takes the word there
+  `class sealed(TBase)`, a member-less `class abstract;` (a complete
+  class, not a forward - 11.1.1), `class sealed(TObject);` stopping at its
+  ancestors. dcc takes the word there
   whatever follows it: `class` NEWLINE `abstract: Integer;` is E2029, not a
   field named `abstract`; after the ancestors a field may be named so
   (`class abstract(TObject) abstract: Integer; end` compiles). A repeat is
@@ -576,7 +638,13 @@ A method dispatched by an integer message id (Windows messaging / custom).
 **Grammar**
 
 ```ebnf
-MessageMethod = "procedure" Ident "(" FormalParam ")" ";" "message" ConstExpr ";" ;
+MessageMethod = "procedure" Ident "(" ( "var" | "out" ) Ident [ ":" TypeRef ] ")" ";"
+                [ "reintroduce" ";" ] [ "overload" ";" ]
+                "message" ConstExpr ";" { MethodDirective ";" } ;
+                (* "message" stands where a binding word does (11.1.3); after
+                   it the tail directives - a calling convention, a hint
+                   directive - and not inline (E2425), abstract (E2167) or
+                   final (E2351) *)
 ```
 
 **Example**
@@ -587,15 +655,29 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
 
 **Semantics & parsing notes**
 
-- `message` is a **directive** taking a constant message id; the single `var`
-  parameter receives the message record. Dispatched dynamically by id, not by name.
-- ⚠️ *The shape is enforced:* an instance `procedure` with exactly ONE `var`
-  parameter, typed (`var Msg: TWMSize`, `var Msg: Integer`) or untyped
-  (`var Msg`). A value parameter, two parameters, none, a `function` or a
+- `message` is a **directive** taking a constant message id; the single
+  by-reference parameter receives the message record. Dispatched dynamically by id, not by name.
+- ⚠️ *The shape is enforced:* an instance `procedure` with exactly ONE
+  parameter passed by reference - `var`, typed (`var Msg: TWMSize`, `var
+  Msg: Integer`) or untyped (`var Msg`), or `out` (`out Msg: Integer`, `out
+  Msg`; dcc64 37.0, 2026-11-29). A value or `const` parameter, two
+  parameters, none, a `function` or a
   `class procedure` are each `E2138 Invalid message parameter list`. A
   handler for the same id in a descendant needs no `override` and may have
   another name (TB's `M3` for id 100 replaces TA's `M2` under `Dispatch`;
   its bare `inherited` reaches `M2`, 12.1.2). dcc64 37.0, 2026-10-30.
+- *The id* is an integer constant expression in 1 .. 49151 (`$BFFF`).
+  Outside the range - 0, -1, 49152, 65535, 65536, 70000 - it is `E2139
+  Illegal message method index`; a constant of another type is `E2010
+  Incompatible types: 'string' and 'Integer'` (`'Double' and 'Integer'` for
+  `message 1.5`). Two methods of ONE class with the same id are `E2140
+  Duplicate message method index`; a descendant's method with an ancestor's
+  id is the replacement above. dcc64 37.0, 2026-11-29.
+- *Other directives:* `reintroduce;` and `overload;` come before `message`,
+  a calling convention or a hint directive after it (`message 8; stdcall;`,
+  `message 9; deprecated;` compile); `inline` is E2425 (11.1.3), `abstract`
+  E2167 (12.2.4), `final` E2351 (12.2.5). A record's method takes no
+  `message` (E2379, 11.1.3). dcc64 37.0, 2026-11-29.
 - *AST:* `MethodDecl { …, messageId }`.
 
 ---
@@ -625,8 +707,12 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
 
 - *`as`* raises `EInvalidCast` if the object is not of the target type; the **hard
   cast** `TType(obj)` does not check - undefined behaviour on mismatch.
-- Operates on class and interface references; for interfaces `as` also does
-  `QueryInterface`.
+- The left operand is an object or an interface value; for interfaces `as`
+  also does `QueryInterface` (14.5.1). A CLASS-REFERENCE value is no
+  operand: `C is TA` and `C as TAClass` for `C: class of TA` are `E2015
+  Operator not applicable to this operand type` (dcc64 37.0, 2026-11-29).
+- *A nil reference:* `O is TA` is False and `O as TA` is nil - no
+  exception (dcc64 37.0, 2026-11-29).
 - `is not` (13.0) negates the test (ch.04 §4.9.1).
 - ⚠️ *Statically unrelated classes are a COMPILE-time error, not a False:*
   with sibling classes `TDog` and `TCat`, `D is TCat` and `D as TCat` (for

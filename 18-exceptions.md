@@ -56,8 +56,10 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Two `except` shapes:* either a bare `StatementList` (catch-all) **or** a list
-  of `on … do` handlers (optionally with `else`). The parser must decide by
-  looking for the `on` keyword as the first token of the `except` body.
+  of `on … do` handlers (optionally with `else`). The first token after
+  `except` decides: the contextual word `on` - a handler list; `else` - an
+  empty handler list with an else part; anything else - a statement list.
+  `on` is an ordinary identifier everywhere else (below).
 - ⚠️ *The handler list may be empty before its `else`:* `except else S end`
   compiles and runs S for any exception - the catch-all again, written as an
   `else` with no handler before it (`except else end` too). A catch-all
@@ -126,12 +128,24 @@ end;
   (`on E: IFoo`), a record and a class reference (`on E: TClass`) are each
   `E2021 Class type required`; any class is accepted, `TObject` included, and
   the `TypeRef` may be unit-qualified (`on E: System.SysUtils.Exception`) or a
-  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30. ⚠️ The
-  generic instance passes the type check only: a routine with `try except
-  on X: EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal
-  Error: G16451` (2026-11-21).
-- The bound identifier `E` is scoped to that handler's `Statement`; the instance is
-  **freed automatically** when the handler exits (do **not** `Free` it).
+  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30. ⚠️ A
+  compiler defect, not part of the rule: a routine with `try except on X:
+  EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal Error:
+  G16451` (2026-11-21).
+- *The handler variable's scope* (dcc64 37.0, 2026-11-29): `on E: T do S`
+  declares `E`, of static type `T`, for the statement `S` alone. Each
+  handler declares its own (two handlers of one `try` may both say `E`).
+  It hides an outer declaration of the same name without a diagnostic, a
+  local of the same routine included (`var E: Integer` beside `on E: EAbort
+  do` compiles; an inline `var` there would be E2004, 3.3.1); after the
+  `try` statement the name is the outer one again. It is not visible in
+  the except part's `else` (`E2003 Undeclared identifier: 'E'`). The form
+  without `Ident ":"` declares nothing; there and in a catch-all part the
+  object is reached through `ExceptObject`. An anonymous method written
+  in the handler may capture `E` (17.3.1) - it captures the variable, not
+  the object, which is destroyed when the handler ends (18.3.2).
+- The object `E` names is owned by the RTL and destroyed when the handler
+  ends - do **not** `Free` it (18.3.2).
   `E` is an ordinary assignable variable: `E := nil` compiles (hint `H2077
   Value assigned to 'E' never used`) and changes nothing the RTL does - a
   bare `raise` after it still re-raises the original exception (dcc64 37.0,
@@ -160,7 +174,7 @@ end;
 | **Status** | ✅ Current |
 
 The `finally` part **always** runs - on normal completion, on exception, or on
-early `Exit`/`Break` - for guaranteed cleanup.
+early `Exit`/`Break`/`Continue` - for guaranteed cleanup.
 
 **Example**
 
@@ -177,7 +191,20 @@ end;
 
 - ⚠️ `finally` does **not** swallow the exception - it runs, then the exception
   continues propagating unless the block itself raises/exits. Distinguish from
-  `except`.
+  `except`. An exception raised in the `finally` part replaces the one
+  that was propagating: the first object is destroyed and the new one goes
+  on (18.3.2).
+- *What runs the `finally` part, and in what order* (dcc64 37.0,
+  2026-11-29): leaving the guarded part by `Exit`, `Break`, `Continue`, an
+  exception, or by falling off its end runs the `finally` part; of nested
+  `try` statements the innermost first. `Exit(V)` stores V in `Result`
+  BEFORE the `finally` parts run, and a `finally` part may read and change
+  it: with `Exit(1)` inside two nested `try .. finally`, the inner part
+  reads `Result = 1`, `Inc(Result, 10)` there makes the outer part read 11
+  and the function return 11. `Exit`, `Break` and `Continue` are equally
+  legal in an `except` part (the handled exception is destroyed first,
+  18.3.2). `Halt` does not run a `finally` part: `try Halt(0); finally S;
+  end` ends the program without running S (5.6.5).
 - ⚠️ *No `Exit`, `Break` or `Continue` may leave a `finally` part:* each is
   `E2126 Cannot BREAK, CONTINUE or EXIT out of a FINALLY clause`, also when
   conditional (`finally if C then Exit; end`) and also from a `try` nested
@@ -187,8 +214,9 @@ end;
   or in a nested routine called from there, and all three in an `except`
   part. ⚠️ A `try` whose
   guarded part is empty (`try finally Exit; end`, `try ; finally ...`, `try
-  begin end; finally ...`) is NOT checked - dcc compiles it clean, so the rule
-  needs a non-empty guarded statement list. dcc stops at the first E2126 in a
+  begin end; finally ...`) is NOT reported - dcc discards a `try` with
+  nothing to guard before the check and compiles it clean. That is the
+  compiler's behaviour; the rule itself has no such exception. dcc stops at the first E2126 in a
   compilation (one is reported however many there are). dcc64 37.0,
   2026-10-30.
   "Leaving" is lexical: the search for the loop (Break, Continue) or the
@@ -213,7 +241,7 @@ end;
 
 | | |
 |---|---|
-| **Introduced** | Delphi 1; `RaiseOuterException`/inner 2009 |
+| **Introduced** | Delphi 1 (1995) |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -282,7 +310,7 @@ raise E at ReturnAddress;           // raise at a specific address
 
   dcc64 37.0, 2026-10-29.
 - `raise` **transfers ownership** of the exception object to the RTL - do not free
-  the raised instance.
+  the raised instance; who destroys it, and when, is 18.3.2.
 - ⚠️ *The raised expression must be a class INSTANCE:* `raise 5`, an
   interface, a record, a class reference (the common slip `raise Exception;`)
   and `raise nil` are each `E2021 Class type required`; any object is
@@ -298,6 +326,64 @@ raise E at ReturnAddress;           // raise at a specific address
   declared, `raise at at P` compiles (dcc64 37.0, 2026-11-20).
 - *AST:* `RaiseStmt { exception?, atAddr? }` (no `exception` ⇒ re-raise).
 
+### 18.3.2 Exception object ownership
+
+| | |
+|---|---|
+| **Introduced** | Delphi 1 (1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+From `raise` on, the exception object belongs to the run-time library; the
+way the handler is left decides when it is destroyed.
+
+**Example**
+
+```pascal
+try
+  DoRisky;
+except
+  on E: EMyError do
+  begin
+    Log(E.Message);
+    raise;                       // the same object goes on, not destroyed
+  end;
+  on E: Exception do
+    raise EWrapped.Create('x');  // E is destroyed, the new object goes on
+end;
+```
+
+**Semantics & parsing notes**
+
+- *How the handler is left decides* (dcc64 37.0, 2026-11-29). The rule is
+  the same for all three forms of the except part - an `on` handler, the
+  catch-all statement list and the `else` part:
+  - *Normally* (the handler's statement ends): the object is destroyed,
+    then the statement after the `try` runs.
+  - *By a bare `raise`:* the object is passed on undestroyed; the next
+    handler receives the same object and it is destroyed when that one ends.
+  - *By raising another object* (`raise EOther.Create(..)`): the handled
+    object is destroyed first, then the new exception propagates. Nothing
+    links the two - the new object's `InnerException` is nil (18.5.1).
+  - *By `Exit`, `Break` or `Continue`:* the object is destroyed, then the
+    jump is made.
+- *`raise E` of the object being handled is an error of the program the
+  compiler accepts:* `on E: EMyError do raise E;` compiles with no
+  diagnostic. The handler is left by a raise that is not the bare one, so
+  the object is destroyed - and the same, now freed, object propagates: the
+  outer handler reads freed memory (an empty `Message`, then runtime error
+  216 at its second destruction). Write the bare `raise`.
+- *Keeping the object:* `AcquireExceptionObject` (System) returns the
+  object being handled and detaches it - the handler's end no longer
+  destroys it, `ExceptObject` is nil from then on, and the caller owns the
+  object and must free it. It is the one way an exception object outlives
+  its handler; a reference kept any other way - a variable assigned from
+  `E`, an anonymous method that captured `E` (18.1.2) - dangles.
+- *In a `finally` part* an exception raised while another is propagating
+  replaces it: the first object is destroyed before the new one reaches a
+  handler (18.2.1).
+- *AST:* no syntax of its own; the forms are `RaiseStmt` (18.3.1).
+
 ---
 
 ## 18.4 Exception hierarchy
@@ -310,14 +396,17 @@ raise E at ReturnAddress;           // raise at a specific address
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-All catchable exceptions derive from `Exception` (RTL); `on E: Exception` catches
-the broadest meaningful set.
+Any object can be raised and any class can be an `on` type (`E2021`
+otherwise, 18.1.2 and 18.3.1). `Exception` (System.SysUtils) is the
+conventional root: the RTL converts hardware and operating-system faults to
+its descendants, and only its descendants carry `Message` and
+`InnerException`; `on E: Exception` catches the broadest meaningful set.
 
 **Semantics & parsing notes**
 
 - A language-contract class (like `TObject`): the `on` filter type is normally an
-  `Exception` descendant. Non-`Exception` objects can technically be raised but are
-  outside normal handling: `raise TObject.Create` compiles, is not caught by
+  `Exception` descendant. An object of another class is raised and caught
+  like any other, by a handler of its own class: `raise TObject.Create` compiles, is not caught by
   `on E: Exception`, and is caught by `on E: TObject` and by the except
   part's `else` (dcc64 37.0, 2026-10-30).
 - *Not parsing* - a convention for the types of `on … do` handlers.
@@ -334,9 +423,11 @@ the broadest meaningful set.
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Raising a new exception while handling another preserves the original as the
-**inner exception** (`Exception.InnerException`), via `Exception.RaiseOuterException`
-/ `ThrowOuterException`.
+A plain `raise` of a new exception inside a handler REPLACES the handled one:
+the original is destroyed and nothing links the two (18.3.2). Chaining is an
+RTL service: raised through `Exception.RaiseOuterException` /
+`ThrowOuterException`, the new exception keeps the original as its **inner
+exception** (`Exception.InnerException`).
 
 **Example**
 
@@ -353,8 +444,11 @@ end;
 - This is an RTL mechanism (method calls), not new syntax - included because it
   changes the *semantics* of nested raises (chaining vs. replacing). No parser
   impact beyond ordinary calls.
-- The compiler tracks the "current exception" per thread so nested `try` blocks and
-  bare `raise` behave correctly.
+- The RTL keeps the per-thread list of the exceptions being handled, so
+  nested `try` blocks and bare `raise` find the current one; the compiler
+  only checks, lexically, that a bare `raise` stands in a handler (E2145,
+  18.3.1). A plain `raise EOther.Create('second')` in a handler leaves
+  `InnerException = nil` on the new object (dcc64 37.0, 2026-11-29).
 - ⚠️ *`BaseException` is the FIRST (innermost) exception of the chain, distinct from
   `InnerException` once the chain is more than one level deep* - `InnerException`
   is only the immediately-preceding exception. With a single nesting they happen to

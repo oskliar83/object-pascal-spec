@@ -18,14 +18,17 @@ Mostly *semantics* (codegen), little new syntax.
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Globals (unit `var`) live for program duration; locals and value parameters live
-on the **stack**; objects, dynamic arrays, and `New`-allocated data live on the
-**heap**.
+Globals (unit `var`) and typed constants live for program duration; a
+`threadvar` (3.1.5) has one instance per thread; locals and value parameters
+live on the **stack** - except the ones an anonymous method captures, which
+live in a heap frame (17.3.1); objects, string and dynamic-array contents,
+and `New`-allocated data live on the **heap**.
 
 **Semantics & parsing notes**
 
 - Determines lifetime/finalization codegen, not syntax. A declaration's
-  storage follows from its scope (ch.03 §3.3.1).
+  storage follows from its scope (ch.03 3.3.1); when each kind of storage
+  is initialized and finalized is 20.3.2.
 
 ---
 
@@ -72,7 +75,7 @@ end;
   Temp.Free;` in System.SysUtils): a destructor reached through
   `FreeAndNil(G)` already sees `G = nil`, one reached through `G.Free` sees
   `G` still set (dcc64 37.0, 2026-10-30). Pre-10.4 it took
-  an untyped `var` pointer instead; the `const [ref] TObject` form is what lets
+  an untyped `var` parameter (`procedure FreeAndNil(var Obj)`) instead; the `const [ref] TObject` form is what lets
   it accept any `TObject`-descended reference while still writing back to the
   exact variable passed (dcc-verified, dcc32 37.0: `Obj.Free;` leaves `Obj`
   non-nil; `FreeAndNil(Obj);` on a freshly-recreated object of the same variable
@@ -91,7 +94,7 @@ end;
   not.* `const [ref]` only requires the ARGUMENT's static type to be
   assignment-compatible with the parameter's declared type - a `TDerived`
   argument satisfies `const [ref] A: TBase`, the same covariance as an ordinary
-  class-reference assignment (§12.1.1). A `var` parameter requires the
+  object-reference assignment (12.1.1). A `var` parameter requires the
   argument's type to match EXACTLY (dcc-verified, dcc32 37.0: with
   `TDerived = class(TBase)` and a `TDerived`-typed variable `D`,
   `P(D)` against `procedure P(const [ref] A: TBase)` compiles clean, while
@@ -136,7 +139,7 @@ end;
 
 | | |
 |---|---|
-| **Introduced** | strings/dyn-arrays/interfaces D2-D4; **custom managed records 10.4** |
+| **Introduced** | long strings, `Variant` Delphi 2 (1996); interfaces, `WideString` Delphi 3 (1997); dynamic arrays Delphi 4 (1998); `reference to` types Delphi 2009; **custom managed records 10.4 Sydney (2020)** |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -154,15 +157,18 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
 
 - ⚠️ *"Is this type managed?"* is a core type-system query: managed fields force the
   enclosing record/array to also get finalize codegen; managed types are
-  zero-/nil-initialized on entry and finalized on scope exit. Managedness
-  is transitive.
+  zero-/nil-initialized on entry and finalized on scope exit (the exact
+  points: 20.3.2). Managedness is transitive.
 - ⚠️ *The exact set, as the compiler's own `IsManagedType(T)` reports it*
-  (dcc64 37.0, 2026-10-30): managed - `string`, `AnsiString`, `WideString`,
+  (dcc64 37.0, 2026-10-30): managed - `string`, `AnsiString` and its
+  code-paged kinds (`UTF8String`), `WideString`,
   `Variant`, `OleVariant`, a dynamic array, an interface, a `reference to`
-  type, a record with a managed field, a record with an `Initialize`
-  operator (no managed field needed), a static array of a managed element;
-  NOT managed - `ShortString` (and a record holding only one), a class
-  reference/instance (`TObject`). A field's attribute changes the answer:
+  type, a record with a managed field, a record that declares any one of
+  the `Initialize`, `Finalize` and `Assign` operators (no managed field
+  needed; each alone is enough - dcc64 37.0, 2026-11-29), a static array
+  of a managed element;
+  NOT managed - `ShortString` (and a record holding only one), an object
+  reference (`TObject`), a class reference (`TClass`), `Pointer`. A field's attribute changes the answer:
   a record whose only field is `[unsafe] I: IInterface` is NOT managed, one
   with `[weak] I: IInterface` is (and `HasWeakRef` is True for it), one with
   `[weak] O: TObject` is neither (see 20.6.1). `IsManagedType` and
@@ -179,7 +185,115 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
     field; a record that declares only `class operator Assign`; a field of
     an inline anonymous type (`Inner: record S: string end`, `A: array of
     Integer`, `A: array[0..1] of string`); a distinct alias `type string`.
-- `Default(T)`, `Initialize`, `Finalize` intrinsics interact with this.
+- The intrinsics that act on managed storage by hand (dcc64 37.0,
+  2026-11-29): `Finalize(V)` releases the managed parts of `V` and leaves
+  them nil (an interface variable is released at once and reads `nil`
+  after it); `Initialize(V)` sets them to nil without releasing anything -
+  for storage the compiler did not initialize (`GetMem`, 20.7.1);
+  `V := Default(T)` is an ordinary assignment of T's zero value, so it
+  releases what `V` held.
+
+### 20.3.2 Initialization and finalization points
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2 (1996); inline variables 10.3 Rio (2018) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+Where the compiler initializes a managed value to nil and where it releases
+it, by the storage the value lives in.
+
+**Example**
+
+```pascal
+procedure Run;
+var X: IInterface;                 // nil on entry
+begin
+  X := TThing.Create;
+  begin
+    var Y: IInterface := TThing.Create;
+    MakeThing;                     // result unused: a temporary of this block
+  end;                             // Y and the temporary are released here
+end;                               // X is released here, also on an exception
+```
+
+**Semantics & parsing notes**
+
+- *The points, by storage* (dcc64 / dcc32 37.0, 2026-11-29):
+
+  | Storage | Initialized (nil) | Finalized |
+  |---|---|---|
+  | a routine's `var`-section local | on entry | at the routine's exit |
+  | an inline variable (3.1.3) | at its declaration | at the `end` of the block that declares it |
+  | an expression temporary (an unused or intermediate managed result) | - | at the `end` of the `begin .. end` block whose statement list holds the statement; in the routine's outermost block, at the routine's exit |
+  | a value parameter | by the call (one more reference) | at the routine's exit |
+  | a local an anonymous method captures (17.3.1) | on entry | with the capture frame, when the last closure of the activation is released |
+  | an instance field | by the constructor's allocation | after the destructor's body, last-declared field first |
+  | a unit's variable, a typed constant | at program start | after the unit's `finalization` section; units in the reverse of their initialization order, the program's own variables first |
+  | a `threadvar` | per thread, at its start | NOT finalized |
+  | `New(P)` storage | by `New` | by `Dispose` (20.7.1) |
+
+- *A temporary lives to the end of its block, not of its statement:*
+  after `MakeThing;` (a function returning an interface, result unused)
+  the object is alive for the rest of the block. In a loop body written as
+  a block it is released on every pass; in the routine's outermost block it
+  lives until the routine returns - together with the `var`-section
+  locals, after the last statement.
+- *The exit is protected:* a routine with managed locals releases them
+  when an exception leaves it too - the object a local interface holds is
+  destroyed before the caller's handler runs. The compiler wraps the body
+  in an implicit `try .. finally` for it.
+- *A managed `threadvar` is never released by the compiler:* an
+  interface stored in one, by the main thread or by another, is still
+  referenced when the thread and the program end. Assign `nil` (or `''`)
+  before the thread ends.
+- *Order inside one storage:* instance fields are released last-declared
+  first (`FA, FB: IInterface` gives `FB` then `FA`), after the destructor's
+  body has run. A unit's `finalization` section runs with the unit's
+  variables still set.
+
+### 20.3.3 Managed values across calls
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2 (1996) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+What a call does to the reference count of a managed argument and where a
+managed result is stored, by parameter mode.
+
+**Example**
+
+```pascal
+procedure Keep(I: IInterface);          // counted: the callee holds a reference
+procedure Look(const I: IInterface);    // not counted
+procedure Fill(out I: IInterface);      // the argument is released before the call
+function  Make: string;                 // Result is the caller's variable
+```
+
+**Semantics & parsing notes**
+
+- *By mode* (dcc64 / dcc32 37.0, 2026-11-29):
+  - *value:* the callee takes a reference of its own for the call (an
+    interface's count is one higher inside, a string's too) and releases it
+    at its exit. It may assign the parameter.
+  - *`const`:* no reference is taken - the count inside the callee is the
+    caller's. The callee does not keep the value alive: it is valid only
+    while the caller's reference is.
+  - *`var`:* the caller's variable itself; no count changes.
+  - *`out`:* the caller's variable is FINALIZED at the call site, before
+    the callee runs: an interface it held is released (its object may be
+    destroyed before the first statement of the callee), a string reads
+    `''` inside.
+  - *`[unsafe]` on a value parameter:* no reference is taken (20.6.1).
+- *A managed result is a variable of the caller, passed by reference.*
+  `Result` is not initialized on entry: with `function Acc: string; begin
+  Result := Result + 'x'; end;`, `for I := 1 to 3 do S := Acc;` leaves `S`
+  = `'xxx'` - each call found the previous value in `Result`. Assign
+  `Result` before reading it.
+- An unused managed result is a temporary of the calling block (20.3.2).
 
 ---
 
@@ -189,19 +303,33 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
 
 | | |
 |---|---|
-| **Introduced** | strings D2; interfaces D3 |
+| **Introduced** | long strings Delphi 2 (1996); interfaces Delphi 3 (1997); dynamic arrays Delphi 4 (1998) |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Strings and dynamic arrays use copy-on-write reference counting; **interface**
+Long strings and dynamic arrays are reference-counted blocks; **interface**
 references call `_AddRef`/`_Release`, destroying the object at count zero (when
 implemented via `TInterfacedObject`).
 
 **Semantics & parsing notes**
 
+- *Strings are copy-on-write, dynamic arrays are not* (dcc64 37.0,
+  2026-11-29):
+  - A long string (`string`, `AnsiString` and its kinds) is
+    reference-counted and copy-on-write: `S2 := S1` shares the buffer, and
+    a write through an index (`S2[1] := 'b'`) first makes `S2`'s buffer
+    unique - `S1` is unchanged.
+  - A dynamic array is reference-counted only: `B := A` shares the block
+    and an element write is seen through every reference - after `B[0] :=
+    99`, `A[0]` reads 99. Only `SetLength` (and `Copy`) give a unique
+    block.
+  - A `WideString` is not reference-counted: each assignment copies (after
+    `W2 := W1` the two do not share a buffer; 7.1.4).
+- Which calls and scopes take and release a reference: 20.3.2 and 20.3.3.
 - ⚠️ *Object-vs-interface aliasing hazard* (ch.14 §14.3.1): holding both an object
   reference and interface references to the same instance can free it prematurely.
-- The compiler inserts `_Release` calls at scope exit for interface locals.
+- The compiler inserts `_Release` calls at scope exit for interface locals
+  (20.3.2).
 
 ---
 
@@ -216,8 +344,9 @@ implemented via `TInterfacedObject`).
 | **Status** | ❌ Removed (🧪 historical) |
 
 On the mobile/NextGen compilers, **objects** were reference-counted (ARC) like
-interfaces: `Free` was largely unnecessary, fields auto-nilled, `[weak]`/`[unsafe]`
-broke cycles.
+interfaces: an object was destroyed when its last reference went, `Free` only
+set the variable to nil, a `[weak]` reference was zeroed when its object was
+destroyed, and `[weak]`/`[unsafe]` broke cycles.
 
 **Semantics & parsing notes**
 
@@ -239,8 +368,12 @@ broke cycles.
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Field attributes that opt a reference out of strong reference counting, to break
-cycles or avoid keeping a target alive.
+Attributes that opt a reference out of strong reference counting, to break
+cycles or avoid keeping a target alive. `[weak]`: a field, variable or
+parameter of an interface type (effective) or a class type (accepted,
+inert). `[unsafe]`: a field, variable or parameter of a managed type - the
+compiler emits no lifetime code for it - and a function's result, written
+`[Result: unsafe]`.
 
 **Example**
 
@@ -264,6 +397,20 @@ type
   variable (`var [weak] O: TObject;`) and on a parameter (`const [weak] I:
   IInterface`). `[unsafe]` has no such check (`[unsafe] FS: string;`
   compiles). dcc64 37.0, 2026-10-30.
+- *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
+  - *A field:* no lifetime code - the field does not make its record
+    managed, a string as well as an interface (20.3.1).
+  - *A local variable:* `var [unsafe] U: IInterface; U := GI;` takes no
+    reference (the count stays), and neither does a `[weak]` local; a plain
+    local takes one.
+  - *A value parameter:* `procedure P([unsafe] I: IInterface)` takes no
+    reference for the call (20.3.3).
+  - *A function's result:* `[Result: unsafe] function F: IInterface` (the
+    target form of 19.3.2) returns an uncounted reference - calling it
+    leaves no temporary holding the object, where a plain function's unused
+    result holds one to the end of the block (20.3.2). Written without the
+    target, `[unsafe] function F: IInterface` compiles and changes nothing:
+    the result is counted as a plain function's.
 - ⚠️ *On an object reference `[weak]` is accepted and does nothing* (dcc32 and dcc64
   37.0, 2026-10-30): after
   `O.Free` a `[weak] FW: TObject` field still holds the dangling pointer,
@@ -296,7 +443,7 @@ type
 
 | | |
 |---|---|
-| **Introduced** | Pascal/D1 |
+| **Introduced** | Pascal (pre-1995) |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 

@@ -14,7 +14,10 @@ recognise specially.
 | **Status** | ✅ Current |
 
 Four precedence levels, all binary operators left-associative. Full table in
-[§B.7](B-lexical-grammar.md#b7-operators--punctuation-tokens).
+[§B.7](B-lexical-grammar.md#b7-operators--punctuation-tokens). Above all
+four stand the selectors of a designator - `.`, `[ ]`, `( )` and the postfix
+`^` - which bind before any prefix operator: `@P^` is `@(P^)`, `-P^` is
+`-(P^)`, `not A[I]` is `not (A[I])`.
 
 **Semantics & parsing notes**
 
@@ -27,8 +30,16 @@ Four precedence levels, all binary operators left-associative. Full table in
 - *AST:* `BinaryOp { op, left, right }`, `UnaryOp { op, operand }`.
 - ⚠️ *Precedence governs GROUPING, not evaluation ORDER* - and for the actual
   arguments of a routine call, evaluation order is unspecified by the language.
-  See ch.06 §6.2 for the dcc32-observed (right-to-left, implementation-defined,
-  not to be relied on) order for a multi-argument call.
+  See ch.06 §6.2: for one call dcc32 evaluates the arguments right to left
+  and dcc64 left to right.
+- *The order of a binary operator's two operands is not specified either.*
+  Both compilers evaluate them left to right as written where each operand
+  is a call - `F('L') + F('R')`, `F('a') + F('b') * F('c')`, `F('a') -
+  (F('b') + F('c'))` and `F('p') < F('q')` run L R, a b c, a b c, p q -
+  which is an observation, not a guarantee. Only the short-circuit operators
+  fix an order (4.3). dcc64 / dcc32 37.0, 2026-11-29.
+- The inline `if` is a Factor whose `else` branch extends to the end of the
+  enclosing expression; it stands outside the four levels (5.4.1).
 
 ---
 
@@ -40,8 +51,8 @@ Four precedence levels, all binary operators left-associative. Full table in
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`+ - *` (numeric), `/` (real division, never an integer result - a real
-type, or on dcc64 Currency when a Currency operand is involved, 4.2.1), `div`
+`+ - *` (numeric), `/` (real division, never an integer result - Extended,
+or on dcc64 Currency or Comp in the cases 4.2.1 lists), `div`
 (integer division), `mod` (integer remainder), unary `+`/`-`.
 
 **Example**
@@ -73,7 +84,7 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
   Division by zero` (`const K = 1 div 0`). dcc64 37.0, 2026-10-30.
 - `+` is overloaded across numeric, string, set, and dynamic-array operands
   (resolved by operand type). For records, `+` may be user-overloaded (ch.09).
-- Operand promotion follows the numeric ladder (ch.02); mixed int/real ⇒ real.
+- Result types: 4.2.1.
 
 ### 4.2.1 Result type of an operator expression
 
@@ -85,19 +96,42 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
 
 The type an operator expression has - what `var X := A op B` infers (3.1.3)
 and what a member access on `(A op B)` is looked up on. The table is over
-VARIABLES of each type (dcc32 and dcc64 37.0, 2026-09-25); a constant
-expression folds and is typed by its value instead (3.2.1).
+VARIABLES of each type (dcc32 and dcc64 37.0, 2026-09-25).
+
+The notes below answer three different questions about one integer
+expression, and the answers may differ:
+
+- the type the operation COMPUTES in - what decides overflow (`E2099` when
+  folded) and the widening warnings W1024 / W1073;
+- the type of the RESULT - what `var X :=` infers; it carries a value range
+  as well, which is what an overload reads (6.3.1). An *anonymous subrange*
+  is such a result: an unnamed type of Integer's storage with a narrower
+  known range. E2010 names it `Integer`; a variable inferred from it is 4
+  bytes and keeps the range (after `var X := B + B`, `F(X)` takes
+  F(Cardinal) over F(Int64) as `F(B + B)` does), and it is not Integer
+  itself - as the argument of a `var X: Integer` parameter it is `E2033
+  Types of actual and formal var parameters must be identical: Integer and
+  signed 32-bit integer`, where `var X := I shl 2` of an Integer is accepted
+  (dcc64 37.0, 2026-11-29);
+- how the expression ADAPTS as an operand of the next operator - a constant
+  read by its value takes the other operand's type, a typed one does not.
+
+A constant expression folds: it is computed in its operator's type, and the
+folded value is then read by its value again (3.2.1) where that type is 32
+bits or narrower, and keeps the type where it is 64-bit. So `Cardinal(1) -
+2` is E2099 (computed in Cardinal) while `KC + 0` of `KC = Cardinal($200)`
+is an Integer (computed in Cardinal, then read as 512).
 
 | Expression | dcc32 | dcc64 |
 |---|---|---|
-| `B + B`, `B * B` (Byte), `W * W` (Word), `B shl 2`, `Sub + Sub` (a subrange) | anonymous subrange | same |
+| `B + B`, `B * B` (Byte), `W * W` (Word), `B shl 2`, `Sub + Sub` (a subrange) | anonymous subrange (of Integer, defined above) | same |
 | `Sh + Sh` (ShortInt), `-B` | `Integer` | same |
 | `not B` | `Byte` - `not` keeps its operand's type (`not I64` is `Int64`) | same |
 | `I + C` (Integer, Cardinal) | `Int64` | same |
 | `C + C` | `Cardinal` | same |
 | `I + I64`, `U64 + I` | `Int64`, `UInt64` - the 64-bit operand's type | same |
 | `NI + I` (NativeInt) | `Integer` | `Int64` |
-| `I div B`, `I shl 2` | `Integer` | same |
+| `I div B`, `I shl 2` | `Integer` - all of its range | same |
 | `MyI + MyI` (`TMyI = type Integer`) | `Integer` - the distinct type is lost | same |
 | `I / I` | `Extended` | same |
 | `Sg + Sg`, `Sg + I`, `Sg * D`, `E + D`, `DT + 1` (TDateTime), `-Sg` | `Extended` - real arithmetic is Extended whatever the operands | same |
@@ -120,7 +154,7 @@ expression folds and is typed by its value instead (3.2.1).
 | `Names + Arr`, `Names + Other` (two array types of one element) | E2010 | same |
 | `B > I`, `Bo and Bo` | `Boolean` | same |
 | `BB and BB`, `Bo and LB`, `not WB`, `BB = Bo` (`ByteBool`, `LongBool`, `WordBool`) | `Boolean` (2.2.2; dcc64 37.0, 2026-10-30) | same |
-| `P - Q` (two `PChar`, two `PAnsiChar`, two `PByte`) | `Integer` - the distance in elements (`(P + 4) - P` is 4), a `NativeInt`; two `PInteger` under `{$POINTERMATH OFF}` are `E2015` | `Int64` |
+| `P - Q` (two `PChar`, two `PAnsiChar`, two `PByte`) | `NativeInt` (`Integer`) - the distance in elements (`(P + 4) - P` is 4); needs pointer math: two `PInteger` under `{$POINTERMATH OFF}` are `E2015` (10.1.4) | `NativeInt` (`Int64`) |
 | `Ch + 1`, `Ch + I` (Char with an integer) | `W1058 Implicit string cast with potential data loss from 'string' to 'ShortString'` and `E2008 Incompatible types` - no Char arithmetic (`Succ`, `Chr(Ord(Ch) + 1)`) | same |
 | `V + 1`, `I + V`, `V * V`, `V / 2`, `V div 2`, `V shl 2`, `V and Bo`, `S + V`, `V + E` (an enumeration value), `-V`, `not V` | `Variant` - the operation is the Variant's | same |
 | `O + V`, `O + 1`, `not O` (`O: OleVariant`); `V + O` | `OleVariant`; `Variant` - the leftmost variant operand's type | same |
@@ -147,9 +181,10 @@ expression folds and is typed by its value instead (3.2.1).
   operand's type.
 - ⚠️ *There is no Single or Double arithmetic.* Every real operation yields
   Extended - which on dcc64 is the 8-byte type, so `Sg + Sg` there is a
-  Double-sized Extended - except that on dcc64 an operation with a Currency
-  operand stays Currency (Currency arithmetic is integral on that target,
-  as `Abs` shows in 4.11.4). By identity the result is Extended on both
+  Double-sized Extended - except dcc64's Currency and Comp results, which
+  the bullet "dcc64: Currency and Comp stay integral" below owns (not every
+  operation with a Currency operand: `Cu / Cu` and `D / Cu` are Extended).
+  By identity the result is Extended on both
   targets (`O(D * 2)` beside `O(X: Double)` and `O(X: Extended)` takes
   the Extended one, and `var Z := D * 2` is an Extended), but dcc64 NAMES
   the value of a real operation `Double` in a message (`P := D * 2` is
@@ -401,16 +436,21 @@ expression folds and is typed by its value instead (3.2.1).
   - 1` are Integer, `KBig + 0` of `KBig = Cardinal($80000000)` Cardinal,
   while a 64-bit one keeps its type (`K64 + 0` Int64, `UInt64(5) + 0`
   UInt64) and beside a variable the cast's type holds (`C + KI` Int64).
-  `B and 300` and `B and $1FF` are an anonymous subrange (E2010 names it
-  Integer). As an overload argument the result is the hull of its operands'
-  ranges, a hull inside `0..127` a ShortInt (6.3.1: `B and 300` takes
-  F(SmallInt) over F(Word), `Su and Su2` of two `0..9` F(ShortInt) over
-  F(Byte)). With a SUBRANGE operand the type `var X :=` infers follows
-  neither the hull nor the operands' order alone: `Su and Su2` and `Su or
-  5` are ShortInt, `W and Su` Word, `S510 and S510` of a `0..510` and `X300
-  and B` of a `0..300` Integer, `X128 and X200` (`0..128`, `0..200`) Byte
-  but `X200 and X128` Integer, `5 and X128` Byte but `X128 and 5` Integer
-  (dcc64 37.0, 2026-11-13).
+  As an overload argument the result is the hull of its operands' ranges,
+  a hull inside `0..127` a ShortInt (6.3.1: `B and 300` takes F(SmallInt)
+  over F(Word), `Su and Su2` of two `0..9` F(ShortInt) over F(Byte)).
+  A SUBRANGE operand covers as its host does (2.2.5), in either order: `Su
+  and Su2` and `Su or 5` are ShortInt, `W and Su` and `S510 and W` Word,
+  `XN and B` of a `-5..300` SmallInt, `S510 and I` Integer, and `X128 and
+  X200`, `X200 and X128`, `X200 or X128`, `5 and X128`, `X128 and 5`, `X128
+  xor 5` (`0..128`, `0..200`) are all Byte. One case has no named type:
+  where the cover is 16-bit signed only for a subrange or constant that is
+  not negative and passes 255 - `S510 and S510` and `S510 or S510` of a
+  `0..510`, `X300 and B` and `X300 xor B` of a `0..300`, `B and 300`, `B
+  and $1FF` - the result is an anonymous 16-bit subrange: `var X :=` gives
+  a 2-byte variable that is not SmallInt (as a `var X: SmallInt` argument
+  `E2033 ... SmallInt and signed 16-bit integer`) and E2010 names it
+  `Integer`. dcc64 / dcc32 37.0, 2026-11-29.
 - *A SUBRANGE operand computes by its range.* One inside Integer's range
   computes as an Integer (`Su + Su` Integer for a `0..9`), and one that
   cannot be negative meets a Cardinal as unsigned (`Su + C`, `C - Su`,
@@ -461,7 +501,7 @@ expression folds and is typed by its value instead (3.2.1).
 
 | | |
 |---|---|
-| **Introduced** | Pascal; short-circuit controllable via `{$BOOLEVAL}` |
+| **Introduced** | Pascal (pre-1995) |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -471,14 +511,27 @@ expression folds and is typed by its value instead (3.2.1).
 
 - ⚠️ *Same tokens as bitwise* (4.4) - the operand **type** disambiguates: Boolean
   operands ⇒ logical; integer operands ⇒ bitwise. The parser produces the same
-  `BinaryExpr`; the type-checker picks the meaning. A Boolean with an integer
+  `BinaryOp`; the type-checker picks the meaning. A Boolean with an integer
   is neither: `Bo and I` is `E2015 Operator not applicable to this operand
   type`. Any mix of `Boolean` and the `*Bool` types
   yields `Boolean` (2.2.2).
 - *Short-circuit:* by default (`{$BOOLEVAL OFF}`, the modern default) `and`/`or`
   short-circuit (right operand not evaluated when the result is determined).
   `{$BOOLEVAL ON}` forces full evaluation - a directive-dependent **semantic**,
-  important when operands have side effects.
+  important when operands have side effects. `{$B+}` / `{$B-}` are the short
+  forms of `{$BOOLEVAL ON}` / `OFF`; the directive is local and may change from one
+  statement to the next.
+  - The left operand is evaluated first; under `{$B-}` the right one of
+    `and` is skipped when the left is False and of `or` when it is True.
+    A CONSTANT left operand that decides the result skips it as well
+    (`False and F`, `True or F` do not call `F`); a constant on the right
+    does not save the left (`F or True` calls `F`).
+  - `xor` never short-circuits - both operands are always evaluated - and
+    `not` evaluates its operand.
+  - Under `{$B+}` both operands are evaluated in every case, a constant
+    left operand included (`False and F` calls `F`).
+
+  dcc64 / dcc32 37.0, 2026-11-29.
 
 ---
 
@@ -560,8 +613,37 @@ Hi := Value shr 8;
   that declares no comparison operator has no comparison: `P = P2` is
   `E2015 Operator not applicable to this operand type`. dcc64 37.0,
   2026-11-13.
-- Operand types must be compatible; comparing incompatible types is a semantic
-  error (except via implicit numeric promotion): `I = S` is `E2010
+- *Which operands the six operators take* (dcc64 / dcc32 37.0, 2026-11-29).
+  Numbers compare with numbers, text with text (4.7), and:
+
+  | operands | `=` `<>` | `<` `>` `<=` `>=` | owner |
+  |---|---|---|---|
+  | two enumeration values of one type, two Booleans, two characters | yes | yes, by ordinal value (`E < e1`, `Bo < True`) | 2.2 |
+  | an enumeration or a Boolean with an integer (`E = 1`, `Bo = 1`) | `E2008` | `E2008` | |
+  | two sets | yes | `<=` `>=` only; `<` `>` `E2008` | 4.6 |
+  | two objects, one's class descending from the other's; an object with `nil` or an untyped `Pointer` | yes - the references are compared | `E2015` | 12.4.1 |
+  | two objects of unrelated classes; an object with a typed pointer | `E2010` (`'TC' and 'TU'`) | | |
+  | two interfaces, one descending from the other; an interface with `nil` | yes | `E2008` | 14.5.1 |
+  | two unrelated interfaces; an interface with a `Pointer` | `E2010` (`'IA' and 'IU'`) | | |
+  | an interface with an object | `E2015` | | |
+  | two class references, one's class descending from the other's (`C1 = C2`, `C1 = TD`); with `nil` or a `Pointer` | yes | `E2008` | 15.2.1 |
+  | class references of unrelated classes (`C1 = TU`) | `E2010` (`'TCC' and 'class of TU'`) | | |
+  | two dynamic arrays; one with `nil` or a `Pointer` | yes - the references are compared, not the elements | `E2015` | 8.2 |
+  | two static arrays | `E2015` | `E2015` | 8.1 |
+  | two records | `E2015` unless the record declares the operator (above) | the same | 9.3.1 |
+  | two pointers | yes for two of one type and for any pointer with `Pointer` or `nil`; `PInteger = PByte` is `E2010` | only with pointer math: `PB < PB2`, `PC1 < PC2` compile, `PI1 < PI2` and `P < Q` of two `Pointer` are `E2015` | 10.1.4 |
+  | two method pointers (`M1 = M2`), two `reference to` values (`R1 = R2`) | `E2015` | `E2015` | 6.6, 17.1 |
+
+  A procedural operand is CALLED first where it can be called without
+  arguments (5.1.2), and the comparison is of the results: with `G1, G2:
+  function: Integer` holding two different functions that both return 7,
+  `G1 = G2` is True and `G1 = 7` compiles; `RF1 = RF2` of two `reference to
+  function: Integer` alike. A PROCEDURE has no result, so `F1 = F2` of two
+  `procedure` variables is `E2015`, and `F1 = nil`, `M1 = nil` and `R1 =
+  nil` are `E2008`. `@` is the way to compare the addresses: `@F1 = @F2`,
+  `@G1 = @G2` (False above), `@F1 = nil`, `@M1 = @M2`, `@M1 = nil` compile
+  (`@F1 < @F2` is `E2015`); `Assigned(R1)` tests a `reference to` value.
+- *Mismatched scalars:* `I = S` is `E2010
   Incompatible types: 'string' and 'Integer'`. The string's type is named
   first on either side (`S = I` the same; `AnS < D` is `'AnsiString' and
   'Double'`, `S = B` `'string' and 'Boolean'`, `S = E` `'string' and 'TE'`
@@ -737,6 +819,8 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
 
 - ⚠️ `^` is **both** a prefix type-constructor (`^T` = pointer-to-T, ch.10) and a
   **postfix** dereference (`p^`). Position decides - track which in the AST.
+  `U^` of an untyped `Pointer` is an untyped variable, with no type of its
+  own - 10.1.2.
 - `@` result type depends on `{$TYPEDADDRESS}` (typed vs. untyped pointer).
   Under the default `{$T-}` `@I` is the untyped `Pointer`: `PB := @I` with
   `PB: PByte` compiles, and `var Z := @I; Writeln(Z^)` is `E2054 Illegal type
@@ -788,7 +872,7 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   instance involved* (dcc32 37.0): `P := @TBaseCF.IP;` compiles for a
   plain (non-class) method `procedure IP;` and yields the code pointer
   (assignable to `Pointer`). Outside an address-of, the same designator is
-  `E2124 Instance member inaccessible here` - the `@` context is what
+  `E2124 Instance member 'IP' inaccessible here` - the `@` context is what
   legalizes it. Tables of `@TClass.Method` entries (a hand-built vtable)
   rest on it.
 - `{$POINTERMATH ON}` enables `+`/`-`/`[]` on typed pointers (treating them
@@ -856,8 +940,10 @@ if Obj is TButton then
   `E2010`, and an interface on the RIGHT of `is` is always `E2015 Operator not
   applicable to this operand type` - even when the object's class lists that
   interface (`C is IG` with `TC = class(TInterfacedObject, IG)`); use `as` or
-  `Supports`. The per-case rules are owned by §12.4.1 and §14.5.1. dcc64 37.0,
-  2026-10-30.
+  `Supports` (14.5.1, the conversion table). The per-case rules are owned by
+  §12.4.1 and §14.5.1. dcc64 37.0, 2026-10-30.
+- A class-reference value is no left operand of `is` / `as` (`E2015`); `nil
+  is T` is False, `nil as T` is nil - 12.4.1.
 - ⚠️ *The right operand of `is` may be any CLASS-REFERENCE EXPRESSION, not
   only a type name* (dcc32 37.0): with `CV: TPlainClass` (a `class of`
   variable) and `function GC: TPlainClass`, both `Obj is CV` and `Obj is GC`
@@ -923,8 +1009,9 @@ if Obj is not TButton then Exit;
 - Parsed as the `is`+`not` token pair at relational level (no new token, §B.4.1).
 - ⚠️ §4.9's type-name rule holds here too: `O is not TFoo and C` is `(O is not
   TFoo) and C` (dcc64 37.0, 2026-09-26).
-- *AST:* either a `BinaryOp { op: isNot }` or `UnaryOp(not, IsExpr)` - pick one
-  representation and normalise.
+- *AST:* `BinaryOp { op: isNot, left, right }` - one node for the compound
+  relational operator of B.9 (`not in` alike: `op: notIn`), not a `UnaryOp`
+  over an `is`.
 
 ---
 
@@ -936,12 +1023,22 @@ if Obj is not TButton then Exit;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`TypeName(Expr)` - value cast (numeric/ordinal conversion or reference reinterpret).
+`TypeName(Expr)` - a value cast (a conversion, or a reinterpretation of the
+operand's bits) or, over a variable of the same size, a variable cast.
 
 **Grammar**
 
 ```ebnf
-TypeCast = TypeRef "(" Expression ")" ;     (* see §B.9 *)
+TypeCast = CastType "(" Expression ")" ;
+CastType = TypeName | "string" | "file" ;   (* TypeName: B.11 - qualified, nested, generic *)
+(* In the shared grammar a cast is no Factor of its own: the TypeName form
+   is a Designator - a name and a call Selector, a cast because the name is
+   a type's - and the `string` / `file` forms are the Designator head B.8
+   writes out (B.9, "Cast vs. call"). TypeCast names the construct here.
+   A cast is a designator head and takes selectors like a name (B.8):
+   string(P)[1], TFoo(Obj).Bar, TList<Integer>(Obj).Count, PRec(P)^.X.
+   No other type syntax is a cast: ^TRec(P) is E2029, array[0..3] of Byte(I)
+   E2029. *)
 ```
 
 **Example**
@@ -957,14 +1054,47 @@ Btn := TButton(Sender);     // unchecked reference cast
 - ⚠️ *Cast vs. call ambiguity:* `Foo(x)` is a **type cast** iff `Foo` names a type,
   otherwise a **call**. The parser cannot tell syntactically - defer to symbol
   resolution.
-- *Variable (hard) casts* reinterpret storage and can appear as an lvalue
-  (`Cardinal(I) := 1`); *value casts* produce an rvalue. The kind depends on
-  operand. ⚠️ An lvalue cast needs a type of the SAME size as the variable:
+- *The head:* the type is a type name - qualified (`System.Integer(X)`),
+  nested or instantiated (`TList<Integer>(Obj)`) - or one of the reserved
+  words `string` and `file`; the cast then takes selectors as any designator
+  does (`string(P)[1]`, `TFoo(Obj).X := 1`). dcc64 37.0, 2026-11-29.
+- *Two kinds.* A **variable cast** is a cast applied to a variable, to a
+  type of the SAME size, where no conversion is involved; it is itself a
+  variable - it stands on the left of `:=`, takes a field or an index that
+  is assigned (`TRec4(I).A := 1`, `TRec4(Arr4).A := 1`, `TRec8(D).A := 1`),
+  and is passed to a `var` parameter (`VP(Cardinal(I))` and
+  `VP(Cardinal(Rec4))` for `var X: Cardinal`). Every other cast is a
+  **value cast**: of an expression (`VP(Cardinal(I + 1))`) or to a type of
+  another size (`VB(Byte(I))` for `var X: Byte`, `VP(Cardinal(B))`) it is
+  `E2197 Constant object cannot be passed as var parameter` there, and
+  `E2064` on the left of `:=`. dcc64 / dcc32 37.0, 2026-11-29.
+- *What a value cast accepts, by the classes of source and target* (dcc64 /
+  dcc32 37.0, 2026-11-29; the same on both targets):
+
+  | source -> target | result |
+  |---|---|
+  | scalar -> scalar, where a scalar is an integer, a character, a Boolean, an enumeration, a pointer, a class reference, an object, a long string or a dynamic array | accepted whatever the two sizes; the bits are cut or extended: `Byte(I)`, `Int64(I)`, `TE(I)`, `Integer(E)`, `Boolean(I)`, `Char(I)`, `Char(E)`, `TE(Bo)`, `Pointer(I)`, `PInteger(I)`, `Integer(P)` and `Integer(Obj)` (the low 32 bits on Win64), `NativeInt(P)`, `TObject(P)`, `TObject(I)`, `TFoo(Obj)`, `PInteger(Obj)`, `TClass(P)`, `Pointer(Cls)`, `Pointer(S)`, `string(P)`, `Pointer(DynArr)`, `TArray<Integer>(P)`, `NativeInt(S)`, `NativeInt(Cls)` |
+  | integer -> real | the value converts: `Double(I)`, `Single(I)`, `Extended(I64)`, `Currency(I)` |
+  | real -> real | the value converts: `Single(D)`, `Double(Sg)`, `Double(Ex)`, `Currency(D)`, `Double(Cu)` |
+  | real -> any ordinal | `E2089 Invalid typecast` (next bullet) |
+  | record, static array or set <-> anything of the SAME size, a real included | accepted, the bits reinterpreted, an expression too: `TRec4(I)`, `Integer(Rec4)`, `TRec4(I + 1)`, `TRec8(I64)`, `Int64(Rec8)`, `Int64(Arr8)`, `TArr4(I)`, `TArr8(Rec8)`, `TRec8(D)`, `Double(Rec8)`, `TRec4(Sg)`, `Byte(S8)` and `TS8(B)` of a `set of 0..7` |
+  | record, static array or set <-> another size | `E2089`: `TRec4(Rec8)`, `TRec4(I64)`, `TArr4(Arr8)`, `Byte(Rec8)`, `TRec8(Arr4).A`, `Byte(St)` and `Integer(St)` of a `set of Byte` |
+  | `Pointer` -> a procedural type or a `reference to` type | accepted: `TProc0(P)`, `TRef(P)` |
+  | a method pointer <-> `Pointer` | `E2089` both ways (`TMeth(P)`, `Pointer(M)`): two pointers wide |
+  | an interface | 14.5.1 |
+
+  A procedural operand is called first where it can be (5.1.2): `Pointer(G)`
+  and `Integer(G)` of a `G: function: Integer` cast the RESULT, `Pointer(F)`
+  of a `procedure` variable and `Pointer(R)` of a `reference to procedure`
+  are `E2089` (there is no result); `Pointer(@F)` and `Pointer(@Proc)` are
+  the addresses.
+- ⚠️ A variable cast needs a type of the SAME size as the variable:
   `Cardinal(I)`, `Integer(C)`, `SmallInt(W)`, `Byte(Bo)` (a Boolean) compile
   on the left of `:=`, while `Byte(I) := 1`, `Word(I) := 1`, `Integer(I64)
   := 1` and `Int64(I) := 1` are `E2064 Left side cannot be assigned to`;
-  `Int64(D) := 1` over a Double is `E2089 Invalid typecast`. dcc64 37.0,
-  2026-10-31.
+  `Int64(D) := 1` over a Double is `E2089 Invalid typecast`, and `Double(I64)
+  := 1.5` `E2064` - an integer to a real type is a conversion, never a
+  variable cast. dcc64 37.0, 2026-10-31; the last 2026-11-29.
 - *Numeric casts go one way:* an integer to a real type converts (`Double(I)`
   compiles), a real to an integer type is `E2089 Invalid typecast`
   (`Integer(D)` - use `Trunc`/`Round`). An integer cast of an out-of-range
@@ -1017,7 +1147,7 @@ Btn := TButton(Sender);     // unchecked reference cast
 
 | | |
 |---|---|
-| **Introduced** | Pascal/D1; `Default(T)` 2009; `TypeInfo`/`GetTypeKind` RTTI-era |
+| **Introduced** | Pascal (pre-1995); `Default` 2009; `GetTypeKind`, `IsManagedType`, `HasWeakRef`, `IsConstValue` XE7 |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -1045,14 +1175,25 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
 
 **Semantics & parsing notes**
 
-- ⚠️ *Type-or-value arguments:* `SizeOf`, `TypeInfo`, `Default`, `Low`/`High`,
-  `GetTypeKind` accept a **type identifier** where the grammar otherwise expects an
-  expression. The parser needs a special argument rule (accept `TypeRef` here) and
-  must not mis-resolve the type name as a variable.
+- ⚠️ *Type-or-value arguments:* these intrinsics accept a **type** where the
+  grammar otherwise expects an expression - a type name, or a reserved-word
+  type (`SizeOf(string)`, `SizeOf(file)`, `TypeInfo(string)`). The parser
+  needs a special argument rule (accept `TypeRef` here) and must not
+  mis-resolve the type name as a variable. Which of them take a value as
+  well (dcc64 / dcc32 37.0, 2026-11-29):
+
+  | intrinsic | a type | a value |
+  |---|---|---|
+  | `SizeOf`, `GetTypeKind`, `IsManagedType`, `HasWeakRef` | yes | a designator - a variable, a field (`SizeOf(R.X)`), a call (`SizeOf(F)`, `SizeOf(F())`: the result's type, nothing is called), a parenthesised one (`SizeOf((I))`), a literal (`SizeOf(5)`, `GetTypeKind(5)`); an operator expression is `E2029 ')' expected but '+' found` (`SizeOf(I + 1)`, `GetTypeKind(I + 1)`, `IsManagedType(I + 1)`) |
+  | `Low`, `High` | an ordinal, array or short-string type (4.11.4; `High(TRec)` is `E2008`) | the same designators (`High(I)`, `High(A)`, `High(5)`); `High(I + 1)` is that E2029 |
+  | `TypeInfo`, `TypeHandle` | yes | no: `E2133 TYPEINFO standard function expects a type identifier` for both |
+  | `Default` | yes | no: `E2537 DEFAULT standard function expects a type identifier` |
+  | `IsConstValue` | no: `IsConstValue(TRec)` is `E2029 '(' expected but ')' found` | any expression (`IsConstValue(I + 1)`) |
+  | `Length` | no: `Length(TRec)` is that E2029 | a string or an array |
 - ⚠️ *`var`-mutating intrinsics:* `Inc`/`Dec`/`SetLength`/`New`/`Dispose` take their
   first argument **by reference** - the argument must be an lvalue.
-- These are identifiers in `System`, not keywords - but a real compiler hard-codes
-  them. The AST may keep them as `CallExpr` and tag `intrinsic: true`.
+- These are identifiers in `System`, not keywords; the compiler knows each by
+  name. The AST may keep them as `CallExpr` and tag `intrinsic: true`.
 - ⚠️ *`Slice(A, Count)`:* valid **only** as an actual argument to an open-array
   parameter (ch.06 §6.2.6) - it passes the first `Count` elements of `A`. Reject
   it in any other expression position: `E2193 Slice standard function only
@@ -1085,22 +1226,67 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`NameOf(identifier)` returns the source **string name** of the identifier at
-compile time.
+`NameOf(Name)` is the name of a declaration as a string constant.
+
+**Grammar**
+
+```ebnf
+NameOfCall = "NameOf" "(" NameOfArg ")" ;
+NameOfArg  = TypeName | "string" ;   (* a name, qualified or generic; B.11 *)
+```
 
 **Example**
 
 ```pascal
-ShowMessage(NameOf(Button1));   // 'Button1'
-LogField(NameOf(TCustomer.Name));
+var Count: Integer;
+...
+Writeln(NameOf(Count));              // 'Count'
+Writeln(NameOf(TCustomer.Save));     // 'Save' - a method through its class
+Writeln(NameOf(TList<Integer>));     // 'TList'
 ```
 
 **Semantics & parsing notes**
 
-- Argument is an **identifier/qualified-identifier reference**, resolved but not
-  evaluated; the result is a compile-time string constant.
-- Intrinsic identifier, not a reserved word - needs the original-case spelling
-  preserved by the lexer (§B.3).
+- *The argument is a name that is resolved and not evaluated* - never an
+  expression. Accepted (dcc64 37.0, 2026-11-29):
+  - a variable, a parameter, a local, a true constant, an enumeration value
+    (`NameOf(eB)`), a routine (`NameOf(Proc)`), an intrinsic
+    (`NameOf(Writeln)`), `Self`;
+  - a type: `NameOf(Integer)`, `NameOf(string)`, a nested type through its
+    outer one (`NameOf(TFoo.TInner)`,
+    `NameOf(TDictionary<string, Integer>.TPairEnumerator)`), an instantiated
+    generic (`NameOf(TList<Integer>)`), and a type parameter inside its
+    generic (`NameOf(T)` is `'T'`, whatever the instantiation);
+  - a unit-qualified name (`NameOf(System.SysUtils.IntToStr)`,
+    `NameOf(Prog.I)`);
+  - through a TYPE name: an instance method (`NameOf(TFoo.Save)`), a class
+    variable (`NameOf(TFoo.CV)`), a nested type; and, bare inside a method
+    of the class, a class variable or a class constant (`NameOf(CV)`,
+    `NameOf(KC)`).
+- *Rejected:*
+  - `E2372 Identifier expected` for every instance member reached through a
+    value or bare inside a method - a field or property through a variable
+    (`NameOf(R.F)`, `NameOf(Obj.Name)`, `NameOf(List.Count)`), through
+    `Self.` (`NameOf(Self.F)`), or bare (`NameOf(F)`, `NameOf(Save)`,
+    `NameOf(Name)` in a method of the class); for a CLASS method bare or
+    through the type (`NameOf(CM)`, `NameOf(TFoo.CM)`); for a class constant
+    and an enumeration value through the type (`NameOf(TFoo.KC)`,
+    `NameOf(TE.eA)`); for an index (`NameOf(A[2])`) and a literal
+    (`NameOf(5)`);
+  - `E2096 Method identifier expected` for an instance FIELD through the
+    type (`NameOf(TFoo.F)`, of a class or a record);
+  - `E2233 Property 'Name' inaccessible here` for a property through the
+    type (`NameOf(TFoo.Name)`);
+  - `E2029 '.' expected but ')' found` for a bare unit name
+    (`NameOf(System.SysUtils)`), `E2029 ')' expected but '+' found` for an
+    operator expression (`NameOf(I + 1)`), `E2003` for an undeclared name.
+- *The result is the LAST segment, in its DECLARED spelling* - not as
+  written at the call: `NameOf(count)` of `var Count` is `'Count'`,
+  `NameOf(SYSTEM.sysutils.inttostr)` `'IntToStr'`, `NameOf(INTEGER)`
+  `'Integer'`, `NameOf(String)` `'string'`. Type arguments are dropped
+  (`NameOf(TList<Integer>)` is `'TList'`). It is a constant expression of
+  type `string`: `const K = NameOf(Count);` compiles.
+- Intrinsic identifier, not a reserved word.
 - *AST:* `NameOfExpr { ref }` → folds to a string literal.
 
 ### 4.11.2 Formatted arguments of `Write`/`Writeln`/`Str`
@@ -1179,7 +1365,7 @@ Automation call`.
 **Grammar**
 
 ```ebnf
-NamedArg = Identifier ":=" Expression ;
+NamedArg = Ident ":=" Expression ;
 (* valid only in an argument/index list of a Variant-typed call *)
 ```
 
@@ -1269,12 +1455,29 @@ overload holding the value (3.1.3), as any constant does - `Default(T)` and
 integer operand one mixes by a row of its own, not as an Integer (4.2.1:
 `C + Ord('A')` of a Cardinal is Cardinal, `C + Ord(eB)` Int64).
 
+*One constant call, three readings.* The rows of this section answer the
+first question only; a folded call is read differently in the other two
+positions (the three questions of 4.2.1), and the readings do not follow
+from one another:
+
+| call | `var X :=` infers | as an overload argument | as an operand beside a Cardinal `C` (4.2.1) |
+|---|---|---|---|
+| `High(Byte)` | `Integer` (the step rule) | by value: `F(Byte)` | as a Byte: `C + High(Byte)` Cardinal |
+| `High(ShortInt)` | `Integer` | by value: `F(ShortInt)` | as a ShortInt: Int64, W1024 |
+| `SizeOf(I)` | an anonymous subrange (4 bytes; not `Integer` itself, 4.2.1) | by value: `F(ShortInt)` | adapts as a literal: Cardinal |
+| `Ord('A')` | `Integer` | by value: `F(ShortInt)` | as a Word: Cardinal |
+| `Ord(eB)` | `Integer` | by value: `F(ShortInt)` | as a ShortInt: Int64, W1024 |
+| `Length('abc')` | `Integer` | by value: `F(ShortInt)` | as an Integer: Int64, W1024 |
+
+(`F` overloaded over ShortInt, Byte, SmallInt, Word, Integer, Cardinal and
+Int64; dcc64 37.0, 2026-11-29.)
+
 **Fixed result, whatever the argument**
 
 | Intrinsic | Result | Notes |
 |---|---|---|
 | `Chr(X)` | `Char` | |
-| `SizeOf(T\|X)`, `FilePos(F)`, `FileSize(F)` | `Integer` | |
+| `SizeOf(T\|X)`, `FilePos(F)`, `FileSize(F)` | `Integer` | `SizeOf` as an anonymous subrange of it (the table above) |
 | `Hi(X)`, `Lo(X)` | `Word` | of any width (`Hi(B)`, `Hi(I64)`); of a constant `Integer` |
 | `NameOf(X)` | `string` | |
 | `Trunc(X)`, `Round(X)` | `Int64` | of a `Single` too; `Trunc(I64)` of an integer is `E2008`, `Round(I)` is accepted |
@@ -1337,7 +1540,7 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
 | `Abs(X)` | integer: the widening note under the step rule (`Abs(Byte)` = `Integer`, `Abs(UInt64)` = `Int64`, `Abs(NativeUInt)` = `NativeInt`). Real: **`Extended` on dcc32 for every real type**; on dcc64 `Currency` stays `Currency` and `Comp` stays `Comp` (their arithmetic is integral there), every other real is `Extended` (printed `Double`). `Abs(2.5)` is a real. `Abs(Variant)` is a real |
 | `Sqr(X)` | integer: `Integer` for anything up to 32-bit SIGNED, but a 32-bit **unsigned stays `Cardinal`**, and the 64-bit ones keep their signedness (`Int64`, `UInt64`, `NativeInt`, `NativeUInt`). Real: `Extended` for every real, **`Currency` and `Comp` included** (unlike `Abs`), and so is `Sqr(Variant)` (dcc32 / dcc64, 2026-10-12) |
 | `Swap(X)` | a 16- or 32-bit integer keeps its type (`Word`, `SmallInt`, `Integer`, `Cardinal`); `Byte` and `ShortInt` give `SmallInt` (2026-10-12), `Int64` and a constant `Integer` |
-| `Copy(S, I, N)` / `Copy(A, I, N)` | the FIRST argument's type: `AnsiString` stays `AnsiString`, `ShortString` stays `ShortString`, a string literal is `string`, a dynamic array (incl. `TArray<T>`) stays that array type; `Copy(A)` with no range works for a dynamic array and is `E2035` for a string; a static array is `E2008` |
+| `Copy(S, I, N)` / `Copy(A, I, N)` | the FIRST argument's type: `AnsiString` stays `AnsiString`, `ShortString` stays `ShortString`, a string literal is `string`, a dynamic array (incl. `TArray<T>`) stays that array type; `Copy(A)` with no range and `Copy(A, I)` with no count work for a dynamic array (8.2.2), and `Copy(S)` is `E2035` for a string; a static array is `E2008` |
 | `Concat(A, B, ...)` | the `+` of 4.2.1 folded left to right: all arguments of ONE type give that type (`AnsiString`, `WideString`, `UTF8String`, `RawByteString`, a dynamic array type), **`ShortString`+`ShortString` is `AnsiString`** and **`AnsiChar`+`AnsiChar` is `ShortString`**, and a literal takes the other arguments' string type - `Concat(A, 'x')`, `Concat('x', A)`, `Concat(A, A, 'x')`, `Concat(SS, 'x')`, `Concat(SS, A)` are `AnsiString`, `Concat(U8, 'x')` `UTF8String`, `Concat(WS, 'x')` and `Concat(WS, A)` `WideString` (dcc32 / dcc64, 2026-10-12). Two code pages (`Concat(A, U8)`), `Char` operands and literals alone: `string` |
 | `Default(T)` | `T` for a record, an ordinal, a real, a string, a STATIC array. **`Pointer` for every reference type** - class, interface, dynamic array, procedural/method/reference type, class reference, pointer: `var X := Default(TObj); X.Free` is `E2018 Record, object or class type required` and `var A := Default(TDynI); A[0]` is `E2016` |
 | `AtomicIncrement`/`AtomicDecrement`/`AtomicExchange`/`AtomicCmpExchange` | the first argument's type (`Integer`, `Cardinal`, `Int64`, `UInt64`, `NativeInt`, `Pointer`); an object reference is `E2008` |
@@ -1368,12 +1571,13 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
 User-defined operators are declared on **records** (and managed records), not
 classes. The operator *use* grammar is unchanged (the operators above); only
 resolution changes. Declaration syntax (`class operator Add(...)`, `Implicit`,
-`Equal`, etc.) is in [ch.09](09-records.md).
+`Equal`, etc.) is in [ch.09](09-records.md); which operator name stands
+for which operator symbol is the table of 9.3.1.
 
 **Semantics & parsing notes**
 
 - When an operator's operands are record types, resolution searches for a matching
   `class operator` (incl. `Implicit`/`Explicit` conversions). Otherwise built-in
   semantics apply.
-- *Parser impact:* none at the operator site - same `BinaryExpr`/`UnaryExpr`; the
+- *Parser impact:* none at the operator site - same `BinaryOp`/`UnaryOp`; the
   type-checker dispatches to the overload.

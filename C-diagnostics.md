@@ -6,9 +6,11 @@ table of `{$WARN}` identifiers, and the option table of the MSBuild task that
 maps each identifier to a `DCC_` property. An item says whether the compiler
 printed the message - its **Repro** row is `verified` (`verified as an error
 only` where the number is printed as an error alone) or `not reproduced` -
-and what is not determined. The full rule of a message belongs to the section
-that governs the construct - the item links it - and is settled there, not
-here.
+and what is not determined. Where a chapter section states the rule of a
+message, the item's **Governed by** row links it and the rule is settled
+there, not here. A message no chapter names - most of the off-by-default,
+build and documentation-comment messages - has its whole statement in its
+item, and the row names the section of the construct.
 
 How the states are set (`{$WARNINGS}`, `{$HINTS}`, `{$WARN id
 ON|OFF|ERROR|DEFAULT}`, `-W`, `-H`, the project properties) is
@@ -25,28 +27,25 @@ made the compiler print it.
 
 ## C.1 The shape of the catalog
 
-- **Numbers and letters.** A message has a number and a text; the letter is
-  not part of the table for the messages whose severity can change. The table
+- **Numbers and letters.** A message has a number and a text. The number
+  identifies it; the letter is the state it is printed in - `W` a warning,
+  `H` a hint, `E` an error, `F` a fatal one - and a warning raised to an
+  error keeps its number ([1.3.6](01-program-structure.md)). The table
   stores 101 texts with a neutral prefix: 1000-1079 and 1201-1208 (the
-  warnings with an identifier) and a few of the 2xxx range. dcc prints `W`
-  for a warning, `H` for a hint, `E` when the message is raised to an
-  error and `F` when it is fatal - so `E1000` is W1000 under
-  `{$WARN SYMBOL_DEPRECATED ERROR}`, with the same number and text. A tool
-  comparing diagnostics must compare the number and treat the letter as the
-  state.
+  warnings with an identifier) and a few of the 2xxx range.
 - **Identifiers.** The compiler has 88 `{$WARN}` identifiers, in the order
   of the numbers: the n-th identifier governs message 1000+n (80 of them,
-  1000-1079), the last eight (`XML_*`) govern 1201-1208. There is no other
-  spelling: a number (`{$WARN 1000 ON}`, `{$WARN W1000 ON}`) and the
-  MSBuild-only name `WIDENING_STRING_LOST` are `E1030`. Every one of the
-  88 is accepted by `{$WARN}`, the dead ones included.
-- **Hints have no identifier.** Every `H2xxx` is governed by `{$HINTS}`
-  (`-H`) alone, and no warning setting touches it; the one hint with an
-  identifier is `H1054`, the plain `{$MESSAGE}` (C.2.55).
-- **MSBuild properties.** 77 identifiers have a property, named `DCC_` plus
-  the identifier - with one exception, `DCC_WIDENING_STRING_LOST` for
-  `CVT_WIDENING_STRING_LOST`. Eleven have none and can be set only in
-  source or through `DCC_AdditionalSwitches`: `RLINK_WARNING`,
+  1000-1079), the last eight (`XML_*`) govern 1201-1208. Every one of the
+  88 is accepted by `{$WARN}`, the dead ones included; the directive's
+  forms and what it rejects are 1.3.6's.
+- **Hints have no identifier** and follow `{$HINTS}` alone (1.3.6); the one
+  hint with an identifier is `H1054`, the plain `{$MESSAGE}` (C.2.55).
+- **MSBuild properties.** How a property becomes a switch is 1.3.6's; which
+  identifier has one is each item's **`$WARN` id** row. 77 identifiers have
+  a property, named `DCC_` plus the identifier - with one exception,
+  `DCC_WIDENING_STRING_LOST` for `CVT_WIDENING_STRING_LOST`
+  (`DCC_CVT_WIDENING_STRING_LOST` is ignored). Eleven have none and can be
+  set only in source or through `DCC_AdditionalSwitches`: `RLINK_WARNING`,
   `NON_PORTABLE_TYPECAST` and `UNSAFE_VOID_POINTER` (present in the
   build task's option table, absent from `CodeGear.Delphi.Targets`), and
   `LOST_EXTENDED_PRECISION`, `LNKDFM_NOTFOUND`, `MOBILE_DELPHI`,
@@ -56,26 +55,45 @@ made the compiler print it.
 - **Defaults.** Observed where the message could be produced: a message that
   appears with no setting is on; one that appears only under `-W+id` is
   off. Off by default: W1046, W1047, W1048, W1059, W1060, W1066, W1068,
-  W1071, W1072, W1076, W1077. The MSBuild option table agrees with the compiler
-  except for `COMBINING_SIGNED_UNSIGNED64` (W1073): the table says
-  `false`, the compiler reports it with no setting.
-- **Numbers that are errors.** Five numbers of the warning range are errors
-  that no setting lowers: `E1012` (the narrow-target half of 1012),
-  `E1025` under C++ output, `E1026`/`F1026`, `E1030` and `E1038`.
-  Their identifiers exist and are accepted.
-- **Classes.** `source` - decidable from the source text by a parser and an
-  analyzer; `flow` - needs the compiler's data-flow analysis of a routine
-  body; `codegen/linker/build` - depends on the build (packages, object and
-  resource files, options) and is not decidable from one module's source;
-  `obsolete` - not emitted by dcc 37.0 for Windows (leftovers of the .NET,
-  POSIX-hosted and ARC compilers, or shapes that are errors or silent now).
+  W1071, W1072, W1076, W1077. W1070 is off in the MSBuild option table and
+  was never printed. The option table agrees with the compiler for every
+  message printed except W1073 (C.2.74).
+- **Numbers that are errors.** Seven numbers of the warning range are
+  printed as errors that no setting lowers: `E1012` (the narrow-target half
+  of 1012, C.2.13), `E1019` (a `for` counter that is no simple variable,
+  C.2.20), `E1025` under C++ output (C.2.26), `E1026` / `F1026`,
+  `F1027`, `E1030` (`F1030` on the command line) and `E1038`. 1012,
+  1019 and 1025 are warnings in their other shapes; the other four are never
+  anything but errors - their identifiers exist, are accepted and change
+  nothing.
+- **Fields of an item.** The heading's letter is the one dcc prints with no
+  setting - `W` or `H`, `E` / `F` for a number printed only as an error; a
+  number never printed keeps `W` (it has an identifier) or `H`, and `x`
+  where the table's text has the neutral prefix. **Default** is `on` or
+  `off` where the message was printed; `on` / `off per the MSBuild option
+  table` is that table's value for a message never printed, and `not
+  determined` a message never printed for which the table has no value.
+  **Repro** is `verified` (printed as a hint or warning), `verified as an
+  error only`, or `not reproduced`. An item that gives the message's
+  position says "Reported at"; 1.3.6's table holds, for the messages it
+  lists, that position and the token whose directive state decides.
+- **Classes.** `source` - decidable from the module's source and its uses
+  closure, given the target and the options (some need `--doc` or the
+  compiler's code page); `flow` - needs the compiler's data-flow analysis of a
+  routine body; `codegen/linker/build` - depends on the build (packages,
+  object and resource files, the linker) and is not decidable from one
+  module's source; `obsolete` - not emitted by dcc 37.0 for Windows
+  (leftovers of the .NET, POSIX-hosted and ARC compilers, or shapes that are
+  errors or silent now).
 - **Not in dcc 37.0.** W1080 (the `noreturn` warning of 13.1,
   [Appendix A](A-version-history.md)) is not in the 37.0 message table.
 
-Counts: 130 table entries - 88 with an identifier (1000-1079, 1201-1208) and
-42 of the 2xxx range (8 of those are errors or I/O failures, C.4); by class 82
-source, 4 flow, 25 codegen/linker/build, 19 obsolete; 71 reproduced as a hint
-or warning, 4 only as errors, 55 not reproduced.
+Counts: 130 numbers - 88 with an identifier (1000-1079, 1201-1208) and 42 of
+the 2xxx range. 122 have an item (80 in C.2, 8 in C.3, 34 in C.4); the other
+8 are the I/O texts and the error numbers named at the head of C.4. Of the
+122, by class: 81 source, 4 flow, 18 codegen/linker/build, 19 obsolete; by
+**Repro**: 71 printed as a hint or warning, 4 only as errors, 47 not
+reproduced.
 
 ---
 
@@ -90,7 +108,7 @@ or warning, 4 only as errors, 55 not reproduced.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.5.2](02-fundamental-types.md), [6.5.1](06-routines.md) |
+| **Governed by** | [2.5.2](02-fundamental-types.md) |
 
 A use of a symbol declared with the `deprecated` hint directive. One message
 per use, at the use; a `deprecated 'text'` appends `: 'text'`. A type alias
@@ -121,7 +139,7 @@ A deprecated class operator, a `for ... in` enumerator and a name in a
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.5.2](02-fundamental-types.md), [6.5.1](06-routines.md) |
+| **Governed by** | [2.5.2](02-fundamental-types.md), [6.6.1](06-routines.md) |
 
 A use of a symbol declared with the `library` hint directive. The directive is
 the DECLARATION's where it follows a type (`T = procedure library;` marks T).
@@ -145,7 +163,7 @@ var X: T;   // W1001 Symbol 'T' is specific to a library
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.5.2](02-fundamental-types.md), [6.5.1](06-routines.md) |
+| **Governed by** | [2.5.2](02-fundamental-types.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md) |
 
 A use of a symbol declared with the `platform` hint directive.
 
@@ -171,7 +189,7 @@ rule of the use is
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.5.2](02-fundamental-types.md), [6.5.1](06-routines.md) |
+| **Governed by** | [2.5.2](02-fundamental-types.md) |
 
 A use of a symbol declared with the `experimental` hint directive; the rule
 of the use is [2.5.2](02-fundamental-types.md).
@@ -193,11 +211,11 @@ end.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
+| **Governed by** | [1.2.1](01-program-structure.md) |
 
 A `uses` entry naming a unit whose heading carries `library`. Reported at the
-entry, for every entry of every using module; the rule - which entries, the
-name printed, the line and the state read - is
+token after the unit's name, for every entry of every using module; the
+rule - which entries, the name printed, the line and the state read - is
 [1.2.1](01-program-structure.md).
 
 ```pascal
@@ -214,7 +232,7 @@ uses u;           // W1004 Unit 'u' is specific to a library
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
+| **Governed by** | [1.2.1](01-program-structure.md) |
 
 A `uses` entry naming a unit whose heading carries `platform`
 ([1.2.1](01-program-structure.md)).
@@ -233,7 +251,7 @@ uses u;   // W1005 Unit 'u' is specific to a platform
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
+| **Governed by** | [1.2.1](01-program-structure.md) |
 
 A `uses` entry naming a unit whose heading carries `deprecated`.
 
@@ -254,7 +272,7 @@ rule is [1.2.1](01-program-structure.md).
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
+| **Governed by** | [1.2.1](01-program-structure.md) |
 
 A `uses` entry naming a unit whose heading carries `experimental`
 ([1.2.1](01-program-structure.md)).
@@ -278,9 +296,12 @@ uses u;   // W1007 Unit 'u' is experimental
 A class method offered for an interface method where one is `safecall`
 returning T and the other `stdcall` returning `HRESULT` with the result as an
 `out` parameter. In the shape below the warning stands at the class header
-TOGETHER with `E2291 Missing implementation of interface method`. Assigning
-between `Integer` and `HRESULT` values is silent;
-routines of the two result types through procedural types are E2010.
+TOGETHER with `E2291 Missing implementation of interface method`. The pair
+warns in either direction (the interface's method the `stdcall` one too); a
+`safecall` procedure against a `stdcall` function returning `HRESULT` with no
+`out` parameter is E2291 alone (dcc64 37.0, 2026-11-29). Assigning between
+`Integer` and `HRESULT` values is silent; routines of the two result types
+through procedural types are E2010.
 
 ```pascal
 type
@@ -358,18 +379,17 @@ type
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md) |
+| **Governed by** | [1.1.1](01-program-structure.md) |
 
-Any token after the final `end.` of a module. Comments and directives are not
-text.
+Any text after the final `end.` of a module. Only blanks, control characters
+and `//` comments are not text; a `{ }` or `(* *)` comment and a directive
+are. The rule is 1.1.1's.
 
 ```pascal
 begin
 end.
 garbage   // W1011 Text after final 'END.' - ignored by compiler
 ```
-
-The rule is stated in full in 1.1.1.
 
 ### C.2.13 W1012 Constant expression violates subrange bounds
 
@@ -400,10 +420,11 @@ end.
 ```
 
 2.6.1 states the split and the sites (the same at every place a constant
-goes to a target); the row stands at the token after the constant.
+goes to a target); reported at the token after the constant.
 
-Not determined: a constant expression folded with a UInt64 intermediate
-(`dI64 := 18446744073709551615 + 0` is W1012 in dcc - the folding's own).
+A folded constant is judged as the value and type its fold gives (4.2.1):
+`I64 := 18446744073709551615 + 0` is W1012 like the literal alone, `I :=
+3000000000 + 0` like `I := 3000000000` (dcc64 37.0, 2026-11-29).
 
 ### C.2.14 W1013 Constant 0 converted to NIL
 
@@ -414,7 +435,7 @@ Not determined: a constant expression folded with a UInt64 intermediate
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [10.1.2](10-pointers-files.md), [2.6.1](02-fundamental-types.md) |
+| **Governed by** | [10.1.2](10-pointers-files.md) |
 
 An integer constant written with literals alone that folds to 0, where a
 pointer is expected: assigned to a `Pointer`, a typed pointer or a `PChar`,
@@ -429,7 +450,7 @@ begin
 end.
 ```
 
-10.1.2 states the rule; the row stands at the token after the constant.
+10.1.2 states the rule; reported at the token after the constant.
 
 ### C.2.15 W1014 String constant truncated to fit STRING[%ld]
 
@@ -462,7 +483,7 @@ end.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [5.5.1](05-statements.md), [6.2.2](06-routines.md) |
+| **Governed by** | [5.5.1](05-statements.md) |
 
 The control variable of an enclosing `for` loop passed as a `var`, `out` or
 untyped `var` argument inside the loop body.
@@ -563,7 +584,7 @@ end;
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [12.2.4](12-inheritance-polymorphism.md), [11.3.1](11-classes.md) |
+| **Governed by** | [12.2.4](12-inheritance-polymorphism.md) |
 
 A constructor call through a class NAME - not a class reference, `inherited`,
 `Self` or a type parameter - one row per abstract method the class's NAME
@@ -606,7 +627,7 @@ end.
 ```
 
 4.5 states the rule (the host's values, the constant on either side, typed
-constants, operators' values); the row stands at the token after the right
+constants, operators' values); reported at the token after the right
 operand.
 
 Not determined: two constants compared, and a constant written with a sign at
@@ -642,7 +663,7 @@ end.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [4.5](04-expressions-operators.md), [4.2.1](04-expressions-operators.md) |
+| **Governed by** | [4.5](04-expressions-operators.md) |
 
 A comparison (any of the six) whose operands are an unsigned host and an
 operand that can be negative in a host no larger: `Integer` with
@@ -658,8 +679,8 @@ end.
 ```
 
 4.5 states the rule: subranges by their host, operators by what they
-compute in, constants that adapt, NativeInt / NativeUInt per target. The
-row stands at the token after the right operand.
+compute in, constants that adapt, NativeInt / NativeUInt per target. Reported
+at the token after the right operand.
 
 ### C.2.25 W1024 Combining signed and unsigned types - widened both operands
 
@@ -684,7 +705,7 @@ begin
 end.
 ```
 
-4.2.1 states the rule and the result types; the row stands at the token
+4.2.1 states the rule and the result types; reported at the token
 after the right operand.
 
 Not determined: two constants folded (`-1 + 4294967295` is W1024).
@@ -695,17 +716,21 @@ Not determined: two constants folded (`-1 + 4294967295` is W1024).
 |---|---|
 | **Text** | `Unsupported language feature: '%s'` |
 | **`$WARN` id** | `UNSUPPORTED_CONSTRUCT` (`DCC_UNSUPPORTED_CONSTRUCT`) |
-| **Default** | an error wherever the message was produced; the id changes nothing |
+| **Default** | on |
 | **Class** | source |
-| **Repro** | verified as an error only |
-| **Governed by** | [19.3.2](19-rtti-attributes.md), [6.7.1](06-routines.md) |
+| **Repro** | verified |
+| **Governed by** | [1.3.6](01-program-structure.md), [6.10](06-routines.md) |
 
-Two shapes met. (a) With UNKNOWN_CUSTOM_ATTRIBUTE switched OFF an unresolved
-attribute is reported as `W1025 Unsupported language feature: 'custom
-attribute'` instead of W1074 - so switching W1074 off does not silence the
-line. (b) Under C++ output (`-JPHNE`) `external 'k.dll' index 5` is the ERROR
-`E1025 Unsupported language feature: 'import of DLL symbol by ordinal'`, which
-the id does not govern.
+A construct the compiler names and does not support. (a) With
+UNKNOWN_CUSTOM_ATTRIBUTE switched OFF an unresolved attribute is the WARNING
+`W1025 Unsupported language feature: 'custom attribute'` in place of W1074 -
+so switching W1074 off does not silence the line. The id governs it:
+`-W-UNSUPPORTED_CONSTRUCT` and `-W-` silence it, `-W^UNSUPPORTED_CONSTRUCT`
+makes it `E1025` (dcc64 37.0, 2026-11-29). (b) The ERROR `E1025`, which the
+id does not govern: under C++ output (`-JPHNE`) `external 'k.dll' index 5` is
+`E1025 Unsupported language feature: 'import of DLL symbol by ordinal'`, and
+under dcc64 an `asm` statement inside a `begin` block is `E1025 ... 'ASM'`
+(6.10).
 
 ```pascal
 {$WARN UNKNOWN_CUSTOM_ATTRIBUTE OFF}
@@ -716,7 +741,7 @@ type
 
 Not determined: the other feature names dcc reports under C++ output.
 
-### C.2.27 W1026 File not found: '%s'
+### C.2.27 E1026 File not found: '%s'
 
 | | |
 |---|---|
@@ -725,7 +750,7 @@ Not determined: the other feature names dcc reports under C++ output.
 | **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | codegen/linker/build |
 | **Repro** | verified as an error only |
-| **Governed by** | [1.3.1](01-program-structure.md), [1.3.3](01-program-structure.md) |
+| **Governed by** | [1.3.3](01-program-structure.md), [1.2.1](01-program-structure.md) |
 
 A file named by a directive that is not found. Not reproduced as a warning:
 `{$R nofile.res}` and `{$L nofile.obj}` are `E1026`, `{$I nofile.inc}` is
@@ -741,14 +766,17 @@ A file named by a directive that is not found. Not reproduced as a warning:
 |---|---|
 | **Text** | `Unit not found: '%s' or binary equivalents (%s)` |
 | **`$WARN` id** | `FILE_OPEN_UNITSRC` (`DCC_FILE_OPEN_UNITSRC`) |
-| **Default** | on per the MSBuild option table |
+| **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | codegen/linker/build |
-| **Repro** | not reproduced |
-| **Governed by** | [1.2.1](01-program-structure.md) |
+| **Repro** | verified as an error only |
+| **Governed by** | [1.1.2](01-program-structure.md), [1.2.2](01-program-structure.md) |
 
-The id FILE_OPEN_UNITSRC has no warning text: number 1027 is `F1027 Unit not
-found: '%s' or binary equivalents (%s)`, raised for a missing System unit; a
-missing unit of a `uses` clause is `F2613`.
+The id FILE_OPEN_UNITSRC has no warning text: number 1027 is the fatal
+`F1027`, raised when the System unit is not found - `F1027 Unit not found:
+'System' or binary equivalents (.dcu)` at the module's first line, for a
+compile with no library path (`--no-config`). `-W-FILE_OPEN_UNITSRC` and
+`-W-` leave it standing (dcc64 37.0, 2026-11-29). A missing unit of a
+`uses` clause is `F2613` (1.2.2).
 
 ### C.2.29 W1028 Bad global symbol definition: '%s' in object file '%s'
 
@@ -794,7 +822,7 @@ type
 
 Under `-JPHNE` dcc repeats the line five times.
 
-### C.2.31 W1030 Invalid compiler directive: '%s'
+### C.2.31 E1030 Invalid compiler directive: '%s'
 
 | | |
 |---|---|
@@ -803,12 +831,13 @@ Under `-JPHNE` dcc repeats the line five times.
 | **Default** | an error wherever the message was produced; the id changes nothing |
 | **Class** | source |
 | **Repro** | verified as an error only |
-| **Governed by** | [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md) |
+| **Governed by** | [1.3.6](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md) |
 
 An unknown directive name, an invalid directive argument, an unknown `{$WARN}`
 identifier, a hint directive in a wrong position. An ERROR (`E1030`) in each
 of these shapes; the id INVALID_DIRECTIVE is accepted by `{$WARN}` and changes
-nothing.
+nothing. An unknown identifier after `-W` on the command line is the fatal
+`F1030` (1.3.6).
 
 ```pascal
 {$FOOBAR}   // E1030 Invalid compiler directive: 'FOOBAR'
@@ -969,8 +998,12 @@ Not determined: a loop left by `Break` or `Exit` (the value is then defined).
 
 Number 1038 is the ERROR `E1038 Unit identifier '%s' does not match file
 name`; the id UNIT_NAME_MISMATCH changes nothing. A case difference between
-the name and the file is silent. A `uses foo in 'u.pas'` whose file declares
-another unit is `F2085 Unit name mismatch`.
+the name and the file is silent. A file whose unit name differs from its own
+file name is E1038 wherever it is compiled, a `uses foo in 'u.pas'` included
+(then `F2063 Could not compile used unit 'u.pas'`). A file that agrees with its own name and not
+with the clause's - `uses foo in 'bar.pas'` over `unit bar` - is `F2085
+Unit name mismatch: 'foo' 'bar'`, fatal, with no position (dcc64 37.0,
+2026-11-29).
 
 ```pascal
 unit other;   // in u.pas: E1038 Unit identifier 'other' does not match file name
@@ -1122,16 +1155,21 @@ Not determined: the full list of types and the three slots of the format.
 | **Governed by** | [4.8](04-expressions-operators.md), [10.1.3](10-pointers-files.md), [6.10](06-routines.md) |
 
 Off by default. With the id on: each use of a construct from a fixed list,
-named in the slot - `absolute`, `ASM`, `@ operator`, `^ operator`, `GetMem`,
-`FreeMem`, `Addr`, `String index to var param`. `Inc` of a pointer, `Move`,
-`FillChar`, `New` and `Dispose` were silent.
+named in the slot - `absolute`, `ASM`, `@ operator` (`@@` of a procedural
+variable too, a plain `@` of one not), `^ operator`, `Addr`, `Ptr`,
+`GetMem`, `ReallocMem`, `FreeMem`, `BlockRead`, `BlockWrite`, and `String
+index to var param` for a string's element passed for a `var` parameter or
+assigned (`S[1] := 'a'`). Silent: `Inc` / `Dec` of a pointer, pointer
+arithmetic and `P[I]`, a pointer cast, `Move`, `FillChar`, `New`,
+`Dispose`, an argument for an untyped parameter, a variant record's field
+(dcc64 37.0, 2026-11-29).
 
 ```pascal
 {$WARN UNSAFE_CODE ON}
 P := @I;   // W1047 Unsafe code '@ operator'
 ```
 
-Not determined: the full list.
+Not determined: whether the list of names is complete.
 
 ### C.2.49 W1048 Unsafe typecast of '%s' to '%s'
 
@@ -1176,11 +1214,12 @@ versions and flags, a long description).
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [2.4](02-fundamental-types.md), [4.6](04-expressions-operators.md) |
+| **Governed by** | [2.4.1](02-fundamental-types.md) |
 
-A set whose base is `Char`/`WideChar` or a subrange of it: a `set of Char`
-type, or a set constructor of character elements as the right operand of `in`
-with a `Char` left operand. 2.4 states the rule.
+A set TYPE whose base is `Char` / `WideChar` or a subrange of it, and an
+`in` whose LEFT operand is a WideChar value, whatever set stands on the
+right. An `AnsiChar` on the left and a constructor that is assigned are
+silent. 2.4.1 states the rule.
 
 ```pascal
 var C: Char;
@@ -1239,18 +1278,16 @@ end.
 | **Repro** | verified |
 | **Governed by** | [1.3.6](01-program-structure.md) |
 
-The text of `{$MESSAGE}`. The number is 1054 for every kind and the letter
-follows the kind: `{$MESSAGE 't'}` and `{$MESSAGE HINT 't'}` are `H1054` (a
-HINT with a 1xxx number), `WARN` is `W1054`, `ERROR` `E1054`, `FATAL` `F1054`.
-MESSAGE_DIRECTIVE OFF removes both the hint and the warning; MESSAGE_DIRECTIVE
-ERROR raises the warning only; `-H-` removes the hint, `-W-` the warning.
+The text of `{$MESSAGE}`. The number is 1054 for every kind of the directive
+and the letter follows the kind - the one hint with a 1xxx number and an
+identifier.
 
 ```pascal
 {$MESSAGE WARN 'a warning'}   // W1054 a warning
 {$MESSAGE 'plain'}            // H1054 plain
 ```
 
-1.3.6 states the directive.
+1.3.6 states the directive, its kinds and what the identifier governs.
 
 ### C.2.56 W1055 PUBLISHED caused RTTI ($M+) to be added to type '%s'
 
@@ -1292,7 +1329,7 @@ complaint about a duplicate resource is printed as a HINT numbered
 2161: `H2161 Warning: Duplicate resource:  Type 10 (RCDATA), ID FOO; ...`.
 `-W-RLINK_WARNING` does not remove it; `-H-` does.
 
-See H2161 in C.3.
+See H2161 (C.4.3).
 
 ### C.2.58 W1057 Implicit string cast from '%s' to '%s'
 
@@ -1320,7 +1357,7 @@ end.
 
 7.3.2 states the rule - the classes, the matrix, the names, the sites, the
 compiler code page two 1-byte strings are compared by, constants - and 4.7
-the operands of `+` and of a comparison; the row stands at the token after
+the operands of `+` and of a comparison; reported at the token after
 the converted expression (1.3.6). The operands of a record's own operators
 and the elements of a `[...]` for a dynamic array convert like arguments.
 Not determined: the intrinsics other than those 7.3.2 lists (`Insert`,
@@ -1359,7 +1396,7 @@ Also reported for a wide constant narrowed to an AnsiString, beside W1062
 | **Default** | off |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [7.3.2](07-strings.md), [4.10](04-expressions-operators.md) |
+| **Governed by** | [4.10](04-expressions-operators.md) |
 
 Off by default. With the id on: an explicit cast `string(A)` of an AnsiString.
 4.10 has the cast's own matrix (a 1-byte string to another is silent).
@@ -1378,7 +1415,7 @@ S := string(A);   // W1059 Explicit string cast from 'AnsiString' to 'string'
 | **Default** | off |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [7.3.2](07-strings.md), [4.10](04-expressions-operators.md) |
+| **Governed by** | [4.10](04-expressions-operators.md) |
 
 Off by default. With the id on: an explicit cast `AnsiString(S)` of a UTF-16
 string.
@@ -1476,9 +1513,6 @@ The string form of W1063: a 1-byte constant that is no text of a multi-byte
 compiler code page, for a static array of `Char` - `SCA := #$E9` under
 `--codepage:932` or `65001` (the same constant for a `string` is W1057
 from `'AnsiChar'`). Never in a single-byte code page.
-
-The MSBuild property drops the prefix: `DCC_WIDENING_STRING_LOST` for the id
-`CVT_WIDENING_STRING_LOST`.
 
 ### C.2.66 W1065 Typecast of %s to %s is non-portable; code may run differently on 32bi...
 
@@ -1654,7 +1688,7 @@ end.
 ```
 
 4.2.1 states the rule (a constant that needs 64 bits is a signed operand:
-`U + 4294967296` warns) and the result type; the row stands at the token
+`U + 4294967296` warns) and the result type; reported at the token
 after the right operand.
 
 ### C.2.75 W1074 Unknown custom attribute%s%s%s
@@ -1670,7 +1704,7 @@ after the right operand.
 
 An attribute whose name resolves to no attribute class. The attribute is
 dropped. 19.3.2 states the rule and the forms of the text (`: 'Name'` or
-nothing). With the id OFF the same line is W1025.
+nothing). With the id OFF the same line is W1025 (C.2.26).
 
 ```pascal
 type
@@ -1774,6 +1808,9 @@ A `{$PUSHOPT}` still open at the end of the file. 1.3.4 states the rule.
 
 Produced only when XML documentation is generated (`--doc`,
 `DCC_OutputXMLDocumentation`), once per symbol and at the end of the module.
+The documentation format itself - the tags, and which declaration a `///`
+block belongs to - is not specified in this reference; the items give the
+texts and the shapes that printed them.
 
 ### C.3.1 W1201 XML comment on '%s' has badly formed XML -- 'Whitespace is not allowed...
 
@@ -1915,10 +1952,10 @@ The hints (`H`), and the 2xxx texts the table stores with a neutral prefix
 (shown as `x`) that were not seen printed. Five more neutral texts are I/O
 and file-format failures, not hints or warnings, and have no item: 2041
 `Read error on '%s'`, 2042 `Write error on '%s'`, 2043 `Close error on
-'%s'`, 2044 `Chmod error on '%s'`, 2141 `Bad file format: '%s'`. Three
-are printed as errors: 2085 (`F2085 Unit name mismatch`, C.2.39),
-2162 (`%s: %s`, not seen) and 2618 (`E2618`, the `Assign` operator's second
-parameter, [9.4.1](09-records.md)).
+'%s'`, 2044 `Chmod error on '%s'`, 2141 `Bad file format: '%s'`. Two
+are printed as errors: 2085 (`F2085 Unit name mismatch: '%s' '%s'`, C.2.39)
+and 2618 (`E2618`, the `Assign` operator's second parameter,
+[9.4.1](09-records.md)). 2162 (`%s: %s`) was not seen printed.
 
 ### C.4.1 H2077 Value assigned to '%s' never used
 
@@ -1956,10 +1993,11 @@ Not determined: managed types (exempt), `var` arguments, `Result`, loops,
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [5.5.1](05-statements.md), [5.5.3](05-statements.md) |
+| **Governed by** | [5.5.1](05-statements.md), [5.5.3](05-statements.md), [3.3.1](03-variables-constants.md) |
 
 A `for` loop whose constant bounds give no iteration (`1 to 0`, `5 downto 6`),
-or `while False do`. The statement is removed.
+or `while False do`. The statement is removed; a variable its body names is
+not used there (3.3.1).
 
 ```pascal
 for I := 1 to 0 do Writeln;   // H2135 FOR or WHILE loop executes zero times - deleted
@@ -2014,7 +2052,7 @@ end;
 |---|---|
 | **Text** | `Published method '%s' contains an unpublishable type` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [13.2.1](13-properties-events.md) |
@@ -2065,7 +2103,7 @@ type
 |---|---|
 | **Text** | `Package '%s' does not use or export '%s.%s'` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.1.3](01-program-structure.md) |
@@ -2081,7 +2119,7 @@ A package that requires a package it uses nothing of. Not reproduced.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [10.1.3](10-pointers-files.md), [9.4.1](09-records.md) |
+| **Governed by** | [20.3.1](20-memory-management.md), [3.3.1](03-variables-constants.md) |
 
 `Initialize` or `Finalize` applied to a variable whose type holds nothing
 managed (an Integer, a record of plain fields).
@@ -2105,7 +2143,7 @@ as a hint.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [10.1.3](10-pointers-files.md) |
+| **Governed by** | [20.3.1](20-memory-management.md) |
 
 `Initialize` or `Finalize` applied to a POINTER variable (the pointee was
 probably meant).
@@ -2158,7 +2196,7 @@ type
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [12.2.1](12-inheritance-polymorphism.md), [B.3](B-lexical-grammar.md) |
+| **Governed by** | [12.2.1](12-inheritance-polymorphism.md) |
 
 An `override` whose name differs in letter case from the method that
 introduced the slot; the ancestor named is the nearest declaring class, with
@@ -2196,7 +2234,7 @@ Not reproduced (see H2365).
 |---|---|
 | **Text** | `Visibility of property accessor method %s should match property %s.%s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [13.1.1](13-properties-events.md) |
@@ -2209,7 +2247,7 @@ A leftover of the .NET compiler (CLS rules). Not reproduced.
 |---|---|
 | **Text** | `Property accessor %s should be %s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [13.1.1](13-properties-events.md) |
@@ -2222,7 +2260,7 @@ As 2368.
 |---|---|
 | **Text** | `CLS: overriding virtual method '%s.%s' visibility (%s) must match base class '%s' (%s)` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [12.2.1](12-inheritance-polymorphism.md) |
@@ -2249,7 +2287,7 @@ Not reproduced: one name exported by two used units is resolved silently
 |---|---|
 | **Text** | `Inline method visibility is not lower or same visibility of accessed member '%s.%s'` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [6.4.1](06-routines.md), [11.2.1](11-classes.md) |
@@ -2285,7 +2323,7 @@ end.
 |---|---|
 | **Text** | `Inline function '%s' has not been expanded because accessed member '%s' is inaccessible` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [6.4.1](06-routines.md) |
@@ -2325,7 +2363,7 @@ end;
 |---|---|
 | **Text** | `Inline function '%s' has not been expanded because contained unit '%s' uses compiling unit '%s'` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [6.4.1](06-routines.md) |
@@ -2339,7 +2377,7 @@ shapes tried gave H2443).
 |---|---|
 | **Text** | `Inline function '%s' has not been expanded because contained unit '%s' uses compiling unit '%s' indirectly` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [6.4.1](06-routines.md) |
@@ -2352,7 +2390,7 @@ As 2456 through an indirect cycle. Not reproduced.
 |---|---|
 | **Text** | `Only methods of descendant types may access protected member %s (will be promoted to error E2362/E2363)` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [11.2.1](11-classes.md) |
@@ -2365,7 +2403,7 @@ A transition hint of an old release; the access is `E2362` in dcc 37.0.
 |---|---|
 | **Text** | `'Self' is uninitialized. An inherited constructor must be called before entering a try block` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | obsolete |
 | **Repro** | not reproduced |
 | **Governed by** | [11.3.1](11-classes.md) |
@@ -2381,7 +2419,7 @@ A transition hint of an old release; the access is `E2362` in dcc 37.0.
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Governed by** | [16.2.1](16-generics.md), [16.1.1](16-generics.md) |
+| **Governed by** | [16.2.1](16-generics.md) |
 
 A TYPE PARAMETER of a generic method or of a nested generic type named like a
 type parameter of a generic type around it. Not a member: a nested type,
@@ -2428,7 +2466,7 @@ As 2566.
 |---|---|
 | **Text** | `Inline function declared in interface section must not use symbol '%s' declared in unit '%s' because this unit is not specified in USES statement of INTERFACE section` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [6.4.1](06-routines.md) |
@@ -2443,7 +2481,7 @@ caller.
 |---|---|
 | **Text** | `Legacy '$IFEND' directive found. Consider changing to '$ENDIF' or enable $LEGACYIFEND` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.2](01-program-structure.md) |
@@ -2457,7 +2495,7 @@ in dcc 37.0 in either `{$LEGACYIFEND}` state.
 |---|---|
 | **Text** | `Code has no effect. Compiler generated temporary variable is cleared instead` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [5.1.1](05-statements.md) |
@@ -2471,7 +2509,7 @@ shapes were E2064 or E2197.
 |---|---|
 | **Text** | `%s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
@@ -2484,7 +2522,7 @@ A free-text hint (output of an external linker on non-Windows targets).
 |---|---|
 | **Text** | `%s%s%s%s%s` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | codegen/linker/build |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.1](01-program-structure.md) |
@@ -2497,7 +2535,7 @@ A free-text hint of five slots. Not determined: what prints it.
 |---|---|
 | **Text** | `Inactive macro start` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.2](01-program-structure.md) |
@@ -2510,7 +2548,7 @@ Not reproduced; `{$REGION}` in inactive code was silent.
 |---|---|
 | **Text** | `Inactive macro end` |
 | **`$WARN` id** | none - `{$HINTS}` only |
-| **Default** | on |
+| **Default** | not determined |
 | **Class** | source |
 | **Repro** | not reproduced |
 | **Governed by** | [1.3.2](01-program-structure.md) |
@@ -2521,192 +2559,245 @@ As 2655.
 
 ## C.5 Index of the error codes the chapters cite
 
-Each `E`/`F` code and the sections whose text names it. The rule is in the
-section; this table only finds it.
+Each `E`/`F` code and the sections whose text names it, in the order of the
+chapters. The rule is in the section; this table only finds it. A bare
+chapter number is the chapter's opening grammar section; a code that only an
+item of this appendix names is cited by the item. A warning raised to an
+error (`E1000`) and the `ERROR` / `FATAL` kinds of `{$MESSAGE}` (`E1054`,
+`F1054`) are not error codes and have no row; the numbers of the warning
+range that are errors (C.1) have one.
 
 | Code | Sections |
 |---|---|
-| E1000 | [1.3.6](01-program-structure.md) |
-| E1011 | [1.3.6](01-program-structure.md) |
-| E1012 | [2.6.1](02-fundamental-types.md), [4.6](04-expressions-operators.md), [4.10](04-expressions-operators.md), [5.3.2](05-statements.md), [5.5.1](05-statements.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [7.2.1](07-strings.md), [8.1.1](08-arrays.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [16.3.1](16-generics.md), [19.3.2](19-rtti-attributes.md), [B.10](B-lexical-grammar.md) |
+| E1012 | [2.6.1](02-fundamental-types.md), [4.2.1](04-expressions-operators.md), [4.6](04-expressions-operators.md), [4.10](04-expressions-operators.md), [5.3.2](05-statements.md), [5.5.1](05-statements.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [7.2.1](07-strings.md), [8.1.1](08-arrays.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [16.3.1](16-generics.md), [19.3.2](19-rtti-attributes.md), [B.10](B-lexical-grammar.md) |
 | E1019 | [5.5.1](05-statements.md), [5.5.2](05-statements.md) |
-| E1025 | [1.3.6](01-program-structure.md), [6.10](06-routines.md) |
-| F1026 | [1.2.1](01-program-structure.md), [1.3.3](01-program-structure.md) |
-| F1027 | [1.1.2](01-program-structure.md), [1.2.2](01-program-structure.md) |
-| E1030 | [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [1.3.6](01-program-structure.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [9.1.1](09-records.md), [9.1.2](09-records.md), [17.2.1](17-anonymous-methods.md) |
+| E1025 | [6.10](06-routines.md), [9.2.1](09-records.md), [11.1.3](11-classes.md) |
+| E1026 | [1.3.1](01-program-structure.md) |
+| F1026 | [1.2.1](01-program-structure.md), [1.3.1](01-program-structure.md), [1.3.3](01-program-structure.md) |
+| F1027 | [1.2.2](01-program-structure.md) |
+| E1030 | [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [1.3.6](01-program-structure.md), [2.5.2](02-fundamental-types.md), [3](03-variables-constants.md), [6.4.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [6.8](06-routines.md), [9.1.1](09-records.md), [9.1.2](09-records.md), [14.4.1](14-interfaces.md), [17.2.1](17-anonymous-methods.md), [19](19-rtti-attributes.md), [B.2.2](B-lexical-grammar.md), [B.6.3](B-lexical-grammar.md) |
 | F1030 | [1.3.6](01-program-structure.md) |
-| E1038 | [1.1.2](01-program-structure.md) |
-| E1054 | [1.3.6](01-program-structure.md) |
-| F1054 | [1.3.6](01-program-structure.md) |
-| E1074 | [1.3.6](01-program-structure.md) |
-| E1078 | [1.3.6](01-program-structure.md) |
+| E1038 | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md) |
 | E2001 | [2.1.1](02-fundamental-types.md), [2.4.1](02-fundamental-types.md), [5.3.2](05-statements.md), [10.1.4](10-pointers-files.md) |
-| E2002 | [10.2.1](10-pointers-files.md) |
-| E2003 | [1.1.1](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.2](01-program-structure.md), [1.2.3](01-program-structure.md), [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.6](01-program-structure.md), [2.2.1](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.2.1](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [5.2.1](05-statements.md), [5.5.2](05-statements.md), [5.6.4](05-statements.md), [5.7](05-statements.md), [6.1.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [6.10](06-routines.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.1](10-pointers-files.md), [11.1.1](11-classes.md), [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.4.1](11-classes.md), [11.5](11-classes.md), [12.1.1](12-inheritance-polymorphism.md), [13.1.4](13-properties-events.md), [14.1.1](14-interfaces.md), [14.1.2](14-interfaces.md), [14.2.2](14-interfaces.md), [15.2.1](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md), [15.3.2](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.1.1](16-generics.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [17.3.1](17-anonymous-methods.md), [18.1.1](18-exceptions.md), [18.3.1](18-exceptions.md), [19.3.2](19-rtti-attributes.md), [20.7.1](20-memory-management.md), [B.2](B-lexical-grammar.md), [B.4.3](B-lexical-grammar.md), [B.11](B-lexical-grammar.md) |
-| E2004 | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.4](01-program-structure.md), [1.3.1](01-program-structure.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.3.1](03-variables-constants.md), [3.3.2](03-variables-constants.md), [5.2.1](05-statements.md), [5.5.1](05-statements.md), [6.3.1](06-routines.md), [8.1.1](08-arrays.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.1](10-pointers-files.md), [11.1.1](11-classes.md), [13.1.4](13-properties-events.md), [14.2.2](14-interfaces.md), [16.3.1](16-generics.md), [17.3.1](17-anonymous-methods.md) |
-| E2005 | [6.2.6](06-routines.md), [B.4.3](B-lexical-grammar.md) |
-| E2006 | [9.1.2](09-records.md), [15.2.2](15-class-mechanics-helpers.md) |
-| E2007 | [3.3.2](03-variables-constants.md), [10.1.1](10-pointers-files.md), [11.4.1](11-classes.md) |
-| E2008 | [1.3.2](01-program-structure.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.6](04-expressions-operators.md), [4.9](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.1.2](05-statements.md), [5.5.2](05-statements.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [8.1.1](08-arrays.md), [8.2.2](08-arrays.md), [10.1.2](10-pointers-files.md), [10.2.1](10-pointers-files.md), [13.1.2](13-properties-events.md), [13.1.3](13-properties-events.md), [16.3.1](16-generics.md) |
-| E2009 | [6.3.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.9](06-routines.md), [15.1.4](15-class-mechanics-helpers.md) |
-| E2010 | [1.3.1](01-program-structure.md), [2.2.3](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [2.6.1](02-fundamental-types.md), [3.2.2](03-variables-constants.md), [3.2.3](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.8](04-expressions-operators.md), [4.9](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.1.1](05-statements.md), [5.3.2](05-statements.md), [5.4.1](05-statements.md), [5.5.1](05-statements.md), [5.5.2](05-statements.md), [5.7](05-statements.md), [6.2.5](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.9](06-routines.md), [7.3.2](07-strings.md), [8.1.1](08-arrays.md), [8.2.2](08-arrays.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.2](10-pointers-files.md), [10.2.1](10-pointers-files.md), [12.1.1](12-inheritance-polymorphism.md), [12.4.1](12-inheritance-polymorphism.md), [14.1.1](14-interfaces.md), [14.2.1](14-interfaces.md), [14.4.1](14-interfaces.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [16.5.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [17.3.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md), [B.4.3](B-lexical-grammar.md) |
-| E2011 | [5.3.2](05-statements.md), [B.5.1](B-lexical-grammar.md) |
-| E2012 | [1.3.2](01-program-structure.md), [2.1.1](02-fundamental-types.md), [2.2.2](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [4.5](04-expressions-operators.md), [5.3.1](05-statements.md), [5.4.1](05-statements.md) |
+| E2002 | [6.2.6](06-routines.md), [10.2.1](10-pointers-files.md) |
+| E2003 | [1.1.1](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.2](01-program-structure.md), [1.2.3](01-program-structure.md), [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.6](01-program-structure.md), [2.2.1](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.2.1](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.11.1](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [5](05-statements.md), [5.2.1](05-statements.md), [5.5.2](05-statements.md), [5.6.4](05-statements.md), [5.7](05-statements.md), [6.1.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [6.10](06-routines.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.1](10-pointers-files.md), [11.1.1](11-classes.md), [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.3.3](11-classes.md), [11.4.1](11-classes.md), [11.5](11-classes.md), [12.1.2](12-inheritance-polymorphism.md), [13.1.4](13-properties-events.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [14.1.2](14-interfaces.md), [14.2.2](14-interfaces.md), [15.2.1](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md), [15.3.2](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.1.1](16-generics.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [17.3.1](17-anonymous-methods.md), [18.1.1](18-exceptions.md), [18.1.2](18-exceptions.md), [18.3.1](18-exceptions.md), [19](19-rtti-attributes.md), [19.3.2](19-rtti-attributes.md), [B.2](B-lexical-grammar.md), [B.4.3](B-lexical-grammar.md), [B.11](B-lexical-grammar.md) |
+| E2004 | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.4](01-program-structure.md), [1.3.1](01-program-structure.md), [2.2.1](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.3.1](03-variables-constants.md), [3.3.2](03-variables-constants.md), [5.2.1](05-statements.md), [5.6.4](05-statements.md), [6.3.1](06-routines.md), [8.1.1](08-arrays.md), [9.1.1](09-records.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.1](10-pointers-files.md), [11.1.1](11-classes.md), [11.3.3](11-classes.md), [13.1.4](13-properties-events.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [17.3.1](17-anonymous-methods.md), [18.1.2](18-exceptions.md) |
+| E2005 | [6.2.6](06-routines.md), [16.1.1](16-generics.md), [B.4.3](B-lexical-grammar.md) |
+| E2006 | [9.1.2](09-records.md), [15.2.2](15-class-mechanics-helpers.md), [B.11](B-lexical-grammar.md) |
+| E2007 | [3.3.2](03-variables-constants.md), [10.1.1](10-pointers-files.md), [11.4.1](11-classes.md), [B.11](B-lexical-grammar.md) |
+| E2008 | [1.3.2](01-program-structure.md), [2.4.1](02-fundamental-types.md), [2.6.1](02-fundamental-types.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.6](04-expressions-operators.md), [4.9](04-expressions-operators.md), [4.11](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.5.2](05-statements.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [6.6.1](06-routines.md), [8.1.1](08-arrays.md), [8.2.2](08-arrays.md), [10.1.2](10-pointers-files.md), [10.2.1](10-pointers-files.md), [12.1.2](12-inheritance-polymorphism.md), [13.1.1](13-properties-events.md), [13.1.2](13-properties-events.md), [13.1.3](13-properties-events.md), [13.1.5](13-properties-events.md), [13.3.1](13-properties-events.md), [16.3.1](16-generics.md), [B.1](B-lexical-grammar.md) |
+| E2009 | [6.3.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.9](06-routines.md), [13.3.1](13-properties-events.md), [15.1.4](15-class-mechanics-helpers.md) |
+| E2010 | [1.3.1](01-program-structure.md), [2.2.3](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [2.5.1](02-fundamental-types.md), [2.6.1](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.2.3](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.8](04-expressions-operators.md), [4.9](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.1.1](05-statements.md), [5.3.2](05-statements.md), [5.4.1](05-statements.md), [5.5.1](05-statements.md), [5.5.2](05-statements.md), [5.7](05-statements.md), [6.2.5](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.9](06-routines.md), [7.3.2](07-strings.md), [7.3.3](07-strings.md), [8.1.1](08-arrays.md), [8.2.2](08-arrays.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [10.1.2](10-pointers-files.md), [10.2.1](10-pointers-files.md), [12.1.1](12-inheritance-polymorphism.md), [12.1.2](12-inheritance-polymorphism.md), [12.3.1](12-inheritance-polymorphism.md), [12.4.1](12-inheritance-polymorphism.md), [13.1.1](13-properties-events.md), [13.1.2](13-properties-events.md), [13.1.4](13-properties-events.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [14.2.1](14-interfaces.md), [14.4.1](14-interfaces.md), [14.5.1](14-interfaces.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [16.4.1](16-generics.md), [16.5.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md), [B.4.3](B-lexical-grammar.md) |
+| E2011 | [2.2.5](02-fundamental-types.md), [5.3.2](05-statements.md), [8.1.1](08-arrays.md), [B.5.1](B-lexical-grammar.md) |
+| E2012 | [1.3.2](01-program-structure.md), [2.1.1](02-fundamental-types.md), [2.2.2](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [4.5](04-expressions-operators.md), [5.3.1](05-statements.md), [5.4.1](05-statements.md), [9.3.1](09-records.md) |
 | E2014 | [1.3.1](01-program-structure.md), [3.1.3](03-variables-constants.md), [17.2.1](17-anonymous-methods.md) |
-| E2015 | [1.3.2](01-program-structure.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.3](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.6](04-expressions-operators.md), [4.9](04-expressions-operators.md), [8.1.1](08-arrays.md), [9.3.1](09-records.md), [10.1.2](10-pointers-files.md), [10.1.4](10-pointers-files.md), [10.2.1](10-pointers-files.md), [12.4.1](12-inheritance-polymorphism.md), [14.5.1](14-interfaces.md), [16.4.1](16-generics.md), [B.9](B-lexical-grammar.md) |
-| E2016 | [4.8](04-expressions-operators.md), [4.11](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [8.3.1](08-arrays.md), [13.1.4](13-properties-events.md) |
+| E2015 | [1.3.2](01-program-structure.md), [3.1.3](03-variables-constants.md), [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [4.3](04-expressions-operators.md), [4.5](04-expressions-operators.md), [4.6](04-expressions-operators.md), [4.9](04-expressions-operators.md), [5.7](05-statements.md), [6.6.1](06-routines.md), [8.1.1](08-arrays.md), [9.3.1](09-records.md), [10.1.2](10-pointers-files.md), [10.1.4](10-pointers-files.md), [10.2.1](10-pointers-files.md), [12.4.1](12-inheritance-polymorphism.md), [13.3.1](13-properties-events.md), [14.5.1](14-interfaces.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [B.9](B-lexical-grammar.md) |
+| E2016 | [4.8](04-expressions-operators.md), [4.11](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [7.1.3](07-strings.md), [8.3.1](08-arrays.md), [13.1.4](13-properties-events.md) |
 | E2017 | [18.3.1](18-exceptions.md), [B.2](B-lexical-grammar.md), [B.6.2](B-lexical-grammar.md) |
 | E2018 | [1.2.3](01-program-structure.md), [2.3.1](02-fundamental-types.md), [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.5.2](05-statements.md), [5.7](05-statements.md), [8.1.2](08-arrays.md), [15.3.2](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.3.1](16-generics.md), [16.5.1](16-generics.md), [B.4.3](B-lexical-grammar.md), [B.5.2](B-lexical-grammar.md) |
-| E2021 | [6.3.1](06-routines.md), [12.1.1](12-inheritance-polymorphism.md), [14.2.1](14-interfaces.md), [16.3.1](16-generics.md), [18.1.2](18-exceptions.md), [18.3.1](18-exceptions.md) |
-| E2024 | [10.2.1](10-pointers-files.md) |
+| E2019 | [B.4.3](B-lexical-grammar.md) |
+| E2021 | [6.3.1](06-routines.md), [12.1.1](12-inheritance-polymorphism.md), [14.2.1](14-interfaces.md), [15.3.2](15-class-mechanics-helpers.md), [16.3.1](16-generics.md), [18.1.2](18-exceptions.md), [18.3.1](18-exceptions.md), [18.4.1](18-exceptions.md) |
+| E2023 | [6](06-routines.md), [6.1.1](06-routines.md), [9.3.1](09-records.md), [11](11-classes.md), [17.2.1](17-anonymous-methods.md) |
+| E2024 | [6.2.6](06-routines.md), [10.2.1](10-pointers-files.md) |
 | E2025 | [5.6](05-statements.md), [5.6.3](05-statements.md) |
-| E2026 | [3.1.3](03-variables-constants.md), [3.2.1](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.2.3](03-variables-constants.md), [4.10](04-expressions-operators.md), [5.3.2](05-statements.md), [5.4.1](05-statements.md), [6.2.5](06-routines.md), [9.1.3](09-records.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [19.3.2](19-rtti-attributes.md), [B.6.1](B-lexical-grammar.md), [B.10](B-lexical-grammar.md) |
+| E2026 | [2.2.5](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.2.1](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.2.3](03-variables-constants.md), [4.10](04-expressions-operators.md), [5.3.2](05-statements.md), [5.4.1](05-statements.md), [6.2.5](06-routines.md), [9.1.3](09-records.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [19.3.2](19-rtti-attributes.md), [B.6.1](B-lexical-grammar.md), [B.10](B-lexical-grammar.md) |
 | E2027 | [9.1.3](09-records.md) |
 | E2028 | [2.1.1](02-fundamental-types.md), [2.2.4](02-fundamental-types.md), [2.4.1](02-fundamental-types.md) |
-| E2029 | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md), [1.1.3](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.3](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [3.3.2](03-variables-constants.md), [5.5.2](05-statements.md), [5.5.4](05-statements.md), [5.6.3](05-statements.md), [5.6.4](05-statements.md), [5.7](05-statements.md), [6.2.4](06-routines.md), [6.2.5](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.10](06-routines.md), [7.1.2](07-strings.md), [8.2.3](08-arrays.md), [9.1.2](09-records.md), [9.1.3](09-records.md), [9.3.1](09-records.md), [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.2.1](11-classes.md), [12.2.5](12-inheritance-polymorphism.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [15.1.2](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md), [16.3.1](16-generics.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [18.1.1](18-exceptions.md), [19.3.2](19-rtti-attributes.md), [B.4.2](B-lexical-grammar.md), [B.4.3](B-lexical-grammar.md), [B.5.2](B-lexical-grammar.md), [B.6.2](B-lexical-grammar.md), [B.8](B-lexical-grammar.md), [B.12](B-lexical-grammar.md) |
+| E2029 | [1.1.1](01-program-structure.md), [1.1.2](01-program-structure.md), [1.1.3](01-program-structure.md), [1.2.1](01-program-structure.md), [1.2.3](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [2.2.4](02-fundamental-types.md), [2.2.5](02-fundamental-types.md), [2.5.1](02-fundamental-types.md), [2.5.2](02-fundamental-types.md), [3](03-variables-constants.md), [3.1.3](03-variables-constants.md), [3.2.2](03-variables-constants.md), [3.2.3](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.10](04-expressions-operators.md), [4.11](04-expressions-operators.md), [4.11.1](04-expressions-operators.md), [5](05-statements.md), [5.3.2](05-statements.md), [5.5.2](05-statements.md), [5.5.4](05-statements.md), [5.6.3](05-statements.md), [5.6.4](05-statements.md), [5.7](05-statements.md), [6.2.4](06-routines.md), [6.2.5](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.4.1](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.8](06-routines.md), [6.10](06-routines.md), [7](07-strings.md), [7.1.2](07-strings.md), [7.1.3](07-strings.md), [8](08-arrays.md), [8.1.1](08-arrays.md), [8.2.2](08-arrays.md), [8.2.3](08-arrays.md), [8.3.1](08-arrays.md), [9.1.2](09-records.md), [9.1.3](09-records.md), [9.2.1](09-records.md), [9.3.1](09-records.md), [10.1.1](10-pointers-files.md), [10.2.1](10-pointers-files.md), [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.2.1](11-classes.md), [12.2.5](12-inheritance-polymorphism.md), [13](13-properties-events.md), [13.1.5](13-properties-events.md), [14.1.1](14-interfaces.md), [14.2.2](14-interfaces.md), [15.1.2](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md), [15.3.2](15-class-mechanics-helpers.md), [16.1.1](16-generics.md), [16.2.1](16-generics.md), [16.3.1](16-generics.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [18](18-exceptions.md), [18.1.1](18-exceptions.md), [19.3.2](19-rtti-attributes.md), [B.4.2](B-lexical-grammar.md), [B.4.3](B-lexical-grammar.md), [B.5.1](B-lexical-grammar.md), [B.5.2](B-lexical-grammar.md), [B.6.2](B-lexical-grammar.md), [B.8](B-lexical-grammar.md), [B.9](B-lexical-grammar.md), [B.11](B-lexical-grammar.md), [B.12](B-lexical-grammar.md) |
 | E2030 | [5.3.2](05-statements.md) |
 | E2032 | [2.1.1](02-fundamental-types.md), [5.5.1](05-statements.md) |
-| E2033 | [1.3.1](01-program-structure.md), [2.3.1](02-fundamental-types.md), [6.2.2](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [7.3.2](07-strings.md), [10.1.2](10-pointers-files.md), [16.3.1](16-generics.md), [19.3.2](19-rtti-attributes.md), [20.2.1](20-memory-management.md) |
-| E2034 | [6.2.5](06-routines.md), [13.1.4](13-properties-events.md), [17.2.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md) |
-| E2035 | [1.2.3](01-program-structure.md), [2.6.1](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [4.11.4](04-expressions-operators.md), [5.6](05-statements.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [12.1.1](12-inheritance-polymorphism.md), [13.1.4](13-properties-events.md), [16.4.1](16-generics.md), [16.5.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md) |
-| E2036 | [4.8](04-expressions-operators.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [6.2.7](06-routines.md), [6.3.1](06-routines.md), [13.1.6](13-properties-events.md), [19.3.2](19-rtti-attributes.md) |
-| E2037 | [1.1.2](01-program-structure.md), [3.3.2](03-variables-constants.md), [6.1.2](06-routines.md), [6.3.1](06-routines.md), [9.3.1](09-records.md), [11.1.3](11-classes.md), [12.2.1](12-inheritance-polymorphism.md), [15.1.1](15-class-mechanics-helpers.md), [15.1.4](15-class-mechanics-helpers.md) |
-| E2038 | [B.2](B-lexical-grammar.md), [B.3](B-lexical-grammar.md) |
+| E2033 | [1.3.1](01-program-structure.md), [2.3.1](02-fundamental-types.md), [2.5.1](02-fundamental-types.md), [2.6.1](02-fundamental-types.md), [4.2.1](04-expressions-operators.md), [6.2.2](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [7.3.2](07-strings.md), [10.1.2](10-pointers-files.md), [16.3.1](16-generics.md), [19.3.2](19-rtti-attributes.md), [20.2.1](20-memory-management.md) |
+| E2034 | [6.2.5](06-routines.md), [10.2.1](10-pointers-files.md), [13.1.4](13-properties-events.md), [17.2.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md) |
+| E2035 | [1.2.3](01-program-structure.md), [2.6.1](02-fundamental-types.md), [3.1.3](03-variables-constants.md), [4.11.4](04-expressions-operators.md), [5.6](05-statements.md), [6.2.5](06-routines.md), [6.2.6](06-routines.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [13.1.4](13-properties-events.md), [13.3.1](13-properties-events.md), [16.4.1](16-generics.md), [16.5.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md) |
+| E2036 | [4.8](04-expressions-operators.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [6.2.7](06-routines.md), [6.3.1](06-routines.md), [10.2.1](10-pointers-files.md), [13.1.6](13-properties-events.md), [19.3.2](19-rtti-attributes.md) |
+| E2037 | [1.1.2](01-program-structure.md), [3.3.2](03-variables-constants.md), [6.1.2](06-routines.md), [6.2.5](06-routines.md), [6.3.1](06-routines.md), [9.3.1](09-records.md), [11.1.3](11-classes.md), [12.2.1](12-inheritance-polymorphism.md), [12.2.3](12-inheritance-polymorphism.md), [15.1.1](15-class-mechanics-helpers.md), [15.1.4](15-class-mechanics-helpers.md), [16.1.2](16-generics.md) |
+| E2038 | [1.3.3](01-program-structure.md), [B.2](B-lexical-grammar.md), [B.2.1](B-lexical-grammar.md), [B.3](B-lexical-grammar.md), [B.7](B-lexical-grammar.md) |
 | F2047 | [1.2.1](01-program-structure.md) |
-| E2052 | [1.1.1](01-program-structure.md), [B.6.3](B-lexical-grammar.md) |
+| E2049 | [1.1.2](01-program-structure.md) |
+| E2052 | [1.1.1](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [B.6.1](B-lexical-grammar.md), [B.6.3](B-lexical-grammar.md) |
 | E2053 | [B.5.2](B-lexical-grammar.md) |
-| E2054 | [4.8](04-expressions-operators.md), [4.11.2](04-expressions-operators.md), [17.2.1](17-anonymous-methods.md) |
+| E2054 | [4.8](04-expressions-operators.md), [4.11.2](04-expressions-operators.md), [10.2.1](10-pointers-files.md), [17.2.1](17-anonymous-methods.md) |
 | E2056 | [7.1.3](07-strings.md) |
-| E2058 | [9.3.1](09-records.md), [11.1.3](11-classes.md), [16.3.1](16-generics.md) |
-| F2063 | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md), [1.3.6](01-program-structure.md) |
-| E2064 | [3.2.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.10](04-expressions-operators.md), [5.5.1](05-statements.md), [5.7](05-statements.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [9.2.1](09-records.md), [13.1.1](13-properties-events.md), [20.2.1](20-memory-management.md) |
-| E2065 | [1.3.1](01-program-structure.md), [1.3.2](01-program-structure.md), [3.3.2](03-variables-constants.md), [6.7.1](06-routines.md), [11.1.3](11-classes.md), [12.2.4](12-inheritance-polymorphism.md), [15.1.1](15-class-mechanics-helpers.md), [15.1.4](15-class-mechanics-helpers.md) |
-| E2066 | [4.11.2](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [5.6.3](05-statements.md), [17.2.1](17-anonymous-methods.md), [18.1.1](18-exceptions.md), [18.3.1](18-exceptions.md), [B.2](B-lexical-grammar.md), [B.6.1](B-lexical-grammar.md), [B.6.3](B-lexical-grammar.md), [B.8](B-lexical-grammar.md) |
+| E2057 | [1.3.3](01-program-structure.md), [B.2.1](B-lexical-grammar.md) |
+| E2058 | [9.3.1](09-records.md), [11.1.3](11-classes.md), [16.3.1](16-generics.md), [B.11](B-lexical-grammar.md) |
+| F2063 | [1.1.2](01-program-structure.md), [1.2.1](01-program-structure.md), [1.3.6](01-program-structure.md), [3.3.1](03-variables-constants.md) |
+| E2064 | [3.2.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.10](04-expressions-operators.md), [5.5.1](05-statements.md), [5.7](05-statements.md), [6.1.1](06-routines.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [9.2.1](09-records.md), [13.1.1](13-properties-events.md), [20.2.1](20-memory-management.md) |
+| E2065 | [1.3.1](01-program-structure.md), [3.3.2](03-variables-constants.md), [6.1.2](06-routines.md), [6.7.1](06-routines.md), [11.1.3](11-classes.md), [12.2.4](12-inheritance-polymorphism.md), [15.1.1](15-class-mechanics-helpers.md), [15.1.4](15-class-mechanics-helpers.md) |
+| E2066 | [1.3.3](01-program-structure.md), [4.11.2](04-expressions-operators.md), [4.11.3](04-expressions-operators.md), [5](05-statements.md), [5.6.3](05-statements.md), [17.2.1](17-anonymous-methods.md), [18](18-exceptions.md), [18.1.1](18-exceptions.md), [18.3.1](18-exceptions.md), [B.2](B-lexical-grammar.md), [B.5.1](B-lexical-grammar.md), [B.6.1](B-lexical-grammar.md), [B.6.3](B-lexical-grammar.md), [B.8](B-lexical-grammar.md) |
 | E2067 | [1.1.3](01-program-structure.md), [6.2.3](06-routines.md), [6.2.4](06-routines.md), [6.2.7](06-routines.md), [19.3.3](19-rtti-attributes.md) |
-| E2070 | [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [9.3.1](09-records.md), [11.1.3](11-classes.md) |
-| E2073 | [5.6.4](05-statements.md), [18.1.1](18-exceptions.md) |
+| E2070 | [6.1.2](06-routines.md), [6.5.1](06-routines.md), [6.6.1](06-routines.md), [6.7.1](06-routines.md), [9.3.1](09-records.md), [11.1.3](11-classes.md), [11.2.1](11-classes.md), [14.1.1](14-interfaces.md) |
+| E2071 | [3.2.2](03-variables-constants.md) |
+| E2072 | [3.2.2](03-variables-constants.md), [8.1.1](08-arrays.md) |
+| E2073 | [5.6.4](05-statements.md) |
 | E2074 | [5.6.4](05-statements.md) |
-| E2076 | [4.8](04-expressions-operators.md), [6.3.1](06-routines.md), [15.2.1](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [B.8](B-lexical-grammar.md) |
+| E2075 | [12.1.2](12-inheritance-polymorphism.md) |
+| E2076 | [4.8](04-expressions-operators.md), [6.3.1](06-routines.md), [11.3.1](11-classes.md), [15.1.1](15-class-mechanics-helpers.md), [15.2.1](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [B.8](B-lexical-grammar.md) |
+| E2078 | [B.4.3](B-lexical-grammar.md) |
 | E2080 | [11.5](11-classes.md), [20.7.1](20-memory-management.md) |
 | E2081 | [5.5.1](05-statements.md), [5.5.2](05-statements.md), [5.7](05-statements.md) |
-| F2084 | [1.2.1](01-program-structure.md), [2.5.1](02-fundamental-types.md), [3.2.1](03-variables-constants.md), [4.2.1](04-expressions-operators.md), [5.5.2](05-statements.md), [5.6.4](05-statements.md), [6.5.1](06-routines.md), [9.1.3](09-records.md), [16.3.1](16-generics.md), [17.2.1](17-anonymous-methods.md), [18.1.2](18-exceptions.md) |
-| E2086 | [1.1.2](01-program-structure.md), [2.5.1](02-fundamental-types.md), [9.3.1](09-records.md), [11.1.1](11-classes.md) |
+| E2083 | [3.2.2](03-variables-constants.md) |
+| F2084 | [1.2.1](01-program-structure.md), [2.5.1](02-fundamental-types.md), [3.2.1](03-variables-constants.md), [4.2.1](04-expressions-operators.md), [5.5.2](05-statements.md), [5.6.4](05-statements.md), [6.5.1](06-routines.md), [9.1.3](09-records.md), [17.2.1](17-anonymous-methods.md), [18.1.2](18-exceptions.md) |
+| F2085 | [1.2.1](01-program-structure.md) |
+| E2086 | [1.1.2](01-program-structure.md), [2.5.1](02-fundamental-types.md), [8.2.1](08-arrays.md), [9.1.1](09-records.md), [9.3.1](09-records.md), [11.1.1](11-classes.md), [12.1.1](12-inheritance-polymorphism.md) |
 | E2088 | [3.1.4](03-variables-constants.md) |
-| E2089 | [3.2.1](03-variables-constants.md), [4.10](04-expressions-operators.md), [9.3.1](09-records.md) |
+| E2089 | [3.2.1](03-variables-constants.md), [4.10](04-expressions-operators.md), [9.3.1](09-records.md), [16.4.1](16-generics.md) |
 | F2092 | [1.2.1](01-program-structure.md) |
 | E2094 | [6.3.1](06-routines.md), [6.9](06-routines.md) |
-| E2096 | [12.1.2](12-inheritance-polymorphism.md) |
-| E2097 | [5.6](05-statements.md), [18.2.1](18-exceptions.md) |
+| E2096 | [4.11.1](04-expressions-operators.md), [12.1.2](12-inheritance-polymorphism.md) |
+| E2097 | [5.6](05-statements.md), [5.6.1](05-statements.md), [5.6.2](05-statements.md), [18.2.1](18-exceptions.md) |
 | E2098 | [4.2](04-expressions-operators.md), [4.2.1](04-expressions-operators.md), [B.10](B-lexical-grammar.md) |
 | E2099 | [1.3.2](01-program-structure.md), [3.1.3](03-variables-constants.md), [4.2.1](04-expressions-operators.md), [4.4](04-expressions-operators.md), [B.5.1](B-lexical-grammar.md), [B.10](B-lexical-grammar.md) |
-| E2100 | [2.1.1](02-fundamental-types.md), [9.1.2](09-records.md) |
+| E2100 | [2.1.1](02-fundamental-types.md), [8.1.1](08-arrays.md), [9.1.2](09-records.md) |
 | E2102 | [3.1.3](03-variables-constants.md), [B.5.1](B-lexical-grammar.md) |
 | E2110 | [15.2.2](15-class-mechanics-helpers.md) |
-| E2123 | [9.3.1](09-records.md) |
-| E2124 | [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [11.4.1](11-classes.md), [15.2.1](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md) |
+| E2123 | [9.3.1](09-records.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2124 | [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [9.4.2](09-records.md), [11.3.3](11-classes.md), [11.4.1](11-classes.md), [15.1.1](15-class-mechanics-helpers.md), [15.2.1](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md) |
 | E2126 | [5.6](05-statements.md), [5.6.3](05-statements.md), [18.2.1](18-exceptions.md) |
 | E2127 | [5.6.4](05-statements.md), [18.2.1](18-exceptions.md) |
+| E2128 | [7.1.3](07-strings.md), [13](13-properties-events.md), [13.1.1](13-properties-events.md) |
 | E2129 | [7.4.1](07-strings.md), [13.1.1](13-properties-events.md) |
 | E2130 | [13.1.1](13-properties-events.md) |
 | E2131 | [13.1.4](13-properties-events.md) |
 | E2132 | [13.1.4](13-properties-events.md) |
-| E2136 | [12.2.4](12-inheritance-polymorphism.md) |
-| E2137 | [12.2.1](12-inheritance-polymorphism.md) |
+| E2133 | [4.11](04-expressions-operators.md), [19.1.2](19-rtti-attributes.md) |
+| E2134 | [19.1.2](19-rtti-attributes.md) |
+| E2136 | [12.2.4](12-inheritance-polymorphism.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2137 | [12.2.1](12-inheritance-polymorphism.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2138 | [12.3.1](12-inheritance-polymorphism.md) |
-| E2145 | [18.3.1](18-exceptions.md) |
+| E2139 | [12.3.1](12-inheritance-polymorphism.md) |
+| E2140 | [12.3.1](12-inheritance-polymorphism.md) |
+| E2145 | [18.3.1](18-exceptions.md), [18.5.1](18-exceptions.md) |
 | E2146 | [13.1.5](13-properties-events.md) |
+| E2147 | [13.1.1](13-properties-events.md), [16.2.1](16-generics.md) |
+| E2149 | [13](13-properties-events.md) |
 | E2150 | [6.2.6](06-routines.md) |
-| E2153 | [18.1.1](18-exceptions.md) |
+| E2153 | [5.3.1](05-statements.md), [18.1.1](18-exceptions.md) |
 | E2154 | [9.1.3](09-records.md) |
 | E2155 | [10.2.1](10-pointers-files.md) |
 | E2157 | [1.3.1](01-program-structure.md), [7.2.1](07-strings.md) |
 | E2166 | [4.11.3](04-expressions-operators.md) |
-| E2167 | [12.2.4](12-inheritance-polymorphism.md), [15.1.4](15-class-mechanics-helpers.md) |
-| E2168 | [11.1.2](11-classes.md), [13.1.1](13-properties-events.md), [13.1.4](13-properties-events.md) |
-| E2169 | [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.5](11-classes.md), [12.2.1](12-inheritance-polymorphism.md), [13.1.5](13-properties-events.md), [15.1.4](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2167 | [9.2.1](09-records.md), [12.2.4](12-inheritance-polymorphism.md), [12.3.1](12-inheritance-polymorphism.md), [15.1.4](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2168 | [11.1.2](11-classes.md), [13.1.1](13-properties-events.md), [13.1.4](13-properties-events.md), [14.5.2](14-interfaces.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2169 | [2.5.2](02-fundamental-types.md), [9.2.1](09-records.md), [11.1.2](11-classes.md), [11.1.3](11-classes.md), [11.2.1](11-classes.md), [11.5](11-classes.md), [12.2.1](12-inheritance-polymorphism.md), [13.1.5](13-properties-events.md), [15.1.2](15-class-mechanics-helpers.md), [15.1.4](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2170 | [12.2.1](12-inheritance-polymorphism.md) |
-| E2184 | [9.2.1](09-records.md) |
+| E2173 | [1.3.2](01-program-structure.md) |
+| E2175 | [11.2.1](11-classes.md) |
+| E2176 | [14.1.2](14-interfaces.md) |
+| E2184 | [9.2.1](09-records.md), [11.2.1](11-classes.md), [13.2.1](13-properties-events.md) |
 | E2188 | [11.2.1](11-classes.md), [13.1.2](13-properties-events.md), [13.2.1](13-properties-events.md) |
 | E2189 | [3.1.5](03-variables-constants.md), [B.12](B-lexical-grammar.md) |
+| E2190 | [3.1.5](03-variables-constants.md) |
 | E2191 | [1.1.3](01-program-structure.md), [B.12](B-lexical-grammar.md) |
 | E2192 | [6.2.6](06-routines.md), [8.3.1](08-arrays.md), [19.3.2](19-rtti-attributes.md) |
 | E2193 | [4.11](04-expressions-operators.md), [8.3.1](08-arrays.md) |
 | E2194 | [2.2.5](02-fundamental-types.md), [3.1.5](03-variables-constants.md) |
 | E2195 | [2.2.5](02-fundamental-types.md), [3.1.2](03-variables-constants.md) |
 | E2196 | [3.1.2](03-variables-constants.md), [3.1.3](03-variables-constants.md) |
-| E2197 | [1.3.1](01-program-structure.md), [4.8](04-expressions-operators.md), [5.1.1](05-statements.md), [5.7](05-statements.md), [6.2.2](06-routines.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [6.2.7](06-routines.md), [6.3.1](06-routines.md), [13.1.1](13-properties-events.md), [19.3.2](19-rtti-attributes.md) |
+| E2197 | [1.3.1](01-program-structure.md), [4.8](04-expressions-operators.md), [4.10](04-expressions-operators.md), [5.1.1](05-statements.md), [5.7](05-statements.md), [6.1.1](06-routines.md), [6.2.2](06-routines.md), [6.2.3](06-routines.md), [6.2.6](06-routines.md), [6.2.7](06-routines.md), [6.3.1](06-routines.md), [13.1.1](13-properties-events.md), [19.3.2](19-rtti-attributes.md) |
 | E2198 | [1.3.2](01-program-structure.md), [4.11.4](04-expressions-operators.md) |
 | E2202 | [1.1.3](01-program-structure.md) |
 | E2204 | [14.1.1](14-interfaces.md) |
-| E2209 | [14.1.1](14-interfaces.md) |
-| E2210 | [14.1.1](14-interfaces.md) |
+| E2205 | [12.1.1](12-inheritance-polymorphism.md), [14.1.1](14-interfaces.md), [14.1.2](14-interfaces.md) |
+| E2206 | [14.5.2](14-interfaces.md) |
+| E2207 | [14.5.2](14-interfaces.md) |
+| E2208 | [12.1.1](12-inheritance-polymorphism.md) |
+| E2209 | [11.2.1](11-classes.md), [14.1.1](14-interfaces.md) |
+| E2210 | [11.2.1](11-classes.md), [14.1.1](14-interfaces.md) |
+| E2211 | [14.2.2](14-interfaces.md) |
 | E2217 | [1.3.1](01-program-structure.md), [11.2.1](11-classes.md), [13.2.1](13-properties-events.md) |
+| E2224 | [1.3.1](01-program-structure.md) |
 | E2228 | [14.1.2](14-interfaces.md) |
-| E2232 | [2.6.1](02-fundamental-types.md), [6.3.1](06-routines.md), [14.1.1](14-interfaces.md), [14.5.1](14-interfaces.md), [15.2.2](15-class-mechanics-helpers.md) |
-| E2233 | [15.2.1](15-class-mechanics-helpers.md) |
+| E2229 | [14.1.2](14-interfaces.md) |
+| E2230 | [14.1.2](14-interfaces.md) |
+| E2232 | [2.6.1](02-fundamental-types.md), [6.3.1](06-routines.md), [14.1.1](14-interfaces.md), [14.5.1](14-interfaces.md), [15.2.2](15-class-mechanics-helpers.md), [17.1.1](17-anonymous-methods.md) |
+| E2233 | [4.11.1](04-expressions-operators.md), [15.2.1](15-class-mechanics-helpers.md) |
 | E2237 | [6.2.5](06-routines.md) |
 | E2238 | [6.2.5](06-routines.md) |
 | E2239 | [6.2.5](06-routines.md) |
 | E2245 | [1.3.3](01-program-structure.md) |
-| E2250 | [1.3.1](01-program-structure.md), [3.3.2](03-variables-constants.md), [5.6](05-statements.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [9.3.1](09-records.md), [14.2.1](14-interfaces.md), [15.3.3](15-class-mechanics-helpers.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md), [B.4.3](B-lexical-grammar.md) |
-| E2251 | [2.2.2](02-fundamental-types.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [9.3.1](09-records.md) |
+| E2250 | [1.3.1](01-program-structure.md), [3.3.2](03-variables-constants.md), [5.6](05-statements.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [9.3.1](09-records.md), [13.1.4](13-properties-events.md), [14.2.1](14-interfaces.md), [15.3.3](15-class-mechanics-helpers.md), [16.4.1](16-generics.md), [17.1.1](17-anonymous-methods.md), [17.2.1](17-anonymous-methods.md), [19.3.2](19-rtti-attributes.md), [B.4.3](B-lexical-grammar.md) |
+| E2251 | [2.2.2](02-fundamental-types.md), [2.5.1](02-fundamental-types.md), [6.3.1](06-routines.md), [6.6.1](06-routines.md), [9.3.1](09-records.md) |
 | E2252 | [6.3.1](06-routines.md), [9.3.1](09-records.md) |
 | E2254 | [1.3.1](01-program-structure.md), [6.1.2](06-routines.md), [6.3.1](06-routines.md) |
 | E2257 | [14.4.1](14-interfaces.md) |
+| E2258 | [14.4.1](14-interfaces.md), [14.5.2](14-interfaces.md) |
+| E2259 | [14.4.1](14-interfaces.md) |
 | E2261 | [14.4.1](14-interfaces.md) |
+| E2264 | [14.2.2](14-interfaces.md), [14.4.1](14-interfaces.md) |
 | E2265 | [14.4.1](14-interfaces.md) |
 | E2267 | [1.1.2](01-program-structure.md), [6.3.1](06-routines.md) |
 | E2268 | [6.2.5](06-routines.md) |
 | E2271 | [13.1.3](13-properties-events.md) |
 | E2276 | [1.1.3](01-program-structure.md) |
-| E2280 | [1.1.1](01-program-structure.md), [1.3.3](01-program-structure.md), [6.10](06-routines.md) |
-| E2282 | [13.1.6](13-properties-events.md) |
+| E2279 | [1.3.2](01-program-structure.md) |
+| E2280 | [1.1.1](01-program-structure.md), [1.3.2](01-program-structure.md), [1.3.3](01-program-structure.md), [6.10](06-routines.md) |
+| E2282 | [13.1.1](13-properties-events.md), [13.1.6](13-properties-events.md) |
 | E2289 | [19.3.2](19-rtti-attributes.md) |
 | E2291 | [14.2.1](14-interfaces.md), [14.2.2](14-interfaces.md), [14.4.1](14-interfaces.md) |
-| E2295 | [9.2.1](09-records.md) |
+| E2295 | [9.2.1](09-records.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2301 | [6.3.1](06-routines.md) |
-| E2351 | [12.2.5](12-inheritance-polymorphism.md), [15.1.4](15-class-mechanics-helpers.md) |
+| E2351 | [9.2.1](09-records.md), [12.2.5](12-inheritance-polymorphism.md), [12.3.1](12-inheritance-polymorphism.md), [15.1.4](15-class-mechanics-helpers.md) |
 | E2352 | [12.2.1](12-inheritance-polymorphism.md), [12.2.5](12-inheritance-polymorphism.md) |
 | E2353 | [12.2.5](12-inheritance-polymorphism.md) |
-| E2355 | [15.1.3](15-class-mechanics-helpers.md) |
+| E2355 | [15.1.2](15-class-mechanics-helpers.md), [15.1.3](15-class-mechanics-helpers.md) |
 | E2356 | [15.1.3](15-class-mechanics-helpers.md) |
 | E2359 | [15.1.5](15-class-mechanics-helpers.md) |
 | E2361 | [2.2.4](02-fundamental-types.md), [3.3.2](03-variables-constants.md), [11.2.1](11-classes.md) |
-| E2362 | [11.2.1](11-classes.md) |
+| E2362 | [11.2.1](11-classes.md), [12.2.4](12-inheritance-polymorphism.md) |
+| E2363 | C.4.23 |
 | E2371 | [11.1.3](11-classes.md) |
-| E2375 | [9.2.1](09-records.md), [11.2.1](11-classes.md) |
+| E2372 | [4.11.1](04-expressions-operators.md), [B.3](B-lexical-grammar.md) |
+| E2375 | [9.2.1](09-records.md), [11](11-classes.md), [11.2.1](11-classes.md) |
 | E2376 | [11.1.3](11-classes.md), [15.1.4](15-class-mechanics-helpers.md) |
+| E2379 | [9.2.1](09-records.md), [11.1.3](11-classes.md), [12.3.1](12-inheritance-polymorphism.md) |
 | E2382 | [6.6.1](06-routines.md), [16.4.1](16-generics.md) |
 | E2383 | [12.2.5](12-inheritance-polymorphism.md) |
 | E2393 | [9.3.1](09-records.md) |
 | E2394 | [9.2.1](09-records.md), [9.2.2](09-records.md) |
-| E2398 | [9.2.1](09-records.md) |
+| E2398 | [9.2.1](09-records.md), [15.1.1](15-class-mechanics-helpers.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2425 | [6.4.1](06-routines.md), [11.1.3](11-classes.md), [12.3.1](12-inheritance-polymorphism.md) |
 | E2430 | [5.5.2](05-statements.md) |
 | E2431 | [5.5.2](05-statements.md) |
 | E2461 | [3.2.2](03-variables-constants.md) |
 | E2465 | [9.2.1](09-records.md) |
 | E2471 | [9.2.1](09-records.md), [9.2.2](09-records.md) |
+| E2474 | [15.3.2](15-class-mechanics-helpers.md) |
+| E2475 | [15.3.1](15-class-mechanics-helpers.md) |
 | E2507 | [16.4.1](16-generics.md) |
+| E2508 | [15.3.1](15-class-mechanics-helpers.md), [16.1.1](16-generics.md) |
 | E2510 | [16.4.1](16-generics.md) |
-| E2511 | [16.4.1](16-generics.md) |
+| E2511 | [16.4.1](16-generics.md), [16.5.1](16-generics.md) |
 | E2512 | [16.4.1](16-generics.md) |
 | E2513 | [16.4.1](16-generics.md) |
 | E2514 | [16.4.1](16-generics.md) |
 | E2515 | [16.4.1](16-generics.md) |
 | E2516 | [16.4.1](16-generics.md) |
 | E2517 | [9.3.1](09-records.md) |
+| E2518 | [9.3.1](09-records.md) |
+| E2519 | [9.3.1](09-records.md) |
+| E2520 | [9.3.1](09-records.md) |
+| E2521 | [9.3.1](09-records.md) |
+| E2528 | [16.2.1](16-generics.md) |
+| E2529 | [16.2.1](16-generics.md) |
+| E2530 | [16.2.1](16-generics.md) |
 | E2531 | [16.3.1](16-generics.md), [16.5.1](16-generics.md) |
 | E2532 | [16.5.1](16-generics.md) |
 | E2533 | [16.2.1](16-generics.md) |
-| E2535 | [16.2.1](16-generics.md) |
+| E2535 | [14.1.1](14-interfaces.md), [16.2.1](16-generics.md) |
+| E2537 | [4.11](04-expressions-operators.md) |
+| E2551 | [16.5.1](16-generics.md) |
 | E2552 | [16.4.1](16-generics.md) |
 | E2553 | [16.4.1](16-generics.md) |
 | E2555 | [6.3.1](06-routines.md), [6.9](06-routines.md), [17.1.1](17-anonymous-methods.md), [17.3.1](17-anonymous-methods.md) |
+| E2565 | [19.3.2](19-rtti-attributes.md) |
 | E2568 | [16.4.1](16-generics.md) |
 | E2569 | [9.1.3](09-records.md), [16.1.1](16-generics.md) |
+| E2572 | [19](19-rtti-attributes.md) |
 | E2573 | [9.1.2](09-records.md) |
-| E2574 | [6.3.1](06-routines.md), [8.1.1](08-arrays.md) |
+| E2574 | [2.5.1](02-fundamental-types.md), [6.3.1](06-routines.md), [8.1.1](08-arrays.md) |
 | E2584 | [14.3.2](14-interfaces.md), [19.3.3](19-rtti-attributes.md), [20.6.1](20-memory-management.md) |
+| E2589 | [15.3.1](15-class-mechanics-helpers.md) |
+| E2598 | [15.3.1](15-class-mechanics-helpers.md) |
 | E2599 | [11.1.2](11-classes.md), [11.1.3](11-classes.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2601 | [11.5](11-classes.md), [20.7.1](20-memory-management.md) |
 | E2603 | [16.4.1](16-generics.md) |
@@ -2715,16 +2806,18 @@ section; this table only finds it.
 | E2616 | [9.3.1](09-records.md), [9.4.1](09-records.md) |
 | E2617 | [9.4.1](09-records.md) |
 | E2618 | [9.4.1](09-records.md) |
-| E2624 | [5.5.2](05-statements.md) |
-| E2640 | [9.3.1](09-records.md), [9.4.1](09-records.md) |
-| E2641 | [9.3.1](09-records.md), [9.4.1](09-records.md) |
+| E2623 | [3.1.3](03-variables-constants.md), [8.2.2](08-arrays.md) |
+| E2624 | [3.1.3](03-variables-constants.md), [5.5.2](05-statements.md), [8.2.2](08-arrays.md) |
+| E2640 | [9.3.1](09-records.md), [9.4.1](09-records.md), [9.4.2](09-records.md) |
+| E2641 | [9.3.1](09-records.md), [9.4.1](09-records.md), [9.4.2](09-records.md) |
 | E2644 | [9.4.1](09-records.md) |
 | E2645 | [9.4.1](09-records.md) |
 | E2651 | [9.1.3](09-records.md), [9.4.1](09-records.md) |
+| E2652 | [9.4.1](09-records.md), [10.2.1](10-pointers-files.md) |
 | E2657 | [B.6.3](B-lexical-grammar.md) |
 | E2658 | [B.6.3](B-lexical-grammar.md) |
 | E2665 | [16.4.1](16-generics.md) |
 | E2666 | [16.4.1](16-generics.md) |
-| E2668 | [16.4.1](16-generics.md), [20.3.1](20-memory-management.md) |
+| E2668 | [9.4.1](09-records.md), [16.4.1](16-generics.md), [20.3.1](20-memory-management.md) |
 | E2670 | [16.4.1](16-generics.md) |
 | E2671 | [3.2.1](03-variables-constants.md), [7.4.1](07-strings.md), [8.2.3](08-arrays.md), [15.3.2](15-class-mechanics-helpers.md), [16.5.1](16-generics.md) |

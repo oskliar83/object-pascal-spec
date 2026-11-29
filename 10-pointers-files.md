@@ -9,8 +9,8 @@ Shared productions (`TypeRef`) → [Appendix B](B-lexical-grammar.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-PointerType = "^" TypeRef ;
-FileType    = "file" [ "of" TypeRef ] ;
+PointerType = "^" ( TypeName | "string" | "file" ) ;   (* a NAME after "^", 10.1.1 *)
+FileType    = [ "packed" ] "file" [ "of" TypeRef ] ;
 ```
 
 ---
@@ -30,7 +30,7 @@ A pointer to a value of a specific type.
 **Grammar**
 
 ```ebnf
-PointerType = "^" TypeRef ;
+PointerType = "^" ( TypeName | "string" | "file" ) ;
 ```
 
 **Example**
@@ -47,6 +47,22 @@ type
 - ⚠️ *Prefix `^` is a type constructor* (`^T`), distinct from the **postfix** `^`
   dereference (`p^`, ch.04). The parser disambiguates by position: `^` before a
   type → pointer type; `^` after an expression → dereference.
+- *Only a type NAME follows `^`* - a simple or qualified name, a generic
+  instance included (`^Integer`, `^System.Integer`, `^TG<Integer>`) - or
+  the word `string` or `file` (the untyped file). No structural type, no
+  second `^` and no `string[N]`; name the type first. `^^Integer` is `E2029
+  Identifier expected but '^' found`, and likewise `^array[0..1] of Byte`
+  (`... but 'ARRAY' found`), `^record X: Integer; end` (`'RECORD'`), `^set
+  of Byte` (`'SET'`), `^class`, `^interface`, `^procedure`, `^(a, b)` (`...
+  but '(' found`) and `^1..5` (`... but number found`); `^string[10]` is
+  `E2029 ';' expected but '[' found` and `^file of Integer` `E2029 ';'
+  expected but 'OF' found`. dcc64 37.0, 2026-11-29.
+- *Where `^T` may be written in place:* as a declared type and as the type
+  of a variable, a field, an array element or a generic argument (`var P:
+  ^Integer`, `array[0..1] of ^Integer`, `TG<^Integer>`). A parameter's type
+  and a function's result take no `^`: `procedure F(P: ^Integer)` and
+  `function F: ^Integer` are `E2029 Identifier expected but '^' found`
+  (dcc64 37.0, 2026-11-29).
 - ⚠️ *Forward type reference allowed:* `PNode = ^TNode` may reference `TNode`
   **before** it is declared, within the same `type` section. The resolver must do
   a two-pass / deferred binding for pointer targets in a type block.
@@ -54,8 +70,8 @@ type
   `type` section of the same block is `E2003 Undeclared identifier:
   'TNode'` at the pointer, and dcc then also reports the later declaration
   as `E2004 Identifier redeclared: 'TNode'`. A target that is never declared
-  is `E2003` as well. The target may be any type, a class included (`PFoo =
-  ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30.
+  is `E2003` as well. The name may denote a type of any kind, a class
+  included (`PFoo = ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30.
   What the `E2004` follows from: the undeclared target is entered into the
   section's scope as a placeholder. So, in that scope:
   - a later pointer or class-reference target of the same name - in the
@@ -74,10 +90,9 @@ type
   dcc64 37.0, 2026-11-20.
 - ⚠️ *Indexing a pointer to an array works WITHOUT the `^`* - `P: ^TSomeArray;
   ... P[I]` is legal and means `P^[I]`, dcc-verified both as an expression and
-  as a `with` target, no `{$POINTERMATH}` required (that directive only
-  extends the same courtesy to `PInteger`/`PByte`/... and other non-array
-  typed pointers, §4.8). The element type is the array's, exactly as if the
-  `^` had been written, and
+  as a `with` target, no `{$POINTERMATH}` required (the directive gives
+  indexing to the other typed pointers, `PInteger` ...; 10.1.4). The element
+  type is the array's, exactly as if the `^` had been written, and
   it holds whether the pointer type has a NAME of its own (`PSomeArray =
   ^TSomeArray`) or is written inline on the variable (`Stack: ^TStackArray`,
   no separate pointer-type declaration at all).
@@ -105,6 +120,13 @@ type
   directions, no cast needed (`G := C` and `F := G` with `G: Pointer`, `C:
   PInteger`, `F: ^Byte` compile). `nil` (reserved word, §B.4.1) is a literal
   valid for any pointer/class/interface/procedural type.
+- *`U^` of an untyped `Pointer` is an untyped variable.* It has no type of
+  its own: `I := U^` is `E2010 Incompatible types: 'Integer' and
+  'procedure, untyped pointer or untyped parameter'` and `U^ := 1` `E2015
+  Operator not applicable to this operand type`. It is used under a cast
+  (`Integer(U^)`), as the argument of an untyped `var` / `const` parameter
+  (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
+  2026-11-29.
 - ⚠️ *The literal 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
   An integer constant written with literals alone that folds to 0 (`0`,
   `(0)`, `0 + 0`, `1 - 1`, `300 - 300`) goes to the untyped Pointer, to
@@ -269,7 +291,7 @@ text), and untyped `file`.
 **Grammar**
 
 ```ebnf
-FileType = "file" [ "of" TypeRef ] ;
+FileType = [ "packed" ] "file" [ "of" TypeRef ] ;
 ```
 
 **Example**
@@ -285,9 +307,10 @@ var
 
 - `file` is a **reserved word** (§B.4.1). `file of T` is a typed file; bare `file`
   is untyped. `Text`/`TextFile` are predefined types (not a `file` form).
-- File variables cannot be assigned/copied and have special parameter rules (passed
-  by `var`). Operated on by the classic `Assign`/`Reset`/`Rewrite`/`Read`/`Write`
-  intrinsics.
+- File variables cannot be assigned or copied, and a file parameter is
+  never passed by value (the codes are in the next two bullets). They are
+  operated on by the classic `Assign`/`Reset`/`Rewrite`/`Read`/`Write`
+  intrinsics, typed by the file's kind (the table below).
 - ⚠️ *The exact restrictions and their codes:* `A := B` between two
   `TextFile`s or two `file of Integer` is `E2015 Operator not applicable to
   this operand type`; a by-value file parameter (`procedure P(F:
@@ -297,7 +320,9 @@ var
   of T` must need no finalization: `file of string`, `file of Variant` and
   `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
   finalization - not allowed in file type`, while `file of ShortString` and
-  `file of TObject` compile. dcc64 37.0, 2026-10-30.
+  `file of TObject` compile. dcc64 37.0, 2026-10-30. A custom managed record
+  (9.4.1) has its own code: `E2652 Type 'TM' is managed record - not allowed
+  in file type` (dcc64 37.0, 2026-11-29).
 - ⚠️ *Each of those in full:* an assignment TO a file is E2015 whatever the
   source - `T := '0'`, `T := nil`, an untyped `file` from a `Text` - where
   the assignment's own rule would say E2010; a record or a static array
@@ -310,5 +335,21 @@ var
   the element that needs finalization is named as written: `Type
   'IInterface'`, `'array of Integer'`, `'array[0..1] of string'` (a record
   of a ShortString and an Integer compiles). dcc64 37.0, 2026-11-21.
-- Listed for completeness; modern code uses `TStream` (RTL, out of scope).
+- *The I/O intrinsics by file kind* (`F: file of Integer`, `T: Text`,
+  `U: file`; dcc64 37.0, 2026-11-29):
+
+  | | `file of T` | `Text` / `TextFile` | untyped `file` |
+  |---|---|---|---|
+  | `Read` / `Write` | VARIABLES of exactly `T`, one or more (`Read(F, I, J)`) | values of the printable types, with `:width` (4.11.2) | `E2010 Incompatible types: 'procedure, untyped pointer or untyped parameter' and 'Integer'` |
+  | `Readln` / `Writeln` | `Writeln(F, I)` is `E2054 Illegal type in Write/Writeln statement` | yes | E2054 |
+  | `Reset` / `Rewrite` | `Reset(F)`; a record size (`Reset(F, 1)`) is `E2034 Too many actual parameters` | `Reset(T)`; `Reset(T, 1)` is E2034 | `Reset(U)` and `Reset(U, RecSize)` |
+  | `BlockRead` / `BlockWrite` | `E2008 Incompatible types` | E2008 | `BlockRead(U, Buf, Count)`, with a fourth `var` result argument too |
+
+  For a typed file the argument is passed as a variable of the element
+  type: a constant (`Write(F, 5)`) is `E2036 Variable required`, a variable
+  of another type `E2010 Incompatible types: 'Integer' and 'Double'` (a
+  `Byte` too: `'Integer' and 'Byte'`), and a width (`Write(F, I:5)`) `E2029
+  ',' or ')' expected but ':' found`. A value with no text form written to
+  a `Text` (a record) is E2054. `Text` and `TextFile` are one type (`T :=
+  T2` is the file assignment's E2015, no E2010).
 - *AST:* `FileType { elementType? }`.

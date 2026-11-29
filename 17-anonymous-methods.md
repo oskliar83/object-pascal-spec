@@ -8,13 +8,16 @@ Procedural types recap → [ch.06 §6.6](06-routines.md#66-procedural-types).
 ## Chapter grammar umbrella
 
 ```ebnf
-AnonMethodType = "reference" "to" ( "procedure" | "function" )
-                 [ "(" FormalParams ")" ] [ ":" ResultType ]
-                 { CallDirective } ;                      (* 6.5.1, 6.6.1 *)
-AnonMethodExpr = ( "procedure" | "function" )
-                 [ "(" FormalParams ")" ] [ ":" ResultType ]
-                 { CallDirective }                        (* but "overload" *)
-                 Block ;                                  (* a literal, used as an expression *)
+AnonMethodType = "reference" "to" ProcSignature ;         (* the second form of
+                                                             ProceduralType, 6.6.1 *)
+AnonMethodExpr = ( "procedure" [ "(" [ FormalParams ] ")" ]
+                 | "function" [ "(" [ FormalParams ] ")" ] ":" ResultType )
+                                                          (* "()" is an empty list: `procedure()
+                                                             begin end` compiles - dcc64 37.0,
+                                                             2026-11-29 *)
+                 { CallDirective }                        (* 6.5.1, but "overload" *)
+                 Block ;                                  (* B.12: { DeclSection } "begin" .. "end";
+                                                             a literal, used as an expression *)
 ```
 
 ---
@@ -30,7 +33,8 @@ AnonMethodExpr = ( "procedure" | "function" )
 | **Status** | ✅ Current |
 
 A type that can hold an anonymous method, a standalone routine, or a method -
-implemented as an auto-generated interface (hence reference-counted).
+implemented as an auto-generated interface (hence reference-counted and
+managed, 20.3.1).
 
 **Example**
 
@@ -55,6 +59,23 @@ type
   constant, each followed by recovery errors. A variable named `reference`
   is legal. Name the type: `type TP = reference to procedure; var R: TP`.
   dcc64 37.0, 2026-11-21.
+- *`of object` cannot be added:* `TP = reference to procedure of object`
+  is `E2029 ';' expected but 'OF' found` (dcc64 37.0, 2026-11-29).
+- *The type's properties* (dcc64 37.0, 2026-11-29):
+  - It is a managed type (20.3.1): a variable of it starts as `nil`, is
+    released where an interface variable is (20.3.2), and `R := nil`
+    releases the value it held.
+  - `Assigned(R)` is the test for `nil`. In any other expression the name
+    of a `reference to` variable is a CALL (the procedural-value rule,
+    6.6.1): `R = nil`, `R <> nil` and `R = R2` call `R` - `E2035 Not
+    enough actual parameters` for a reference with parameters, `E2015
+    Operator not applicable to this operand type` for a `reference to
+    function: Integer` compared with `nil`. Two references cannot be
+    compared for identity.
+  - For the same reason it does not assign to an `IInterface` variable
+    (`U := R` and `IInterface(R)` call `R`: E2035), and the type has no
+    GUID: `U as TR` is `E2232 Interface 'TR' has no interface
+    identification`.
 - ⚠️ Distinct from `of object` method pointers (ch.06): a `reference to` value is an
   **interface-backed closure** that can **capture local state**, is
   reference-counted, and is *not* a simple `(code, Self)` pair. Keep the kind on
@@ -86,9 +107,33 @@ type
     'System.SysUtils.TProc' and 'TObject.Create'` - against a procedural
     target, `TMy.Create` is read as the constructor itself (a method
     reference), not called. dcc64 37.0, 2026-10-30.
-- ⚠️ *What else converts to a `reference to` type, and what does not* (dcc64
-  37.0, 2026-10-30):
-  with `R: TProc<Integer>`, a global procedure `R := Glob`, an instance method
+- ⚠️ *What converts to a `reference to` type R, and what R converts to*
+  (dcc64 37.0, 2026-11-29):
+
+  | Source | Converts to R |
+  |---|---|
+  | an anonymous method literal (17.2.1) | yes |
+  | a global routine; an overloaded name gives the overload of R's signature | yes |
+  | an instance method `C.M`, a class method `TC.CM`, a static class method | yes |
+  | an instantiated generic method `TG.GM<Integer>` | yes |
+  | a variable of a plain procedural type or of an `of object` type | yes |
+  | another `reference to` type of the same signature | yes |
+  | an instance of a class that lists R as an interface (above) | yes |
+  | a routine nested in the current one | `E2555` (17.3.1) |
+  | an interface's method `I.M` | no - it is a call (`E2035` when M has parameters) |
+  | a hand-declared interface | `E2010` (above) |
+
+  The signatures match when the parameters agree one by one in type and in
+  mode and the calling conventions are the same; no conversion is applied
+  to a parameter. Against `R = reference to procedure(A: Integer)`, a
+  routine taking `const A: Integer`, `var A: Integer` or `A: Int64`, or
+  declared `stdcall`, is each `E2010 Incompatible types: 'R' and
+  'Procedure'`. In the other direction nothing converts: a `reference to`
+  value assigned to a plain procedural variable is `E2010 Incompatible
+  types: 'TPlain' and 'R'`, to an `of object` variable E2010 too, and a
+  literal converts to neither (17.2.1).
+
+  In detail (dcc64 37.0, 2026-10-30): with `R: TProc<Integer>`, a global procedure `R := Glob`, an instance method
   `R := C.M`, a class method `R := TC.CM`, a static class method `R :=
   TC.SM`, and an `of object` variable `R := MP` all compile (signatures
   matching). The reverse, `MP := R`, is `E2010 Incompatible types: 'TMeth'
@@ -103,10 +148,8 @@ type
   (17.3.1). The same for an argument to a `reference to` parameter
   (`Take(Nested)`) and a nested FUNCTION for a `TFunc<Integer>` (`F := NF`,
   where `I := NF` calls it); a routine nested two levels down, named in
-  the routine it is nested in, too. dcc reports it at the `end` of the
-  TOP-LEVEL routine holding the reference (not at the name, nor at the
-  nested routine's owner's `end`), and reports one per compilation: the
-  next appears once the first is gone. Written in parentheses the nested
+  the routine it is nested in, too; where the E2555 is reported is stated
+  in 17.3.1. Written in parentheses the nested
   routine is called (`TakeMy((B))` is `E2035 Not enough actual
   parameters`). dcc64 37.0, 2026-11-20.
 - *AST:* `AnonMethodType { kind: proc|func, params[], resultType?,
@@ -142,7 +185,7 @@ P(42);
 
 - ⚠️ *Headed expression with embedded `Block`:* the parser must, in **expression
   position**, recognise `procedure`/`function` followed by an optional param list,
-  optional result, and a full `Block` (`begin..end`) - producing an
+  a result type (required for `function`), and a full `Block` - producing an
   **expression**, not a declaration. This dual role of the `procedure`/`function`
   keywords is a key parsing branch (declaration vs. literal) decided by context.
 - ⚠️ *Closing parenthesis after `end`:* when an anonymous method is passed as a
@@ -150,6 +193,17 @@ P(42);
   **after** the literal's `end`. The parser must keep the argument-list nesting
   open across the whole embedded `Block` - a classic source of confusing syntax
   errors when hand-written parsers close the call too early.
+- *The body is a `Block`, declarations included:* between the heading
+  and `begin` a literal may declare `label`, `const`, `type` and `var`
+  sections and nested routines, as a named routine does (`R :=
+  procedure(A: Integer) const K = 2; var V: Integer; procedure Inner; begin
+  end; begin V := A * K; Inner; end;`). dcc64 37.0, 2026-11-29.
+- *What a literal cannot be* (dcc64 37.0, 2026-11-29): generic -
+  `procedure<T> begin end` is `E2029 Declaration expected but '<' found`;
+  written in assembler - `procedure(A: Integer) asm end` is `E2029
+  Declaration expected but 'ASM' found`; a function with no result type -
+  `function begin Result := 1; end` is `E2023 Function needs result type`;
+  `inline` - `E1030 Invalid compiler directive: 'INLINE'`.
 - *AST:* `AnonMethod { kind, params[], resultType?, directives[], body,
   captured[] }`.
 - ⚠️ *Directives may stand before the body* - `function(ErrorCode: HResult;
@@ -208,7 +262,8 @@ P(42);
   `E2066` at the `(` after `end`, then `E2054 Illegal type in Write/Writeln
   statement` for the literal itself (dcc64 37.0).
 - ⚠️ *A function returning a `reference to` value needs a double call to invoke
-  the closure* (dcc-verified, dcc32 37.0). Given
+  the closure* (dcc-verified, dcc32 37.0) - the procedural-value rule of
+  6.6.1 with a `reference to` target. Given
   `function GetShowMethod: TIntProc;` (`TIntProc = reference to procedure(N: Integer)`):
   - `GetShowMethod;` (bare, as a statement) compiles and **only runs
     `GetShowMethod`'s own body**; the closure it returns is evaluated and
@@ -277,15 +332,42 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Capture is by reference to the variable*, not by value-copy: all closures
-  sharing a captured variable see each other's mutations. The compiler hoists
-  captured locals into a heap frame whose lifetime is tied to the closure's
-  ref count.
-- ⚠️ *Loop-variable capture gotcha:* capturing a `for`-loop counter captures the
-  single shared variable - a frequent bug.
-  dcc gives no warning: three literals `function: Integer begin Result := I;
-  end` stored in `for I := 0 to 2` print `3 3 3` (dcc64 37.0, 2026-10-30).
-- ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`* (dcc64
-  37.0, 2026-10-30): every parameter passed by reference - `var` (also a
+  sharing a captured variable see each other's mutations.
+- *One capture frame per routine activation* (dcc64 37.0, 2026-11-29).
+  Every captured name of the routine - a `var`-section local, an inline
+  variable at any block depth, a loop variable (`for`, `for-in`), a value
+  or plain `const` parameter, a class's `Self` - is a slot of one heap
+  frame. There is no instance per iteration and none per block: an inline
+  `var J` declared in a loop body and captured by a literal stored on each
+  pass is ONE variable (three closures made around `J := I * 10` print
+  `20 20 20`), and so is a `for S in` variable (`c c c`). All literals of
+  the activation share the frame, and the frame lives while any of them
+  does: a closure keeps every captured variable of the routine alive, not
+  only the ones it names (with `P1` naming `A` and `P2` naming `B`, `A` is
+  released when both closures are). A captured inline variable therefore
+  outlives its block (3.3.1) - it is finalized with the frame; a variable
+  no literal names is not in the frame and keeps its ordinary lifetime
+  (20.3.2).
+- ⚠️ *Loop-variable capture:* capturing a `for`-loop counter captures the
+  single shared variable. dcc gives no warning: three literals `function:
+  Integer begin Result := I; end` stored in `for I := 0 to 2` all read the
+  one variable after the loop; its value there is not defined by the
+  language (5.5.1) - `3 3 3` with dcc64 37.0 (2026-10-30).
+- ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`.* A
+  literal captures only names whose storage the routine owns: locals, inline
+  variables, value and plain `const` parameters, and the `Self` of a
+  class's method - an instance method's (a reference) or a class method's
+  (the class). A name that is another activation's storage is E2555: every
+  by-reference parameter (`var`, `out`, untyped, `const [ref]`, an open
+  array in any mode), the implicit `Self` of a record's or a legacy
+  `object`'s method - a hidden `var` parameter, so any field or `Self`
+  named in the literal is `E2555 Cannot capture symbol 'Self'` - the
+  enclosing function's `Result` (below) and a routine nested in the
+  enclosing one (17.1.1). The error is reported at the `end` of the
+  TOP-LEVEL routine holding the literal or the reference (not at the name,
+  nor at a nested routine's own `end`), and one per compilation: the next
+  appears once the first is gone. dcc64 37.0, 2026-11-29.
+  In detail (dcc64 37.0, 2026-10-30): every parameter passed by reference - `var` (also a
   `var S: string`, and when only its address `@V` is taken), `out`, an
   untyped `const U`, `const [ref] C`, and an open array `const A: array of
   Integer` - and a routine nested in the enclosing one (17.1.1). Value
@@ -297,8 +379,7 @@ end;
   of Integer` and `const A: array of const` too; a literal nested in a
   literal refuses the outer routine's `var` parameter as the outer one does;
   a routine declared INSIDE the literal, and the literal's own `var`
-  parameter, are its own. dcc stops at the first E2555 of a routine (dcc64
-  37.0, 2026-10-30).
+  parameter, are its own.
 - ⚠️ *Own scope, own `Result`:* an anonymous method body owns its locals and its
   OWN implicit `Result` (typed by the literal's result type). Two sibling
   literals may declare the same local name (dcc-verified:
@@ -322,6 +403,6 @@ end;
   compiles), and neither does a procedural type's parameter list
   (`reference to function(Result: Integer): Integer`). dcc64 37.0,
   2026-10-25.
-- The **capture set** (which enclosing locals/`Self` are referenced) decides
-  which variables' lifetime is extended.
+- The **capture set** - the capturable names (above) that any literal of
+  the routine references - decides which variables live in the frame.
 - *AST:* `captured[]` listing captured symbols on the `AnonMethod`.

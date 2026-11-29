@@ -11,17 +11,30 @@ B](B-lexical-grammar.md); method bodies follow [ch.06](06-routines.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-RecordType  = [ "packed" ] "record"
-                [ FieldList ]
-                { RecordMember }
-                [ VariantPart ]
-              "end" ;
-FieldList   = FieldDecl { ";" FieldDecl } [ ";" ] ;
-FieldDecl   = IdentList ":" TypeRef ;
-RecordMember = MethodDecl | PropertyDecl | ConstDecl | TypeDecl
-             | ClassVarDecl | OperatorDecl | Visibility ;
-Visibility  = [ "strict" ] "private" | "public" ;   (* records: private/public only, 9.2.1 *)
+RecordType   = [ "packed" ] "record"
+                 RecordBody
+                 [ VariantPart ]                    (* last, 9.1.3 *)
+               "end" [ "align" ConstExpr ] ;        (* 9.1.2 *)
+RecordBody   = { RecordMember } { RecordVisibility { RecordMember } } ;
+RecordVisibility = [ "strict" ] "private" | "public" ;  (* of a class's Visibility
+                                                       (ch.11) private / public only, 9.2.1 *)
+RecordMember = FieldDecl ";"                        (* before the section's first method or
+                                                       property, 9.2.1; the ";" may be left
+                                                       out before "end" *)
+             | "var" { FieldDecl ";" }              (* starts a new field list *)
+             | ClassVarDecl                         (* ch.15 *)
+             | "type" { TypeDecl }
+             | "const" { ConstDecl }
+             | MethodDecl                           (* ch.11's; no virtual methods, 9.2.1 *)
+             | PropertyDecl
+             | OperatorDecl ;                       (* 9.3.1, 9.4.1 *)
+FieldList    = FieldDecl { ";" FieldDecl } [ ";" ] ;   (* a variant branch's, 9.1.3 *)
+FieldDecl    = IdentList ":" TypeRef ;
 ```
+
+A record's body is a class's body ([ch.11](11-classes.md)) with these
+differences: no heritage, no `protected` / `published` sections, operators,
+a variant part as its last member, and the `align` clause after `end`.
 
 ---
 
@@ -75,6 +88,15 @@ type
   stand after the type and reports `E1030 Invalid compiler directive: 'B'` - in
   a record, a class and a `var` section alike (dcc64 37.0, 2026-10-10).
   A parser recovering from it keeps `B` as the next field.
+- *Field names are unique, and a field is not of the record's own type:* a
+  second field of one name (`record X: Integer; X: Byte; end`) is `E2004
+  Identifier redeclared: 'X'`; `TR = record F: TR; end` is `E2086 Type 'TR'
+  is not yet completely defined` (a pointer `^TR` and a dynamic array of
+  `TR`, 8.2.1, are fine). dcc64 37.0, 2026-11-29.
+- The typed-constant form of a record, `(X: 0; Y: 0)`, is in 3.2.2. The
+  legacy `object` type, a record-like value type with inheritance, is in
+  [ch.11, 11.5](11-classes.md#115-legacy-object-types); 9.1.2's layout
+  applies to it unchanged.
 - *AST:* `RecordType { fields[], members[], variantPart? }`.
 
 ### 9.1.2 `packed` records & alignment
@@ -115,7 +137,7 @@ type
   record is 12); and it is ignored under `packed` (`packed record A: Byte;
   end align 16` is 1). The operand comes AFTER the member list.
 - ⚠️ *The layout rule itself,* which decides
-  `{$IF SizeOf(TRec) = N}` (1.3.2). Three steps:
+  `{$IF SizeOf(TRec) = N}` (1.3.2). Four steps:
 
   1. each field starts at the next offset that is a multiple of
      `Min(the field's own alignment, the current CAP)`;
@@ -137,9 +159,10 @@ type
      the align-16 Byte record after a Byte at offset 8 (the outer record is
      24). dcc64 37.0, 2026-10-31.
 
-  A scalar's alignment is `Min(its size, 8)`. `Extended` is the one type where
-  size and alignment differ: 10 bytes on Win32, aligned to 8, so
-  `record A: Byte; B: Extended; end` is 24. A nested record contributes **its
+  A scalar's alignment is `Min(its size, 8)`. `Extended` is the one SCALAR
+  whose alignment is not that: 10 bytes on Win32, aligned to 8, so
+  `record A: Byte; B: Extended; end` is 24 (and 16 bytes aligned to 16 on
+  OSX64; the non-scalar rows are in the table below). A nested record contributes **its
   own** alignment, not its size, and that alignment was fixed at ITS
   declaration site - a 9-byte `$A1` record inside an `$A8` record sits at
   offset 1, giving 10.
@@ -164,9 +187,13 @@ type
   Byte; B: Integer; end` is 8 - a directive between `record` and the first
   member decides, in either direction (dcc64 37.0, 2026-10-31).
 
-  Because no builtin's natural alignment exceeds 8, `{$ALIGN 16}` produces
-  layouts identical to `{$ALIGN 8}` - it raises a ceiling nothing reaches.
-  Only 4, 2 and 1 change anything. `{$ALIGN 32}` is **not** valid (E1030).
+  On the targets where no field's alignment exceeds 8 (Win32, Win64),
+  `{$ALIGN 16}` produces layouts identical to `{$ALIGN 8}` - it raises a
+  ceiling nothing reaches, and only 4, 2 and 1 change anything. On OSX64,
+  where `Extended` aligns to 16, the two differ: `record A: Byte; E:
+  Extended; end` is 32 under `{$A16}` - and with no directive, the cap being
+  16 there by default - and 24 under `{$A8}` (dccosx64 37.0, 2026-11-29).
+  `{$ALIGN 32}` is **not** valid (E1030).
 
   Measured for `record A: Byte; B: Int64; end`: cap 16 or 8 → 16, cap 4 → 12,
   cap 2 → 10, cap 1 or `packed` → 9.
@@ -502,12 +529,20 @@ type
 
 - ⚠️ *No inheritance:* records have **no ancestor**, no `virtual`/`override`, and
   visibility is limited to `[strict] private` / `public` (no `protected`/
-  `published`). Reject inheritance/virtual on records.
+  `published`). A heritage list (`TR = record(TB) ... end`) is `E2029 'END'
+  expected but '(' found`. On a record's method `virtual`, `dynamic` and
+  `message` are `E2379 Virtual methods not allowed in record types`,
+  `override` is `E1025 Unsupported language feature: 'override'`, `abstract`
+  `E2167 Abstract methods must be virtual or dynamic` and `final` `E2351
+  Final methods must be virtual or dynamic`; `reintroduce` is accepted and
+  means nothing (dcc64 37.0, 2026-11-29).
   The section words are still recognised there, so the errors are specific:
   `protected`, `strict protected` and `published` are `E2184 PROTECTED
   section valid only in class types` (`... PUBLISHED section ...`), and
   `strict public` is `E2375 PRIVATE or PROTECTED expected` - `strict` takes
-  only `private` or `protected`, in a class too (11.2.1).
+  only `private` or `protected`, in a class too (11.2.1). `automated` is
+  no section word in a record: the field after it is E2169 (11.2.1; dcc64
+  37.0, 2026-11-29).
 - ⚠️ *A class method of a record must be `static`:* `class function Make:
   TR3;` without `static` is `E2398 Class methods in record types must be
   static` (a record has no metaclass to pass as `Self`). A record cannot
@@ -519,7 +554,8 @@ type
   inline;`. A RECORD HELPER (15.3) takes `protected` and `published`
   sections without a word, but its own `class function M: Integer;` is
   E2398 and its constructors follow 9.2.2 (E2394, E2471); a destructor
-  there is `E2295 A class helper cannot introduce a destructor`. The
+  there is `E2295 A class helper cannot introduce a destructor` (what a
+  helper may declare is the table of 15.3.1). The
   section errors are at the section word's line; `protected` after a
   `strict private` section is E2184 as anywhere.
 - *`const` protects the fields, not the methods:* on a `const R: TR`
@@ -530,8 +566,18 @@ type
   record: a 4-byte `TR` reaches the callee as a copy on
   Win64 - the callee sees 2, the caller still reads 1.
 - dcc64 37.0, 2026-10-30.
-- `Self` inside a record method is the record instance (by reference for `var`-like
-  methods).
+- `Self` inside a record method is the instance the method was called on,
+  by reference: a method that writes a field changes that instance (on a
+  `const` parameter, the caller's record or its copy - the bullet above).
+- *Fields come before the methods and properties of their section,* as in a
+  class (11.1.2): a field written after a method or a property is `E2169
+  Field definition not allowed after methods or properties` (`record
+  procedure M; A: Integer; end`). A `var` or `class var` section, or a
+  visibility word, opens a new field list (`procedure M; public B:
+  Integer;`, `procedure M; var B: Integer;`). The variant part may follow
+  methods directly (`record procedure M; case Integer of 0: (I: Integer);
+  end`), a section word or `var`, and nothing follows it (9.1.3). dcc64
+  37.0, 2026-11-29.
 - *AST:* same member nodes as classes, on a `RecordType`.
 
 ### 9.2.2 Record constructors
@@ -593,6 +639,7 @@ fixed names.
 OperatorDecl = "class" "operator" OperatorName "(" FormalParams ")" [ ":" ResultType ] ";" ;
 OperatorName = "Implicit" | "Explicit" | "Negative" | "Positive" | "Inc" | "Dec"
              | "LogicalNot" | "Trunc" | "Round"
+             | "True" | "False" | "OnesComplement"
              | "Add" | "Subtract" | "Multiply" | "Divide" | "IntDivide" | "Modulus"
              | "LeftShift" | "RightShift" | "LogicalAnd" | "LogicalOr" | "LogicalXor"
              | "BitwiseAnd" | "BitwiseOr" | "BitwiseXor"
@@ -618,8 +665,57 @@ type
 
 - ⚠️ Operators are declared `class operator <Name>` with **named** operators
   (`Add`, `Equal`, `Implicit`…), not the symbolic tokens. Each maps to a
-  symbolic/relational operator or conversion. The **use site** (ch.04) is
-  unchanged; resolution dispatches to the matching `class operator`.
+  symbolic/relational operator, an intrinsic or a conversion - the table
+  below. The **use site** (ch.04) is unchanged; resolution dispatches to the
+  matching `class operator`.
+- *The names, their parameter counts and what reaches each* (dcc64 37.0,
+  2026-11-29):
+
+  | name | parameters | reached by |
+  |---|---|---|
+  | `Implicit` | 1 | an implicit conversion to or from the record |
+  | `Explicit` | 1 | a cast, `T(X)` |
+  | `Negative`, `Positive` | 1 | unary `-`, unary `+` |
+  | `LogicalNot` | 1 | `not` |
+  | `Inc`, `Dec` | 1 | the intrinsics `Inc(X)`, `Dec(X)` |
+  | `Trunc`, `Round` | 1 | the intrinsics `Trunc(X)`, `Round(X)` |
+  | `True` | 1 | the record where a Boolean is required (below) |
+  | `False`, `OnesComplement` | 1 | nothing: accepted names with no use site (below) |
+  | `Add`, `Subtract`, `Multiply`, `Divide` | 2 | `+`, `-`, `*`, `/` |
+  | `IntDivide`, `Modulus` | 2 | `div`, `mod` |
+  | `LeftShift`, `RightShift` | 2 | `shl`, `shr` |
+  | `LogicalAnd` / `BitwiseAnd`, `LogicalOr` / `BitwiseOr`, `LogicalXor` / `BitwiseXor` | 2 | `and`, `or`, `xor` (the `Bitwise` name first, below) |
+  | `Equal`, `NotEqual` | 2 | `=`, `<>` |
+  | `GreaterThan`, `GreaterThanOrEqual`, `LessThan`, `LessThanOrEqual` | 2 | `>`, `>=`, `<`, `<=` |
+  | `In` | 2 | `in` (`1 in A` calls `In(const A: Integer; const B: TA)`) |
+  | `Include`, `Exclude` | 2 | the intrinsics `Include(X, E)`, `Exclude(X, E)` |
+  | `Initialize`, `Finalize`, `Assign` | 9.4.1 | the record's lifetime |
+
+  - *Each token is served by its own name alone; nothing is derived from a
+    sibling.* With only `Equal`, `A <> B` is `E2015 Operator not applicable
+    to this operand type`; with only `LessThan`, `A > B` is E2015; with only
+    `Add`, `A - B`, `Inc(A)` and `Dec(A)` are E2015; with only `Include`,
+    `Exclude(A, 1)` is E2015.
+  - *The intrinsic names take a RECORD operand to the operator:* `Trunc(A)`
+    and `Round(A)` are the operator's result. `Inc(A)`, `Dec(A)`,
+    `Include(A, E)` and `Exclude(A, E)` call the operator and store its
+    result back into `A`; so their result type must be the first
+    parameter's (the declaration errors below). The two-argument `Inc(A,
+    2)` / `Dec(A, 2)` reach no operator: E2015.
+  - *The expression's type is the chosen operator's declared result,
+    comparisons included:* a comparison operator need not return Boolean -
+    with `class operator Equal(const A, B: TA): Integer`, `Writeln(A = B)`
+    prints the Integer.
+  - *`True`* lets the record stand where a Boolean value is required: with
+    `class operator True(const A: TA): Boolean` declared, `if A then`,
+    `while A do`, `repeat ... until A`, an inline `if A then 1 else 2`,
+    `B := A` for a Boolean `B`, a Boolean argument, `Assert(A)` and
+    `Boolean(A)` compile and call it. It is no operand of a Boolean
+    operator: `A and B`, `A or B`, `not A` and `A and True` stay E2015.
+    `False` is accepted as a declaration and never called: with `False`
+    alone `if A then` is `E2012 Type of expression must be BOOLEAN`.
+    `OnesComplement` is accepted and never called either: `not A` with it
+    alone is E2015, and beside `LogicalNot` `not` calls `LogicalNot`.
 - ⚠️ *Operator names may be reserved words:* `class operator In(...)` and its
   implementation header `class operator TFontStyleExt.In(...)` ship in
   FMX.Graphics.pas - the name position after `operator` (and after `.` in the
@@ -684,13 +780,32 @@ type
   The arity is fixed per name (dcc64 37.0, 2026-11-21): ONE parameter for `Implicit`,
   `Explicit`, `Negative`, `Positive`, `Inc`, `Dec`, `LogicalNot`, `Trunc`
   and `Round`; TWO for every binary name, `In`, `Include` and `Exclude`
-  among them (`Include` and `Exclude` are operator names). The lifecycle operators have codes of their own
+  among them (`Include` and `Exclude` are operator names); `True`, `False` and
+  `OnesComplement` take one. The lifecycle operators have codes of their own
   instead of E2517: `Initialize` with more than one parameter is `E2640
   Initialize operator only allowed in record type and takes one out
   parameter`, `Finalize` `E2641 ... takes one var parameter`, `Assign`
   with other than two `E2616 Assign operator only allowed in record type
   and takes two parameters` (their modes: 9.4.1). Every check is on the
-  declaration, at its line; the result type is not checked here.
+  declaration, at its line.
+  *The record itself must take part* (dcc64 37.0, 2026-11-29): an operator
+  takes its own record at least once among its parameters - `class operator
+  Add(A, B: Integer): Integer` in `TD` is `E2518 Operator 'Add' must take
+  least one 'TD' type in parameters`, a unary `Negative(A: Integer):
+  Integer` too; a conversion has it as the parameter or as the result -
+  `class operator Implicit(A: Integer): string` in `TE` is `E2521 Operator
+  'Implicit' must take one 'TE' type in parameter or result type`
+  (`Explicit` alike). A generic record's own type is the open `TG<T>`:
+  `Add(const A, B: TG<T>): TG<T>` compiles, while an operator over one
+  instance, `Add(const A, B: TG<Integer>): TG<Integer>` or `Implicit(A:
+  Integer): TG<Integer>`, is E2518 / E2521 naming `'TG<T>'`.
+  *The result type* is free (a comparison may return an Integer, `Add` a
+  string) except for: `Inc`, `Dec`, `Include` and `Exclude`, whose result is
+  the first parameter's type - `class operator Inc(const A: TA): Integer` is
+  `E2519 First parameter type of operator 'Inc' and result type must be
+  identical`; `True` and `False`, which return Boolean (another type is
+  E2520); and a missing result (`class operator Equal(const A, B: TA);`),
+  which is `E2023 Function needs result type`.
   An implementation header `class operator TR.Foo(...)` of a record whose
   last segment is no operator name is E2393 too, at the heading (with
   no declaration). An invalid name in the record's declaration also
@@ -720,7 +835,7 @@ type
   `class operator TS.Implicit` for a record with none;
   a header of a declared operator with another parameter list is E2037.
   `class operator` is refused (E2123) in a class, a class helper and an
-  `object` alike; a RECORD helper declares one without complaint.
+  `object` alike; a RECORD helper declares one without complaint (15.3.1).
 - ⚠️ *Only the operand records' own operators apply.* An operator with a
   record operand is `E2015 Operator not applicable to this operand type`
   unless a `class operator` of an operand's record takes the operands: a
@@ -883,9 +998,12 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ A record with **any** of these operators becomes a **managed type** - it gets
-  automatic init/finalize/copy codegen and may no longer be a valid `case`/variant
-  field (`E2651`, 9.1.3) or used where unmanaged layout is required. The
-  type-checker must track "is managed".
+  automatic init/finalize/copy codegen and is refused where an unmanaged
+  type is required: as a field of a variant part (`E2651`, 9.1.3), as the
+  element of a file type (`E2652 Type 'TM' is managed record - not allowed
+  in file type`, 10.2.1) and as the argument of an `unmanaged` constraint
+  (`E2668 Type parameter 'T' must be a unmanaged type`, 16.4.1) - dcc64
+  37.0, 2026-11-29. The type-checker must track "is managed".
 - `Initialize` runs on every instance creation (locals, fields, array elements);
   `Finalize` on destruction; `Assign` replaces the default field-copy.
 - ⚠️ *Parameter-passing matrix - which operators fire on a call,* for a
@@ -932,8 +1050,8 @@ type
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-From 13.0 the `Initialize`/`Finalize` operators may omit the explicit
-`var Self`-style parameter; an implicit `Self` is provided.
+From 13.0 the `Initialize`/`Finalize` operators may omit their parameter;
+an implicit `Self` is provided.
 
 **Example**
 
@@ -951,7 +1069,12 @@ type
   (`(out X: TGuard)` for `Initialize`, `(var X: TGuard)` for `Finalize`, 9.4.1)
   was **required**; from 13.0 it is **optional** and a `Self` is implied. The
   parser must accept both arities for these two operators on the target version,
-  and bind `Self` to the instance when the parameter is absent.
+  and bind `Self` to the instance when the parameter is absent. On the two
+  earlier compilers `class operator Initialize;` is `E2640 Initialize
+  operator only allowed in record type and takes one out parameter`,
+  `class operator Finalize;` `E2641`, and a bare field name in the body
+  `E2124 Instance member 'X' inaccessible here` (dcc64 36.0 and 35.0,
+  2026-11-29); dcc64 37.0 compiles all three.
 - Applies only to `Initialize`/`Finalize` (not `Assign`, which needs its two
   explicit parameters).
 - In the parameterless form the body reaches the instance by bare field

@@ -9,13 +9,27 @@ Memory/ref-count detail → [ch.20](20-memory-management.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-InterfaceType = ( "interface" | "dispinterface" ) [ "(" Ancestor ")" ]
-                  [ GUID ]
-                  { InterfaceMember }
-                "end" ;
-GUID          = "[" ConstExpr "]" ;                (* '{xxxxxxxx-....}' or a string const *)
-InterfaceMember = MethodHeading ";" { MethodDirective }
-                | PropertyDecl ;                   (* interface properties: accessors only *)
+InterfaceType     = "interface" [ "(" Ancestor ")" ]
+                      [ IntfBracket ]              (* the first bracket may hold the GUID, 14.1.1 *)
+                      { InterfaceMember }
+                    "end" ;
+DispInterfaceType = "dispinterface"                (* no ancestor; the GUID is required, 14.1.2 *)
+                      IntfBracket
+                      { DispMember }
+                    "end" ;
+IntfBracket       = "[" BracketItem { "," BracketItem } "]" ;
+BracketItem       = ConstExpr                      (* a string constant in GUID format: the GUID *)
+                  | Attribute ;                    (* 19.3.2; which one an item is, is decided
+                                                      by what its name denotes, 14.1.1 *)
+InterfaceMember   = { AttributeGroup }
+                    ( MethodHead ";" { IntfMethodDirective ";" }
+                    | IntfPropertyDecl ) ;         (* 14.5.2: read / write only;
+                                                      MethodHead: ch.11's, a procedure
+                                                      or a function only, 14.1.1 *)
+IntfMethodDirective = CallConv | "overload"
+                    | "deprecated" [ StringLiteral ] | "platform" ;   (* no binding directive *)
+DispMember        = MethodHead ";" [ "dispid" ConstExpr ";" ]
+                  | PropertyDecl ;                 (* with DispSpec, ch.13 umbrella *)
 ```
 
 ---
@@ -46,36 +60,31 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *GUID grammar:* `[ '{...}' ]` - a bracketed constant expression, immediately
-  after the (optional) ancestor. An attribute group (also `[...]`, ch.19) may
-  stand in the same place; which one a bracket is, is decided by what it
-  names - see the lookup rule below, not by the syntax.
-- ⚠️ *The GUID need not be a literal* - a **named string constant** is accepted
-  too: with `const SID_IFoo = '{...}';` in scope, `IFoo = interface [SID_IFoo]`
-  compiles (dcc64-verified 2026-08). The production is `"[" ConstExpr "]"`,
-  constrained semantically to a compile-time string in GUID format.
-- ⚠️ *Any constant expression, ONE of them* (dcc64 37.0, 2026-10-01): a
-  qualified constant `[U.SID]`, a concatenation `['{...-' + '...}']`,
-  `[SID + '']`, a parenthesized `[(SID)]` and `[(TBox.K)]` (a record's
-  constant) all compile and are the GUID (RTTI, 2026-10-14);
-  `['{...}', 'x']` is E2029; a string not in GUID format is `E2204 Improper
-  GUID syntax`. A typed `TGUID` constant compiles but is NOT the GUID: `[GT]`
-  with `const GT: TGUID = '{...}'` is `W1074 Unknown custom attribute: 'GT'`
-  and the interface's GUID is null.
+- ⚠️ *The GUID is an item of the FIRST bracket* - the bracket right after the
+  head and the optional ancestor. That bracket has an attribute group's
+  shape (ch.19), and each of its items is read by what it denotes (the
+  lookup is two bullets down): an attribute class is an attribute of the
+  first member (`interface [TAttr] procedure P;` - no GUID, P has the
+  attribute); a TRUE constant of a string type in GUID format is the GUID.
+  Any LATER bracket is an attribute group, a string included: a second
+  `['{...}']` is `W1074 Unknown custom attribute` and dropped, and so is a
+  GUID written after an attribute group (the interface then has no GUID).
+  The syntax alone does not tell a GUID item from an attribute.
+- ⚠️ *The GUID is any constant expression of a string type* (dcc64 37.0,
+  2026-11-29): a literal, a named constant (`const SID_IFoo = '{...}';` then
+  `IFoo = interface [SID_IFoo]`), a qualified one `[U.SID]`, a concatenation
+  `['{...-' + '...}']`, `[SID + '']`, a parenthesized `[(SID)]` and
+  `[(TBox.K)]` (a record's constant). A string not in GUID format is `E2204
+  Improper GUID syntax`. A TYPED constant is not one, whatever its type:
+  `[GT]` with `const GT: TGUID = '{...}'` and `[TS]` with `const TS: string
+  = '{...}'` are `W1074 Unknown custom attribute`, the item is dropped and
+  the interface has no GUID (`E2232` where one is needed).
 - ⚠️ *Its names are looked up AROUND the type, not in it* (dcc64 37.0,
   2026-10-12): with a unit `const S = '{...}'` and `IFoo = interface
   [S] function S: Integer; end`, the GUID is the constant's - the
   interface's own member `S` does not hide it - and an unknown name is
   `E2003` (`[NoSuchX]`).
-- ⚠️ *GUID or attribute is decided by TYPE, in the first bracket only:* `[X]`
-  right after the head (and ancestor) is the GUID when X is a string or TGUID
-  constant, and the first member's attribute group when X is an attribute
-  class (`interface [TAttr] procedure P;` - RTTI: no GUID, P has the
-  attribute). Any LATER bracket is an attribute group, a string included: a
-  second `['{...}']` is `W1074 Unknown custom attribute` and dropped, and so
-  is a GUID written after an attribute group (the interface then has no
-  GUID). A parser cannot decide `[X]` from syntax alone.
-- ⚠️ *A name there is looked up as an attribute's* (dcc64 37.0, RTTI-probed
+- ⚠️ *A name there is looked up as an attribute's* (dcc64 37.0,
   2026-10-14): `[X]` and `[U.X]` take the
   `XAttribute` suffix first, through the whole search order (§19.3.2), the
   bare `X` only when that finds nothing, and what is found decides:
@@ -99,16 +108,29 @@ type
   dropped item is still the GUID: `[GT, S]` is W1074 for GT and S's GUID,
   after an ancestor too (`interface(I7) [GT, S]`); `[Mark, S]` compiles,
   Mark the attribute. The GUID ends the list: a comma after it is `E2029
-  ',' or ']' expected but ',' found` (`[S, GT]`, `[S, S2]`, `[S, Mark]`).
+  ',' or ']' expected but ',' found` (`[S, GT]`, `[S, S2]`, `[S, Mark]`,
+  `['{...}', 'x']`).
   A variable is dropped like a typed constant (`[GV]`, W1074 `'GV'`), and
   a true constant in a LATER bracket is an attribute's name like any other:
   `[GT] [S]` is W1074 `'GT'` and W1074 `'S'`, and the interface has no GUID
   (`E2232` for `as`). dcc64 37.0, 2026-11-13.
 - Interfaces have **no fields, no visibility sections, no method bodies**. All
-  members are implicitly public. Properties list only accessor method names.
+  members are implicitly public. Properties list only accessor method names
+  (14.5.2).
   A visibility word is `E2210 'private' directive not allowed in in interface
   type` (sic), a field `E2209 Field declarations not allowed in interface
-  type`. dcc64 37.0, 2026-10-30.
+  type`. dcc64 37.0, 2026-10-30. E2210 holds for a dispinterface too (dcc64
+  37.0, 2026-11-29).
+- ⚠️ *The body takes procedures, functions and properties, and nothing else*
+  (dcc64 37.0, 2026-11-29): a `class procedure`, a `constructor` or
+  `destructor`, a `const` or a `type` section is `E2029 'END' expected but
+  'CLASS' found` (`'CONSTRUCTOR'`, `'CONST'`, `'TYPE'`). A method takes a
+  calling convention, `overload`, `deprecated` and `platform`; a binding
+  directive is `E2070 Unknown directive: 'virtual'` (`dynamic`, `abstract`,
+  `static`, `reintroduce` alike), and `inline` is `E2029 'END' expected but
+  'INLINE' found`. A generic method is E2535 (16.2.1).
+- *The ancestor is an interface:* `interface(TObject)` is `E2205 Interface
+  type required` (dcc64 37.0, 2026-11-29).
 - ⚠️ *What needs the GUID:* `Intf as INoGuid` and `Supports(X, INoGuid)` are
   `E2232 Interface 'INoGuid' has no interface identification` - a GUID-less
   interface can be reached only statically (assignment from an implementing
@@ -124,6 +146,13 @@ type
   need not be declared: `Supports(O, INoGuid)` with no SysUtils in `uses`
   is `E2003 Undeclared identifier: 'Supports'` AND the E2232 - the
   argument is read as a value whatever the head is. dcc64 37.0, 2026-11-06.
+- ⚠️ *A generic interface's GUID is shared by all its instances.* With
+  `IGen<T> = interface ['{...}']`, `IGen<Integer>` and `IGen<string>` are
+  two types (16.3.1) with ONE GUID, and `as`, `Supports` and
+  `QueryInterface` answer for the GUID, not for the type arguments: on an
+  object of `class(TInterfacedObject, IGen<string>)`, `Supports(S,
+  IGen<Integer>, GI)` is True and `S as IGen<Integer>` succeeds. dcc64
+  37.0, 2026-11-29.
 - Default ancestor of an `interface` is `IInterface` (≡ `IUnknown`); a
   `dispinterface` has `IDispatch` instead (14.1.2).
 - *AST:* `InterfaceType { ancestor, guid?, members[] }`.
@@ -138,11 +167,47 @@ type
 
 A dispatch interface for OLE Automation; members are dispatched by `dispid`.
 
+**Grammar**
+
+```ebnf
+DispInterfaceType = "dispinterface" IntfBracket { DispMember } "end" ;
+DispMember        = MethodHead ";" [ "dispid" ConstExpr ";" ]
+                  | PropertyDecl ;                 (* with DispSpec, ch.13 umbrella *)
+```
+
+**Example**
+
+```pascal
+type
+  IDocEvents = dispinterface
+    ['{4F2E9A10-1234-5678-9ABC-DEF012345604}']
+    procedure Changed; dispid 1;
+    property Count: Integer readonly dispid 2;
+  end;
+```
+
 **Semantics & parsing notes**
 
 - `dispinterface` is a **reserved word**. Members carry `dispid ConstExpr`
   directives. Windows/COM only. A property's specifiers are `readonly`,
   `writeonly` and `dispid`, in that order (13 grammar umbrella).
+- ⚠️ *What the declaration requires and refuses* (dcc64 37.0, 2026-11-29):
+  - the GUID is mandatory: without it `E2229 A dispinterface type requires
+    an interface identification`;
+  - `dispid` is optional, on a method and on a property, and two members
+    may carry the same value;
+  - a method takes no other directive: `procedure P; stdcall; dispid 1;` and
+    `procedure P; dispid 1; stdcall;` are `E2230 Methods of dispinterface
+    types cannot specify directives`;
+  - a parameter or result type must be an automation type: a record or a
+    class is `E2176 Illegal type in OLE automation section: 'TRec'`
+    (`'TObject'`);
+  - it is no interface for a class or an interface to build on: a class
+    listing it (`class(TInterfacedObject, IDisp)`) and `interface(IDisp)`
+    are `E2205 Interface type required`;
+  - a use of its name is `W1002 Symbol 'IDisp' is specific to a platform`.
+
+  How a call through a dispinterface value is checked is 4.11.3.
 - ⚠️ *Its implicit ancestor is `IDispatch`, and it can name no other:*
   `dispinterface(IDispatch)` is `E2228 A dispinterface type cannot have an
   ancestor interface`, yet its members include System's `IDispatch`'s and so
@@ -182,16 +247,27 @@ type
 - ⚠️ *Multiple interfaces, one class ancestor:* the parenthesised list is
   `( ClassAncestor, IFace1, IFace2, … )` - this is how Object Pascal gets
   "multiple inheritance of interface". Each interface method is matched to a
-  class method by name and signature.
+  method of the class (next bullet).
 - Implementing class usually descends from `TInterfacedObject` (provides
   ref-counted `IInterface`).
-- ⚠️ *How a method is matched* (dcc64 37.0, 2026-10-30): by name and an exactly
-  equal parameter list - `procedure B(S: string)` does not implement `B(const
-  S: string)`. Visibility does not matter (a `strict private` method
+- ⚠️ *How a method is matched* (dcc64 37.0, 2026-10-30): an interface method
+  is implemented by the class's method of the same name whose parameter
+  types and modes, result type, routine kind and calling convention are
+  the interface method's - `procedure B(S: string)` does not implement
+  `B(const S: string)`. Visibility does not matter (a `strict private` method
   implements, and runs through the interface); a public method INHERITED from
-  an ancestor that lists no interface counts; a `class` method does not. Any
+  an ancestor that lists no interface counts. Any
   interface method left unmatched is `E2291 Missing implementation of
   interface method IFoo.A`, one error per method, reported at the class.
+  - *What is compared and what is not* (dcc64 37.0, 2026-11-29): the
+    calling convention counts - the interface's `procedure S; stdcall;`
+    against the class's `procedure S;` is E2291 - and so does the result
+    type (`function A(X: Integer): Int64` does not implement `function A(X:
+    Integer): Integer`). Parameter NAMES do not count, nor which alias
+    spells a type (`A(Y: TMyInt): LongInt` with `TMyInt = Integer`
+    implements `A(X: Integer): Integer`), nor a default value (`A(X:
+    Integer = 5)`). Among the class's overloads of the name the one with
+    the matching signature is taken.
   - *What counts as an implementation* (dcc64 37.0, 2026-11-21): every
     method of every listed interface AND of
     its ancestor interfaces - listing `IDer = interface(IBase)` asks for
@@ -245,8 +321,11 @@ clashes between multiple interfaces.
 **Grammar**
 
 ```ebnf
-MethodResolution = "procedure" InterfaceName [ TypeArgs ] "." Method "=" ClassMethod ";"
-                 | "function"  InterfaceName [ TypeArgs ] "." Method "=" ClassMethod ";" ;
+MethodResolution = ( "procedure" | "function" )
+                   Ident [ GenericArgs ]           (* the interface, with its type arguments *)
+                   "." Ident                       (* the interface's method *)
+                   "=" Ident ";" ;                 (* the class's method: no qualifier,
+                                                      no type arguments *)
 ```
 
 **Example**
@@ -289,6 +368,22 @@ type
   in `class(TInterfacedObject, IDer)` is `E2003 Undeclared identifier:
   'IBase'`. A clause in error maps nothing - the method is still due, E2291
   beside the E2003 (dcc64 37.0, 2026-11-21).
+- ⚠️ *The right side names a method of the class, found BY SIGNATURE* (dcc64
+  37.0, 2026-11-29):
+  - the target is the class's method of that name that matches the
+    interface method as 14.2.1 matches: with two `A2` overloads `function
+    IFoo.A = A2;` binds the one of `IFoo.A`'s signature, and the clause wins
+    over a method `A` of the class; with only `A2(X: string)` declared the
+    clause is `E2003 Undeclared identifier: 'A2'`, although `A2` is a
+    member;
+  - the clause's `procedure` / `function` word is the interface method's:
+    `procedure IFoo.A = A2;` for a function `A` is `E2211 Declaration of 'A'
+    differs from declaration in interface 'IFoo'`;
+  - the name is a plain identifier: `= TFoo.A2` is E2211 and `=
+    A2<Integer>` is `E2029 ';' expected but '<' found`;
+  - an interface the class delegates by `implements` (14.4.1) takes no
+    clause: `E2264 Cannot have method resolutions for interface 'IFoo'`,
+    reported at the clause and at the property.
 - ⚠️ *The class-method name is NOT always checked* (dcc-probed, dcc32 37.0,
   2026-09-16; UNDOCUMENTED): when an inherited member already satisfies the
   interface method AND that member is declared in an ancestor class which
@@ -390,6 +485,12 @@ type
 A property can delegate an entire interface's implementation to an inner object
 or interface field.
 
+**Grammar**
+
+```ebnf
+ImplementsClause = "implements" TypeRef { "," TypeRef } ;   (* in PropertyDecl, ch.13 umbrella *)
+```
+
 **Example**
 
 ```pascal
@@ -432,6 +533,16 @@ type
   'IBar' and 'IFoo'` - the property's type first; `P: IDer ... implements
   IBase` with IDer descending from IBase compiles); one interface takes one
   `implements` (`E2257 Duplicate implements clause for interface 'IFoo'`).
+  The clause takes a comma list, and an item may be an instance of a
+  generic interface: `property Inner: TInner read FI implements
+  IGen<Integer>, IFoo;` delegates both. The property is a plain instance
+  property of a class or interface type: an array property or one of
+  another type (`property N: Integer read FN implements IFoo`) is `E2259
+  Implements clause only allowed for properties of class or interface
+  type`, a `class property` is `E1030 Invalid compiler directive:
+  'implements'`, and an interface's own property is `E2258 Implements
+  clause only allowed within class types`. `write` beside `read` is
+  allowed. dcc64 37.0, 2026-11-29.
   The E2010 of `property P2: IFoo read FB implements IFoo` with `FB: IBar`
   is the READER's, not the clause's: the field does not fit the `IFoo`
   property (`'IFoo' and 'IBar'`). Which errors still delegate (dcc64 37.0,
@@ -450,7 +561,8 @@ type
   `F.A` with the delegate's - the outer class's own methods win, the delegate
   fills the rest; through an INTERFACE-typed property (`Inner: IFoo ...
   implements IFoo`) every call goes to the delegate and the outer `B` is
-  ignored.
+  ignored. The outer method wins by its NAME alone: a method resolution
+  clause for a delegated interface is E2264 (14.2.2).
 - *AST:* `PropertyDecl { …, implements: [IFace] }`.
 
 ---
@@ -511,5 +623,73 @@ across interface and class types (via `QueryInterface`).
   ordinary class-compatibility rules (dcc-verified: `TTestBase(Intf)` succeeds
   where `TTestBase` is an ancestor of the actual `TTestImpl`, and
   `AsBase is TTestImpl` is `True` on the result).
+- ⚠️ *A hard cast TO an interface type never queries* (dcc64 37.0,
+  2026-11-29):
+  - interface to interface, `IBar(F)`: the reference is reinterpreted, with
+    no `QueryInterface` and no GUID needed. With `F: IFoo` on an object
+    implementing both, `IBar(F).BarM` RUNS `FooM` - the method in the same
+    slot of the other interface - where `(F as IBar).BarM` runs `BarM`;
+  - object to interface, `IBar(O)`: the conversion an assignment makes,
+    legal only when O's static class implements the interface (14.2.1);
+    otherwise `E2010 Incompatible types: 'IBar' and 'TOnlyFoo'`, for a class
+    listing another interface and for one listing none.
+- *The conversions side by side* (QI = asked at run time by the target's
+  GUID - `E2232` when it has none; the rules are the bullets above):
+
+  | from -> to | assignment | hard cast `T(X)` | `X as T` | `X is T` | `Supports(X, T)` |
+  |---|---|---|---|---|---|
+  | object -> interface | static; the class must implement it, else E2010 | as assignment | static when the class implements it; else QI, and E2015 when the static class implements no interface | E2015 | QI |
+  | interface -> interface | static; to itself or an ancestor, else E2010 | reinterpreted, no check | QI | E2015 | QI |
+  | interface -> class | E2010 | the object, or `nil` | the object, or an exception | tested | - |
 - Interface properties expose only accessor names (no storage), resolved on the
-  implementing object.
+  implementing object (14.5.2).
+
+### 14.5.2 Interface properties
+
+| | |
+|---|---|
+| **Introduced** | Delphi 3 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A property of an interface names accessor METHODS of the interface; it has
+no storage and adds no slot of its own.
+
+**Grammar**
+
+```ebnf
+IntfPropertyDecl = "property" Ident [ PropArray ] ":" TypeRef
+                   [ "read" Ident ] [ "write" Ident ] ";"
+                   [ "default" ";" ] ;             (* default array property, 13.1.4 *)
+```
+
+**Example**
+
+```pascal
+type
+  IItems = interface
+    function GetItem(I: Integer): string;
+    procedure SetItem(I: Integer; const V: string);
+    property Items[I: Integer]: string read GetItem write SetItem; default;
+  end;
+```
+
+**Semantics & parsing notes**
+
+- *An accessor is a method of the interface or of an ancestor interface,
+  declared above the property:* a name that is neither, or a method
+  declared below it, is `E2168 Field or method identifier expected`; an
+  inherited accessor is found. A read-only, a write-only and a read / write
+  property compile, and so does an array property marked `default`.
+- *No other specifier:* `stored`, `index` and a `default` value are `E2207
+  'stored' clause not allowed in interface type` (`'index' clause`,
+  `'default' clause`), `implements` is `E2258 Implements clause only
+  allowed within class types`.
+- *The type is required:* a redeclaration without one, `property X;` in a
+  descendant interface, is `E2206 Property overrides not allowed in
+  interface type`.
+- A property of a `dispinterface` is another form: no accessors, `readonly`
+  / `writeonly` / `dispid` (14.1.2).
+- An attribute group may precede a property, as a method (19.3.2).
+- dcc64 37.0, 2026-11-29.
+- *AST:* `PropertyDecl` among the `InterfaceType`'s `members[]`.

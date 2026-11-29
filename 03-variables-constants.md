@@ -10,14 +10,25 @@ B](B-lexical-grammar.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-VarSection = ( "var" | "threadvar" ) VarDecl { VarDecl } ;
+VarSection = "var" VarDecl { VarDecl }
+           | "threadvar" ThreadVarDecl { ThreadVarDecl } ;
 VarDecl    = IdentList ":" TypeRef VarTail ";" ;
-VarTail    = [ HintDirectives ] [ "=" ConstExpr ]   (* hint before the value ...  *)
-           | "=" ConstExpr HintDirectives           (* ... or after it, not both *)
-           | "absolute" QualIdent ;                 (* overlay - a variable, 3.1.4; no hint *)
+VarTail    = [ HintDirectives ] [ "=" TypedConstValue ]   (* hint before the value ...  *)
+           | "=" TypedConstValue HintDirectives           (* ... or after it, not both *)
+           | "absolute" QualifiedIdent ;                  (* overlay - a variable, 3.1.4; no hint *)
+ThreadVarDecl = IdentList ":" TypeRef [ HintDirectives ] ";" ;   (* no value, no absolute - 3.1.5 *)
 
-ConstSection = ( "const" | "resourcestring" ) ConstDecl { ConstDecl } ;
-ConstDecl    = Ident [ ":" TypeRef ] "=" ConstExpr [ HintDirectives ] ";" ;
+ConstSection  = "const" ConstDecl { ConstDecl }
+              | "resourcestring" ResStringDecl { ResStringDecl } ;
+ConstDecl     = Ident "=" ConstExpr [ HintDirectives ] ";"                      (* true constant, 3.2.1 *)
+              | Ident ":" TypeRef "=" TypedConstValue [ HintDirectives ] ";" ;  (* typed constant, 3.2.2 *)
+ResStringDecl = Ident "=" ConstExpr [ HintDirectives ] ";" ;                    (* never typed, 3.2.3 *)
+
+TypedConstValue = ConstExpr
+                | "(" TypedConstValue { "," TypedConstValue } ")"       (* a static array, a level per dimension *)
+                | "(" [ FieldInit { ";" FieldInit } [ ";" ] ] ")" ;     (* a record *)
+FieldInit       = Ident ":" TypedConstValue ;
+(* what a "(" opens is decided by the declared type - the forms per type: 3.2.2 *)
 ```
 
 A hint directive on a variable or a constant comes BEFORE the declaration's
@@ -52,7 +63,7 @@ Declares one or more named, typed storage locations.
 **Grammar**
 
 ```ebnf
-VarDecl = IdentList ":" TypeRef [ "=" ConstExpr ] ";" ;
+VarDecl = IdentList ":" TypeRef VarTail ";" ;   (* VarTail - value, hint, absolute: the chapter umbrella *)
 ```
 
 **Example**
@@ -84,9 +95,10 @@ var
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A variable may be given an initial value with `= ConstExpr`. Only legal for
-**single** identifiers (not an `IdentList`), and historically only for globals
-(unit/program scope); inline locals (3.1.3) also support it.
+A variable of a unit, program or library may be given an initial value with
+`=` and a constant value. Only legal for a **single** identifier (not an
+`IdentList`), and not for a routine's local. (An inline variable's `:=
+Expression` is another construct - 3.1.3.)
 
 **Example**
 
@@ -98,7 +110,9 @@ var
 
 **Semantics & parsing notes**
 
-- The initializer must be a **constant expression**.
+- The initializer must be a **constant expression**, or for a structured
+  type the aggregate of them - the value forms are a typed constant's, type
+  by type, with the same errors (3.2.2, which owns the table).
 - ⚠️ Only one identifier may be initialized - `var A, B: Integer = 0;` is illegal.
   The parser should reject an `=` initializer when `IdentList` has more than one
   name (dcc64 37.0: `E2196 Cannot initialize multiple variables`). A routine's
@@ -114,8 +128,8 @@ var
   other. A typed constant (`const C: procedure; cdecl = CP;`), an inline const
   and an inline var (`var P: procedure; stdcall := SP;`) take the same shape
   (dcc64 37.0).
-- Uninitialized globals are zero-filled; uninitialized **locals** are *not*
-  (except managed types) - a semantics/codegen concern.
+- Uninitialized globals are zero-filled; uninitialized **locals** are *not*,
+  those of a managed type excepted (their lifetime: 3.3.1).
 
 ### 3.1.3 Inline variables & type inference
 
@@ -132,10 +146,14 @@ is **inferred**.
 **Grammar**
 
 ```ebnf
-InlineVarStmt = "var" { AttributeGroup } IdentList [ ":" TypeRef ] [ ":=" Expression ] ";" ;
-(* note ':=' here, an executable initializer, vs '=' for a section ConstExpr.
+InlineVarStmt   = "var" { AttributeGroup } IdentList [ ":" TypeRef ] [ ":=" Expression ] ;
+InlineConstStmt = "const" { AttributeGroup } Ident [ ":" TypeRef ] "=" Expression ;
+(* Both are statements (ch.05, SimpleStatement): the ";" after one is
+   StatementList's separator. One name per inline constant: `const A, B = 1;`
+   is `E2029 '=' expected but ',' found` (dcc64 37.0, 2026-11-29).
+   note ':=' for the variable, an executable initializer, vs '=' for a section ConstExpr.
    AttributeGroup (ch.19 §19.3.2): `var [A] I := 1;` compiles - dcc64 37.0,
-   2026-10-30.
+   2026-10-30 - and so does `const [A] K = 1;` (dcc64 37.0, 2026-11-29).
    Multiple names are legal: `var V, S: string;` - System.SysUtils.pas.
    TypeRef is the FULL B.11 production, structural forms included - see the
    notes below. *)
@@ -261,16 +279,39 @@ end;
     `1.5 + 1.5` and `922337203685477.5807` ⇒ Currency, while `3.14159`,
     `1.50000`, `1e3`, `1.5e0`, `922337203685478.0` and `A / 2` ⇒ Extended.
     `TCurrencyHelper` exists in System.SysUtils, so `X.ToString` compiles
-    either way, but `X.Exponent` is E2003 on Win64. Not determined:
-    whether the other 64-bit targets share it (Extended is
-    Double-sized there too).
+    either way, but `X.Exponent` is E2003 on Win64. The split follows
+    `Extended`'s size (2.3.1), not the pointer's: `var X := 1.5` is a
+    Currency wherever Extended is 8 bytes - Win64, Android (32- and
+    64-bit), OSXARM64, iOS - and an Extended where it is wider - Win32 and
+    OSX64 (dcc32, dcc64, dccaarm, dccaarm64, dccosx64, dccosxarm64,
+    dcciosarm64 37.0, 2026-11-29).
   - a string literal denoting exactly one UTF-16 unit is `Char` (`'a'`,
     `''''`, `#65`, `#$41`, `^M`); anything else is `string` (`''`, `'ab'`,
     `'a'#0`, `#$1F600` - a surrogate pair).
   - `True` ⇒ Boolean; `@X` ⇒ Pointer under the default `{$T-}`, a typed
-    `^T` under `{$TYPEDADDRESS ON}` (4.8); `nil` is accepted (`var P := nil`
-    compiles); `[1, 2]` ⇒ an anonymous set type; a bare class name ⇒ an
-    anonymous class-reference type.
+    `^T` under `{$TYPEDADDRESS ON}` (4.8); `nil` is a `Pointer` (`var P :=
+    nil`, then `P := @I` and `PI := P` for a PInteger compile); a bare
+    class name ⇒ an anonymous class-reference type.
+  - `[...]` of plain elements is an anonymous DYNAMIC ARRAY, not a set
+    (8.2.2): after `var X := [1, 2, 3]`, `SizeOf(X)` is a pointer's,
+    `Length(X)` is 3 and `2 in X` is `E2015 Operator not applicable to this
+    operand type`; the same for `[ea, eb]`, `['a', 'b']`, `[True]`. The
+    element type is the elements' common one by the rules above (`[1, 2]`
+    an `array of Integer`, `[1, 5000000000]` of Int64, `['a', 'bc']` of
+    string); elements of two kinds (`[1, 'a']`, `[1.5, 2]`) are `E2624
+    Couldn't infer dynamic array element type from different element
+    types`, and `[]` is `E2623 Couldn't infer dynamic array element type`.
+    The type is the variable's own: `X := [5]` compiles, a `TArray<Integer>`
+    does not take X (`E2010 Incompatible types: 'TArray<Integer>' and
+    'array of Integer'`). A constructor with a RANGE element is a set:
+    `var S := [1..3]` and `[1, 2..3]` have `SizeOf` 1 and `2 in S`
+    compiles. So is a variable initialized from a section-level set
+    constant (`const KS = [1, 2]; var S := KS`, 3.2.1) - while an inline
+    `const KA = [1, 2, 3]` is the dynamic array again. dcc64 / dcc32 37.0,
+    2026-11-29.
+  - an anonymous method is a method reference of an anonymous type: `var Q
+    := procedure begin ... end;` compiles and `Q()` calls it (dcc64 37.0,
+    2026-11-29).
 - ⚠️ *A routine name as the initializer is a CALL when the routine needs no
   arguments* (6.6.1 - parameterless, or every parameter defaulted): `var N :=
   GF.Add` with `Add: TStringList; overload` beside `Add(A: Integer): Integer;
@@ -300,6 +341,14 @@ end;
   rejected: `E2026 Constant expression expected`. Type inference for an
   untyped inline `const` follows the same rule as inline `var` - the static
   type of the initializer expression, not a narrowed constant-folded type.
+- *An inline `const` is a read-only local variable, never a constant
+  expression* - whatever its initializer. After `const K = 5;` in a block,
+  `case G of K: ; end` and `var A: array[0..K] of Byte;` are each `E2026
+  Constant expression expected`. Its type is the inline variable's: `K` is
+  an Integer (4 bytes, `K.MaxValue` 2147483647, `F(K)` takes `F(Integer)`
+  beside `F(ShortInt)`) where the section constant `KS = 5` is a ShortInt
+  (3.2.1); `const C = 'a'` a Char; `const R = 1.5` a Currency under dcc64
+  and an Extended under dcc32. dcc64 / dcc32 37.0, 2026-11-29.
 - ⚠️ *The `:` slot takes full structural type syntax, not just named type
   references:* `var A: array[0..1] of Byte;` and `var S: set of Byte;` both
   compile inside a `begin`/`end` block (dcc64-verified 2026-08). The `TypeRef`
@@ -327,8 +376,8 @@ typed reinterpretation overlay).
 **Grammar**
 
 ```ebnf
-AbsoluteVar = IdentList ":" TypeRef "absolute" QualIdent ";" ;
-(* QualIdent = Ident { "." Ident } - a variable, never an address or index *)
+AbsoluteVar = IdentList ":" TypeRef "absolute" QualifiedIdent ";" ;
+(* QualifiedIdent (B.8) - a variable, never an address or index *)
 ```
 
 **Example**
@@ -367,7 +416,8 @@ Declares a variable with **thread-local storage** - each thread gets its own cop
 **Grammar**
 
 ```ebnf
-ThreadVarSection = "threadvar" VarDecl { VarDecl } ;
+ThreadVarSection = "threadvar" ThreadVarDecl { ThreadVarDecl } ;
+ThreadVarDecl    = IdentList ":" TypeRef [ HintDirectives ] ";" ;
 ```
 
 **Semantics & parsing notes**
@@ -380,6 +430,11 @@ ThreadVarSection = "threadvar" VarDecl { VarDecl } ;
   Cannot initialize thread local variables`; a `threadvar` section in a
   routine is `E2189 Thread local variables cannot be local to a function`.
   dcc64 37.0, 2026-10-30.
+- *What it does take* (dcc64 / dcc32 37.0, 2026-11-29): several names
+  (`threadvar A, B: Integer;`), a managed type (`string`, an interface, a
+  dynamic array, `Variant`) and a hint directive (`threadvar T: Integer
+  platform;` - a use is W1002). No overlay: `threadvar T: Integer absolute
+  G;` is `E2190 Thread local variables cannot be ABSOLUTE`.
 - *AST:* mark the `VarDecl` with `storage = threadlocal`.
 
 ---
@@ -400,7 +455,7 @@ constant expression.
 **Grammar**
 
 ```ebnf
-TrueConstDecl = Ident "=" ConstExpr ";" ;
+TrueConstDecl = Ident "=" ConstExpr [ HintDirectives ] ";" ;
 ```
 
 **Example**
@@ -482,11 +537,17 @@ const
   typed (`[KTI]` takes `TArray<Integer>`, `FI(KTB)` the Byte overload),
   `KTH = High(Integer)` is by value (`[KTH]` takes `array of const`). dcc64
   37.0, 2026-11-02 (the declaration order of the overloads decides nothing).
-- *Constant type:* inferred from the expression. What an inline `var X := C`
-  gets from it follows the literal rules of 3.1.3: `100` ⇒ Integer,
+- *Constant type: three questions with three answers.* (1) The constant's
+  OWN type - what `SizeOf(C)` and a member access `C.M` see: by its value
+  for a literal and an operator over constants, by the typecast or the
+  intrinsic written at its top where there is one (the notes below).
+  (2) How an overload or a `[...]` reads it as an argument: by its value,
+  unless its top is a typecast, `Default`, `Ptr` or `nil` (the note above)
+  - an intrinsic's result type does not count there, so `Ord('A')` is a
+  Word for (1) and takes the ShortInt overload for (2). (3) What an inline
+  `var X := C` infers, by the literal rules of 3.1.3: `100` ⇒ Integer,
   `5000000000` ⇒ Int64, `'a'` ⇒ Char, `'abc'` ⇒ string, `1.5` ⇒ Extended on
-  Win32 / Currency on Win64 (dcc 37.0). The constant's OWN type - the one a
-  member access on it sees - is narrower; see below.
+  Win32 / Currency on Win64 (dcc 37.0).
 - ⚠️ *A true constant HAS a type for member access:* `const CI = 100;`
   then `CI.ToString`, and `const CS = 'abc';` then `CS.Length`, both compile
   (dcc 37.0) - the helper is looked up on the constant's type.
@@ -512,7 +573,9 @@ const
     `not C`, a class member constant `TFoo.K`). `SizeOf(C)` of `const C =
     100` is 1, and a generic argument `C` infers an anonymous subrange
     (`GetTypeName` prints `:2`).
-  - a typecast or a typed intrinsic fixes the type instead of the value:
+  - a typecast, or an intrinsic whose result has a type of its own (`High`
+    / `Low` of a type, `Length`, `SizeOf`, `Trunc`, `Round`, `Ord` of a
+    character), fixes the OWN type instead of the value:
     `Byte(5)` is a Byte, `Integer(100)` an Integer, `High(Byte)` a Byte,
     `High(Integer)` an Integer, `Length('abc')` and `SizeOf(T)` an Integer,
     `Trunc`/`Round` an Int64, `Ord('A')` and `Ord(High(Char))` a Word; but
@@ -545,7 +608,11 @@ const
   declaration whose initializer is missing, followed by the next declaration
   `S = 'abc';`.
 - A set constructor (`const S = [1, 2]`, `[meA, meB]`) and `nil` give an
-  ANONYMOUS type. A constant `[]` passed to a generic method, or used as the
+  ANONYMOUS type. In a `const` section the constructor is a SET, with or
+  without a range element: `SizeOf(S)` is 1, `2 in S` compiles and `var X
+  := S` is a set - where the same `[1, 2]` initializing an inline `var` or
+  an inline `const` is a dynamic array (3.1.3; dcc64 / dcc32 37.0,
+  2026-11-29). A constant `[]` passed to a generic method, or used as the
   initializer of an inline `var`, crashes dcc 37.0 with `F2084 Internal
   Error` on both compilers.
 - *AST:* `ConstDecl { name, value, inferredType }`.
@@ -565,7 +632,8 @@ actually an *initialized static variable*: it may be writeable depending on the
 **Grammar**
 
 ```ebnf
-TypedConstDecl = Ident ":" TypeRef "=" ConstExpr ";" ;
+TypedConstDecl = Ident ":" TypeRef "=" TypedConstValue [ HintDirectives ] ";" ;
+(* TypedConstValue - a ConstExpr or a parenthesised aggregate: the chapter umbrella *)
 ```
 
 **Example**
@@ -579,7 +647,7 @@ const
 **Semantics & parsing notes**
 
 - ⚠️ *Typed constant ≠ true constant.* It has an address and storage. Under
-  `{$J+}` (default off in modern code) it can be assigned to at runtime - a
+  `{$J+}` (`{$WRITEABLECONST ON}`; the default is `{$J-}`) it can be assigned to at runtime - a
   directive-dependent semantic, so the directive state at the declaration matters.
   Under `{$J-}` an assignment is `E2064 Left side cannot be assigned to`,
   as one to a true constant always is (`K := 1`; dcc64 37.0, 2026-11-21).
@@ -596,6 +664,22 @@ const
   37.0, 2026-10-30.
 - Structured typed constants use **parenthesised aggregate** initializers:
   records `(Field: val; …)`, arrays `(a, b, c)`, sets `[…]`.
+- *The value's form, by the declared type* - a typed constant's and an
+  initialized variable's (3.1.2) alike (dcc64 / dcc32 37.0, 2026-11-29):
+
+  | declared type | value | refused |
+  |---|---|---|
+  | ordinal, real, string, short string | a constant expression of an assignable type (2.6.1) | `E2010`; no constant: `E2026` |
+  | set | a constant `[...]` | |
+  | static array | `(v, v, ...)`, one value an element, nested a level per dimension; an array of characters also a string constant (below; 7.3.3) | another count: `E2072 Number of elements (1) differs from declaration (2)` (8.1.1); `[1, 2]`: `E2010 ... and 'Set'` |
+  | record | `(F: v; G: v)` - fields in declaration order, any of them omitted (zero), a `;` allowed after the last, `()` for none | out of order or twice: `E2083 Order of fields in record constant differs from declaration`; unnamed `(1, 2)`: `E2029` |
+  | dynamic array | `[v, v]` of constants, `[]`, `nil` (8.2.2) | `(1, 2)`: `E2029 ')' expected but ',' found`; an element that is no constant: `E2026` |
+  | pointer | `nil`, `@Variable`, a pointer-typed constant expression (`Pointer(0)`); a `PChar` also a string constant | |
+  | class, interface | `nil` (`TObject(nil)`) | a class name: `E2010`; a variable: `E2026` |
+  | class reference | a class's name | |
+  | procedural | `nil`, a routine's NAME (a static class method's `TFoo.M` too) | `@Name`: `E2026` |
+  | method pointer, `reference to` | `nil` | `Obj.Method`: `E2026`; a routine for a `reference to`: `E2010` |
+  | `Variant`, `file`, `Text` | none | `E2071 This type cannot be initialized` |
 - ⚠️ *A record aggregate's `Field` names are NOT ordinary identifier
   references* - resolved structurally against the declared type's own
   fields, not by scope lookup (a field name generally isn't
@@ -659,7 +743,8 @@ String constants stored in a localizable resource table.
 **Grammar**
 
 ```ebnf
-ResourceStringSection = "resourcestring" { Ident "=" ConstExpr ";" } ;
+ResourceStringSection = "resourcestring" ResStringDecl { ResStringDecl } ;
+ResStringDecl         = Ident "=" ConstExpr [ HintDirectives ] ";" ;
 ```
 
 **Example**
@@ -676,6 +761,9 @@ resourcestring
   constant expression (string literals + constant concatenation only).
 - Behaves like a read-only `string` constant at use sites; differs only in storage
   and localizability.
+- *No type is written:* `resourcestring RS: string = 'a';` is `E2029 '='
+  expected but ':' found`. A hint directive is taken before the `;` (`S1 =
+  'a' deprecated;`, the chapter umbrella). dcc64 37.0, 2026-11-29.
 - *Always a `string`, whatever the literal:* `SComma = ','` is no Char as a
   true constant of one character would be - `R1.Substring(0)` compiles, `var
   V := R1` infers a string, and `F(R1)` takes F(string) over F(Char). dcc32 /
@@ -730,6 +818,9 @@ Where a name is visible and how long its storage lives.
   nested block is finalized at the end of the innermost enclosing
   `CompoundStmt` the declaration is scoped to (as with the 3.1.3 for-header
   exception: scope AND lifetime both follow the narrowest enclosing block).
+  An inline variable an anonymous method captures lives in the routine's
+  capture frame, not in its block: it is one variable for all iterations
+  and is finalized with the frame (17.3.1).
 - *Globals* (unit `var`) live for program duration; `interface`-section vars are
   visible to importing units, `implementation`-section vars are unit-private (ch.01).
 - *Resolution order* for an unqualified identifier: see §3.3.2 - the whole
@@ -876,8 +967,9 @@ and the general approach behind it. Every step below is dcc-verified
    a wrong kind, a wrong type or a wrong argument list in the scope that
    declares the name is an error there (`E2010`, `E2250`, `E2029`), not a
    reason to look further.
-2. **Three exceptions, each a filter on a candidate, not a reordering of the
-   chain** - the candidate is passed over and the search goes on:
+2. **The exceptions, all of them** - a candidate is passed over, or the
+   search goes on past the scope that declares the name; the chain is not
+   reordered, the last one excepted:
    - a TYPE of another generic arity than the reference is written with
      (§16.1.2: a bare `TFoo` passes over `TFoo<T>`, `TFoo<Integer>` over a
      plain `TFoo`, and a bare `Pointer` over a used unit's `Pointer<T>` to
@@ -889,16 +981,29 @@ and the general approach behind it. Every step below is dcc-verified
      arguments, and the filter then applies as to any written arity;
    - a MEMBER the code cannot see (private of another unit, strict private
      outside its type): the walk goes on up the ancestry, then on to the
-     unit (step 3 below);
-   - a routine marked `overload` in a UNIT scope: the search goes on through
-     the used units and merges their overloads of the name (§6.3.1) - but
-     not from a MEMBER's overload set to the unit's routines (step 3);
-   - nothing else. In particular an INSTANCE member reached where there is
-     no instance (an outer type's, step 5) is `E2124`, not passed over.
+     unit (step 3 of the chain below);
+   - a routine marked `overload`: in a UNIT scope the search goes on through
+     the used units and merges their overloads of the name (§6.3.1); in a
+     MEMBER scope it goes on from a helper's set to the type's own and
+     through the ancestors' sets (chain step 3) - but never from a MEMBER's
+     overload set to the unit's routines;
+   - an attribute's name is looked up twice, with the `Attribute` suffix
+     first (the last note of this section);
+   - in a method of a nested type, a name the unit has already bound bare
+     to a used unit's declaration skips the outer type's member (chain step
+     5's lookup history) - the one place where the order itself gives way;
+   - nothing else. A wrong KIND is not passed over: a routine's local
+     variable `TFoo` hides the unit's type `TFoo` in a type position too
+     (`var TFoo: Byte; X: TFoo;` is `E2007 Constant or type identifier
+     expected`; dcc64 37.0, 2026-11-29) - what looks like a kind filter in
+     a structured type's declaration (`Params: Params`) is its fields not
+     being in scope there (below). And an INSTANCE member reached where
+     there is no instance (an outer type's, chain step 5) is `E2124`, not
+     passed over.
 3. **Position counts.** An inline `var` exists from its declaration on
    (§3.1.3); a conditional's `Declared()` sees only what lies above it
    (§1.3.2); and in a nested type's method dcc's answer can depend on what
-   the unit wrote BEFORE (step 5's lookup history). Every other declaration
+   the unit wrote BEFORE (chain step 5's lookup history). Every other declaration
    exists from its declaration on as well - the declarations of either
    section of a unit and a routine's own: a routine body naming an
    implementation-section variable, type or routine declared below it is
@@ -950,6 +1055,12 @@ and the general approach behind it. Every step below is dcc-verified
 4. **A qualifier's head is an ordinary bare name** (§1.2.3): `A.B` looks up
    `A` by this same order - a member, a local, a with target's member named
    like a unit hides the unit there - and only then `B` in what `A` is.
+   The head identifier is looked up by the ordinary order; when nothing
+   nearer than the unit level takes it, the LONGEST dotted prefix that
+   spells a unit qualifier - a `uses` entry as written, `System`,
+   `SysInit`, the unit's own name - is the unit, and the rest are members
+   (dcc64 37.0, 2026-11-29: units `A` and `A.B` both used, in either order
+   - `A.B.C` is `A.B`'s).
    A MEMBER of the method's class hides a unit only inside a routine's
    BODY (its declarations and statements); in a type's declaration and in
    a routine heading - a method's implementation heading included - the
@@ -979,6 +1090,24 @@ and the general approach behind it. Every step below is dcc-verified
    a `Result: string` field), nested routines. A nested routine sees its
    enclosing routine's locals ahead of Self's members (probed: an
    enclosing method's local `V` over the field `Self.V`).
+   The block holds as well (dcc64 / dcc32 37.0, 2026-11-29): its LABELS -
+   a `label L` hides a unit variable `L` in the routine and in its nested
+   routines (`L := 5` is `E2029 ':' expected but ':=' found`) and clashes
+   with a local or an inline variable of the body (`E2004`); `Self` in a
+   method and a generic method's own type parameters (a local of either
+   name is `E2004`, 3.1.3). An anonymous method's block is a routine
+   block of its own: its parameters and inline variables may hide the
+   enclosing routine's names. An `on E: T do` handler declares `E` for its
+   statement only, and it may hide a local of the same routine (18.1.2); a
+   `for var` counter belongs to its statement too (3.1.3).
+   The routine's OWN name is not in its block. It is found where the
+   routine is declared - step 4 for a unit-level routine, the enclosing
+   block for a nested one, step 3 for a method - so a parameter or a local
+   of that name hides it (`function F(F: Integer): Integer`, `function F:
+   Integer; var F: Integer;` compile) and so does a `with` target's member
+   (`with R do F := 7` in function `F` stores to `R.F`). In a function the
+   name on the left of `:=` is the result (`Len := 5` in `function
+   TKid.Len`).
 3. **In a method - and in a routine nested in one - Self's type**: the
    active class or record HELPER for the type first (§15.3.3: probed, a
    helper's `Own` over the class's own `Own`; a helper's routine set
@@ -991,7 +1120,9 @@ and the general approach behind it. Every step below is dcc-verified
    itself, not whatever `TObject` the `uses` clause names (§11.1.1).
 4. **The unit's own declarations**: unit level of the implementation and
    the interface, enum values of its enumerations (and of nested ones -
-   §2.2.4).
+   §2.2.4). A program's own name is a declaration of this step: `program
+   P; var P: Integer;` is `E2004`, and `P.L` names its variable `L`
+   (dcc64 / dcc32 37.0, 2026-11-29; a unit's: 1.1.2).
 5. **In a method of a NESTED type, the outer types' members**, the
    innermost outer type first (probed: in `TA.TB.TC.M` a bare `N` is
    `TB.N` over `TA.N`), each with its ancestry. Step 4 counts only what the
@@ -1013,7 +1144,10 @@ and the general approach behind it. Every step below is dcc-verified
    each clause the LAST entry first. An undotted entry's unit name is an
    identifier of this step and hides a routine of that name in a used unit
    (§1.2.3: `uses Log` makes `Log('a')` `E2029`); a dotted entry declares
-   no identifier.
+   no identifier. Being of this step, a used unit's name clashes with
+   nothing the module declares and is hidden by it: after `uses U;` a
+   program's `var U: Integer;` or `procedure U;` compiles (dcc64 / dcc32
+   37.0, 2026-11-29).
    ⚠️ *Precisely, the order the units ENTERED the unit - and the interface
    section can enter an implementation entry's unit early.* dcc searches
    the used units in the reverse of the order they entered the unit's
@@ -1066,9 +1200,28 @@ chain: it names a member of the qualifying type's OWN body, or is `E2003`
 **Outside a routine body - in a structured type's DECLARATION** (a field's
 type, a class constant's value, a method's parameter and result types, and
 the same heading repeated on the method's implementation) the chain is
-steps 4 to 7 with the TYPE's own members in step 5's place - after the
-unit's declarations made so far, not before them as in a method body.
+steps 4 to 7 with the TYPE's own nested types and constants (and its
+generic parameters) in step 5's place - after the unit's declarations made
+so far, not before them as in a method body.
 dcc64 37.0, probed 2026-10-07:
+
+- *The type contributes its nested TYPES and CONSTANTS only - its
+  fields, methods and properties are not in scope in its own declaration*
+  (dcc64 37.0, 2026-11-29). They hide nothing: `TRec = record Integer:
+  Byte; X: Integer; end` compiles and `X` is System's Integer, and so do
+  `TC = class F: Byte; property Word: Byte read F; function G: Word; end`
+  and a class with `function Word: Byte; function G: Word;`. And they
+  cannot be named: `Y: Byte; const K = Y;`, `F: Byte; G:
+  array[0..SizeOf(F)] of Byte;`, `class var V: Integer; const K =
+  SizeOf(V);`, a record's `X: Byte; const K = SizeOf(X);` and a property's
+  `index N` over a static class function `N` are each `E2003`. A nested
+  constant or type IS in scope, from its declaration on (`const K1 = 5; K2
+  = K1 + 1; var A: array[0..K2] of Byte;` compiles; with `K2` declared
+  below `A`, `E2003`), and hides a used unit's and System's: `TC = class
+  const Integer = 5; var X: Integer; end` is `E2029 '..' expected but ';'
+  found`. This is why a member may be named like its own type (`Params:
+  Params`, B.11). The members are found only by the member lookups of a
+  property's accessors and of a resolution clause (below).
 
 - with a unit-level `TX = Int64` and `KX = 10` above `TOuter = class type
   TX = Byte; const KX = 1; C = KX; var F: TX; procedure P(A: TX); end`,
@@ -1091,8 +1244,8 @@ dcc64 37.0, probed 2026-10-07:
   the unit's `T = Int64` declared BELOW TGen, `F` is the parameter (2 bytes
   for `TGen<Word>`) and a method body written below that declaration still
   takes the unit's `T` (8 bytes);
-- the type's own members still come BEFORE the used units and System
-  (with a used unit's `TX = Int64` and `KX = 10`,
+- the type's own nested types and constants still come BEFORE the used
+  units and System (with a used unit's `TX = Int64` and `KX = 10`,
   TOuter's own `TX = Byte`, `KX = 1` and even a nested `Integer = Word`
   are what its field types and constants name) - only the unit's own
   declarations made so far are put ahead of them;
@@ -1122,16 +1275,16 @@ dcc64 37.0, probed 2026-10-07:
   ancestor's field compiles).
   The same for the target of a method resolution clause (`function
   IGet.Get = GetIt;` names an inherited `GetIt`).
-- A variant part's branch LABELS (§9.1.3) are looked up from where the
-  record is declared, the record's own fields not in scope: a label `A`
-  with a tag field `A` and no constant `A` around is `E2003` (dcc64 37.0,
-  2026-11-25).
+- A variant part's branch LABELS (§9.1.3) follow the first rule above -
+  the record's own fields are not in scope: a label `A` with a tag field
+  `A` and no constant `A` around is `E2003` (dcc64 37.0, 2026-11-25).
 
 **After a dot** (`A.B`), `B` is looked up in what `A` denotes, by the same
 first-hit rule: a unit's interface (plus the intrinsics for `System`, plus
 the implementation for the unit naming itself - §1.2.3); a type's or an
-instance's members - the type's active helper first (probed: `K.Own` is
-the helper's), then the type, then its ancestry - with the same visibility filter; an enum type's values.
+instance's members - the type's active helper first (15.3.4 for whose
+position counts: a variable or field of another unit carries the helper
+active at its declaration; `K.Own` is the helper's), then the type, then its ancestry - with the same visibility filter; an enum type's values.
 A `{$IF}` designator follows the same rule, the own unit's name by position
 (§1.3.2).
 
@@ -1209,7 +1362,7 @@ using only V, whose INTERFACE uses U (`TFoo = class procedure M; end`,
   declaration of the name, TOuter's member - its own or an ancestor's, in
   this unit or another - outranks a used unit's routine and a System
   declaration (`MaxInt = 7` in TOuter is 7). An INSTANCE member of the outer
-  type reached so is `E2124 Instance member inaccessible here`, not passed
+  type reached so is `E2124 Instance member 'F' inaccessible here`, not passed
   over - nothing to call it on.
   - ⚠️ *Lookup HISTORY changes that answer, and the text before the method
     decides it.* When the unit has already written the name BARE earlier,
@@ -1238,8 +1391,16 @@ using only V, whose INTERFACE uses U (`TFoo = class procedure M; end`,
 
 - ⚠️ *An attribute's name takes the `Attribute` suffix first* (§19.3.2): `[X]`
   is `XAttribute` wherever the whole order finds it, the bare `X` only when it
-  finds none. A name in the first bracket of an interface body is looked up
+  finds none. The suffix is tried first also for a name that already ends
+  in `Attribute`. An attribute's arguments are resolved in the same scope
+  as its name: in a type's member list the type's own members declared
+  above, no ancestor's (19.3.2). A name in the first bracket of an interface body is looked up
   the same way, and what it finds makes it the first member's attribute or
   the GUID (§14.1.1, dcc64 37.0, probed 2026-10-14); so is the name after a
   `Result:` target (`[Result: Tag]`), while after any other target word
   nothing is looked up.
+- *The name after `inherited`* (12.1.2) is looked up in the ancestry of
+  the method's class alone, the class's own members skipped - and nothing
+  beyond it: with no ancestor member `Foo`, `inherited Foo` is `E2003`
+  though the class itself and a used unit each declare a `Foo` (dcc64 /
+  dcc32 37.0, 2026-11-29).

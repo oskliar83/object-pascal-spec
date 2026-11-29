@@ -12,12 +12,12 @@ Builds on [ch.11](11-classes.md)/[ch.12](12-inheritance-polymorphism.md).
 ClassVarDecl   = "class" ( "var" | "threadvar" ) FieldList ;
 ClassMethod    = "class" ( "procedure" | "function" | "constructor" | "destructor" )
                  Ident [ "(" FormalParams ")" ] [ ":" ResultType ] ";"
-                 { MethodDirective | "static" } ;
+                 { MethodDirective ";" } ;         (* "static" is a MethodDirective, ch.12;
+                                                      the member itself is ch.11's MethodDecl *)
 ClassProperty  = "class" "property" ... ;          (* as ch.13, class-scoped *)
 ClassRefType   = "class" "of" TypeRef ;
 TypeOfType     = "type" "of" ( TypeRef | "interface" ) ;  (* 15.2.2, type decl RHS only *)
-HelperType     = "class" "helper" [ "(" Ancestor ")" ] "for" TypeRef ClassBody "end"
-               | "record" "helper" "for" TypeRef ClassBody "end" ;
+HelperType     = ClassHelper | RecordHelper ;      (* 15.3.1, 15.3.2 *)
 ```
 
 ---
@@ -28,7 +28,7 @@ HelperType     = "class" "helper" [ "(" Ancestor ")" ] "for" TypeRef ClassBody "
 
 | | |
 |---|---|
-| **Introduced** | Delphi 1; `class function` etc. |
+| **Introduced** | Delphi 1 |
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
@@ -46,6 +46,13 @@ type
 
 **Semantics & parsing notes**
 
+- *No instance behind it:* a class method names no instance member of its
+  class - a field, bare or as `Self.F`, is `E2124 Instance member 'F'
+  inaccessible here`, an instance method `E2076 This form of method call
+  only allowed for class methods or constructor`. It is called on the type
+  (`TShape.Describe`) or through an instance (`Shape.Describe`). In a
+  record a class method must be `static` (E2398, ch.9). dcc64 37.0,
+  2026-11-29.
 - ⚠️ *`Self` is a class reference here*, not an instance - class methods may be
   `virtual` and dispatched via the metaclass (15.2). Distinguish from `static`
   class methods (15.1.4) which have no `Self`.
@@ -90,7 +97,14 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ `class var` opens a sub-section: fields after it are class-level **until** the
-  next visibility specifier or `var`.
+  next section word or member that is not a field - a visibility specifier,
+  `var`, `class var` / `class threadvar`, `type`, `const`, a method or a
+  property. A field after a visibility specifier or `var` is an instance
+  field again (`class var A: Integer; private B: Integer;` - `class property
+  PB: Integer read B` is E2355, 15.1.3); after a method or a property a
+  field needs a new section word (`class var A: Integer; procedure M; B:
+  Integer;` is `E2169 Field definition not allowed after methods or
+  properties`). dcc64 37.0, 2026-11-29.
 - ⚠️ *`class threadvar`* is the thread-local variant - one copy **per class per
   thread**. Same sub-section behaviour; it can directly follow a visibility
   specifier on one line (`private class threadvar`, `protected class threadvar` -
@@ -114,9 +128,13 @@ type
 
 A property at class level, backed by `class var`/class methods.
 
+**Example**
+
 ```pascal
 class property Instance: TFoo read GetInstance;
 ```
+
+**Semantics & parsing notes**
 
 - ⚠️ *Each accessor is a `class var` or a `static` class method.* A plain
   `class function GetV` (it has a `Self`), a `virtual` one, an instance
@@ -193,7 +211,9 @@ class function Make: TFoo; static;
 | **Status** | ✅ Current |
 
 `class constructor`/`class destructor` run **once** automatically at unit
-initialization/finalization - for class-level setup (not instance creation).
+initialization/finalization - for class-level setup (not instance creation):
+only for a class the program uses, and for a generic class once per
+instance (the notes below).
 
 **Example**
 
@@ -374,10 +394,14 @@ type
 - *Where it may appear:* only after `=` in a type declaration, local and
   nested type sections included. `var V: type of TObject` is
   `E2029 Type expected but 'TYPE' found`; `packed type of` is `E2006`;
-  `type type of` is `E2029`.
+  `type type of` is `E2029`. The declaration takes no hint directive (`T =
+  type of TFoo platform;` is `E2029 ';' expected but identifier 'platform'
+  found`; dcc64 37.0, 2026-11-29).
 - *The operand is a type NAME:* a class, interface, record, enumeration,
   procedural type, dynamic-array alias (`TBytes`), simple type (`Integer`,
-  `Pointer`) or dotted (`System.TObject`). Like `class of`, the operand may be
+  `Pointer`) or dotted (`System.TObject`) - unit-qualified only: a nested
+  type's name after `of` (`type of TOuter.TNested`) is `E2029 ';' expected
+  but '.' found` (dcc64 37.0, 2026-11-29). Like `class of`, the operand may be
   declared LATER in the same type section, with no forward declaration - and
   that holds for a record as well as a class; the RTL relies on it
   (`Datasnap.DSReflect`: `TDSAdapterClassType = type of TDSAdapterClass;`
@@ -470,13 +494,44 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *`helper` is a directive:* it makes a helper only before `for` or the
-  `(Ancestor)` - `class helper for T`, `record helper(TBase) for T`. A first
+- ⚠️ *`helper` is a directive:* it makes a helper when `for` follows it,
+  and after `class` also when `(` follows - `class helper for T`, `class
+  helper(TBase) for T`. `record helper (` is a record whose first field is
+  named `helper` (`E2029 ',' or ':' expected but '(' found`, dcc64 37.0,
+  2026-11-29). A first
   field named Helper is a field: `TR = record Helper: Integer; end`, `TC =
   class Helper: TObject; end` and `TO = object helper: Integer; end` compile
   (dcc64 37.0, 2026-10-13), and an `object` takes no helper at all.
-- ⚠️ Helpers **cannot add instance fields** (no per-instance storage); only methods,
-  class vars, properties (backed by existing state).
+- ⚠️ *What a helper may declare* (dcc64 37.0, 2026-11-29; this table owns
+  the question for both kinds of helper):
+
+  | member | class helper | record helper |
+  |---|---|---|
+  | instance method, `static` class method | yes | yes |
+  | `class` method with a `Self` | yes | `E2398 Class methods in record types must be static` |
+  | `overload` (15.3.3) | yes | yes |
+  | `virtual`, `dynamic`, `message` | accepted, no report | `E2598 Virtual methods not allowed in record helper types` |
+  | `override` | `E2137 Method 'V' not found in base class` | `E2475 'override' directive not allowed in record helper type` |
+  | `abstract` | E2167 without `virtual`; with it, the method takes no body (E2136) | E2167 |
+  | constructor | yes | yes |
+  | destructor | `E2295 A class helper cannot introduce a destructor` | the same E2295 |
+  | class constructor, class destructor | yes | yes |
+  | `class operator` | E2123 (9.3.1) | yes |
+  | generic method (16.2.1) | yes | yes |
+  | property, class property | yes - see below | yes |
+  | `class var`, `class threadvar` | yes | yes |
+  | nested `type` and `const` sections | yes | yes |
+  | visibility sections | yes | yes |
+  | instance field, `var` section | E2599 / E2029 - next bullet | the same |
+
+  A property's accessor is a method of the HELPER or one of its class
+  vars: naming a field or a method of the extended type (`property PX:
+  Integer read X`, `read GetX`) is `E2168 Field or method identifier
+  expected`. A helper is never generic - `TH<T> = class helper for TFoo`
+  and `TH<T> = record helper for Integer` are `E2508 Type parameters not
+  allowed on this type` - and cannot be declared inside a generic type:
+  `E2589 Helper type can not be declared in parameterized type context`.
+- ⚠️ Helpers **cannot add instance fields** (no per-instance storage).
   A field in a class helper is `E2599 Field definition not allowed in helper
   type`; in a record helper a `var` section is not even parsed (`E2029 'END'
   expected but 'VAR' found`). dcc64 37.0, 2026-10-30. Both rules hold in either
@@ -509,8 +564,8 @@ type
   helper's own ancestors, and only then in the `for` target.
   - ⚠️ *Record helpers cannot* (dcc-verified): `record helper(TBaseH) for T` is
     `E2029 ',' or ':' expected` - that production has no ancestor slot at all,
-    so the `(` is read as the start of something else. The grammar in §15.3.2
-    is the whole story there.
+    and `helper` there is a field's name (the first bullet). The grammar in
+    §15.3.2 is the whole story there.
   - Helpers cannot form cycles (an ancestor must already be declared).
 - ⚠️ *Since Delphi 10.1 Berlin, a class helper's methods cannot reach a
   visibility level that wouldn't already apply without the helper mechanism* -
@@ -541,6 +596,14 @@ type
 types** (`Integer`, `string`, `Boolean`, …), which is how `S.Length`/`I.ToString`
 work.
 
+**Grammar**
+
+```ebnf
+RecordHelper = "record" "helper" "for" TypeRef
+                 { ClassMember }
+               "end" ;
+```
+
 **Example**
 
 ```pascal
@@ -553,6 +616,20 @@ type
 
 **Semantics & parsing notes**
 
+- ⚠️ *Which types a helper extends* (dcc64 37.0, 2026-11-29). The target is
+  a type NAME (an instance of a generic included, below): `record helper
+  for array of Integer` is `E2029 Identifier expected but 'ARRAY' found`.
+  - `record helper for` takes a record, a simple type (integer, character,
+    Boolean, real), an enumeration, a subrange, a set, a string type
+    (`ShortString` included), a named dynamic array, a typed pointer,
+    `Pointer` and `Variant`. It is `E2474 Record type required` over a
+    class, an interface, a class reference, a procedural type, a `reference
+    to` type, an `object` type and a STATIC array.
+  - `class helper for` takes a class; over a record, an interface or a
+    class reference it is `E2021 Class type required`.
+
+  So an interface, a class reference, a procedural type, an `object` and a
+  static array have no helper of either kind.
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
   `S.ToUpper`) resolves through the active helper. Syntactically it is an
   ordinary `Designator` member access on a literal/expression.
@@ -620,13 +697,18 @@ type
 
 **At most one helper is active for a given type at any point** - the one most
 recently in scope (latest `uses` / nearest declaration) wins; others are hidden.
+The point that counts is the one where the member is named - except for a
+variable or field declared in another unit, which carries the helper active
+at its own declaration (15.3.4).
 
 **Semantics & parsing notes**
 
 - ⚠️ *Critical resolution rule:* unlike overloads, helpers do **not** accumulate.
   If two units both declare a helper for `TStrings`, only the last-in-scope one's
   methods are visible: a single helper is active per type per
-  source position (`uses`-order dependent, ch.01 §1.2.1).
+  source position (`uses`-order dependent, ch.01 §1.2.1). Two expressions
+  of one type at one position can still answer through two helpers, when
+  one of them is another unit's variable (15.3.4).
 - ⚠️ *"One per type" means per TYPE in the ancestry, not per value.* With
   `TBH = class helper for TB` (`Own`, `X`) and `TDH = class helper for TD`
   (`Y`), `TD = class(TB)`: on a `TD` value `D.Y` is TDH's and `D.X` still
@@ -799,48 +881,53 @@ end.
     compile in a body below it.
 
   dcc64 37.0, 2026-11-14.
-- ⚠️ *A variable or field of ANOTHER unit carries the helper active where it is declared* -
-  ahead of the referring unit's own, and positionally: with UD declaring
-  `TV`, `TVH1` (`A1`), `var GV: TV` and then `TVH2` (`A2`), a program using
-  UD and UF (a third helper, `A3`, for its local `L: TV`) compiles `GV.A1`
-  while `GV.A2` and `GV.A3` are `E2003`; UF's `var GF0: TV` declared above
-  its own `TVH3` carries `TVH2` (`GF0.A2` compiles, `GF0.A3` is `E2003`),
-  its `GF1` below it `TVH3`. A program's own helper for `string` does not
-  reach a `string` variable of a unit that sees TStringHelper (`GS.Foo` is
-  `E2003`, `GS.Length` compiles). Only a variable or field declared where
-  NO helper for the type is active takes the referring unit's: UH's `GW`
-  and `GR.W`, declared above its `TWH`, answer a program's `TWH2.K2` and not
-  `TWH.K` (`E2003`), and `GW2` below it the reverse. dcc64 37.0, 2026-11-14.
-  So when the referring unit has no helper either, the variable's applies -
-  used unit or not: with unit UT declaring `TE` and `TEH = record helper for
-  TE` (`IsA`), a program using only UM2 (which uses UT and declares `var GE:
-  TE` and a record field of type TE) compiles `GE.IsA` and `GM.E.IsA`;
-  UT's implementation-section helper still does not apply (`GE.IsB` is
-  E2003), and a used unit's helper for TE hides UT's (`GetE.IsA` is E2003
-  beside UK's `TEHK`). The RTL relies on it: FMX.FontGlyphs.Win reads
-  `Style.Slant.IsRegular` (FMX.Graphics' TFontSlantHelper) without using
-  FMX.Graphics. dcc64 37.0, 2026-10-12.
-  ⚠️ More exactly, it is the helper the VARIABLE or FIELD carries from where
-  it is DECLARED, and nothing else reaches it. With no helper for the type
-  active in the referring unit (and with one, as above), a member access
-  whose base is a variable
-  (`GE.IsA`) or a field of a record or a class (`GR.E.IsA`, `GH.FE.IsA`,
-  `GetR.E.IsA` - a field of a function's result too) uses the helper active
-  for the type in the INTERFACE section of the unit declaring that variable
-  or field: with UW2 using UU2 (`TE` and its helper `IsA`) and UK2 (another
-  helper for TE, `KOnly`), a program using only UW2 compiles `GW.KOnly` and
-  `GRW.F.KOnly` while `GW.IsA` is `E2003`; with UW3 using UK2 only in its
-  implementation, `GW3.IsA` compiles and `GW3.KOnly` is `E2003`. Every
-  other base carries none: a function's result (`GetE().IsA`, `GetE.IsA`,
-  `(GetE).IsA`, a method's `GH.ME.IsA`), a typed constant (`CE.IsA`), an
-  array element (`GA[0].IsA`), a dereference (`GP^.IsA`), a property
-  (`GH.PE.IsA`), an inline `var` inferred from a result, a `with` target -
-  each `E2018` for a record helper, `E2003` for a class helper's member
-  (`GetFoo2.H2`). dcc64 37.0, 2026-10-18. The type's OWN unit's helper of
-  the cases above is this
-  rule: their variables and fields are declared in units that see it. A
-  class helper of the type's own unit is hidden by a used unit's helper as a
-  record helper is.
+- ⚠️ *Whose position counts: the helper consulted for `Base.M` is chosen by
+  what `Base` is* (dcc64 37.0, 2026-11-29).
+  - *A variable, or a field of a record or class, declared in ANOTHER unit*
+    (the field through any base: `GR.F.M`, `GH.FE.M`, `GetR.E.M`) carries
+    the helper active for its type AT ITS DECLARATION there, when one is -
+    ahead of the referring unit's own. The position is the declaration's
+    own, not the end of that unit's interface: with UD declaring `TV`,
+    `TVH1` (`A1`), `var GV: TV`, a record `TR` with a field `F: TV` and
+    `var GR: TR`, then `TVH2` (`A2`) and `var GV2: TV`, a program using UD
+    compiles `GV.A1`, `GR.F.A1` and `GV2.A2`, while `GV.A2`, `GR.F.A2` and
+    `GV2.A1` are `E2003`; a helper of the program's own (`A3`) changes
+    none of it, and `GV.A3` is `E2003`. A program's own helper for `string`
+    does not reach a `string` variable of a unit that sees TStringHelper
+    (`GS.Foo` is `E2003`, `GS.Length` compiles).
+  - *What is active at that declaration is the declaring unit's own set
+    there* (the rule of this section, applied in that unit): its helpers
+    above the declaration and the interface helpers of the units its
+    INTERFACE uses, the last one winning. With UW2 using UU2 (`TE` and its
+    helper, `IsA`) and UK2 (another helper for TE, `KOnly`), a program
+    using only UW2 compiles `GW.KOnly` and `GRW.F.KOnly` while `GW.IsA` is
+    `E2003`; with UW3 using UK2 only in its implementation, `GW3.IsA`
+    compiles and `GW3.KOnly` is `E2003`. The referring unit need not use
+    the helper's unit at all: FMX.FontGlyphs.Win reads
+    `Style.Slant.IsRegular` (FMX.Graphics' TFontSlantHelper) without using
+    FMX.Graphics. An implementation-section helper of the declaring unit
+    is never carried (`GE.IsB` is `E2003`).
+  - *A variable or field declared where NO helper for the type is active
+    carries none* and takes the referring position's: UH's `GW` and
+    `GR.W`, declared above its `TWH`, answer a program's `TWH2.K2` and not
+    `TWH.K` (`E2003`), and `GW2` below it the reverse.
+  - *Every other base is judged at the token `M`*, by the set of the
+    bullets above: a local, a variable or field of the unit itself
+    (declared above or below its helper), a function's or a method's
+    result (`GetE().IsA`, `GetE.IsA`, `(GetE).IsA`, `GH.ME.IsA`), a typed
+    constant (`CE.IsA`), an array element (`GA[0].IsA`), a dereference
+    (`GP^.IsA`), a property (`GH.PE.IsA`), an inline `var` inferred from a
+    result, a type name. With UD above and the program's `TVH3` (`A3`),
+    `GetV.A3` compiles and `GetV.A2` is `E2003`; without `TVH3`, `GetV.A2`
+    compiles - TVH2 is the last helper UD's interface brings. Where no
+    helper is active at the token the member is `E2018` for a record
+    helper's and `E2003` for a class helper's (`GetFoo2.H2`).
+  - *A `with` target is judged as the same expression before a dot:* `with
+    GV do ... A1` compiles and `A2`, `A3` are `E2003`; `with GetV do ...
+    A3` compiles.
+
+  A class helper of the type's own unit is hidden by a used unit's helper
+  as a record helper is.
 - dcc-verified (dcc32 37.0 / Delphi 13.1), each point separately: a nested
   interface-section helper resolves both bare inside the extended type's own
   methods and qualified as `T.Member` at unit level; the same nested helper

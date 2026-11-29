@@ -21,7 +21,7 @@ compiler* milestones - not RTL/VCL/IDE.
 | Delphi 2005 | - | 2004 | **Inline functions** (`inline`); **`for-in` loop**; nested types/constants; multi-unit namespaces groundwork |
 | Delphi 2006 | (BDS) | 2005 | **Records with methods**; **operator overloading** (on records); **class helpers**; **strict private/protected**; **`sealed`/`final`/`abstract`** classes; class `var` |
 | Delphi 2007 | - | 2007 | (minor; Unicode prep) |
-| Delphi 2009 | - | 2008 | **Generics** (Win32 native); **anonymous methods**; **Unicode `string` = `UnicodeString`**; `AnsiString` with codepage; ` rtti` foundations |
+| Delphi 2009 | - | 2008 | **Generics** (Win32 native); **anonymous methods**; **Unicode `string` = `UnicodeString`**; `AnsiString` with codepage |
 | Delphi 2010 | - | 2009 | **Extended RTTI**; **custom attributes**; **class constructors/destructors**; `delayed` external |
 | Delphi XE | - | 2010 | Regular-expressions RTL (lib); language stable |
 | Delphi XE2 | - | 2011 | **64-bit Windows compiler**; FireMonkey; `PByte`-style pointer math contexts; initial macOS compiler (version not confirmed - see note below) |

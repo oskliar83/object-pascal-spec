@@ -16,8 +16,8 @@ ConstraintList = Constraint { "," Constraint } ;
 Constraint    = "class" | "record" | "constructor"      (* kind constraints *)
               | "unmanaged"                               (* Delphi 13; an identifier, 16.4.1 *)
               | TypeRef ;                                 (* class/interface constraint *)
-GenericArgs   = "<" TypeRef { "," TypeRef } ">" ;         (* a type written in place
-                                                             only in a type position, 16.3.1 *)
+(* GenericArgs = "<" TypeRef { "," TypeRef } ">" is B.11's production; a type
+   written in place stands only in a type position, 16.3.1 *)
 ```
 
 ---
@@ -52,6 +52,25 @@ type
 
 - The declaration name carries `GenericParams` (`TList<T>`); the parameters are in
   scope throughout the type body.
+- ⚠️ *Which type declarations take type parameters* (dcc64 37.0,
+  2026-11-29): a class, a record, an interface, a static and a dynamic
+  array (`TA<T> = array of T`, `TSA<T> = array[0..3] of T`) and the three
+  procedural kinds (`TF<T> = function: T`, `TM<T> = procedure(A: T) of
+  object`, `TRf<T> = reference to function: T`). Every other declaration
+  is `E2508 Type parameters not allowed on this type`: a pointer (`TP<T> =
+  ^T`), a set, an enumeration, a subrange, a file type, a class reference
+  (`TCr<T: class> = class of T`), a distinct type (`TD<T> = type Integer`),
+  a helper (15.3.1) and a plain alias - `TAl<T> = TList<T>` does not
+  exist, so a short name for a family of instances is a derived class
+  (`TMyList<T> = class(TList<T>)`). An `object` type is `E2029 Identifier
+  expected` at its name.
+- ⚠️ *Inside its own body the type is named WITH its parameters* - the
+  (name, arity) identity of 16.1.2. In `TFoo<T>`, `Next: TFoo<T>` and
+  `function Me: TFoo<T>` compile; a bare `TFoo` names an arity-0
+  declaration or nothing: `function Bare: TFoo;` in the body is `E2003
+  Undeclared identifier: 'TFoo'`, and in the implementation heading
+  `function TFoo<T>.Bare: TFoo` it is `E2005 'TFoo' is not a type
+  identifier`. dcc64 37.0, 2026-11-29.
 - ⚠️ *`<T, U>` is ONE parameter group carrying two names, not two groups* - the
   separator between groups is `;`, and `,` separates names **within** a group
   (`<T; U: class>` is two, `<T, U>` is one). After a `:` the `,` belongs to the CONSTRAINT list: `TG<T: class,
@@ -160,6 +179,14 @@ The same identifier may name types of different generic arity (`TFoo`,
   The completion is matched against **every** declaration the name already
   carries, not just the most recent or the first: it completes the arity-1
   forward, and the arity-0 class beside it is another type.
+  The completion repeats the forward's parameter list exactly - the names
+  and the constraints (dcc64 37.0, 2026-11-29): `TFoo<T: class> = class;`
+  completed by `TFoo<T> = class ... end` is `E2037 Declaration of
+  'TFoo<T:class>' differs from previous declaration`, and so are `TFoo<T> =
+  class;` completed by `TFoo<T: class> = class` and by `TFoo<U> = class`
+  (only the parameter's NAME differs). Between the two the forward is
+  usable as `TFoo<TObject>`. A method's implementation heading is the
+  opposite: it repeats the names and never the constraints (16.4.1).
 - ⚠️ *A method IMPLEMENTATION is completed by arity as well, at every
   segment of its header.* `TFoo` and `TFoo<T>` may both declare `Clear` in
   one unit; `procedure TFoo<T>.Clear;` completes the generic type's and
@@ -187,10 +214,28 @@ A method (in a generic or non-generic type) with its own type parameters.
 **Example**
 
 ```pascal
-function Max<T>(const A, B: T): T;
+type
+  TMath = class
+    class function Max<T>(const A, B: T): T; static;
+  end;
 ```
 
 **Semantics & parsing notes**
+
+- ⚠️ *Only a METHOD declares type parameters* (dcc64 37.0, 2026-11-29): an
+  instance, class or static method of a class, a record or a helper
+  (15.3.1). Not
+  - a unit-level routine: `function Max<T>(const A, B: T): T;` outside a
+    type is `E2530 Type parameters not allowed on global procedure or
+    function`;
+  - a routine nested in a routine, a constructor, a destructor or a class
+    constructor: `E2528 Type parameters not allowed on this method`;
+  - an operator: `class operator Implicit<T>(A: T): TR` is `E2529 Type
+    parameters not allowed on operator`;
+  - a property, which has no such syntax (`property P<T>: T` is E2147 and
+    E2029);
+  - a `virtual`, `dynamic` or `message` method (E2533) or a method of an
+    interface (E2535) - below.
 
 - ⚠️ *`H2509 Identifier 'T' conflicts with type parameters of
   container type`:* a type parameter of a generic METHOD, or of a generic
@@ -206,8 +251,8 @@ function Max<T>(const A, B: T): T;
   {$HINTS OFF} T {$HINTS ON} >;` is silent, `G5<T {OFF} > {ON};` is
   not); dcc repeats the row once per enclosing type. dcc64 37.0,
   2026-11-27.
-- Type arguments may be **explicit** (`Max<Integer>(a, b)`) or **inferred** from
-  the value arguments (`Max(a, b)`) - see 16.5.
+- Type arguments may be **explicit** (`TMath.Max<Integer>(a, b)`) or
+  **inferred** from the value arguments (`TMath.Max(a, b)`) - see 16.5.
 - ⚠️ *A generic method with no required parameters is CALLED without
   parentheses, type arguments and all* - the ordinary paren-less call (ch.06),
   unchanged by the `<...>`. `Node.GetData<TItem>` in a value position is a call
@@ -422,7 +467,8 @@ P := TPair<string, Integer>.Create('a', 1);
   directly assignment-compatible with no cast, and `TClass(TList<Integer>) =
   TClass(TList<Integer>)` evaluated at the two separate sites is `True`). An
   instantiated type's identity is `(generic, type arguments)`,
-  not its declaration or use site.
+  not its declaration or use site. (A generic interface's GUID is not part
+  of it: all instances share the one written, 14.1.1.)
   - *The arguments are compared as TYPES, weak aliases followed (2.5.1):*
     with `PInfo = PiT.PInfo` in unit PiA, `TBox<string, PiA.PInfo>` and
     `TBox<string, PiT.PInfo>` are one type - `TypeInfo` of the two is equal,
@@ -519,7 +565,12 @@ P := TPair<string, Integer>.Create('a', 1);
     there - `TD<T> = class(TC<T>)`, then `C1: TC<Integer> := D2` for `D2:
     TD<string>` is `E2010 'TC<Integer>' and 'TD<string>'`, while `TC2 =
     class(TC<Integer>)` goes to a `TC<Integer>` and not to a `TC<string>`.
-    The comparison is 16.1.1's: argument by argument, weak aliases followed
+    There is no variance: instances over RELATED arguments are unrelated
+    types too - `LA := LD` for `LA: TList<TAnimal>` and `LD: TList<TDog>`,
+    TDog a descendant of TAnimal, is `E2010 Incompatible types:
+    'TList<TAnimal>' and 'TList<TDog>'` (dcc64 37.0, 2026-11-29).
+    The comparison is the identity bullet's above: argument by argument,
+    weak aliases followed
     (`TI = TG<Integer>` assigns both ways with `TG<Integer>`, `TG<TD>` for
     `TD = type Integer` does not), and recursively through a nested
     instance (`TG<TG<Integer>>` vs `TG<TG<Byte>>` is E2010).
@@ -575,10 +626,22 @@ type
   `T.Create`). They may combine (`T: class, constructor`).
 - **What each constraint UNLOCKS on a value of type T**, which is the question a
   member lookup asks (all dcc32 37.0-probed):
+  - *no constraint* - T is an opaque type (dcc64 37.0, 2026-11-29). A
+    value can be declared, assigned, passed, defaulted (`Default(T)`),
+    sized (`SizeOf(T)`, `SizeOf(V)`), addressed (`@V`, `^T`), asked for its
+    `TypeInfo(T)` and compared with another T by `=` and `<>`. It has no
+    member (`V.Foo` is `E2003`), no ordering and no arithmetic (`A < B`,
+    `A + B`: `E2015 Operator not applicable to this operand type`), no
+    comparison with `nil` (E2015), no cast in either direction (`T(O)` of
+    an object, `T(I)` and `Integer(V)` of an Integer: `E2089 Invalid
+    typecast`), and `O is T` / `O as T` are E2015.
   - `T: class` - **TObject's members**. `V.Free` and `V.ClassName` compile under
     a bare `class` constraint, because a reference type is a class and every
     class descends from TObject - System's, not a `TObject` the `uses`
-    clause names (§11.1.1).
+    clause names (§11.1.1). It also makes T a class for the operators:
+    `T(O)`, `O is T` and `O as T` of an object, `V = nil` and the
+    assignment of a T to a TObject compile; a TObject to a T is still
+    `E2010 Incompatible types: 'T' and 'TObject'` (dcc64 37.0, 2026-11-29).
   - `T: record` and a lone `T: constructor` - **nothing**. The same `V.Free` is
     `E2003 Undeclared identifier` under either.
   - `T: TBase` / `T: IFoo` - that type's members, and its ancestors'.
@@ -653,8 +716,8 @@ type
     than once`.
   - *What it unlocks on a value of T*: nothing a member lookup sees - `V.Free`
     is E2003, `V = nil` is `E2015 Operator not applicable to this operand
-    type`; `Default(T)`, `SizeOf(T)`, `@V`, `^T` and `V = F` (two T values)
-    compile, as they do with no constraint.
+    type`; what compiles is what an unconstrained T allows (the first row
+    of the list above).
 - ⚠️ *A generic METHOD's overloads are filtered by their constraints before
   the arguments choose.* With `Two<T: class>(A: Integer)` and `Two<T:
   record>(A: string)` overloaded, `F.Two<Integer>('a')` compiles (the
@@ -802,7 +865,8 @@ Type arguments to a **generic method** can be inferred from value arguments; an
 **Example**
 
 ```pascal
-var X := Max(3, 7);          // T inferred as Integer, X inferred as Integer
+var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
+                             // (TMath.Max<T>(const A, B: T): T of 16.2.1)
 ```
 
 **Semantics & parsing notes**
@@ -877,7 +941,21 @@ var X := Max(3, 7);          // T inferred as Integer, X inferred as Integer
     TArray<Integer>` against `FirstD<T>(const A: TArray<T>)` is `E2010
     Incompatible types: 'TArray<T>' and 'TArray<Integer>'`, and `FirstL(L)`
     with a `TList<Integer>` against `FirstL<T>(L: TList<T>)` likewise - the
-    caller writes `FirstD<Integer>(A)`.
+    caller writes `FirstD<Integer>(A)`. An anonymous method argument is the
+    same case and infers nothing: `Fn(function: Integer begin ... end)`
+    against `Fn<T>(F: TFunc<T>)` is `E2010 Incompatible types: 'TFunc<T>'
+    and 'Procedure'`. A `var` parameter and two independent parameters
+    (`Two<T, U>(A: T; B: U)`) infer.
+  - The written list is all or nothing: `Two<Integer>(1, 'a')` against
+    `Two<T, U>` is `E2551 There is no type parameterized methods of 'Two'
+    that can be used with these number of type parameters` - no partial
+    list completed by inference.
+  - An INFERRED argument that fails the constraint is reported as a type
+    mismatch, not as the constraint: `Cls(I)` for `Cls<T: class>(A: T)`
+    with an Integer `I` is `E2010 Incompatible types: 'T' and 'Integer'`,
+    where the written `Cls<Integer>(I)` is E2511 (16.4.1). `Cls(nil)`
+    compiles.
+  - The four bullets above: dcc64 37.0, 2026-11-29.
 - ⚠️ *A plain and a generic overload that both accept the arguments* (dcc64
   37.0, 2026-10-30): the generic one is instantiated with the argument's own
   type and then competes as an ordinary candidate (6.3.1). With `P(A:
@@ -907,7 +985,10 @@ constrained `T` can return the caller's specific type.
 **Example**
 
 ```pascal
-function Clone<T: TAnimal, constructor>(Src: T): T;
+type
+  TZoo = class
+    function Clone<T: TAnimal, constructor>(Src: T): T;   // a method: 16.2.1
+  end;
 ```
 
 **Semantics & parsing notes**

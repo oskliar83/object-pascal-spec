@@ -14,9 +14,13 @@ PropertyDecl = "property" Ident [ PropArray ] [ ":" TypeRef ]
                [ "read" Designator ] [ "write" Designator ]
                [ "stored" ( Ident | ConstExpr ) ]
                [ "default" ConstExpr | "nodefault" ]
-               [ "implements" IdentList ]
+               [ ImplementsClause ]                      (* "implements" TypeRef { "," TypeRef },
+                                                            14.4.1 *)
                { DispSpec } ";"
                [ "default" ";" ] ;                       (* default array property, 13.1.4 *)
+               (* with a type: "read" or "write" is required (E2128); without
+                  one: a redeclaration of an inherited property, which takes
+                  any of the specifiers or none - 13.1.1 *)
 PropArray    = "[" FormalParams "]" ;
 DispSpec     = "readonly" | "writeonly" | "dispid" ConstExpr ;  (* dispinterface only, 14.1.2 *)
 ```
@@ -84,6 +88,27 @@ type
 - A specifier names a member declared ABOVE the property or inherited; a
   member declared below it is `E2168` unless an inherited member of the
   name is visible at the property, which it then binds (11.1.2).
+- *A property declared with a type needs `read` or `write`:* `property
+  P: Integer;` is `E2128 INDEX, READ or WRITE clause expected, but ';'
+  found`, and `index`, `stored`, `default` or `nodefault` alone do not
+  make one (`property P: Integer stored False;`: `E2128 READ or WRITE
+  clause expected, but identifier 'stored' found`) - in a descendant over
+  an inherited property too (`property PI: string;`).
+  dcc64 37.0, 2026-11-29.
+- *What `read` and `write` may name, and its type* (dcc64 37.0,
+  2026-11-29):
+  - a field, a field of a record field or a constant-indexed element of an
+    array field - `read FRec.X write FRec.Y`, `read FArr[1] write FArr[2]`
+    compile. Its type must be the property's: `property P: Integer read FB`
+    over `FB: Byte` is `E2010 Incompatible types: 'Integer' and 'Byte'`
+    (`'Integer' and 'string'` over a string field);
+  - a getter, a parameterless function whose result is the property's
+    type - `GetByte: Byte` for an Integer property is `E2008 Incompatible
+    types`;
+  - a setter, a procedure of one parameter of the property's type, by
+    value or `const`; a `var` or `out` parameter is E2282 (13.1.6).
+  Array and indexed properties add their parameters (13.1.2, 13.1.3);
+  `stored`, `default` and `nodefault`: 13.1.5; `implements`: 14.4.1.
 - `read`/`write`/`index`/`stored`/`default`/`nodefault`/`implements` are
   **directives** (B.4.2), keyword only inside a property declaration - elsewhere
   valid identifiers.
@@ -116,8 +141,14 @@ type
   property of that name, and the redeclared form inherits its type. A
   redeclaration **with a type** (`property X: string read FS;`) is a NEW property
   that hides the inherited one, like an undecorated same-named method (12.2.3):
-  a bare `property X;` below it refers to the hiding one. dcc-verified (dcc64
-  36.0, 2026-09-09).
+  a bare `property X;` below it refers to the hiding one (dcc64 37.0,
+  2026-11-29).
+  A typeless redeclaration needs the inherited property: a name no ancestor
+  declares a property under is `E2147 Property 'Nope' does not exist in
+  base class`. It may carry any one specifier alone - `property PRO write
+  FI;` (an inherited read-only property becomes writable), `property PI
+  index 3;`, `property PI nodefault;`, `property PRO stored False;` all
+  compile. dcc64 37.0, 2026-11-29.
 - ⚠️ *`W1009 Redeclaration of 'M' hides a member in the base class`*
   (`HIDING_MEMBER`): a property declared WITH a type - a class property,
   an array or indexed one too - whose name finds in the ancestors, by the
@@ -167,6 +198,17 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   property. An array property cannot be `published` (`E2188 Published
   property 'Items' cannot be of type ARRAY`, 13.2.1). dcc64 37.0,
   2026-10-30.
+- *The parameters are compared with the accessor's in full* - type,
+  MODE and default value. A parameter may be `var` or `const` (`property
+  P[var I: Integer]: Integer read GetV` over `GetV(var I: Integer)`
+  compiles), but `[const I: Integer]` over `GetA(I: Integer)` and `[I:
+  Integer]` over `GetC(const I: Integer)` are `E2008 Incompatible types`;
+  `[I: Integer = 0]` is E2008 over `GetA(I: Integer)` and compiles over
+  `GetD(I: Integer = 0)`. dcc64 37.0, 2026-11-29.
+- *Of the streaming specifiers* (13.1.5) an array property takes `stored`
+  and `nodefault` (`read GetA stored False;` compiles); a value `default`
+  is refused - `read GetA default 5;` is `E2010 Incompatible types:
+  'Procedure' and 'Integer'`. dcc64 37.0, 2026-11-29.
 - The `[ ... ]` here is a parameter list in the *declaration*, but indexing at the
   *use* site (shares `Selector` `[ExprList]`, §B.8).
 - ⚠️ *The index parameter's NAME is a pure signature placeholder with no
@@ -272,6 +314,19 @@ property Items[I: Integer]: TItem read GetItem; default;
   `System.RegularExpressions.TGroupCollection` has `property Item[const Index:
   Integer]` and `property Item[const Index: string]`, both `default`. Such
   a same-name property redeclaration is an overload, not an E2004.
+  The boundary (dcc64 37.0, 2026-11-29): only a declaration marked
+  `default;` may reuse the name of an array property the class already
+  declares. Where the earlier one is `default` too, the two overload - by
+  `O[..]` and by name, `O.Item[..]`, alike - and an index no overload takes
+  is `E2250 There is no overloaded version of 'Item' that can be called
+  with these arguments`. Where the earlier one is NOT `default`, the new
+  one replaces it under the name: over `property A[I: Integer]: Integer
+  read GetA;` then `property A[const S: string]: Integer read GetS;
+  default;`, both `O[1]` and `O.A[1]` are `E2010 Incompatible types:
+  'string' and 'Integer'`. A later declaration without `default;` -
+  neither marked, or only the first - is `E2004 Identifier redeclared:
+  'A'`, as two plain properties of one name are; a second default property
+  under ANOTHER name is `E2131 Class already has a default property`.
 - *A typeless redeclaration can make the inherited property the default
   one:* `TDer = class(TBase) public property Items; default; end` over
   TBase's `protected property Items[I: Integer]: TItem read GetI;` makes
@@ -304,7 +359,8 @@ property Items[I: Integer]: TItem read GetItem; default;
   compiles, `.X` would not) - and a record helper's makes `R[0]` legal on
   a record with none. The accessor must be the helper's own method (`read
   GetV` naming the extended class's method is `E2168 Field or method
-  identifier expected`). It is the helper active at the site (15.3.3).
+  identifier expected`; what a helper may declare is the table of 15.3.1).
+  It is the helper active at the site (15.3.3).
   dcc64 37.0, 2026-11-13.
 - ⚠️ *An `object` may declare one, but not be indexed by it:* an old-style
   `object` with `property Items[I: Integer]: Integer read G; default;`
@@ -347,7 +403,26 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   expression expected`; `Int64`, an enumeration, Char, Boolean, Pointer,
   and a class or interface with `default nil` compile. dcc64 37.0,
   2026-11-20.
-- `stored` takes a boolean constant/field/method controlling whether to persist.
+- *`stored`* controls whether the value is persisted. Its operand is a
+  Boolean constant expression (`stored True`, `stored 1 = 1`), a Boolean
+  field, or a parameterless Boolean function - for a property with an
+  `index`, a function taking that index (`index 2 read GetIdx stored
+  IsStIdx` over `function IsStIdx(Index: Integer): Boolean`). A function
+  with a parameter of its own, or one lacking the index parameter, is
+  `E2008 Incompatible types`; a field or a function that is not Boolean is
+  `E2010 Incompatible types: 'Boolean' and 'Integer'`; a name not declared
+  above the property is E2003 (11.1.2). dcc64 37.0, 2026-11-29.
+- *`nodefault`* states that the property has no default value - what a
+  property declared without `default` has anyway (in its RTTI the default
+  reads `Low(Integer)`). Its use is in a redeclaration, where it removes
+  an inherited `default`: over `property X: Integer read FI write FI
+  default 5;`, a descendant's `property X nodefault;` has none again, while
+  a bare `property X;` keeps 5. dcc64 37.0, 2026-11-29.
+- *The order is `stored`, then `default` or `nodefault` - one of the
+  two:* `default 5 stored False`, `nodefault stored False` are `E2029 ';'
+  expected but identifier 'stored' found`, `default 5 nodefault` and
+  `nodefault default 5` the same at the second word. dcc64 37.0,
+  2026-11-29.
 - Only meaningful for `published` properties with RTTI.
 - ⚠️ *A property takes no hint directive, before or after its semicolon:*
   `property P: Integer read FP deprecated;` is `E2029 ';' expected but
@@ -397,7 +472,9 @@ end;
 
 - ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* -
   `E2282 Property setters cannot take var parameters` (dcc-verified, dcc32 37.0).
-  With the directive on, the same declaration compiles.
+  With the directive on, the same declaration compiles. An `out` parameter
+  is the same E2282; a `const` one is an ordinary setter (`procedure
+  SetC(const V: Integer)` compiles; dcc64 37.0, 2026-11-29).
 - ⚠️ *Only a variable is assignable once the setter takes `var`* - a constant (or
   any other non-addressable expression) on the right-hand side of the assignment
   is `E2036 Variable required` (dcc-verified), exactly as for any other `var`
@@ -541,6 +618,22 @@ type
   ch.06 §6.6). Assigning a handler stores a `(code, Self)` pair.
 - Calling `FOnClick(Self)` after an `Assigned(FOnClick)` check is the standard
   fire pattern.
+- *Reading an event property: its value or a call.* The property
+  changes nothing in the rule of a procedural value (6.6.1, "writing the
+  name of a procedural value in a value position calls it"). With
+  `OnClick: TNotifyEvent`, `OnP: procedure of object` and `OnF: function:
+  Integer of object` (dcc64 37.0, 2026-11-29):
+  - the VALUE is read by `Assigned(O.OnClick)`, by an assignment to a
+    variable or property of the method-pointer type (`N := O.OnClick`, `F
+    := O.OnF`) and under `@` (`@O.OnClick = nil` compiles and tests it);
+  - anywhere else the name is a CALL: `O.OnClick(Self)` and `O.OnP;` fire
+    the event, `I := O.OnF` and `O.OnF = 5` call the handler and use its
+    result. So a comparison with `nil` is no test for "unassigned":
+    `O.OnClick = nil` and `O.OnClick <> nil` are `E2035 Not enough actual
+    parameters` (as the statement `O.OnClick;` is), `O.OnP = nil` is
+    `E2008`, `O.OnF = nil` `E2015`;
+  - `O.OnClick := nil` clears it; assigning a method of another parameter
+    list is `E2009 Incompatible types: 'Parameter lists differ'`.
 - Anonymous methods (`reference to`, ch.17) can also back events on newer designs,
   but the classic `of object` event is the RTTI/streaming-compatible form.
 - *AST:* a `PropertyDecl` whose `type` is a method-pointer `ProceduralType`.

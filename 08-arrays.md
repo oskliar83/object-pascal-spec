@@ -10,9 +10,11 @@ Shared productions (`TypeRef`, `OrdinalType`, `ConstExpr`, `Expression`) →
 ## Chapter grammar umbrella
 
 ```ebnf
-ArrayType   = "array" [ "[" IndexTypes "]" ] "of" ( TypeRef | "const" ) ;
+ArrayType   = [ "packed" ] "array" [ "[" IndexTypes "]" ] "of" TypeRef ;
 IndexTypes  = IndexType { "," IndexType } ;
 IndexType   = OrdinalType | SubrangeType ;       (* presence => static; absence => dynamic *)
+(* `array of const` is no ArrayType: it is the open-array PARAMETER form alone
+   (6.2.6); `array[1..3] of const` is `E2029 Type expected but 'CONST' found`. *)
 ```
 
 ---
@@ -33,7 +35,7 @@ both bounds and length.
 **Grammar**
 
 ```ebnf
-StaticArrayType = "array" "[" IndexTypes "]" "of" TypeRef ;
+StaticArrayType = [ "packed" ] "array" "[" IndexTypes "]" "of" TypeRef ;
 ```
 
 **Example**
@@ -48,6 +50,24 @@ type
 
 - ⚠️ *Index type must be ordinal* (integer subrange, char, enum, boolean). The
   bounds come from the index type's `Low`/`High` - not a separate length.
+- *The declaration's own limits* (dcc64 37.0, 2026-11-29):
+  - a low bound above the high one is `E2011 Low bound exceeds high bound`
+    (`array[5..1] of Byte`), and so is `array[0..-1] of Byte` - there is no
+    empty static array;
+  - the whole array stays below 2 GB: `array[Integer] of Byte` is `E2100
+    Data type too large: exceeds 2 GB` (the limit is every type's, 9.1.2);
+  - `packed` may stand before `array`, static or dynamic (`packed
+    array[0..3] of Byte`, `packed array of Byte`); where else it may stand
+    is 9.1.2;
+  - the element is a type: `array[1..3] of const` is `E2029 Type expected
+    but 'CONST' found` (`of const` belongs to an open-array parameter,
+    6.2.6);
+  - an initializer lists exactly as many elements as the array has: `K:
+    array[0..2] of Integer = (1, 2)` is `E2072 Number of elements (2)
+    differs from declaration (3)`, and `(1, 2, 3)` for `array[0..1]` the
+    reverse (the aggregate form is 3.2.2's);
+  - an array of characters is also a string in assignment and comparison:
+    7.3.3.
 - *An index expression is checked against the index type* (dcc64 37.0): a
   constant outside the bounds is an ERROR, `E1012 Constant expression
   violates subrange bounds` (`S[0]`, `S[4]` over `array[1..3]`,
@@ -172,7 +192,7 @@ heap-allocated, resizable, **0-based** array.
 **Grammar**
 
 ```ebnf
-DynamicArrayType = "array" "of" TypeRef ;     (* no "[" IndexTypes "]" *)
+DynamicArrayType = [ "packed" ] "array" "of" TypeRef ;     (* no "[" IndexTypes "]" *)
 ```
 
 **Example**
@@ -192,8 +212,21 @@ end;
   The parser branches on it.
 - *Always 0-based:* `Low(A) = 0`, `High(A) = Length(A)-1`. Independent of
   `{$ZEROBASEDSTRINGS}` (that affects strings only).
-- *Managed:* assignment shares the reference (copy-on-write via `SetLength`/
-  `Copy`); lifetime automatic.
+- *Managed, and a shared reference:* lifetime is automatic. Assignment copies
+  the REFERENCE: both variables then name one block, and an element write
+  through either is seen through the other - there is no copy-on-write,
+  unlike a string (7.3.1). After `A := [1, 2, 3]; B := A; B[0] := 99;`,
+  `A[0]` is 99. `SetLength(B, N)` always leaves `B` with a block of its own
+  (the same length included: after `SetLength(B, 3); B[1] := 77`, `A[1]` is
+  still 2), and `Copy(A)` returns a new block. dcc64 37.0, 2026-11-29. The
+  reference counting itself is 20.4.1's.
+- *The empty array is `nil`:* `A := nil` compiles and leaves `Length(A)` 0,
+  `A = nil` True and `Assigned(A)` False; `A := []` and `SetLength(A, 0)`
+  leave `A = nil` True as well. dcc64 37.0, 2026-11-29.
+- *Self-reference:* a record may hold a dynamic array of ITSELF (`TR = record
+  Kids: array of TR; X: Integer; end` compiles, `SizeOf(TR)` 16 on Win64),
+  while an array of itself, `TA = array of TA`, is `E2086 Type 'TA' is not
+  yet completely defined`. dcc64 37.0, 2026-11-29.
 - `SetLength`, `Length`, `Copy`, `High`, `Low` are the intrinsics (ch.04 §4.11).
 - ⚠️ *`SetLength` zero-fills newly-added elements.* Growing a dynamic array with
   `SetLength` initialises every **new** slot to zero/nil/empty - never garbage -
@@ -262,6 +295,20 @@ B := A + [4, 5];       // concatenation (XE7+)
   characters is E2008 as `Insert`'s array, `Delete`'s and any of `Concat`'s
   (`Concat(D, S)`), while `Copy` of an `array[..] of Char` is a string's
   Copy and compiles. dcc64 37.0, 2026-10-30 and 2026-11-21.
+- *`Copy` has three forms for a dynamic array:* `Copy(A)` is the whole
+  array, `Copy(A, I)` the elements from index `I` to the end, `Copy(A, I,
+  N)` at most `N` from `I`; each returns a new block (8.2.1). dcc64 37.0,
+  2026-11-29.
+- *An inline variable inferred from a constructor* - `var X := [1, 2]` - is
+  of an anonymous `array of Integer`, which is not compatible with
+  `TArray<Integer>`; a constructor whose element type cannot be inferred is
+  E2623 / E2624. The rule is 3.1.3's.
+- *A typed constant or an initialized variable of a dynamic array type takes
+  the constructor:* `const K: TArray<Integer> = [1, 2, 3]`, `K2: array of
+  Integer = [1]`, `var G: TArray<Integer> = [1, 2, 3]`, and `[]` or `nil` for
+  the empty one. The parenthesized aggregate of a static array (3.2.2) is
+  not its form: `K: TD = (1, 2)` for `TD = array of Integer` is `E2029 ')'
+  expected but ',' found`. dcc64 37.0, 2026-11-29.
 - *AST:* `ArrayLiteral { elements[] }` (or shared `BracketConstructor`).
 - `Insert(Item, DynArray, Index)` and `Delete(DynArray, Index, Count)` are
   intrinsics that mutate a **dynamic array** in place - inserting a value (or,
@@ -341,6 +388,11 @@ The RTL leans on it: `TBytes.Create($EF, $BB, $BF)` (System.SysUtils),
 - ⚠️ Repeat of the key trap: an `array of T` *parameter* is an **open array**, not
   a dynamic-array-typed parameter - different ABI. The open-array constructor
   `[a, b, c]` at the call site is an open-array value, not a set/dynamic array.
+- An array type is not written in place as a function result or as a
+  static-array parameter: `function F: array of Integer` is `E2029
+  Identifier expected but 'ARRAY' found`, and `procedure P(A: array[0..1] of
+  Integer)` `E2029 'OF' expected but '[' found` - name the type first (dcc64
+  37.0, 2026-11-29).
 - `Slice(A, Count)` builds an open-array value covering the **first `Count`
   elements** of a static array or an open-array parameter `A`, for passing a
   partial array where an open-array parameter is expected - without copying and

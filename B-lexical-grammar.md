@@ -18,7 +18,19 @@ spelling on identifier tokens (needed for diagnostics and `NameOf`, 13.0).
 
 ## B.1 Source text & encoding
 
-- Source files are read as text. A leading **UTF-8 BOM** is accepted and skipped.
+- Source files are read as text, in the encoding the file's byte-order mark
+  names: UTF-8 (`EF BB BF`), UTF-16 little-endian (`FF FE`) or UTF-16
+  big-endian (`FE FF`). The mark is skipped.
+- A file with NO mark is decoded in the compiler's code page - the
+  system's ANSI code page, or the one `--codepage` names (7.3.2). Under a
+  Western code page a byte `$E9` in a literal is U+00E9; a file saved as
+  UTF-8 without a mark is read byte by byte, so an accented letter in it is
+  two characters (`Ord('<e-acute>')` is `E2008 Incompatible types` - a
+  two-character string) unless the compile runs with `--codepage:65001`. The
+  value of every non-ASCII literal and the spelling of every non-ASCII
+  identifier depend on it. (dcc64 37.0, 2026-11-29; without a mark dcc32
+  alike.)
+- The lexer of B.2 - B.7 works on the decoded text, as UTF-16 units.
 - Line breaks: CRLF, LF, or CR each end a line. Track line/column for tokens.
 - The lexer is otherwise byte/codepoint oriented; non-ASCII letters are permitted
   in identifiers per the rules in B.3.
@@ -88,8 +100,10 @@ inside or between a literal's elements, or around a caret character.
 | **Status** | ✅ Current |
 
 Three comment syntaxes. `{ }` and `(* *)` are block comments; `//` runs to
-end of line. Block comments **do not nest** with the *same* delimiter, but
-`{ (* *) }` and `(* { } *)` nest across *different* delimiters.
+end of line. Block comments **do not nest**: a comment ends at the first
+closer of its OWN kind, and the other kind's delimiters inside it are plain
+text - so `{ (* }` and `(* { *)` are complete comments, and one kind can
+enclose a whole comment of the other, `{ (* *) }`.
 
 **Grammar**
 
@@ -106,6 +120,12 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
   **compiler directive** (B.2.2). The lexer must peek the next char.
 - Comments are tokens to *skip*, but a full-fidelity AST may attach them as
   trivia for tooling/formatting.
+- *An unclosed block comment* runs to the end of the file: `E2057 Unexpected
+  end of file in comment started on line N`, reported past the file's last
+  line - a `{$` directive left open the same. A closer with no comment open
+  is no comment: a stray `}` is `E2038 Illegal character in input file: '}'
+  (#$7D)`, a stray `*)` the tokens `*` and `)`. The opener's `*` is not
+  shared with a closer: `(*)` opens a comment (dcc64 37.0, 2026-11-29).
 - ⚠️ *"Doc comments" (`///` and `{! … }`) are NOT a distinct grammar
   production* - dcc-verified, dcc32 37.0: a `///`-prefixed line lexes as an
   ordinary `LineComment` (the extra `/`s are just more comment text, and the
@@ -136,7 +156,10 @@ compilation, conditional inclusion, and parsing itself.
 **Grammar**
 
 ```ebnf
-Directive = "{$" DirectiveBody "}" | "(*$" DirectiveBody "*)" ;
+CompilerDirective = "{$" DirectiveBody "}" | "(*$" DirectiveBody "*)" ;
+                (* not ch.06's Directive, a routine's *)
+DirectiveBody = ?a directive's name or switch letter and its arguments, up to
+                 the closer - the forms are chapter 1's (1.3)? ;
 ```
 
 **Semantics & parsing notes**
@@ -146,6 +169,11 @@ Directive = "{$" DirectiveBody "}" | "(*$" DirectiveBody "*)" ;
   or exclude whole token ranges; `{$INCLUDE}` / `{$I}` splices another file's
   tokens in. A correct parser must run a **directive/conditional pre-pass** (or
   interleave it with lexing) - it cannot treat directives as inert comments.
+- *The `$` touches the opener and the name touches the `$`* (dcc64 37.0,
+  2026-11-29): `{ $R+}` is a comment; `{$ R+}` and `{$}` are `E1030 Invalid
+  compiler directive`. The two spellings are one directive: `(*$R+,Q+*)`
+  sets both switches. A name the compiler does not know is E1030 in live
+  text (1.3.1) and is not read in a skipped branch (1.3.2).
 - `{$PUSHOPT}` / `{$POPOPT}` (13.0): see 1.3.4.
 - Full directive catalogue belongs in [01-program-structure.md](01-program-structure.md);
   the lexer only needs to *recognise and route* them here.
@@ -217,6 +245,11 @@ IdentChar  = IdentStart | "0".."9" ;
   <U+20AC>R, A<U+0301>B: Integer` compiles. A supplementary-plane character (a surrogate pair) is
   `E2038 Illegal character`. The leading character is still never an ASCII
   digit.
+- *Every character of a name is significant* - no length was met at which
+  two names fold into one: two variables with names of 301 characters that
+  differ in the last one are two variables (dcc64 37.0, 2026-11-29).
+- An `&` with neither a name nor a number after it is `E2372 Identifier
+  expected` (dcc64 37.0, 2026-11-29).
 
 ## B.4 Reserved words, directives & predefined identifiers
 
@@ -346,7 +379,8 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 |---|---|
 | Flow (plain) | `Break` `Continue` `Exit` (`Exit(v)` 2009) `Halt` `RunError` |
 | Ordinal & numeric (plain, const-foldable) | `Abs` `Chr` `Hi` `Lo` `MulDivInt64` `Odd` `Ord` `Pi` `Pred` `Round` `Sqr` `Succ` `Swap` `Trunc` |
-| Type queries (type-arg, compile-time const) | `SizeOf` `TypeInfo` `TypeHandle` ⚠️legacy `Default` (2009) `GetTypeKind` (XE7) `IsManagedType` (XE7) `IsConstValue` (XE7) `HasWeakRef` (XE7) - the XE7 four fold `if`/`case` branches at compile time |
+| Ordinal (by-ref) | `Inc` `Dec` |
+| Type queries (type-arg, compile-time const) | `SizeOf` `TypeInfo` `TypeHandle` ⚠️legacy `Default` (2009) `GetTypeKind` (XE7) `IsManagedType` (XE7) `IsConstValue` (XE7; takes a value, not a type) `HasWeakRef` (XE7) - the XE7 four fold `if`/`case` branches at compile time; what each takes, a type or a value: the table of 4.11 |
 | Bounds (type-arg or value) | `High` `Low` |
 | Memory (by-ref) | `New` `Dispose` `GetMem` `FreeMem` `ReallocMem` `Initialize` `Finalize` `FillChar` |
 | Strings & dynamic arrays (by-ref where mutating) | `Length` `SetLength` `SetString` `Copy` `Concat` `Delete` `Insert` `Pos`❌(RTL, not intrinsic) - `Insert`/`Delete`/`Concat`/`Copy` work on **dynamic arrays since XE7** |
@@ -358,7 +392,7 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 | Classic file I/O (by-ref file var) | `Append` `Assign`/`AssignFile` `BlockRead` `BlockWrite` `Close`/`CloseFile` `Eof` `Eoln` `Erase` `FilePos` `FileSize` `Rename` `Reset` `Rewrite` `Seek` `SeekEof` `SeekEoln` `SetTextBuf` `Truncate` - `Flush`❌(RTL, not intrinsic) |
 | Directories | `GetDir` only - `ChDir` `MkDir` `RmDir`❌(RTL, not intrinsic) |
 | Variants (plain) | `VarCast` `VarCopy` `VarClear` `VarArrayRedim` - NOT `VarCastOle`/`VarCopyNoInd`/`VarArrayGet`/`VarArrayPut` (see note) |
-| Legacy (old `object` model) | `TypeOf` ⚠️; `Fail` (TP-era) |
+| Legacy (old `object` model) | `TypeOf` - the VMT pointer of an old-style `object` type or variable with virtual methods (`TypeOf(TObj)`, `TypeOf(O)`); of a class or a record `E2019 Object type required`. `Fail` - a statement of an old-style `object`'s constructor only; in a class's constructor and in a plain routine `E2078 Procedure FAIL only allowed in object constructor` (dcc64 37.0, 2026-11-29) |
 
 **Semantics & parsing notes**
 
@@ -394,8 +428,10 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
   keywords but are **identifiers**. Get these eight right and the rest follows.
 - The intrinsics' special argument grammars are specified in the sections
   referenced above; this table is the lexer-facing index.
-- ⚠️ *The implicit `System` scope holds exactly this catalog beside what
-  `System.pas` declares - no more, no less:*
+- ⚠️ *The routines of the implicit `System` scope are exactly this catalog
+  beside what `System.pas` declares - no more, no less* (a type name the
+  compiler provides with no declaration - `Real48`, `Comp`, `Extended80`,
+  `OpenString` - is said to be one in the section of its type):
   - The whole classic file-I/O family above plus
     `GetMem`/`FreeMem`/`ReallocMem`, `Halt`, `GetDir`, `CompilerVersion` and
     the `Var*` four have **no declaration anywhere** - the compiler alone
@@ -459,8 +495,8 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 ```ebnf
 IntLiteral  = DecLiteral | HexLiteral | BinLiteral ;
 DecLiteral  = Digit { "_" | Digit } ;
-HexLiteral  = "$" { "_" } HexDigit { "_" | HexDigit } ;
-BinLiteral  = "%" { "_" } BinDigit { "_" | BinDigit } ;
+HexLiteral  = "$" { "_" | HexDigit } ;       (* no digit at all: the value 0 *)
+BinLiteral  = "%" { "_" | BinDigit } ;
 Digit       = "0".."9" ;
 HexDigit    = Digit | "A".."F" | "a".."f" ;
 BinDigit    = "0" | "1" ;
@@ -483,6 +519,12 @@ const
   `1_` (1), `$_FF` and `$FF_` (255), `%_1` (1), `#_65` and `#$4_1` ('A'),
   `1_.5` (1.5). A decimal literal still starts with a digit - `_1` is an
   identifier.
+- *A prefix with no digit is the number 0*: `Writeln($)`, `Writeln($_)`
+  and `Writeln(%)` print 0, and `$ + 1` is 1. A literal ends at the first
+  character that cannot continue it, whatever that is: `$FFx` is `$FF` and
+  the name `x`, `$G` is `$` and `G`, `12ab` is `12` and `ab`, `%2` is `%`
+  and `2` - each then an E2029 or `E2066 Missing operator or semicolon` of
+  the parser, not a lexical error (dcc64 37.0, 2026-11-29).
 - *Value type:* the literal's type is the smallest predefined integer type that
   holds it (up to `Int64`/`UInt64`); see ch.02 for the integer type ladder.
   The ladder, signed first at each width: `ShortInt`, `Byte`, `SmallInt`,
@@ -520,9 +562,11 @@ const
 **Grammar**
 
 ```ebnf
-RealLiteral = Digit { "_" | Digit }
-              [ "." [ Digit { "_" | Digit } ] ]     (* the fraction may be EMPTY *)
-              [ ( "e" | "E" ) [ "+" | "-" ] Digit { "_" | Digit } ] ;
+RealLiteral = Digits "." Digits [ Exponent ]
+            | Digits Exponent
+            | Digits "." ;            (* an EMPTY fraction takes no exponent *)
+Digits      = Digit { "_" | Digit } ;
+Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
 ```
 
 **Semantics & parsing notes**
@@ -532,7 +576,11 @@ RealLiteral = Digit { "_" | Digit }
 - The fraction may be empty: `100.` is a real literal when the `.` is followed
   by nothing that can start another token - `100. - X` and `X := 1.;` compile
   (probed with dcc64 35.0, 2026-09-16). `1..2` is still a range, and `100.e2`
-  is member access on the integer `100` (E2018), not a real with an exponent.
+  is member access on the integer `100` (E2018), not a real with an exponent
+  - `1.e1` and `2.E1` the same, and `1._5`, whose fraction does not start
+  with a digit (`1.5_` and `1.5_e1` are 1.5 and 15). An exponent needs a
+  digit: `1e`, `1.5e` and `1e+` are `E2053 Syntax error in real number`
+  (dcc64 37.0, 2026-11-29).
   Nor does the `.` stay with the number before a `)`: `.)` is the legacy
   alternate for `]` (B.7), so `(X * 100.)` lexes as `100` `.)` - E2029 "')'
   expected but ']' found" - where `(X * 100. )` compiles (dcc64 37.0). The same reading makes
@@ -563,8 +611,10 @@ RealLiteral = Digit { "_" | Digit }
 StringLiteral = StringElement { StringElement }        (* adjacency = concatenation *)
               | MultilineString ;                      (* stands alone, B.6.3 *)
 StringElement = QuotedString | ControlChar ;
-QuotedString  = "'" { ?any char except "'"? | "''" } "'" ;
-ControlChar   = "#" ( DecLiteral | HexLiteral ) | CaretChar ;  (* e.g. #13  #$0A  ^M *)
+QuotedString  = "'" { ?any char except "'" and a line break? | "''" } "'" ;
+ControlChar   = "#" { "_" } ( Digit { "_" | Digit }
+                            | "$" { "_" } HexDigit { "_" | HexDigit } )
+              | CaretChar ;                            (* e.g. #13  #$0A  ^M *)
 ```
 
 **Example**
@@ -579,6 +629,10 @@ C := 'A';                   // a 1-char string literal; Char if context demands
 
 - *Escaping:* the only in-string escape is `''` → a single `'`. There are no
   backslash escapes.
+- *One line:* a quoted string closes on the line it opens on - a line break
+  before the closing quote is `E2052 Unterminated string`; a text over
+  several lines is B.6.3's literal. A `#` needs its number: `#` alone and
+  `#$` are `E2026 Constant expression expected` (dcc64 37.0, 2026-11-29).
 - *Concatenation by adjacency:* consecutive string elements (`'..'`, `#n`,
   `^X`) that TOUCH form **one** literal - the lexer/parser must fold them.
   Nothing may stand between them, not even whitespace, a line break or a
@@ -608,7 +662,7 @@ C := 'A';                   // a 1-char string literal; Char if context demands
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
 | **Deprecated** | - |
-| **Status** | ✅ Current (Turbo Pascal legacy; still accepted by dcc 35.0-36.0) |
+| **Status** | ✅ Current (Turbo Pascal legacy) |
 
 `^X` is a one-character string element: the caret followed by **exactly one**
 source character, with nothing between them. It is a `StringElement` of
@@ -640,7 +694,8 @@ begin
 end;
 ```
 
-**Semantics (dcc 35.0 and 36.0 probed, identical)**
+**Semantics & parsing notes** (dcc64 37.0, 2026-11-29; dcc 35.0 and 36.0
+identical)
 
 - *Value:* `Ord(UpCase(X)) xor 64`. For the classic range this is the textbook
   "minus 64":
@@ -709,8 +764,11 @@ A string spanning multiple source lines, delimited by `'''` (or any larger
 **Grammar**
 
 ```ebnf
-MultilineString = QuoteRun LineBreak { ?content line? LineBreak } Indent QuoteRun ;
+MultilineString = QuoteRun LineBreak { ContentLine LineBreak } Indent QuoteRun ;
 QuoteRun        = "'''" { "'" } ;   (* odd count >= 3; open and close counts must match *)
+LineBreak       = ?CR LF, LF or CR (B.1)? ;
+ContentLine     = ?the characters of one line? ;
+Indent          = ?the blanks and tabs that begin the closing line? ;
 ```
 
 **Example**
@@ -727,7 +785,19 @@ const SQL =
 **Semantics & parsing notes (indentation rules - important for the lexer):**
 
 - *Opening:* the opening `'''` must be **followed by a line break**; content
-  starts on the next line.
+  starts on the next line. Followed at once: a blank or a comment between
+  the quotes and the line break is `E2052 Unterminated string` (dcc64 37.0,
+  2026-11-29).
+- *The line breaks inside the value are the `{$TEXTBLOCK}` setting's, not
+  the source file's* (dcc64 37.0, 2026-11-29). `{$TEXTBLOCK NATIVE}`, the
+  start state, gives the target's line break - CR LF on Windows, whether the
+  file's own lines end in CR LF or in LF; `{$TEXTBLOCK CR}`, `LF` and `CRLF`
+  give that sequence. A literal of the two lines `a` and `b` has Length 4 by
+  default and 3 after `{$TEXTBLOCK LF}` or `{$TEXTBLOCK CR}`. The setting
+  holds from the directive on and `{$PUSHOPT}` / `{$POPOPT}` save and
+  restore it (1.3.4). Another word or none (`{$TEXTBLOCK BOGUS}`,
+  `{$TEXTBLOCK}`) is `E1030 Invalid compiler directive: 'TEXTBLOCK'`; text
+  after the word is not read.
 - *Closing:* the closing `'''` must be on a **line of its own**. dcc finds a
   run of the opening length anywhere in a content line, and one with text
   before it is `E2658 There should be no non-whitespace characters before
@@ -783,7 +853,8 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
 
 | Level | Operators | Category |
 |-------|-----------|----------|
-| 1 (highest) | `@`  `not`  unary `+`  unary `-`  `^`(deref, postfix) | unary |
+| - | `.`  `[ ]`  `( )`  `^`(deref, postfix) | selectors of a Designator (B.8) - bind before every prefix operator |
+| 1 (highest) | `@`  `not`  unary `+`  unary `-` | prefix |
 | 2 | `*`  `/`  `div`  `mod`  `and`  `shl`  `shr`  `as` | multiplicative |
 | 3 | `+`  `-`  `or`  `xor` | additive |
 | 4 (lowest) | `=`  `<>`  `<`  `>`  `<=`  `>=`  `in`  `is`  `is not`(13)  `not in`(13) | relational |
@@ -800,8 +871,20 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
   operand, and the result continues as the left operand of the following
   multiplicative/additive operators - `O is TFoo and C` is `(O is TFoo) and C`
   (see 04 §4.9, dcc64 37.0-probed).
-- `^` is both a **prefix** (pointer type, `^T`) and a **postfix** (dereference,
-  `p^`) operator depending on position (see ch.10).
+- *The selectors are above the table*: `-P^` is `-(P^)`, `not P^` is `not
+  (P^)` and `@P^` is `@(P^)` (B.9; dcc64 37.0, 2026-11-29).
+- *The inline `if`* (5.4.1) is outside it as well: it stands where a Factor
+  does, and its `else` branch is a whole Expression - `1 + if B then 2 else
+  3 * 10` is 3 when `B` holds (dcc64 37.0, 2026-11-29).
+- `^` has three readings, decided by position (B.6.2): a caret character
+  where an operand starts, the postfix dereference after an operand, and
+  the pointer-type constructor in a type position (ch.10) - which is no
+  expression operator.
+- *Characters that are no token.* `#`, `$`, `%`, `&` and `'` never stand as
+  tokens of their own: they begin a character, a number, an escaped name
+  and a string (B.3, B.5, B.6). A character nothing begins with - `?`, `!`,
+  `\`, a backquote, `~`, `|`, `"`, a `}` outside a comment - is `E2038
+  Illegal character in input file: '?' (#$3F)` (dcc64 37.0, 2026-11-29).
 
 ---
 
@@ -817,8 +900,16 @@ IdentList      = Ident { "," Ident } ;
 QualifiedIdent = Ident { "." Ident } ;                 (* unit.scope.name *)
 
 Designator     = ( Ident [ GenericArgs ] | Literal | "inherited" [ Ident ]
-                 | "(" Expression ")" )                 (* parenthesized head *)
+                 | "(" Expression ")"                   (* parenthesized head *)
+                 | ( "string" | "file" ) "(" Expression ")" )
+                                 (* a cast by a reserved-word type: 4.10's
+                                    TypeCast with these two CastTypes *)
                  { Selector } ;
+(* `string` and `file` are reserved words, so a cast to them is no Ident
+   followed by a call: it is a head of its own and takes selectors like any
+   other - string(P)[1], string(P).Length, AssignFile(file(G), 'x') compile
+   (dcc64 37.0, 2026-11-29). A cast by a NAMED type is an Ident with a call
+   Selector (B.9). *)
 (* A parenthesized expression takes selectors like a name: (O as TFoo).Bar,
    (P)^, (S)[1], ('ab' + 'c').Length, (I + 1).ToString, and an anonymous
    method called in place, (function: Integer begin Result := 7 end)(),
@@ -833,7 +924,8 @@ Selector       = "." MemberName [ GenericArgs ]         (* member access; args �
                | "(" [ ExprList ] ")"                   (* call *)
                | "^" ;                                  (* pointer dereference *)
 MemberName     = Ident                                  (* "&"-escaped words included, B.3 *)
-               | ?any reserved word? ;                  (* only after a TYPE, below *)
+               | ?any reserved word? ;                  (* only after a TYPE, below; `string`
+                                 and `file` after the qualifier System too, 1.2.3 *)
 (* ⚠️ After a TYPE name dcc accepts RESERVED WORDS as member names: FMX
    declares `TAnimationType = (&In, ...)` but call sites write
    `TAnimationType.In` - no &-escape needed after '.'. Only after a type:
@@ -878,19 +970,16 @@ SimpleExpr   = Term { AddOp Term } ;
 AddOp        = "+" | "-" | "or" | "xor" ;
 Term         = Factor { MulOp Factor } ;
 MulOp        = "*" | "/" | "div" | "mod" | "and" | "shl" | "shr" | "as" ;
-Factor       = Designator                                (* incl. "(" Expression ")", B.8 *)
-             | Literal
+Factor       = Designator              (* incl. a literal, "(" Expression ")" and a cast, B.8 *)
              | AnonMethodExpr                            (* ch.17 *)
              | "not" Factor
              | "@" Factor
              | ( "+" | "-" ) Factor                       (* unary sign, level 1 *)
              | SetConstructor
-             | InlineIfExpr                              (* 13.0; see 05 §5.4.1 *)
-             | TypeCast ;
+             | InlineIfExpr ;                            (* 13.0; see 05 §5.4.1 *)
 Literal      = IntLiteral | RealLiteral | StringLiteral | "nil" ;
 SetConstructor = "[" [ SetElement { "," SetElement } ] "]" ;
 SetElement   = Expression [ ".." Expression ] ;
-TypeCast     = TypeRef "(" Expression ")" ;
 ```
 
 **Semantics & parsing notes**
@@ -910,8 +999,12 @@ TypeCast     = TypeRef "(" Expression ")" ;
   §B.7 and 04 §4.9.
 - `[ ... ]` is overloaded: a **set constructor** in expression position vs.
   **indexing** in a `Selector`. Position disambiguates.
-- `TypeCast` vs. `call`: `TypeName(Expr)` is a type cast when the callee names a
-  type; otherwise it is a call. Resolve via symbol kind.
+- *Cast vs. call:* a type cast (4.10) has no production of its own here.
+  `TypeName(Expr)` is a `Designator` - a name and a call `Selector` - and is
+  a cast when the name is a type's, a call otherwise; the symbol's kind
+  decides. The casts to `string` and `file` are the Designator head of B.8.
+  No other type syntax casts: `^T(X)` and `array[0..3] of Byte(X)` are
+  E2029 (4.10).
 - `InlineIfExpr` enters here, giving `if..then..else` an expression role.
 
 ## B.10 Constant expressions
@@ -943,11 +1036,31 @@ ConstExpr = Expression ;   (* must be evaluable at compile time *)
 
 ```ebnf
 TypeRef    = TypeName                                   (* named/aliased type, incl. generics *)
-           | "^" TypeRef                                (* pointer type *)
-           | "string" [ "[" ConstExpr "]" ]            (* string / short string *)
-           | "array" ... | "record" ... | "set" "of" ...   (* structural; see ch.02/08/09 *) ;
-TypeName    = TypeSegment { "." TypeSegment } ;
+           | "^" ( TypeName | "string" | "file" )       (* PointerType, 10.1.1 *)
+           | "string" [ "[" ConstExpr "]" ]             (* StringType, ch.07; "[N]"
+                                                           only where 7.1.3 lists *)
+           | ArrayType | RecordType | FileType          (* ch.08, ch.09, 10.2.1; each
+                                                           with its own "packed" *)
+           | SetType                                    (* 2.4.1 *)
+           | EnumType | SubrangeType                    (* 2.2.4, 2.2.5 *)
+           | ProceduralType ;                           (* 6.6.1 - but not its
+                                                           "reference to" form *)
+(* A NAME follows "^" - qualified, nested or generic - or `string` or
+   `file`: ^^Integer, ^array[0..1] of Byte, ^record ... end, ^(a, b), ^1..5,
+   ^set of Byte, ^procedure and ^string[10] are E2029 - name the type first.
+   The types a TypeRef does not take stand only on the right side of a type
+   declaration (TypeDef, ch.02): a class, object or interface type and
+   "class of" (E2058 Class, interface and object types only allowed in type
+   section), "reference to" (E2003 'reference') and "type" T (E2029).
+   "packed" before an enumeration, a subrange, a procedural type, a pointer
+   or a name is E2006 PACKED not allowed here. dcc64 37.0, 2026-11-29. *)
+TypeName    = TypeSegment { "." ( TypeSegment | ?reserved word? ) } ;
 TypeSegment = Ident [ GenericArgs ] ;
+(* A reserved word is a segment after the first, as it is a MemberName
+   (B.8): TC.Type, TC.Array and TC.Type.In for nested types declared &Type,
+   &Array, &In; TE.In..TE.Mid; System.string and System.file (1.2.3). The
+   head is an Ident: `var D: Type;` beside a type &Type is E2029 Type
+   expected but 'TYPE' found. dcc64 37.0, 2026-11-29. *)
 (* ⚠️ GenericArgs may appear on EVERY dotted segment, not just the last:
    TDictionary<K,V>.TPairEnumerator, TObjectList<T>.TEnumerator - the RTL's
    Generics.Collections relies on this heavily. *)
@@ -965,34 +1078,25 @@ GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
   Delphi resolves this largely by context - the parser must know whether it is
   reading a type or an expression. Inline-type-args in expressions
   (`TList<Integer>.Create`) need lookahead. Full rules in ch.16.
-- ⚠️ *A `TypeRef` position resolves to a TYPE even when a nearer non-type of the
-  same name is in scope.* A declaration's type slot is not an ordinary
-  reference: `Params: Params` - a member whose name equals its own type's - is
-  legal and means the TYPE, though the member being declared is the nearer
-  binding by every ordinary rule. dcc-verified; the shape is common in imported
-  type-library interfaces, where a property and the interface it returns share
-  a name.
-  - The TYPE is looked up along the slot's own scope chain, nearest first,
-    past the member that hides it: a type declared in the implementation
-    section, in a program file or locally in a routine is found exactly like
-    an interface one. `procedure Go; type LocParams = class Count: Integer;
-    end; TRec3 = record LocParams: LocParams; end; var R3: TRec3; begin
-    R3.LocParams.Nope3 := 1;` is `E2003 'Nope3'` - the field has the local
-    class's type. dcc32 / dcc64 37.0, 2026-10-13.
+- In a structured type's declaration its fields, methods and properties are
+  not in scope (3.3.2), so a member may be named like its own type:
+  `Params: Params`. There is no kind filter: a routine's local variable
+  `TFoo` hides a unit type `TFoo` in a type position (`E2007`).
 - Structural type bodies (`record … end`, `array[…] of …`, `set of …`) are
-  defined in their chapters; `TypeRef` is the umbrella reference.
+  defined in their chapters (B.13 names them); `TypeRef` is the umbrella
+  reference. Where a position narrows it further - a parameter's type, a
+  function's result, a type argument - the position's own section says so.
 
 ## B.12 Block (declarations + body)
 
 ```ebnf
 Block         = { DeclSection } CompoundStmt ;
-DeclSection   = LabelDeclSection
+DeclSection   = LabelDeclSection                       (* 5.6.4 *)
               | ConstSection | TypeSection | VarSection
-              | ProcedureDeclSection
+              | ProcedureDeclSection                   (* ch.06 *)
               | ExportsClause ;                        (* global level only, 1.1.3 *)
-ConstSection  = ( "const" | "resourcestring" ) ConstDecl { ConstDecl } ;
-TypeSection   = "type" TypeDecl { TypeDecl } ;
-VarSection    = ( "var" | "threadvar" ) VarDecl { VarDecl } ;
+(* ConstSection - "const" and "resourcestring" - and VarSection - "var" and
+   "threadvar" - are ch.03's productions, TypeSection is ch.02's. *)
 ```
 
 **Semantics & parsing notes**
@@ -1019,3 +1123,96 @@ VarSection    = ( "var" | "threadvar" ) VarDecl { VarDecl } ;
   not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in
   [05-statements.md](05-statements.md).
+
+## B.13 Non-terminals owned by the chapters
+
+Every non-terminal the grammar uses is defined once: in B.3 - B.12 above,
+or in the chapter that owns the construct - the section this table names.
+A chapter's grammar umbrella may repeat a production of one of its own
+sections; the section is the owner.
+
+| Defined in | Non-terminals |
+|---|---|
+| ch.01, chapter grammar | `SourceFile`, `Unit` |
+| 1.1.1 | `Program`, `ProgramBody` |
+| 1.1.2 | `ImplDecl`, `ImplementationSection`, `InitSection`, `InterfaceDecl`, `InterfaceSection` |
+| 1.1.3 | `ContainsClause`, `ContainsEntry`, `ExportEntry`, `ExportsClause`, `Library`, `Package`, `RequiresClause` |
+| 1.2.1 | `UsesClause`, `UsesEntry` |
+| 1.3.1 | `LongOption`, `LongSwitch`, `SwitchDirective`, `SwitchGroup`, `SwitchItem`, `SwitchLetter`, `Value` |
+| 1.3.2 | `CondCompile` |
+| 1.3.3 | `FileRef`, `IncludeDirective` |
+| 1.3.4 | `PopOptDirective`, `PushOptDirective` |
+| 1.3.6 | `HintsDirective`, `MessageDirective`, `WarnDirective`, `WarnId`, `WarningsDirective` |
+| ch.02, chapter grammar | `OrdinalType`, `StructuredType`, `TypeDecl`, `TypeDef`, `TypeSection`, `TypeSpec` |
+| 2.2.4 | `EnumElem`, `EnumType` |
+| 2.2.5 | `SubrangeType` |
+| 2.4.1 | `SetType` |
+| 2.5.1 | `DistinctType` |
+| 2.5.2 | `HintDirective`, `HintDirectives` |
+| ch.03, chapter grammar | `ConstDecl`, `ConstSection`, `FieldInit`, `TypedConstValue`, `VarSection`, `VarTail` |
+| 3.1.1 | `VarDecl` |
+| 3.1.3 | `InlineConstStmt`, `InlineVarStmt` |
+| 3.1.4 | `AbsoluteVar` |
+| 3.1.5 | `ThreadVarDecl`, `ThreadVarSection` |
+| 3.2.1 | `TrueConstDecl` |
+| 3.2.2 | `TypedConstDecl` |
+| 3.2.3 | `ResStringDecl`, `ResourceStringSection` |
+| 4.10 | `CastType`, `TypeCast` |
+| 4.11.1 | `NameOfArg`, `NameOfCall` |
+| 4.11.2 | `WriteArg` |
+| 4.11.3 | `NamedArg` |
+| ch.05, chapter grammar | `SimpleStatement`, `Statement`, `StatementList`, `StructuredStatement` |
+| 5.1.1 | `Assignment` |
+| 5.1.2 | `ActualParams`, `CallStatement` |
+| 5.2.1 | `CompoundStmt` |
+| 5.3.1 | `IfStmt` |
+| 5.3.2 | `CaseLabel`, `CaseLabels`, `CaseSelector`, `CaseStmt` |
+| 5.4.1 | `InlineIfExpr` |
+| 5.5.1 | `ForStmt` |
+| 5.5.2 | `ForInStmt` |
+| 5.5.3 | `WhileStmt` |
+| 5.5.4 | `RepeatStmt` |
+| 5.6.4 | `GotoStmt`, `LabelDeclSection`, `LabelId` |
+| 5.7 | `WithStmt` |
+| ch.06, chapter grammar | `AttrName`, `Directive`, `FormalParam`, `FormalParams`, `ImplName`, `ParamModifier`, `ProcHeading`, `ProcedureDeclSection` |
+| 6.1.2 | `ForwardOrExternal` |
+| 6.2.6 | `ParamTName`, `ParamType`, `ResultType` |
+| 6.5.1 | `CallConv`, `CallDirective` |
+| 6.6.1 | `DeclaredProcType`, `DirStart`, `ProcSignature`, `ProceduralType` |
+| 6.7.1 | `ExternalDecl` |
+| 6.8 | `NoReturnDirective` |
+| 6.10 | `AsmBlock`, `AsmStmt` |
+| ch.07, chapter grammar | `StringType` |
+| 7.1.2 | `CodePageStringType` |
+| ch.08, chapter grammar | `ArrayType`, `IndexType`, `IndexTypes` |
+| 8.1.1 | `StaticArrayType` |
+| 8.2.1 | `DynamicArrayType` |
+| ch.09, chapter grammar | `FieldDecl`, `FieldList`, `RecordBody`, `RecordMember`, `RecordType`, `RecordVisibility` |
+| 9.1.3 | `VariantField`, `VariantPart` |
+| 9.3.1 | `OperatorDecl`, `OperatorName` |
+| 9.4.1 | `ManagedOp` |
+| 10.1.1 | `PointerType` |
+| 10.2.1 | `FileType` |
+| ch.11, chapter grammar | `Ancestor`, `ClassBody`, `ClassMember`, `ClassModifier`, `ClassType`, `Heritage`, `InterfaceList`, `MethodDecl`, `MethodHead`, `Visibility` |
+| 11.5 | `ObjectType` |
+| ch.12, chapter grammar | `MethodDirective` |
+| 12.1.2 | `InheritedExpr` |
+| 12.3.1 | `MessageMethod` |
+| ch.13, chapter grammar | `DispSpec`, `PropArray`, `PropertyDecl` |
+| ch.14, chapter grammar | `BracketItem`, `InterfaceMember`, `InterfaceType`, `IntfBracket`, `IntfMethodDirective` |
+| 14.1.2 | `DispInterfaceType`, `DispMember` |
+| 14.2.2 | `MethodResolution` |
+| 14.4.1 | `ImplementsClause` |
+| 14.5.2 | `IntfPropertyDecl` |
+| ch.15, chapter grammar | `ClassMethod`, `ClassProperty`, `ClassVarDecl`, `HelperType` |
+| 15.2.1 | `ClassRefType` |
+| 15.2.2 | `TypeOfType` |
+| 15.3.1 | `ClassHelper` |
+| 15.3.2 | `RecordHelper` |
+| ch.16, chapter grammar | `ConstraintList`, `GenericParams`, `TypeParamDecl`, `TypeParamName` |
+| 16.4.1 | `Constraint` |
+| ch.17, chapter grammar | `AnonMethodExpr`, `AnonMethodType` |
+| ch.18, chapter grammar | `ExceptPart`, `ExceptionHandler`, `FinallyPart`, `HandlerList`, `TryStmt` |
+| 18.3.1 | `RaiseStmt` |
+| ch.19, chapter grammar | `RttiClause`, `RttiDirective`, `RttiVisibilitySpec` |
+| 19.3.2 | `Attribute`, `AttributeGroup`, `AttributeGroups` |
