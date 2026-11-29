@@ -63,73 +63,30 @@ end;
   (ch.18) is the canonical pattern. Ownership (e.g. `TComponent.Owner`,
   `OwnsObjects`) is an RTL convention, not a language rule.
 - The language does not enforce that a created object is freed.
-- ⚠️ *`FreeAndNil` nils the CALLER's variable; `Free` cannot.* `Obj.Free`
-  dispatches to `Destroy`, which knows only `Self` - it has no way to reach back
-  into the caller's variable and clear it, so `Obj` is still a (now-dangling)
-  non-nil reference right after `Obj.Free;`. `FreeAndNil` closes that gap by
-  taking the VARIABLE, not the object: since 10.4 its `System.SysUtils` signature
-  is `procedure FreeAndNil(const [ref] Obj: TObject);` - a `const [ref]`
-  parameter (ch.06 §6.2.3) - so the routine receives the caller's variable's
-  ADDRESS and can zero it through that reference. ⚠️ It zeroes the variable
-  FIRST and frees afterwards (`Temp := Obj; TObject(Pointer(@Obj)^) := nil;
-  Temp.Free;` in System.SysUtils): a destructor reached through
+- ⚠️ *`Free` cannot clear the caller's variable.* `Obj.Free` passes the
+  object, not the variable: right after it `Obj` still holds the, now
+  dangling, reference. A routine that is to clear the variable takes it by
+  reference. The library's `FreeAndNil` does - since 10.4 as `procedure
+  FreeAndNil(const [ref] Obj: TObject);`, before that with an untyped `var`
+  parameter (`procedure FreeAndNil(var Obj)`) - and it sets the variable to
+  nil FIRST and frees afterwards: a destructor reached through
   `FreeAndNil(G)` already sees `G = nil`, one reached through `G.Free` sees
-  `G` still set (dcc64 37.0, 2026-10-30). Pre-10.4 it took
-  an untyped `var` parameter (`procedure FreeAndNil(var Obj)`) instead; the `const [ref] TObject` form is what lets
-  it accept any `TObject`-descended reference while still writing back to the
-  exact variable passed (dcc-verified, dcc32 37.0: `Obj.Free;` leaves `Obj`
-  non-nil; `FreeAndNil(Obj);` on a freshly-recreated object of the same variable
-  leaves it `nil`). Relies on the same subclass-permissive `const [ref]`
-  compatibility rule as the next bullet.
-- `TObject.DisposeOf` - `Free`'s ARC-era sibling - is still declared, `inline`,
-  and `deprecated 'Use Free instead'` (dcc-verified, dcc32 37.0; dcc64 37.0
-  2026-10-30: a call is the WARNING `W1000 Symbol 'DisposeOf' is
-  deprecated: 'Use Free instead'`, not a hint). Under the current (10.4+)
-  manual model its body is simply `Free;` - it
-  only differed from `Free` on the historical mobile-ARC compilers (§20.5),
-  where it forced immediate disposal instead of waiting for the reference count
-  to reach zero. Kept for source compatibility; on current compilers it has no
-  behavior of its own.
-- ⚠️ *`const [ref]` on an object parameter is SUBCLASS-permissive; `var` is
-  not.* `const [ref]` only requires the ARGUMENT's static type to be
-  assignment-compatible with the parameter's declared type - a `TDerived`
-  argument satisfies `const [ref] A: TBase`, the same covariance as an ordinary
-  object-reference assignment (12.1.1). A `var` parameter requires the
-  argument's type to match EXACTLY (dcc-verified, dcc32 37.0: with
-  `TDerived = class(TBase)` and a `TDerived`-typed variable `D`,
-  `P(D)` against `procedure P(const [ref] A: TBase)` compiles clean, while
-  `Q(D)` against `procedure Q(var A: TBase)` fails with `E2033 Types of actual
-  and formal var parameters must be identical: TBase and TDerived`). This
-  complements - doesn't duplicate - [`06-routines.md`
-  §6.2.3](06-routines.md#623-const-parameters-and-const-ref)'s `const [Ref]`
-  coverage: that section is about HOW the argument is passed (by address, for
-  efficiency); this is about WHICH argument types are accepted. `const
-  [ref]`'s read-only contract is what makes the exact-type restriction
-  unnecessary - the callee cannot assign the parameter (`A := nil` in the
-  body is `E2064 Left side cannot be assigned to`), so accepting a
-  wider/more-derived reference is safe - while `var`'s read/write contract
-  cannot be relaxed the same way. The contract is only the compiler's: a
-  cast through the address (`TBase(Pointer(@A)^) := nil`) compiles, and is
-  exactly how `FreeAndNil` writes back (dcc64 37.0, 2026-10-30). This is precisely why
-  `FreeAndNil` (above)
-  can be declared `const [ref] Obj: TObject` and still accept any
-  `TObject`-descended variable.
-- *`NewInstance`/`FreeInstance`: the allocation hooks under `Create`/`Free`.*
-  `Create` and `Free`/`Destroy` don't allocate/release raw storage themselves -
-  they call `TObject`'s own virtual hooks: `class function NewInstance:
-  TObject; virtual;` and `procedure FreeInstance; virtual;`. Overriding either
-  lets a class intercept every instance's allocation (a live-instance counter,
-  a custom allocator/pool, …) (dcc-verified, dcc32 37.0: overriding both,
-  incrementing/decrementing a counter and calling `inherited` in each, shows
-  `NewInstance` firing once per `Create` and `FreeInstance` firing once per
-  `Free`/`Destroy` - the counter tracks exactly the outstanding pairs).
-  Cross-reference: `NewInstance`'s virtuality is also what makes `class
-  of`-based polymorphic construction allocate the RUNTIME-correct size
-  regardless of which constructor body executes - see
-  [`15-class-mechanics-helpers.md`
-  §15.2.1](15-class-mechanics-helpers.md#1521-class-of-types) for that specific
-  constructor-dispatch consequence; this bullet is the general allocation-hook
-  mechanism underneath it.
+  `G` still set (dcc64 37.0, 2026-10-30).
+- A `const [ref]` parameter of a class type takes an argument of any
+  descendant type, where a `var` parameter needs the identical type
+  (`E2033`) - which is what lets `FreeAndNil` take any object variable.
+  The rule is argument compatibility's: 6.2.3.
+- *What the compiler itself relies on* is `TObject`: a constructor call
+  allocates through the virtual `class function NewInstance: TObject` and
+  a destructor call releases through the virtual `procedure FreeInstance`,
+  each once per instance (a class overriding both sees every allocation
+  and release of its instances - dcc32 37.0), so that construction through
+  a class reference allocates the run-time class's size (15.2.1). The rest
+  is the library's: `FreeAndNil`, the owner conventions, and
+  `TObject.DisposeOf` - declared `deprecated 'Use Free instead'` (a call is
+  the WARNING `W1000 Symbol 'DisposeOf' is deprecated: 'Use Free
+  instead'`), its body `Free`, different from it only on the ARC compilers
+  of 20.5.1 (dcc64 37.0, 2026-10-30).
 
 ---
 
@@ -143,48 +100,56 @@ end;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Some types have **compiler-managed** lifetime - the compiler inserts
-initialization, finalization, and copy logic automatically: long **strings**,
-**dynamic arrays**, **interfaces**, **`Variant`**, **anonymous-method references**,
-and **custom managed records** (ch.09 §9.4).
-
-The generic constraint `unmanaged` (Delphi 13, ch.16 §16.4.1) is the
-complement of this set: a type argument it refuses (`E2668`) is exactly a
-managed type - a class reference, a class, a pointer, a plain procedural type
-and ShortString pass (dcc64 37.0, 2026-11-27).
+A **managed type** is one whose values the compiler initializes, copies
+and finalizes by itself. The set is defined here, once; the compile-time
+intrinsic `IsManagedType(T)` reports it (ch.04 §4.11).
 
 **Semantics & parsing notes**
 
-- ⚠️ *"Is this type managed?"* is a core type-system query: managed fields force the
-  enclosing record/array to also get finalize codegen; managed types are
-  zero-/nil-initialized on entry and finalized on scope exit (the exact
-  points: 20.3.2). Managedness is transitive.
-- ⚠️ *The exact set, as the compiler's own `IsManagedType(T)` reports it*
-  (dcc64 37.0, 2026-10-30): managed - `string`, `AnsiString` and its
-  code-paged kinds (`UTF8String`), `WideString`,
-  `Variant`, `OleVariant`, a dynamic array, an interface, a `reference to`
-  type, a record with a managed field, a record that declares any one of
-  the `Initialize`, `Finalize` and `Assign` operators (no managed field
-  needed; each alone is enough - dcc64 37.0, 2026-11-29), a static array
-  of a managed element;
-  NOT managed - `ShortString` (and a record holding only one), an object
-  reference (`TObject`), a class reference (`TClass`), `Pointer`. A field's attribute changes the answer:
-  a record whose only field is `[unsafe] I: IInterface` is NOT managed, one
-  with `[weak] I: IInterface` is (and `HasWeakRef` is True for it), one with
-  `[weak] O: TObject` is neither (see 20.6.1). `IsManagedType` and
-  `HasWeakRef` are the compile-time intrinsics that report it (ch.04 §4.11).
-- *More of the same set* (dcc64 37.0, 2026-10-30):
-  - NOT managed: a sized short string `string[20]`, and a record or static
-    array built on one; a distinct alias `type ShortString`; a record whose
-    only managed member is a `class var` (it lives in global storage); a
-    record whose only managed field is `[unsafe]` - an interface or a
-    `string` alike.
-  - Managed: an alias of an instantiation (`TArray<Integer>`,
-    `TStringDynArray`, `TGenDyn<Integer>` of `TGenDyn<T> = array of T`) and
-    a record field typed through one; an old-style `object` with a managed
-    field; a record that declares only `class operator Assign`; a field of
-    an inline anonymous type (`Inner: record S: string end`, `A: array of
-    Integer`, `A: array[0..1] of string`); a distinct alias `type string`.
+- ⚠️ *The definition* (dcc64 37.0, 2026-11-29). A type is managed when it
+  is
+  1. a long string - `string`, `AnsiString` and its code-paged kinds
+     (`UTF8String`), `WideString`;
+  2. `Variant` or `OleVariant`;
+  3. a dynamic array;
+  4. an interface;
+  5. a `reference to` type (17.1.1);
+  6. a record that declares any one of the `Initialize`, `Finalize` and
+     `Assign` operators (ch.09 §9.4) - each alone is enough, no managed
+     field needed;
+  7. a record or a legacy `object` with an instance field of a managed
+     type;
+  8. a static array of a managed element.
+
+  Every other type is not managed: the ordinal and real types, a set,
+  `ShortString` and a sized `string[20]`, a pointer (`Pointer`, `PChar`),
+  an object reference (`TObject`), a class reference (`TClass`), a plain
+  procedural type and a method pointer, and a record, `object` or static
+  array built of these alone (a record holding only a `ShortString`).
+- *How the definition is applied:*
+  - Lines 7 and 8 make managedness transitive, through any depth and
+    through a field of an inline anonymous type (`Inner: record S: string
+    end`, `A: array of Integer`, `A: array[0..1] of string`).
+  - A type is judged by what it denotes: an alias of an instantiation
+    (`TArray<Integer>`, `TStringDynArray`, `TGenDyn<Integer>` of
+    `TGenDyn<T> = array of T`), a record field typed through one, and a
+    distinct alias `type string` are managed; a distinct alias `type
+    ShortString` is not.
+  - Line 7 counts instance fields only: a record whose only managed member
+    is a `class var` is not managed (the variable lives in global
+    storage).
+  - A field's attribute changes line 7 (20.6.1): an `[unsafe]` field does
+    not count - a record whose only managed field is `[unsafe] I:
+    IInterface`, or an `[unsafe]` `string`, is NOT managed; a `[weak] I:
+    IInterface` field counts, and `HasWeakRef` is True for its record; a
+    `[weak] O: TObject` field makes the record neither.
+- *What follows from it:* a managed variable is initialized to nil and
+  finalized by the compiler, at the points of 20.3.2; a call counts it by
+  its parameter's mode (20.3.3).
+- The generic constraint `unmanaged` (Delphi 13, ch.16 §16.4.1) is the
+  complement of this set: a type argument it refuses (`E2668`) is exactly
+  a managed type - a class reference, a class, a pointer, a plain
+  procedural type and ShortString pass (dcc64 37.0, 2026-11-27).
 - The intrinsics that act on managed storage by hand (dcc64 37.0,
   2026-11-29): `Finalize(V)` releases the managed parts of `V` and leaves
   them nil (an interface variable is released at once and reads `nil`
@@ -325,11 +290,12 @@ implemented via `TInterfacedObject`).
     block.
   - A `WideString` is not reference-counted: each assignment copies (after
     `W2 := W1` the two do not share a buffer; 7.1.4).
-- Which calls and scopes take and release a reference: 20.3.2 and 20.3.3.
+- *When a reference is taken and released* - the `_AddRef` / `_Release`
+  calls of an interface, the counts of a string and a dynamic array - is
+  stated once, by storage and by parameter mode: 20.3.2 (an interface
+  local is released at its scope's exit) and 20.3.3.
 - ⚠️ *Object-vs-interface aliasing hazard* (ch.14 §14.3.1): holding both an object
   reference and interface references to the same instance can free it prematurely.
-- The compiler inserts `_Release` calls at scope exit for interface locals
-  (20.3.2).
 
 ---
 
@@ -388,8 +354,9 @@ type
 **Semantics & parsing notes**
 
 - These are **attributes** (ch.19 syntax), parsed as `[weak]`/`[unsafe]` before the
-  field. The compiler changes ref-count codegen: `[weak]` registers for
-  zeroing, `[unsafe]` does nothing on assign/release.
+  field, and recognized by the class the name resolves to (19.3.3). The
+  compiler changes ref-count codegen: `[weak]` registers for zeroing,
+  `[unsafe]` does nothing on assign/release.
 - ⚠️ *Placement check:* `[weak]` is only allowed on a field or variable of a
   class or interface type - `[weak] FI: Integer;` and `[weak] FA:
   TArray<TObject>;` are `E2584 Weak attribute only allowed on fields and
@@ -399,14 +366,14 @@ type
   compiles). dcc64 37.0, 2026-10-30.
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
-    managed, a string as well as an interface (20.3.1).
+    managed (20.3.1).
   - *A local variable:* `var [unsafe] U: IInterface; U := GI;` takes no
     reference (the count stays), and neither does a `[weak]` local; a plain
     local takes one.
   - *A value parameter:* `procedure P([unsafe] I: IInterface)` takes no
     reference for the call (20.3.3).
   - *A function's result:* `[Result: unsafe] function F: IInterface` (the
-    target form of 19.3.2) returns an uncounted reference - calling it
+    target form of 19.3.6) returns an uncounted reference - calling it
     leaves no temporary holding the object, where a plain function's unused
     result holds one to the end of the block (20.3.2). Written without the
     target, `[unsafe] function F: IInterface` compiles and changes nothing:
@@ -419,19 +386,14 @@ type
   field IS zeroed when the last strong reference goes. The zeroing rule
   above is therefore an interface-reference rule on the current (non-ARC)
   compilers.
-- *Why, and since when:* zeroing an OBJECT reference was an ARC feature. The
-  RTL guards it with `{$IFDEF WEAKINSTREF}` (`_InstWeakClear` and friends in
-  System.pas) and the interface case with `WEAKINTFREF`. On every 37.0
-  compiler - dcc32, dcc64, dccaarm, dccaarm64, dcciosarm64, dccosx64,
-  dccosxarm64 - `WEAKINTFREF` is defined and neither `AUTOREFCOUNT` nor
-  `WEAKINSTREF` is, so the mobile targets behave like Win32/Win64 here; dcc64
-  22.0 (11) and 23.0 (12) show the same defines. Object ARC, and with it
-  object `[weak]` zeroing, ended in 10.4 Sydney (§20.5.1); from then on
-  Embarcadero documents weak references as available only for interface
-  references. dcc 37.0 / 23.0 / 22.0, 2026-10-30.
-- *Consequence:* code that still guards on `AUTOREFCOUNT`,
-  `NEXTGEN` or `WEAKINSTREF` takes its `{$ELSE}` branch on every current
-  target.
+- *Why, and since when:* zeroing an OBJECT reference was an ARC feature
+  and ended with it in 10.4 Sydney (§20.5.1). Of the conditional symbols
+  that tell the cases apart, every 37.0 compiler, the mobile targets
+  included, defines `WEAKINTFREF` (weak interface references) and neither
+  `WEAKINSTREF` (weak object references) nor `AUTOREFCOUNT`; code that
+  still guards on `AUTOREFCOUNT`, `NEXTGEN` or `WEAKINSTREF` takes its
+  `{$ELSE}` branch on every current target. dcc 37.0 / 23.0 / 22.0,
+  2026-10-30.
 - *AST:* attribute on the `FieldDecl`; analyzer flags strong reference cycles that
   these resolve.
 

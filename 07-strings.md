@@ -46,8 +46,7 @@ S := 'Привет';
 **Semantics & parsing notes**
 
 - ⚠️ *Version-sensitive aliasing:* before 2009 `string = AnsiString`; from 2009
-  `string = UnicodeString`. Resolve `string` per target version (mirrors the
-  `Char` situation, ch.02).
+  `string = UnicodeString` - as `Char` is `WideChar` since then (ch.02).
 - *Managed type:* automatic lifetime; no manual free. Affects codegen
   (init/finalize), not parsing.
 - `{$H-}` / `{$LONGSTRINGS OFF}` does not make `string` a short string: it
@@ -132,7 +131,7 @@ type TName = string[20];   // ShortString of capacity 20
   `E2016 Array type required`, and a cast `string[10](S)` `E2029 '('
   expected but '[' found` (dcc64 37.0, 2026-11-29).
 - `string` *without* `[N]` is the managed type (7.1.1). The presence of `[N]`
-  changes the type entirely - the parser must branch on it.
+  changes the type entirely.
 - Written inline - `Name: string[30]` in a packed record, a local variable
   `L: string[10]` - it is a `ShortString` like a named `TS =
   string[N]`: `F(L)` takes `F(const S: ShortString)` beside `F(I: Integer)`,
@@ -143,10 +142,10 @@ type TName = string[20];   // ShortString of capacity 20
   and written by index: after `S5 := 'abc'`, `Ord(S5[0]) = 3`, and `S5[0] :=
   #2` shortens it to `'ab'`. Hence `Low(S5) = 0` (a long string's `Low` is
   1), `High(S5) = 5` - the capacity, not the length - `SizeOf(S5) = 6`,
-  `High(ShortString) = 255`. A literal longer than the capacity is truncated
-  with `W1014 String constant truncated to fit STRING[5]`. dcc64 37.0,
-  2026-10-30.
-- *W1014, where.* Wherever a constant is converted to a `string[N]` (7.3.2's
+  `High(ShortString) = 255`. dcc64 37.0, 2026-10-30.
+- *A constant longer than the capacity is truncated, with `W1014 String
+  constant truncated to fit STRING[5]`,* wherever a constant is converted
+  to a `string[N]` (7.3.2's
   sites): an assignment, a value or `const` argument, a default parameter
   value, `Result :=` and `Exit('...')`, a typed constant, an initialized
   variable, an element of a constant array and a field of a constant
@@ -192,7 +191,7 @@ code-page-agnostic `AnsiString` used for byte-preserving parameter passing.
 - Both are DISTINCT types, declared by System in the code-page form of 7.1.2
   (`type AnsiString(65001)` and `type AnsiString($FFFF)`), not aliases of
   `AnsiString`: overloads on `AnsiString`, `UTF8String` and `RawByteString`
-  coexist and each value takes its own (6.3.1 ranks the rest). dcc64 37.0,
+  coexist and each value takes its own (6.3.6 ranks the rest). dcc64 37.0,
   2026-11-29.
 - An element is an `AnsiChar` (7.2.1); the conversions between them, and
   their warnings, are 7.3.2's.
@@ -215,7 +214,7 @@ Null-terminated string pointers for C/OS interop: `PChar` (= `PWideChar` since
   arithmetic and indexing with no directive (10.1.4).
 - The three are compiler-provided (no declaration in `System.pas`) and point at
   their character: `P^`, `P[I]` and `(P + 1)^` of a `PChar` or `PWideChar` are
-  `Char`, of a `PAnsiChar` `AnsiChar` - indexing needs no `{$POINTERMATH}`.
+  `Char`, of a `PAnsiChar` `AnsiChar`.
   `P + 1` and `1 + P` keep the pointer type (`F(P + 1)` takes `F(X: PChar)`
   beside `F(X: Pointer)`), and an element of an `array of PChar` indexes on:
   `AP[0][1]` is a `Char` (dcc32 / dcc64 37.0, 2026-10-12).
@@ -249,17 +248,16 @@ end;
 - Both are declared in `System` (no extra `uses` needed): `UCS4Char = Cardinal;`
   and `UCS4String = array of UCS4Char` - an ordinary **type alias** and an
   ordinary **dynamic array** type, not new reserved words or a distinct string
-  form. Confirmed real and usable (dcc-verified, dcc32 37.0): declaring
-  variables of both types and assigning them compiles and runs;
-  `UnicodeStringToUCS4String('Hello')` (System unit) returns a 6-element
+  form. `UnicodeStringToUCS4String('Hello')` returns a 6-element
   `UCS4String` - 5 codepoints plus a trailing `0` terminator - with
-  `Cardinal(S[0]) = 72` (`'H'`), `Cardinal(S[1]) = 101` (`'e'`).
-- Conversion helpers live in `System`: `UnicodeStringToUCS4String`,
+  `Cardinal(S[0]) = 72` (`'H'`), `Cardinal(S[1]) = 101` (`'e'`) (dcc32
+  37.0).
+- The conversion routines are System's too: `UnicodeStringToUCS4String`,
   `UCS4StringToUnicodeString`, `WideStringToUCS4String`,
   `UCS4StringToWideString`, `WideCharToUCS4String`, `PUCS4Chars`.
 - Because `UCS4String` is a plain dynamic array, §8.2's dynamic-array rules
   (0-based, managed, `SetLength`/`Length`/`Copy`/`High`/`Low`) apply to it
-  unchanged - there is no special-cased "UCS4 string" semantics to track.
+  unchanged.
 
 ---
 
@@ -315,20 +313,20 @@ C := S[0];      // first char when zero-based
   `F(C: WideChar)` declared before `F(C: AnsiChar)`, `F(A[1])` of an
   AnsiString calls the AnsiChar one, `F(U[1])` of a string the WideChar one
   (dcc64 37.0, 2026-10-12); a PAnsiChar's
-  `P[0]` and `P^` are AnsiChar too.
-  ⚠️ dcc's overload choice has one oddity here: beside an `AnsiString`
-  overload, `F(PA[0])` of a PAnsiChar, `F(S20[1])` of a `string[N]`, `F(Cy[1])`
-  of a `type AnsiString(cp)` and `F(X)` of an inline `var X := PA[0]` take
-  `F(X: AnsiString)` over `F(X: AnsiChar)`, while `F(PA^)`, `F(A[1])` of an
-  AnsiString and `F(AC)` of an AnsiChar variable take the AnsiChar one; their
-  full order is UTF8String, RawByteString = AnsiString, AnsiChar,
-  ShortString, string, WideString, Variant (an AnsiChar variable's with
-  AnsiChar moved from first to below AnsiString; `SS[1]` of a ShortString
-  and `U8[1]` of a UTF8String rank as an AnsiChar variable - dcc64 37.0,
-  2026-11-13); with
-  no AnsiString overload all of them take AnsiChar, and every one of them
-  infers `AnsiChar` (dcc64 37.0, 2026-10-12). A `for ... in` over a string
+  `P[0]` and `P^` are AnsiChar too. A `for ... in` over a string
   walks the same character type (5.5.2 lists the kinds).
+- ⚠️ *Some AnsiChar elements rank an `AnsiString` overload above the
+  `AnsiChar` one* - an exception to an AnsiChar's order among overloads
+  (6.3.6). `F(PA[0])` of a PAnsiChar, `F(S20[1])` of a `string[N]`,
+  `F(Cy[1])` of a `type AnsiString(cp)` and `F(X)` of an inline `var X :=
+  PA[0]` take `F(X: AnsiString)` over `F(X: AnsiChar)`: their order is
+  UTF8String, RawByteString = AnsiString, AnsiChar, ShortString, string,
+  WideString, Variant - an AnsiChar variable's with AnsiChar moved from
+  first to below AnsiString. `F(PA^)`, `F(A[1])` of an AnsiString, `F(AC)`
+  of an AnsiChar variable, `SS[1]` of a ShortString and `U8[1]` of a
+  UTF8String take the AnsiChar one. With no AnsiString overload all of
+  them take AnsiChar, and every one of them infers `AnsiChar`. dcc64 37.0,
+  2026-11-13.
 - *A constant index is range-checked at compile time:* on a long string `S[0]`
   is `E2157 Element 0 inaccessible - use 'Length' or 'SetLength'` (under
   the default 1-based mode); on a `string[5]` `S5[6]` is `E1012 Constant
@@ -345,13 +343,11 @@ C := S[0];      // first char when zero-based
   parameter, `Inc(S[1])`. Silent: a short string's element, a `PChar`'s, a
   static array's, `PChar(S)[0] := C`, `Read(S[1])`. For the assignment the
   state is read at the token after `:=` (1.3.6). dcc64 and dcc32 37.0, 2026-11-28.
-- ⚠️ *`S.Chars[i]` (the record-helper property, §7.4.1) is a separate, ALWAYS
-  0-based, read-only path - unaffected by `{$ZEROBASEDSTRINGS}`.* `S[1]` under
-  the default directive and `S.Chars[0]` name the same character; flip
-  `{$ZEROBASEDSTRINGS ON}` and `S[0]` now names it too, but `S.Chars[0]` still
-  does - it never moves. Do not let a bounds/index layer that tracks the
-  directive for `S[i]` also apply it to `.Chars[i]`; the two indexing paths are
-  independent. See §7.4.1 for the read-only confirmation.
+- ⚠️ *A helper member is an ordinary property, not indexing: the directive
+  does not apply to it.* `S.Chars[I]` of the string helper (7.4.1) is 0-based
+  under either state - `S[1]` under the default and `S.Chars[0]` name the
+  same character - and read-only: `S.Chars[0] := 'X'` is `E2129 Cannot
+  assign to a read-only property` (dcc32 37.0).
 
 ---
 
@@ -372,31 +368,19 @@ buffer (reference-counted) until mutated (copy-on-write).
 
 - These are the operator semantics from ch.04 §4.7 applied to managed strings.
 - *Copy-on-write* means writing through an index uniquifies the buffer - a runtime
-  behaviour, transparent to the parser.
-- ⚠️ *`SetLength` on `string` does NOT zero-fill new characters* - the opposite
-  of the dynamic-array guarantee (§8.2.1). Growing a string's length can expose
-  leftover heap garbage in the newly-added positions: after `S := 'AB';
-  SetLength(S, 20)` the characters beyond the original 2 are not reliably
-  zero (dcc32 37.0). Code that needs zeroed character storage after `SetLength`
-  must zero it explicitly (e.g. `FillChar`) - do not port the array guarantee
-  over to strings.
-- ⚠️ *A `const string` parameter is NOT reference-counted - it borrows the
-  caller's buffer without taking a reference, which can dangle.* Unlike a
-  by-value `string` parameter (which increments the buffer's ref-count for the
-  duration of the call, so the buffer survives even if the caller reassigns its
-  variable), a `const` (and likewise `var` / `const [ref]`) `string` parameter
-  is passed as a raw pointer to the caller's existing data with no ref-count
-  bump. If the callee calls back into code that reassigns/frees the caller's
-  original variable - dropping what was, for a `const` parameter, the buffer's
-  *only* counted reference - the buffer can be freed while the `const`
-  parameter still refers to it: a `procedure TestConst(const S: string)` that
-  calls a helper reassigning the caller's global string variable (dropping
-  the last other reference to `S`'s buffer) may fail on its next use of `S`
-  with `EInvalidPointer: Invalid pointer operation`, while the same routine
-  with plain `S: string` (by value) keeps its own reference alive throughout
-  (dcc32 37.0). `const string` buys performance (no ref-count traffic) at
-  the cost of the callee being unable to outlive a caller-side mutation
-  during the call.
+  behaviour.
+- ⚠️ *`SetLength` does NOT initialize the characters it adds to a string* -
+  unlike the elements it adds to a dynamic array, which are zeroed (8.2.1):
+  after `S := 'AB'; SetLength(S, 20)` the characters beyond the original 2
+  are not reliably zero (dcc32 37.0).
+- ⚠️ *A `const` string parameter takes no reference* (nor does a `var` or
+  `const [ref]` one; the rule for every managed type is 20.3.3's): the
+  parameter is valid only while the caller's reference is. When code the
+  callee calls reassigns the caller's variable - dropping the buffer's only
+  counted reference - a `procedure TestConst(const S: string)` may fail on
+  its next use of `S` with `EInvalidPointer: Invalid pointer operation`,
+  while the same routine with a value parameter `S: string` holds its own
+  reference for the call (dcc32 37.0).
 
 ### 7.3.2 Implicit conversions between string, character and `PChar` types
 
@@ -411,49 +395,43 @@ the code page changes; the character and pointer types are stricter.
 
 **Semantics & parsing notes**
 
-- *Assignment matrix* (`:=`, likewise a value argument; dcc64 37.0, 2026-10-30):
-
-  | target := source | verdict |
-  |---|---|
-  | `AnsiString`, `RawByteString`, `ShortString` := `string` | `W1058 Implicit string cast with potential data loss from 'string' to 'AnsiString'` |
-  | `string` := `AnsiString` / `UTF8String` / `ShortString` | `W1057 Implicit string cast from 'AnsiString' to 'string'` |
-  | `UTF8String` := `string` | `W1057` (no data loss: UTF-8 holds every code point) |
-  | `AnsiString` := `UTF8String` | both: `W1057` to `string`, then `W1058` to `AnsiString` - the conversion goes THROUGH `string` |
-  | `WideString` := `string`, `string` := `WideString` | silent |
-  | `string` := `PChar`; `AnsiString` := `PChar` | silent; `W1058` (from `PWideChar`) |
-  | `PChar` := `string`; `PAnsiChar` := `AnsiString` | `E2010 Incompatible types: 'PWideChar' and 'string'` - only a cast converts |
-  | `PChar` / `PAnsiChar` := a literal | silent: a literal is a null-terminated constant |
-  | `PAnsiChar(S)` of a `string` | `W1044 Suspicious typecast of string to PAnsiChar` |
-  | `string` := `Char`; `string` := `AnsiChar` | silent; `W1057 Implicit string cast from 'AnsiChar' to 'string'` |
-  | `Char` := `string`, `Char` := `'ab'` | `E2010 Incompatible types: 'Char' and 'string'` |
-  | `AnsiChar` := `Char`, `Char` := `AnsiChar` (variables) | `E2010 Incompatible types: 'AnsiChar' and 'Char'` - two character VARIABLES never convert; a one-character constant fits either |
-  | `string[5]` := a longer literal | `W1014 String constant truncated to fit STRING[5]` |
-  | `string` := a static array of `AnsiChar`; `AnsiString` := a static array of `Char` | `W1057 Implicit string cast from 'AnsiChar' to 'string'`; `W1058 ... from 'Char' to 'AnsiString'` - an array is named by its character |
-  | `ShortString` := `PChar` | silent (a `Char` is `W1058 ... from 'string' to 'ShortString'`) |
-
+- *What converts.* Every string type converts to every other in an
+  assignment (`:=`, likewise a value argument), with at most a warning -
+  the next bullet; a character converts to a string. The character and
+  pointer types do not convert so (dcc64 37.0, 2026-10-30):
+  - a string goes to a character pointer only by a cast: `PChar :=
+    string` and `PAnsiChar := AnsiString` are `E2010 Incompatible types:
+    'PWideChar' and 'string'`. A literal goes to `PChar` / `PAnsiChar`
+    silently - it is a null-terminated constant. The cast `PAnsiChar(S)`
+    of a `string` is `W1044 Suspicious typecast of string to PAnsiChar`;
+  - a string is no character: `Char := string` and `Char := 'ab'` are
+    `E2010 Incompatible types: 'Char' and 'string'`;
+  - two character VARIABLES never convert: `AnsiChar := Char` and `Char :=
+    AnsiChar` are `E2010 Incompatible types: 'AnsiChar' and 'Char'`; a
+    one-character constant fits either.
 - A `var` parameter takes none of these: `AnsiString` for `var S: string` is
   `E2033` (6.2.2).
 - Which of these conversions an overload set prefers - string over
   WideString over Variant over the Ansi kinds for a Unicode value, the
   Ansi kinds first for an Ansi one, PChar after WideString for a literal -
-  is ranked in 6.3.1 (*Numbers, Variant and strings*).
-- *For a checker:* the W1057/W1058 pair is the code-page change, so it is
-  decided by the two types alone (never by a variable's value); none of the
-  string-to-string rows above is an error, while every character or pointer
-  mismatch above is a hard `E2010`. The bullets below are the whole rule.
-- ⚠️ *W1057 / W1058, the rule.* Every value and every target is one of these
+  is ranked in 6.3.6 (*Strings and characters*).
+- ⚠️ *W1057 / W1058, the rule.* The pair reports a change of code page, so
+  it is decided by the two types alone, never by a variable's value.
+  Every value and every target is one of these
   classes: **Unicode** - `string` / `UnicodeString`, `WideString`, `Char`,
   `PChar`, a static array of `Char`; **1-byte** - a long string with a code
   page (`AnsiString`, a `type AnsiString(N)`, `UTF8String`,
   `RawByteString`, a distinct `type AnsiString`), a short string
   (`ShortString`, `string[N]`), `AnsiChar`, `PAnsiChar`, a static array of
   `AnsiChar`; a `Variant` / `OleVariant`. A conversion of a VALUE (not a
-  constant - below) is reported so:
+  constant - below) is reported so, and a pair no row lists is silent
+  (Unicode to Unicode: `WideString := string`, `string := WideString`,
+  `string := PChar`, `string := Char`):
 
   | target | source | rows |
   |---|---|---|
-  | `string`, `WideString` | any 1-byte class | `W1057 from '<source>' to 'string'` (`'WideString'`) |
-  | a long 1-byte string | a Unicode class, a Variant | `W1058 from '<source>' to '<target>'`; `W1057` when the target's code page is UTF-8 (65001) |
+  | `string`, `WideString` | any 1-byte class | `W1057 Implicit string cast from '<source>' to 'string'` (`'WideString'`) |
+  | a long 1-byte string | a Unicode class, a Variant | `W1058 Implicit string cast with potential data loss from '<source>' to '<target>'`; `W1057` when the target's code page is UTF-8 (65001), which holds every code point |
   | a long 1-byte string | a long 1-byte string of ANOTHER code page | two rows, the conversion goes through `string`: `W1057 from '<source>' to 'string'`, then `W1058 from 'string' to '<target>'` (`W1057` for a UTF-8 target) |
   | a long 1-byte string | a short string, `AnsiChar`, `PAnsiChar`, an `AnsiChar` array | silent, whatever the code page |
   | a short string | `string`, `WideString`, a Variant | `W1058 from '<source>' to 'ShortString'` |
@@ -482,8 +460,10 @@ the code page changes; the character and pointer types are stricter.
   1-byte string (`'TCy'`, `'NU.TUnitCy'`, `'UTF8String'`).
   **The sites** all share the one matrix: an assignment, a value or `const`
   argument (a `var` / `out` one converts nothing - E2033), an element of a
-  `[...]` for an open array (each element; `array of const` and `array of
-  Variant` take theirs as they are), a function's `Result :=` and
+  `[...]` for an open array or a dynamic array (each element; `array of
+  const` and `array of Variant` take theirs as they are), an operand of a
+  record's own operator (`R + A`, `R = A` against a `string` parameter;
+  dcc64 37.0, 2026-11-29), a function's `Result :=` and
   `Exit(V)`, a typed constant, an initialized variable, a field of a
   constant record or array, a default parameter value, an inline `var X: T
   := V`, a property written or read, a for-in element (`for U in
@@ -491,7 +471,7 @@ the code page changes; the character and pointer types are stricter.
   instance's members by its arguments (`TList<AnsiString>.Add(U)`), an
   argument of an indexed property, and the leg of a user conversion
   (`RA := U` through `Implicit(const S: AnsiString)`). An overloaded call
-  reports the conversions of the CHOSEN overload alone (6.3.1).
+  reports the conversions of the CHOSEN overload alone (6.3.4).
   **Operators** - 4.7. **Position** - 1.3.6: the row stands at the token after
   the converted expression, and the state is read there.
   dcc64 and dcc32 37.0, 2026-11-28.
@@ -510,8 +490,8 @@ the code page changes; the character and pointer types are stricter.
   | a short string | a character the compiler code page lacks | `W1062` alone |
   | `AnsiChar` (an assignment, a case label, an element of a set constructor) | one it lacks as one byte | `W1061 Narrowing given WideChar constant (#$4E2D) to AnsiChar lost information` |
   | `PAnsiChar`, an array of `AnsiChar` | a character it lacks | `W1062` |
-  | a `string[N]` | longer than N | `W1014 String constant truncated to fit STRING[N]` (7.1.3) |
 
+  A constant longer than a `string[N]` target is truncated: W1014 (7.1.3).
   A `#` escape in `#$80..#$FF` is an **AnsiChar** of the compiler code page
   (under `{$HIGHCHARUNICODE ON}` a WideChar, and then narrowed like any
   other): alone it is its byte in every 1-byte target (`TCy := #$E9` is
@@ -577,7 +557,7 @@ end;
   'array[1..4] of Char'`.
 - The typed-constant form (`C: array[0..5] of AnsiChar = 'abc' + 'def'`,
   and why not in parentheses) is in 3.2.2; how a character array ranks
-  among overloads (string, `PChar`, an open array) is in 6.3.1.
+  among overloads (string, `PChar`, an open array) is in 6.3.6.
 - dcc64 37.0, 2026-11-29.
 
 ---
@@ -607,29 +587,12 @@ if S.StartsWith('http') then
 
 - Method-call syntax on a string value resolves through the active helper; which
   helper is active is owned by §15.3.3 (one per type, the last in scope).
-- *Parser impact:* `S.Method` is an ordinary `Designator` member access; the
-  resolver routes it to the helper.
-- ⚠️ *`S.Chars[i]` is a read-only, unconditionally 0-based property* of the
-  helper (`TStringHelper.GetChars`, a getter-only property - there is no
-  setter). Confirmed both halves (dcc-verified, dcc32 37.0): `S := 'ABC';
-  S.Chars[0]` reads `'A'` regardless of whether `{$ZEROBASEDSTRINGS}` is `ON`
-  or `OFF` at that point (contrast §7.2.1's directive-sensitive `S[i]`), and
-  `S.Chars[0] := 'X'` is rejected with `E2129 Cannot assign to a read-only
-  property` - there is no mutation path through `.Chars`.
-- ⚠️ *`string.Create(...)` / `string.Copy(...)` pseudo-constructors* exist,
-  parallel to the dynamic-array `T.Create(...)` pattern (§8.2.3) - but unlike
-  that array form, these are **not** compiler-synthesised magic. They are
-  ordinary `class function ... static` members of `TStringHelper`
-  (`Create(C: Char; Count: Integer): string`, `Create(const Value: array of
-  Char...)`, `Copy(const Str: string): string`), so - like `.Chars` above and
-  every other helper method - they only resolve when `System.SysUtils` (where
-  `TStringHelper` lives) is in scope; without it, `string.Create(...)` is
-  `E2671 Record, object, class type, or type helper required`, the exact
-  error a bare `string.Create` gets with no helper active at all. Confirmed
-  with `System.SysUtils` in `uses` (dcc-verified, dcc32 37.0):
-  `string.Create('X', 5)` yields `'XXXXX'` (5 copies of the character);
-  `string.Copy(S1)` yields a value equal to `S1` (`S1 = S2` is `True`) - it
-  forces a genuine copy rather than an aliasing
-  assignment, though since `string` assignment is already copy-on-write, this
-  mainly documents intent at the call site rather than changing observable
-  behaviour before the first write.
+  Syntactically `S.Method` is an ordinary `Designator` member access.
+- The helper's members are ordinary members of a record helper (15.3.2):
+  its indexed property `S.Chars[I]` is not string indexing (7.2.1).
+- ⚠️ *The type name qualifies the helper's class members:* `string.Create(...)`
+  and `string.Copy(...)` are `class function ... static` members of the
+  helper - not a compiler-made form like a dynamic array's `T.Create(...)`
+  (8.2.3). They resolve only while a helper declaring them is active;
+  with none, `string.Create(...)` is `E2671 Record, object, class type, or
+  type helper required` (dcc32 37.0).

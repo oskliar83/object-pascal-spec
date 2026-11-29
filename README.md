@@ -98,7 +98,7 @@ Grouping is *logical* (by concept), not chronological.
 | 20 | [20-memory-management.md](20-memory-management.md) | Stack/heap, `New`/`Dispose`/`GetMem`, lifetime, managed types and their initialization and finalization points, reference counting, ARC history, weak/unsafe references |
 | A | [A-version-history.md](A-version-history.md) | Appendix: version → year → codename → key language additions |
 | B | [B-lexical-grammar.md](B-lexical-grammar.md) | Appendix: lexical structure - token list, reserved words vs. directives, literal grammar, comments/whitespace, the shared EBNF productions referenced by every chapter, and the table of the non-terminals the chapters own (B.13) |
-| C | [C-diagnostics.md](C-diagnostics.md) | Appendix: every hint and warning of dcc 37.0 - number, text, `{$WARN}` identifier, default, class, whether it was reproduced - and an index of the error codes the chapters cite |
+| C | [C-diagnostics.md](C-diagnostics.md) | Appendix: every hint and warning of dcc 37.0 - number, text, `{$WARN}` identifier, default, class, whether it was reproduced, the position it is reported at - an index of the error codes the chapters cite, and the list of what is open |
 
 ---
 
@@ -116,9 +116,9 @@ Every feature has a stable ID:
   hold for the whole chapter. It has no id and is cited by the chapter's
   number.
 - **`B.n`**, **`B.n.m`** - sections of appendix B. **`C.n.m`** - an item of
-  appendix C, one message each, in the appendix's own table (number, text,
-  `{$WARN}` identifier, default, class, whether it was reproduced, governing
-  sections - C.1).
+  appendix C, one message each, in the appendix's own table (text, slots,
+  `{$WARN}` identifier, default, class, whether it was reproduced, the
+  position it is reported at, governing sections - C.1).
 
 IDs are stable - when inserting new features, append rather than renumber.
 

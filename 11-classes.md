@@ -36,10 +36,10 @@ ClassMember  = FieldDecl ";"                        (* before the section's firs
              | PropertyDecl                         (* ch.13; "class property": ch.15 *)
              | MethodResolution ;                   (* 14.2.2 *)
                (* each may carry attributes before it, ch.19 *)
-MethodDecl   = [ "class" ] MethodHead ";" { MethodDirective ";" } ;
+MethodDecl   = [ "class" ] MethodHead ";" MethodDirectives ;
                (* "class operator": 9.3.1; "class constructor" / "class
-                  destructor": ch.15; MethodDirective and its order: 11.1.3,
-                  12 umbrella *)
+                  destructor": ch.15; MethodDirectives - the directives and
+                  their order: 11.1.3 *)
 MethodHead   = "procedure" Ident [ GenericParams ] [ "(" [ FormalParams ] ")" ]
              | "function" Ident [ GenericParams ] [ "(" [ FormalParams ] ")" ]
                ":" ResultType                       (* the result is not optional
@@ -76,12 +76,11 @@ type
 
 - ⚠️ *Reference semantics:* assignment copies the **reference**, not the object;
   two variables can alias one instance. Contrast records (ch.09, value types).
-- ⚠️ *"All classes descend from `TObject`" includes classes with NO heritage
-  clause* - `TFoo = class … end;` is `class(TObject)`. Consequence for name
-  resolution: `TObject`'s members resolve **bare** inside such a class's own
-  methods (`ClassName`, `Free`, `InitInstance` - the RTL does this
-  constantly). Records and legacy `object` types have no implicit ancestor.
-- ⚠️ *The implicit root is System's declaration, not the NAME `TObject`.* A
+- ⚠️ *The implicit root.* A class with no heritage clause - `TFoo = class
+  … end;` - is `class(TObject)`, so `TObject`'s members resolve **bare** in
+  its own methods (`ClassName`, `Free`, `InitInstance`). Records and legacy
+  `object` types have no implicit ancestor. The root is System's
+  declaration, not the NAME `TObject`: a
   heritage-less class descends from `System.TObject`, a heritage-less
   interface from `System.IInterface`, a dispinterface from `System.IDispatch`,
   and a value of a `T: class` parameter has `System.TObject`'s members
@@ -120,9 +119,9 @@ type
   body - an empty `TA = class` NEWLINE `end;` on the `end` line. dcc64 37.0,
   2026-11-21. `class abstract;`
   and `class sealed;` are no forwards: complete classes with no members of
-  their own, as `class(TBase);` is - System.Messaging declares `TMessageBase
-  = class abstract;` and derives from it at once, and a later `TD = class
-  abstract ... end` beside `TD = class abstract;` is E2004.
+  their own, as `class(TBase);` is - `TMessageBase = class abstract;` may be
+  derived from at once, and a later `TD = class abstract ... end` beside
+  `TD = class abstract;` is E2004.
 - ⚠️ *A heritage clause cannot name a type declared LATER in the same `type`
   section* - like an ordinary type or const reference (`TA = record X: TB;
   end; TB = Integer;` is `E2003` too: there is no free forward reference
@@ -151,11 +150,8 @@ type
   declared before TOuter, the later sibling is passed over and TA derives from
   that outer TB - a declaration of this same unit, which the lookup reaches by
   going on outward past the struct. dcc32 / dcc64 37.0, 2026-10-13.
-- The `abstract` of `ClassModifier` in the grammar above is the
-  class-level `abstract` directive - it does **not** block instantiation of the class. See
-  [ch.12 §12.2.4](12-inheritance-polymorphism.md#1224-abstract-methods) for
-  the compile-time warning that DOES fire, and only when an actual
-  unoverridden `virtual; abstract` method is present.
+- The `abstract` of `ClassModifier` does **not** block instantiation of the
+  class (12.2.4); where the modifiers stand, and `sealed`: 12.2.5.
 - *AST:* `ClassType { ancestor?, interfaces[], sections[], isForward }`.
 
 ### 11.1.2 Fields
@@ -189,27 +185,9 @@ initialized on construction.
   found`). In a helper every field list is `E2599` instead (15.3.1), after a
   method too. A method directive out of order starts a field as well
   (11.1.3). dcc64 37.0, 2026-11-21.
-- ⚠️ *A property specifier sees only what is declared ABOVE it* (or
-  inherited): `property P: Integer read GetP;` followed by `function GetP:
-  Integer;`, or `property Q read FQ` above a later `private FQ: Integer`, is
-  `E2168 Field or method identifier expected` - unlike a method BODY, which
-  sees every member of its class. dcc64 37.0, 2026-10-30.
-  Each of `read`, `write` and `index ... read` is one E2168 at its name
-  (`read FP2 write SetP2` with both below is two), in a descendant too.
-  But the specifier is a lookup at its own position: the class's members
-  declared above it, then the INHERITED members visible from there. A name
-  the class declares only below therefore binds an ancestor's member of
-  that name when one is visible, and compiles: an ancestor's virtual method
-  overridden or reintroduced below (a list box descendant that reads
-  `GetDragImages` above its own `override` of TControl's protected one), an
-  ancestor's protected field redeclared below, an ancestor's `private`
-  member of the SAME unit. It is E2168 when no visible inherited member has
-  the name: an ancestor's `private` member of another unit, a `strict
-  private` one in any unit. dcc64 37.0, 2026-11-22.
-  `stored` is the same lookup with another error: a function or a field
-  declared below the property, like a name declared nowhere, is `E2003
-  Undeclared identifier: 'IsBelow'` - with or without `write` and
-  `default`, in a `published` section too. dcc64 37.0, 2026-11-29.
+- A property's specifier sees only the fields and methods declared ABOVE
+  the property, or inherited (`E2168`; `E2003` for `stored`) - the lookup
+  is 13.1.1's.
 - *AST:* `FieldDecl { names[], type, visibility }`.
 
 ### 11.1.3 Methods
@@ -221,7 +199,29 @@ initialized on construction.
 | **Status** | ✅ Current |
 
 Procedures/functions bound to the class; the body is defined in the
-`implementation` section, qualified by the class name.
+`implementation` section, qualified by the class name. The directives after
+the heading come in one order, and this section owns that order and which
+directive goes with which; what each directive means is in its own section.
+
+**Grammar**
+
+```ebnf
+MethodDirectives = [ "reintroduce" ";" ] [ "overload" ";" ]
+                   [ BindingDirective ";" ]
+                   { TailDirective ";" }
+                   [ "abstract" ";" ] [ "final" ";" ] ;
+                   (* in a class, record, object or helper body; an
+                      interface's method (ch.14 umbrella) and a unit-level
+                      routine (6.5.1) take their directives in any order *)
+BindingDirective = "virtual" | "dynamic" | "override" | "message" ConstExpr ;
+TailDirective    = "static" | "inline" | CallConv | "noreturn" | HintDirective ;
+                   (* HintDirective: 2.5.2 *)
+MethodDirective  = "virtual" | "dynamic" | "override" | "abstract" | "final"
+                 | "reintroduce" | "overload" | "message" ConstExpr
+                 | "static" | "inline" | CallConv | "noreturn" | HintDirective ;
+                   (* any one of the words, where another chapter names
+                      them without their order *)
+```
 
 **Example**
 
@@ -246,73 +246,73 @@ end;
   record helpers, generic types (`TG<T>.GX`) and nested types
   (`TOu.TI.IX`, and `TOu.IX` for a member of the nested TI only) alike; a
   `class operator TR.Add` is the same rule against the record's operators
-  (9.3.1). The body after such a header has no `Result` either - dcc's
-  E2003 there is the cascade. dcc64 37.0, 2026-11-23.
+  (9.3.1). dcc64 37.0, 2026-11-23.
 - The qualified body MAY omit the parameter list when it matches the
-  declared header exactly - same rule as a forward-declared global routine,
-  see ch.06 §6.1.2 (dcc-verified in the RTL).
-- Method directives (`virtual`, `override`, `overload`, `abstract`, `reintroduce`,
-  `static`, `dynamic`, `message`, `inline`, …) follow the header - see ch.12/15.
-- ⚠️ *The directives of a method declaration come in one order.* In a class,
-  record, object or helper body dcc reads them in four groups: `reintroduce`,
-  then `overload`, then ONE binding word (`virtual`, `dynamic`, `override`,
-  `message N`), then the rest (`static`, `inline`, a calling convention,
-  `noreturn`, a hint directive), which follow in any order; `abstract` and
-  then `final` end the list (below). A word of an earlier group after a later one - `virtual; overload;`,
-  `stdcall; virtual;`, `static; virtual;`, `deprecated; overload;`,
-  `virtual; message 5;`, a binding word or `overload` twice - is no directive
-  there: it starts a FIELD, and dcc reports `E2169 Field definition not
-  allowed after methods or properties` at the word (`E2599 Field definition
-  not allowed in helper type` in a helper). Read as a field, the word then
-  wants its type: at an `end` right after its `;` that is `E2029 Type
-  expected but 'END' found`, after `reintroduce;` also `',' or ':' expected
-  but ';' found` at the `;`, after `message N;` nothing (and in a helper
-  nothing either); a member after it is read as the field's type, and the
-  errors run on into that member's line (`procedure Q` read as a procedural
-  type, `E2070 Unknown directive: 'Q'`). A `class procedure` member after
-  it is read as an anonymous CLASS type for the field: `E2058 Class,
-  interface and object types only allowed in type section` at its `class`
-  (as `F: class procedure X; end;` written out, which is E2058 and E2065
-  ':TA.:1.X'), and that type takes the members up to the next `end` - its
-  own `virtual;` after `static;` is the field rule again (E2169), its
-  methods are `:TA.:1.SA` (E2065, an implementation `TA.SA` E2003 'SA').
-  The outer class then has no `end`: the implementations below are read in
-  its body (`class procedure TA.SP;` `E2003 Undeclared identifier: 'TA'`,
-  then `'.' expected but ';' found`), and the methods whose implementations
-  were swallowed are E2065 (with one more `end;`
-  the outer class closes and `TA.SP` binds; dcc64 37.0, 2026-11-22).
-  That is dcc's recovery, not a rule of
-  the class body. The heading's checks see only the
-  directives before the word (`class procedure SP; static; virtual;` is the
-  E2169 alone, no E2376). `abstract` and `final` end the list: nothing
-  follows `final`, and after `abstract` only `final` is read - a pair that
-  is `E2371 ABSTRACT and FINAL cannot be used together`. A directive word
-  after either (`abstract; stdcall;`, `abstract; deprecated;`, `abstract;
-  noreturn;`, `final; stdcall;`, `final; static;`, `final; abstract;`,
-  either word twice) starts a field, E2169 as above; a reserved word there
-  (`abstract; inline;`, `final; inline;`, `abstract; library;`, after
-  `virtual`, `dynamic` or `override` alike) is `E2029 'END' expected but
-  'INLINE' found`. Before them the tail is free: `virtual; stdcall;
-  abstract;`, `virtual; noreturn; abstract;` and `virtual; deprecated;
-  final;` compile (dcc64 37.0, 2026-11-29). An INTERFACE's method takes the words in any order
-  (`procedure M; stdcall; overload;` compiles), and so does a unit-level
-  routine (`function F: Integer; inline; overload;`, `procedure P;
-  deprecated; overload;`). dcc64 37.0, 2026-11-21: every ordered pair of
-  reintroduce, overload, virtual, dynamic, override, message, static, final,
-  abstract, inline, stdcall, deprecated, platform, experimental, noreturn,
-  in an instance and a class method.
-  `varargs` is no directive in a class body at all (E2169 after `cdecl;`).
-- *`inline` excludes a binding word:* a method that is `virtual`,
-  `dynamic`, `override` or a `message` method cannot be `inline` -
-  `virtual; inline;`, `dynamic; inline;`, `override; inline;`, `message 8;
-  inline;`, a class method's `virtual; inline;` are each `E2425 Inline
-  methods must not be virtual nor dynamic`. (`inline; virtual;` is the order
-  error above.) A method with no binding word takes it. dcc64 37.0,
-  2026-11-29.
-- *A record's method takes no binding word:* `virtual`, `dynamic` and
-  `message N` there are `E2379 Virtual methods not allowed in record
-  types`, `override` is `E1025 Unsupported language feature: 'override'`.
-  dcc64 37.0, 2026-11-29.
+  declared header exactly - the rule of a forward-declared routine (6.1.2).
+- ⚠️ *The order.* In a class, record, object or helper body the directives
+  stand as `MethodDirectives` gives them: `reintroduce`, then `overload`,
+  then at most ONE binding word (`virtual`, `dynamic`, `override`, `message
+  N`), then the tail words (`static`, `inline`, a calling convention,
+  `noreturn`, a hint directive) in any order among themselves, then
+  `abstract`, then `final`. A word written after its place is not read as
+  a directive: it starts a FIELD, `E2169 Field definition not allowed after
+  methods or properties` at the word (`E2599 Field definition not allowed
+  in helper type` in a helper). So are
+  - a word of an earlier group after a later one: `overload; reintroduce;`,
+    `virtual; overload;`, `override; overload;`, `override; reintroduce;`,
+    `stdcall; virtual;`, `static; virtual;`, `inline; virtual;`,
+    `deprecated; overload;`, `virtual; message 5;`;
+  - a second binding word (`virtual; dynamic;`) and `overload` twice;
+  - any directive word after `abstract` or `final`: `abstract; stdcall;`,
+    `abstract; deprecated;`, `abstract; noreturn;`, `final; stdcall;`,
+    `final; static;`, `final; abstract;`, either word twice. A RESERVED word
+    there cannot start a field (`abstract; inline;`, `final; inline;`,
+    `abstract; library;`): `E2029 'END' expected but 'INLINE' found`.
+
+  Only the directives before the misplaced word are checked (`class
+  procedure SP; static; virtual;` is the E2169 alone, no E2376), and what
+  the compiler reports after the E2169 is its recovery from a field with no
+  type, not a rule. In order, and compiling: `reintroduce; override;`,
+  `virtual; stdcall; abstract;`, `virtual; noreturn; abstract;`, `virtual;
+  deprecated; final;`. `varargs` is no directive in a class body at all
+  (E2169 after `cdecl;`). An INTERFACE's method takes its directives in any
+  order (`procedure M; stdcall; overload;` compiles), and so does a
+  unit-level routine (`function F: Integer; inline; overload;`, `procedure
+  P; deprecated; overload;`). Every ordered pair of reintroduce, overload,
+  virtual, dynamic, override, message, static, final, abstract, inline,
+  stdcall, deprecated, platform, experimental, noreturn, in an instance and
+  a class method: dcc64 37.0, 2026-11-29.
+- *Which directive goes with which* (dcc64 37.0, 2026-11-29):
+
+  | Directive | Needs | Refused | Means |
+  |---|---|---|---|
+  | `reintroduce` | nothing - accepted where it hides nothing, and before `override` | - | 12.2.3 |
+  | `overload` | nothing | - | 6.3.1 |
+  | `virtual`, `dynamic` | - | on a record's method: `E2379 Virtual methods not allowed in record types` | 12.2.1, 12.2.2 |
+  | `override` | an inherited virtual method of its signature (E2137, E2037, E2170, E2352 - 12.2.1) | on a record's method: `E1025 Unsupported language feature: 'override'`; in an `object` it is no directive (12.2.1) | 12.2.1 |
+  | `message N` | an instance procedure of one by-reference parameter (E2138), an id in range and not repeated (E2139, E2140) | on a record's method: E2379 | 12.3.1 |
+  | `static` | a class method | on an instance method, and after `virtual`, `dynamic` or `override`: `E2376 STATIC can only be used on non-virtual class methods` | 15.1.4 |
+  | `inline` | - | after a binding word: `E2425 Inline methods must not be virtual nor dynamic` | 6.4.1 |
+  | a calling convention, `noreturn`, a hint directive | - | - | 6.5.1, 6.8, 2.5.2 |
+  | `abstract` | `virtual`, `dynamic` or `override` before it, else `E2167 Abstract methods must be virtual or dynamic` | with `final`: `E2371 ABSTRACT and FINAL cannot be used together` | 12.2.4 |
+  | `final` | `virtual`, `dynamic` or `override` before it, else `E2351 Final methods must be virtual or dynamic` | with `abstract`: E2371 | 12.2.5 |
+
+  `message N` is a binding word for the order and for `inline` (`message 8;
+  inline;` is E2425 like `virtual; inline;`, `dynamic; inline;`, `override;
+  inline;` and a class method's `virtual; inline;`), and no virtual slot
+  for `abstract` and `final`: `message N; abstract;` is E2167, `message 8;
+  final;` E2351, as `static; abstract;` and `static; final;` are.
+  `abstract; virtual;` is E2167 at `abstract` - the word before it decides.
+  `override; abstract;` and `virtual; final;` on the introducing
+  declaration compile.
+- *By the kind of method.* A class method takes `virtual`, `dynamic`,
+  `override` and `abstract` like an instance method (`class procedure N;
+  virtual; abstract;` compiles), `static` in their place, and no `message`
+  (E2138). A constructor may be `virtual` and `abstract` (`constructor
+  Create; virtual; abstract;` compiles). A record's method takes no binding
+  word (the table; `reintroduce` is accepted and means nothing, 9.2.1), a
+  helper's by the table of 15.3.1, an `object`'s `virtual` and no
+  `override` (12.2.1); a class constructor and a class destructor: 15.1.5.
 - *AST:* `MethodDecl` header + linked body `Routine`.
 
 ---
@@ -350,13 +350,35 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *The section words are DIRECTIVES, not reserved words* (dcc64 37.0,
-  probed 2026-10-13): only inside a class, record or object body
-  do `private`, `protected`, `public`, `published`, `automated` and `strict`
-  open a section. At unit or routine level they are ordinary names - `type
-  Strict = Boolean; Automated = Byte; var Public: Integer; const Private =
-  2;` and a routine's `var Published, Protected: Integer;` compile, and
-  another unit's `Public := Get` uses them.
+The notes go in this order: the section words and where they are read,
+which sections a type takes, what each section grants (the terms, two
+principles, one table and its cases), the errors, `automated`. The hint for
+a private member nothing uses is 11.2.2.
+
+- ⚠️ *The section words are DIRECTIVES, not reserved words* (B.4.2): only
+  inside a class, record or object body do `private`, `protected`,
+  `public`, `published`, `automated` and `strict` open a section. At unit
+  or routine level they are ordinary names - `type Strict = Boolean;
+  Automated = Byte; var Public: Integer; const Private = 2;` and a
+  routine's `var Published, Protected: Integer;` compile, and another
+  unit's `Public := Get` uses them. dcc64 37.0, 2026-10-13.
+- ⚠️ *Inside a body the reading is positional.* At **member-start**
+  position a bare `private`/`protected`/`public`/`published` is ALWAYS a
+  section marker - `protected: string;` does not declare a field (E2029).
+  In identifier-list **continuation** the same words are ordinary names:
+  `on, protected, sealed, abstract: string;` compiles. Every NON-visibility
+  directive word is a valid field name even at list start (`default, index:
+  Integer;` compiles) - except `strict`, which at member start is always
+  the prefix of `private` or `protected`: `strict: Integer;` is `E2375
+  PRIVATE or PROTECTED expected` at the start of a class body, after
+  `public`, and in a record, and so are `strict public`, `strict published`
+  and `strict automated`. One E2375 per such marker, on its line, in a
+  class, a record and an `object` alike; the second word still opens its
+  section and the members under it raise nothing more. In a list
+  continuation `strict` is an ordinary name (`a1, strict: Integer;`
+  compiles), and a line break or a comment inside the marker changes
+  nothing (`strict` newline `private`, `strict {c} protected`). dcc64 37.0,
+  2026-11-29.
 - *Which sections a type takes* (dcc64 37.0, 2026-11-29):
 
   | | `private`, `strict private`, `public` | `protected`, `strict protected` | `published` | `automated` |
@@ -374,145 +396,115 @@ type
   `strict` as a field's name (E2209, 14.1.1). In a record `automated` is
   `E2169 Field definition not allowed after methods or properties` at the
   word, as a field's name too (`record automated: Integer; end`).
-- ⚠️ *Unit-level "friend" rule:* plain `private`/`protected` members are visible to
-  **all code in the same unit** (Object Pascal has no separate `friend`). `strict
-  private`/`strict protected` (2006+) restrict to the class / class+descendants.
-- ⚠️ *`strict private` reaches into NESTED types, and the relation is asymmetric*
-  (dcc32 37.0-probed both ways). A type nested in the declaring class may read
-  its enclosing class's `strict private` members:
+- *Members before the first section word* are `public` - `published` in a
+  class that has RTTI (`{$M+}`; the rule is 13.2.1's).
+- *The terms of an access.* A member M is declared in a type D, and D in a
+  unit UD. An access is written at a SITE - a method, a unit-level routine,
+  a declaration - and reaches M through a RECEIVER: the static type of the
+  expression before the dot (`X.M`) or the type named there (`TX.M`); for
+  a bare name, `Self.M` and `inherited M` the receiver is the type whose
+  method the site is in.
+- ⚠️ *Two principles.*
+  1. *The unit is a friend.* A member of a section without `strict` is
+     accessible from **all code of UD**, whatever the site and the
+     receiver; there is no `friend` declaration. `strict` takes exactly
+     that away.
+  2. *Outside UD a `protected` member is judged by the receiver.* It is
+     accessible through a class declared in the SITE's own unit - which
+     the class the site is in normally is. That the site's class descends
+     from D grants nothing by itself for a value; descent counts for
+     `strict protected` and for an access through a type's name.
+- *What each section grants:*
 
-  ```pascal
-  TOuter = class
-  strict private
-    FVal: Integer;
-  public type
-    TInner = class
-      procedure Poke(const A: TOuter);
-    end;
-  end;
+  | M's section | M is accessible when | Otherwise |
+  |---|---|---|
+  | `public`, `published`, `automated` | always - wherever D is | - |
+  | `private` | the site is in UD | E2361 |
+  | `strict private` | the site is in D's own declaration or methods, or in a type nested in D | E2361 |
+  | `protected` | the site is in UD; or the receiver is a value of a class declared in the site's unit; or the receiver is a type's name and the site is in a method of a class descending from D | E2362 |
+  | `strict protected` | the site is in a method of a class C that is D or descends from it, and the receiver is C itself - a bare name, `Self.`, `inherited`, a value `X: C` - or a type's name | E2362 |
 
-  procedure TOuter.TInner.Poke(const A: TOuter);
-  begin
-    A.FVal := 1;              // OK - a nested type is inside the declaring class
-  end;
-  ```
-
-  The other direction is refused: an enclosing class reading a NESTED class's
-  `strict private` member is `E2361 Cannot access private symbol
-  TOuter.TInner.FIn`. So "inside the declaring type" includes what is nested in
-  it, and not what it is nested in. `System.JSON.Builders` depends on the legal
-  direction (`TJSONCollectionBuilder.TBaseCollection` reads the outer class's
-  `FJSONWriter`).
-
-  The message names the declaring type with every type around it:
-  `TOuter.TInner.TDeep.FD`, `TPlain.FP`, `TR.FR` for a record. A generic
-  instance is spelled with its unit in braces and its arguments qualified:
-  `{PV4}TG<System.Integer>.FG`, `{PV4}TG<System.string>.FG`, and a type
-  nested in one `{PV4}TH<System.Byte>.TN.FN`. dcc64 37.0, 2026-10-29.
-  The instance is the
-  RECEIVER's - the base expression's type - and every argument is written
-  with its unit, an instance among them without braces, the list without
-  spaces: `{UA}TG<UB.TLoc>.FG`, `{UA}TG<UA.TG<System.Integer>>.FG`,
-  `{UA}TG<System.TArray<System.Integer>>.FG`, `{UA}TH<System.Byte,UB.TLoc>.FH`,
-  `{UA}TG<UB.TOuter.TIn>.FG` for a nested argument type; `E2362` spells the
-  type the same way (`{UA}TG<System.Integer>.GP`). A plain type has no unit
-  (`TA.P`). dcc64 37.0, 2026-11-13.
-- ⚠️ *`published` generates RTTI:* on a class neither compiled with `{$M+}`
-  nor descended from one, a `published` section is NOT an error - dcc adds
-  `{$M+}` itself and warns `W1055` (13.2.1). Which member types may be
-  published (a published FIELD must be a class or interface, `E2217`; a
-  property must not be a pointer, a plain procedural type or an array,
-  `E2188`) → 13.2.1. See also ch.19.
-- ⚠️ *Default visibility.* Members before the first section word are
-  `public` - or `published` when the class is compiled under `{$M+}` or
-  descends from a class that was. The second is observable at compile time:
-  `{$M+} TP = class F: Integer; end` is `E2217 Published field 'F' not a
-  class or interface type`, and so is `TQ = class(TP) G: Integer; end`
-  declared after `{$M-}`. dcc64 37.0, 2026-10-30. Run-time evidence: 13.2.1.
-  "Compiled under" is one token's state, and a class that took a
-  `published` section without it (W1055) counts for its descendants like
-  one that was: both rules are 13.2.1's.
-- `strict` is a **directive** (B.4.2) preceding `private`/`protected` - only
-  those: `strict public`, `strict published` and `strict automated` are
-  `E2375 PRIVATE or PROTECTED expected` (dcc64 37.0, 2026-10-30; `strict
-  automated` and an `object`'s `strict public` 2026-11-29). One error per such marker, on
-  its line, in a class and a record alike; the second word still opens its
-  section and the members under it raise nothing more (dcc64 37.0,
-  2026-11-20).
-- ⚠️ *The "protected hack" is a direct consequence of the same-unit rule
-  above* (dcc-verified, dcc32 37.0). Given `TTest` declared in unit `UTest`
-  with a `protected` field, code in a *different* unit cannot reach that
-  field directly - but declaring an empty descendant in the accessing unit,
-  `TAccessHack = class(TTest);`, and hard-casting an existing `TTest`
-  instance to it makes it reachable: `TAccessHack(SomeTestInstance).
-  FProtectedField` compiles and works. The reason is exactly the rule above
-  applied twice over: `TAccessHack` inherits the field, is declared in the
-  SAME unit as the accessing code (so the unit-level friend rule grants
-  access), and has an identical memory layout to `TTest` (it adds no
-  members), so the cast is safe in practice even though it is an unchecked
-  hard cast. This pattern is pervasive in the RTL/VCL source for reaching a
-  base class's protected members from a sibling unit without adding a public
-  accessor.
-- ⚠️ *Plain `protected` has no descendant rule beyond the friend rule - what
-  counts is the type of the expression it is reached through.* In a method of
-  `TB = class(TA)` declared in unit UB, TA's protected `P` (unit UA) is legal
-  as `Self.P`, bare `P`, or `X.P` for `X: TB` - all of type TB, a class of
-  UB - and `E2362 Cannot access protected symbol` for `X: TA`, for a sibling
-  `X: TC2` (`class(TA)` in a third unit) and even for `X: TE` where `TE =
-  class(TB)` is declared in another unit. The other way round, code of UB that
-  descends from nothing reaches `X.P` for `X: TB` (a class of UB): the method
-  of an unrelated `TZ` compiles it. `strict protected` is the one with a
-  descendant rule: in TB's method `Self.SP` and `X.SP` for `X: TB` compile,
-  `X.SP` for `X: TA` is `E2362`. A value typed by a TYPE PARAMETER is no
-  class of the unit either: in `TOwnList<T: class>`'s own method, `V.
-  GetDisposed` (TObject's protected) on `V: T` is `E2362`, though `V.Free`
-  compiles. dcc64 37.0, 2026-10-15.
-  - *Through the TYPE itself* (`TA.CP`, a class method, a class var) the
-    descendant rule does apply: in TB's method `TA.CP` compiles (TA in
-    another unit), so does `TB2.SCP` for a strict protected class method of
-    TA reached through a descendant of TB; `TA2.CQ` of an unrelated TA2 is
-    `E2362`, and so is `TA.CP` in the method of a class that does not
-    descend from TA. Through a CLASS REFERENCE value (`C.CP`, `C: class of
-    TA`) it is the value rule again: `E2362`.
-  - *`strict protected` through a value is legal only through the accessing
-    class itself*: in TB's method `X.SP` is `E2362` for `X: TB2` too, TB2 =
-    `class(TB)` declared in TB's own unit, and for a sibling `TC3 =
-    class(TA)` of that unit; `Self.SP` compiles. Outside a descendant -
-    an unrelated class of the declaring unit included - it is always
-    `E2362` (`TSP.SX` from `TSU` beside it).
-  - *A `with` target's protected member the code cannot reach is passed over*
-    like a private one (5.7): `with X2 do Q := 1` in TB's method, `X2: TA2`
-    with a protected `Q`, writes the method's local `Q` and compiles.
-  - *A refused member is passed over to a visible namesake, qualified access
-    too*: the access binds the other one and compiles - another overload of
-    the set (GDI+'s `TGPGraphicsPath.Create(...)`, protected beside public
-    overloads), an ancestor's (`G.Equals(X)` on a TGraphic reaches
-    TObject's public Equals past TGraphic's protected one; `F.ClientWidth`
-    on a TCustomForm reaches TControl's public property past the form's
-    protected redeclaration), the introducing declaration of an override
-    (`TPlatformGpsStatus.GetGpsStatusImplementer` from System.Sensors, the
-    unit declaring the virtual). `E2361` / `E2362` only when no such
-    namesake exists.
-  dcc64 37.0, 2026-11-13.
-- ⚠️ *A GENERIC class's plain `protected` is enforced only OUTSIDE method
-  bodies* (dcc32 37.0-probed, four ways). Given `TNodeG<T> = class protected
-  FX: Integer; end;` in unit A: a **method** of any class - unrelated,
-  non-generic, in another unit - may read/write `N.FX` on a `TNodeG<Integer>`
-  (or open `TNodeG<T>`) value, while the SAME access from a unit-level
-  routine or a program's main block is `E2362 Cannot access protected
-  symbol`. The other three cells of the matrix behave normally: `strict
-  protected` of a generic is refused even from method bodies, and a
-  NON-generic class's `protected` is refused from methods and unit-level
-  code alike. So the leniency needs exactly (generic target) × (method-body
-  accessor). So a generic list's methods may assign the protected link
-  fields of its generic node class, declared in another unit with no
-  descent relation. Whether
-  this is intended or a visibility-check gap, it is the compiler's
-  observable behavior. "A method body" is lexical: a record's method,
-  a `class ... static` method, a routine nested in a method and an anonymous
-  method written in one all count; an anonymous method in a program's main
-  block does not (`E2362`), nor does a unit-level routine (dcc64 37.0,
-  2026-10-15).
+  `E2361 Cannot access private symbol`, `E2362 Cannot access protected
+  symbol`. `published` and `automated` differ from `public` in what is
+  generated for the member (13.2.1; `automated` below), not in access. A
+  nested type or constant is a member under these rules too (11.4.1).
+- *The cases of `strict private`* (dcc32 37.0). "In D" includes what is
+  nested in D and not what D is nested in: with `FVal` strict private in
+  `TOuter`, a method of the nested `TOuter.TInner` compiles `A.FVal := 1`
+  for `A: TOuter`, while TOuter reading the nested class's strict private
+  member is `E2361 Cannot access private symbol TOuter.TInner.FIn`. A
+  descendant has no access, in D's unit either.
+- *The cases of `protected`* - TA in unit UA with a protected `P` and a
+  protected class method `CP`, `TB = class(TA)` in unit UB (dcc64 37.0,
+  2026-11-13):
+  - *through a value.* In TB's method `Self.P`, a bare `P` and `X.P` for
+    `X: TB` compile - the receiver is TB, a class of UB - and so does `X.P`
+    for `X: TB` in the method of an unrelated class `TZ` of UB. `E2362`:
+    `X: TA`; a sibling `X: TC2`, `class(TA)` of a third unit; `X: TE` where
+    `TE = class(TB)` is declared in another unit; a value typed by a TYPE
+    PARAMETER, which is no class of the unit (in `TOwnList<T: class>`'s own
+    method `V.GetDisposed`, TObject's protected, on `V: T`, though `V.Free`
+    compiles); a class-reference value (`C.CP`, `C: class of TA`).
+  - *the empty descendant.* The rule makes a base class's protected
+    members reachable from any unit that declares a descendant of it: with
+    `TAccess = class(TA);` in the using unit, `TAccess(Obj).P` compiles for
+    an `Obj: TA` - an unchecked cast (12.4.1) to a class of the site's
+    unit.
+  - *through a type's name* (a class method, a class var). In TB's method
+    `TA.CP` compiles, and so does `TB2.SCP` for a strict protected class
+    method of TA named through a descendant of TB. `E2362`: `TA2.CQ` of an
+    unrelated TA2, and `TA.CP` in the method of a class that does not
+    descend from TA.
+- *The cases of `strict protected`* - `SP` strict protected in TA (dcc64
+  37.0, 2026-11-13). In TB's method `Self.SP` and `X.SP` for `X: TB`
+  compile. `E2362`: `X: TA`; `X: TB2`, TB2 = `class(TB)` declared in TB's
+  own unit; a sibling `TC3 = class(TA)` of that unit; and every site
+  outside a descendant, an unrelated class of the declaring unit included
+  (`TSP.SX` from `TSU` beside it).
+- ⚠️ *Exception: a GENERIC class's plain `protected` is not checked in a
+  method body.* With `TNodeG<T> = class protected FX: Integer; end;` in
+  another unit, a **method** of any class - unrelated, non-generic - may
+  read and write `N.FX` on a `TNodeG<Integer>` or an open `TNodeG<T>`
+  value; the same access from a unit-level routine or a program's main
+  block is `E2362`. So a generic list's methods may assign the protected
+  link fields of its generic node class, with no descent between the two.
+  Only that cell is lenient: a generic's `strict protected` is refused in
+  method bodies too, and a non-generic class's `protected` everywhere the
+  table says. "A method body" is lexical: a record's method, a `class ...
+  static` method, a routine nested in a method and an anonymous method
+  written in one all count; an anonymous method in a program's main block
+  does not. dcc32 / dcc64 37.0, 2026-10-15.
+- *A member the table refuses is passed over, not reported, while the name
+  has another member the site may reach* - the visibility exception of
+  3.3.2, which holds after a dot as for a bare name. A qualified access then
+  binds the other one and compiles: another overload of the set (a
+  protected constructor beside public overloads of it), an ancestor's
+  member behind a descendant's protected one of the name (`G.Equals(X)`
+  reaches TObject's public `Equals` past a protected `Equals` of G's class;
+  a public property past a descendant's protected redeclaration), the
+  introducing declaration of an override that stands in a protected
+  section, reached from the unit declaring the virtual. `E2361` / `E2362`
+  is reported only when no such member exists. A `with` target's member the
+  site cannot reach is passed over the same way (5.7): `with X2 do Q := 1`
+  in TB's method, `X2: TA2` with a protected `Q`, writes the method's local
+  `Q` and compiles. dcc64 37.0, 2026-11-13.
+- *The name in E2361 and E2362* is the member's with its declaring type and
+  every type around it: `TOuter.TInner.TDeep.FD`, `TPlain.FP`, `TR.FR` for
+  a record; a plain type takes no unit (`TA.P`). An instance of a generic
+  - the RECEIVER's, the type of the expression before the dot - is written
+  with its unit in braces and every argument with its unit, an instance
+  among the arguments without braces, the list without spaces:
+  `{Unit1}TG<System.Integer>.FG`, `{Unit1}TG<System.string>.FG`,
+  `{Unit1}TH<System.Byte>.TN.FN` for a type nested in one,
+  `{UA}TG<UB.TLoc>.FG`, `{UA}TG<UA.TG<System.Integer>>.FG`,
+  `{UA}TG<System.TArray<System.Integer>>.FG`,
+  `{UA}TH<System.Byte,UB.TLoc>.FH`, `{UA}TG<UB.TOuter.TIn>.FG` for a nested
+  argument type, `{UA}TG<System.Integer>.GP` in E2362. dcc64 37.0,
+  2026-11-13.
+- *What a `published` section may hold* - a field of a class or interface
+  type only (`E2217`), no property of a pointer, plain procedural or array
+  type (`E2188`) - and `W1055` for the section in a class without RTTI are
+  13.2.1's. See also ch.19.
 - ⚠️ *Legacy fifth visibility - `automated`:* a class's section for OLE
   Automation members (like `published` but generating Automation dispatch
   info). Its members are accessible like `public` ones, from another unit
@@ -522,85 +514,92 @@ type
   definition not allowed in OLE automation section` - and only a class has
   it (the table above); `strict automated` is E2375. dcc64 37.0, 2026-11-29
   (the warning and the access: dcc32 too).
-- ⚠️ *Visibility words vs. member names (dcc-verified):* at **member-start**
-  position, a bare `private`/`protected`/`public`/`published` is ALWAYS a
-  section marker - `protected: string;` does not declare a field (E2029). But
-  in identifier-list **continuation** the same words are ordinary names:
-  `on, protected, sealed, abstract: string;` compiles. Every NON-visibility
-  directive word is a valid field name even at list start
-  (`default, index: Integer;` compiles) - except `strict`, which at member
-  start is always the visibility prefix and must be followed by `private`
-  or `protected`: `strict: Integer;` is `E2375 PRIVATE or PROTECTED
-  expected` at the start of a class body, after `public`, and in a record.
-  In a list continuation it is an ordinary name (`a1, strict: Integer;`
-  compiles), and a line break or a comment inside the marker changes
-  nothing (`strict` newline `private`, `strict {c} protected`). dcc64 37.0,
-  2026-10-31.
-  Disambiguation is purely positional.
-- *A private member never used - `H2219 Private symbol '%s' declared but
-  never used`* (dcc64 / dcc32 37.0, 2026-11-28). Unlike
-  H2164 (3.3.1) this is decided where names are BOUND, not on generated
-  code: a member is used when any name in the unit resolves to it.
-  - **Which members.** Of a `private` or `strict private` section of a
-    class, a record, an `object`, a class or record helper, generic or not,
-    in either section of a unit or in a program: a field (each name of `F7,
-    F8: Integer` by itself), a `class var`, a method of any kind - instance,
-    class, `static`, constructor, destructor, `virtual`, `dynamic`,
-    `abstract` - a property, a class property. Never: a nested constant
-    or type (their own private members are judged in turn), a `class
-    constructor` / `class destructor`, a method with a `message` directive,
-    an `override` (`procedure AfterConstruction; override;` in a
-    private section is H2269's alone), the `Initialize` / `Finalize`
-    operators; `protected` and wider members, and an interface's.
-  - **What is a use.** A name bound to the member anywhere in the unit: in
-    its own type's methods, in another type's or a unit-level routine's
-    (`A.FUsedByOther`, a non-strict private member being visible to the
-    whole unit), in the initialization part, in a property's `read` /
-    `write` / `stored` specifier (so a field read only by an unused private
-    property is silent while the property is reported), in a method
-    resolution clause (`procedure I.M = Impl`), in a record constant's
-    field list (`(FA: 1)`), in `@TA.M`, as an event handler assigned. The
-    code need not run or even survive: a use inside an unused private
-    method counts, the method's own recursive call counts (`procedure
-    TA.Recur; begin Recur; end;` is silent), a use in `if False then` and
-    inside `SizeOf(F)` counts - none of 3.3.1's folding applies.
-  - **Uses with no name.** (a) A method that implements an interface the
-    class lists - or that a DESCENDANT declared in the unit lists, the
-    method being found from there - is used by that list.
-    (b) A member of a `private` section whose name a descendant in
-    the same unit declares a METHOD or a PROPERTY under is used by that
-    declaration: the compiler looks the name up in the ancestors (the
-    lookup behind W1010, 12.2.3) and finds it. So a private virtual method
-    overridden below is silent, and so is `procedure M1;` or a field `FC`
-    under a descendant's `procedure M1;` / `procedure FC;` / `property
-    M1..`. A descendant's FIELD of the same name does not look up, and a
-    `strict private` member is not found: both stay reported; a same-named
-    member of an unrelated class or of a helper changes nothing. (c) A
-    class operator used through its operator symbol (`R := 5`, `R + R`, `R
-    = R2`) is used; one never applied is reported (`Implicit`, `Assign`).
-  - ⚠️ **Not uses.** A default array property reached by `[ ]` alone
-    (`Self[I]` with `property Items[..]; default;` private is still
-    `H2219 .. 'Items'`); an attribute on the member; the implementation
-    heading of the method itself.
-  - **Overloads** are judged one by one: `OvB(1)` uses `OvB(A: Integer)`
-    and leaves `OvB(A: string)` reported.
-  - **The name in the message** is the member's; a generic method's with
-    its type parameters and their constraints, no spaces: `G1<U>`,
-    `G5<U,V>`, `G2<U:class>`, `G5<U,V:TA>`, `G4<U:constructor;V:record>`,
-    `class` / `record` and `constructor` before the types
-    (`G6<U:constructor,TBase>` for `<U: TBase, constructor>`), a constraint
-    type of another unit qualified by that unit - the unit System itself
-    apart (`GetList<T:Lib.Schema.TObj>`, `M5<T:System.Classes.TComponent>`,
-    `G8<U:IInterface>`). H2164 names a generic method the same
-    way (3.3.1).
-  - **Where and settings.** At the member's name. The state is read twice:
-    at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1
-    {ON};` are silent; off around the type, the `;` or the word `procedure`
-    alone is not), and at the unit's final `.` - `end {OFF} .` silences
-    every H2219 of the unit, `{OFF} end {ON} .` and `end. {OFF}` do not.
-  - **After an error** H2219 is still said, of every member - it is not a
-    routine-end message.
 - *AST:* tag each member with `{ visibility, strict }`.
+
+### 11.2.2 The unused private member hint (H2219)
+
+| | |
+|---|---|
+| **Introduced** | Delphi 1 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+`H2219 Private symbol '%s' declared but never used`: a member of a
+`private` or `strict private` section that no name in its unit is bound to.
+Unlike H2164 (3.3.3) it is decided where names are BOUND, not on generated
+code.
+
+**Example**
+
+```pascal
+type
+  TA = class
+  private
+    F: Integer;                  // H2219 Private symbol 'F' declared ...
+    G: Integer;                  // silent: P's specifier names it
+    property P: Integer read G;  // H2219 - nothing names P
+  end;
+```
+
+**Semantics & parsing notes**
+
+- *The rule.* A member is used when a name anywhere in the unit binds to
+  it; the code holding the name need not run, nor survive: a use inside an
+  unused private method counts, the method's own recursive call counts
+  (`procedure TA.Recur; begin Recur; end;` is silent), a use in `if False
+  then` and inside `SizeOf(F)` counts - none of 3.3.3's folding applies.
+  The binding may stand in the member's own type's methods, in another
+  type's or a unit-level routine's (`A.FUsedByOther`, a non-strict private
+  member being accessible to the whole unit - 11.2.1), in the
+  initialization part, in a property's `read` / `write` / `stored`
+  specifier (so a field read only by an unused private property is silent
+  while the property is reported), in a method resolution clause
+  (`procedure I.M = Impl`), in a record constant's field list (`(FA: 1)`),
+  in `@TA.M`, in the assignment of an event handler. Overloads are judged
+  one by one: `OvB(1)` uses `OvB(A: Integer)` and leaves `OvB(A: string)`
+  reported. dcc64 / dcc32 37.0, 2026-11-28.
+- *Which members are judged.* Of a `private` or `strict private` section
+  of a class, a record, an `object`, a class or record helper, generic or
+  not, in either section of a unit or in a program: a field (each name of
+  `F7, F8: Integer` by itself), a `class var`, a method of any kind -
+  instance, class, `static`, constructor, destructor, `virtual`, `dynamic`,
+  `abstract` - a property, a class property. Never: a nested constant or
+  type (their own private members are judged in turn), a `class
+  constructor` / `class destructor`, a method with a `message` directive,
+  an `override` (`procedure AfterConstruction; override;` in a private
+  section is H2269's alone, 12.2.1), the `Initialize` / `Finalize`
+  operators; a member of a `protected` or wider section, and an
+  interface's.
+- *Uses that are not a name bound to the member:*
+  - a method that implements an interface the class lists - or that a
+    DESCENDANT declared in the unit lists, the method being found from
+    there - is used by that list;
+  - a member of a `private` section whose name a descendant in the same
+    unit declares a METHOD or a PROPERTY under is used by that
+    declaration, which looks the name up in the ancestors (the lookup of
+    W1010, 12.2.3). So a private virtual method overridden below is
+    silent, and so is `procedure M1;` or a field `FC` under a descendant's
+    `procedure M1;` / `procedure FC;` / `property M1..`. A descendant's
+    FIELD of the name makes no such lookup, and a `strict private` member
+    is not found by it: both stay reported; a same-named member of an
+    unrelated class or of a helper changes nothing;
+  - a class operator applied through its symbol (`R := 5`, `R + R`, `R =
+    R2`) is used; one never applied is reported (`Implicit`, `Assign`).
+- ⚠️ *Not uses:* a default array property reached by `[ ]` alone
+  (`Self[I]` with `property Items[..]; default;` private is still `H2219
+  .. 'Items'`); an attribute on the member; the implementation heading of
+  the method itself.
+- *The name in the message* is the member's; a generic method's with its
+  type parameters and their constraints, no spaces: `G1<U>`, `G5<U,V>`,
+  `G2<U:class>`, `G5<U,V:TA>`, `G4<U:constructor;V:record>`, `class` /
+  `record` and `constructor` before the types (`G6<U:constructor,TBase>`
+  for `<U: TBase, constructor>`), a constraint type of another unit
+  qualified by that unit - the unit System itself apart
+  (`GetList<T:Lib.Schema.TObj>`, `M5<T:System.Classes.TComponent>`,
+  `G8<U:IInterface>`). H2164 names a generic method the same way (3.3.3).
+- *Where it is reported, and the hint state:* at the member's name; the
+  two tokens whose state decides, and that the hint is still reported
+  after the unit's first error, are 1.3.6's.
 
 ---
 
@@ -659,38 +658,27 @@ end;
   and the overloads of one name take no part. Destructors likewise: every
   destructor of the type after its first is `Duplicate destructor`
   (`destructor Destroy; override` after a `destructor Done`). Silent: a
-  program's types, the implementation section's, a generic's. The rows
-  come when the unit is complete: all on one line, the line after the
-  one the file ends on (a file of 25 lines ending in a line break: line
-  27), and the state is read at the unit's final `end.` - a `{$WARN
-  DUPLICATE_CTOR_DTOR OFF}` that still holds there silences them, one
-  around the declarations or the implementations alone does not. Under
-  `-JPHNE` dcc64 prints every row five times. A virtual constructor, an
-  overloaded one and a `reintroduce`d one are compared like any other
-  (`CreateBase(AOwner: TComponent; ASave: Boolean = True)` and
-  `Create(AOwner: TComponent; AShow: Boolean); reintroduce; overload` are
-  a pair; a `const X: string` and a `const X: JsonString` of an alias
-  too). dcc64 37.0 and the compilers named, 2026-11-27.
-- ⚠️ *Calling `inherited Create` is OPTIONAL for constructors, not compulsory*
-  (dcc-verified, dcc32 37.0: a descendant constructor that never calls
-  `inherited Create` compiles cleanly, with no error or hint, and runs
-  normally). Unlike C++/C#/Java, where invoking the base-class constructor is
-  implicit and effectively required, Object Pascal leaves the call to the
-  programmer. Omitting it does not fail to compile - it simply means the
-  ancestor constructor's body never executes, so any state that body would
-  have set up (beyond the automatic zero-fill of fields) stays at its
-  zero-initialized default. This is the same `inherited` mechanism documented
-  generally for methods (§12.1.2), but the compiler does not enforce the call
-  specifically for constructors; good practice still calls it (see `Destroy`,
-  §11.3.2, where the pattern is followed).
-- ⚠️ *A constructor may be named anything - the `constructor` keyword marks
-  the method, not the identifier `Create`* (dcc-verified, dcc32 37.0:
-  `TFoo = class(TObject) constructor Init; end;` - both the custom `TFoo.Init`
-  AND the inherited `TObject.Create` are valid, independently callable
-  constructors on `TFoo`; declaring `Init` neither hides nor replaces
-  `Create`). A custom-named constructor is *additive*, not a replacement: to
-  actually prevent callers from reaching the inherited default construction
-  path, a class must declare its OWN constructor named `Create`.
+  program's types, the implementation section's, a generic's. A virtual
+  constructor, an overloaded one and a `reintroduce`d one are compared
+  like any other (`CreateBase(AOwner: TComponent; ASave: Boolean = True)`
+  and `Create(AOwner: TComponent; AShow: Boolean); reintroduce; overload`
+  are a pair; a `const X: string` and a `const X: JsonString` of an alias
+  too). The rows come when the unit is complete - where, and that the
+  state is the one at the unit's final `end.`: 1.3.6. Under `-JPHNE` dcc64
+  prints every row five times. dcc64 37.0 and the compilers named,
+  2026-11-27.
+- ⚠️ *Calling `inherited Create` is OPTIONAL:* a descendant's constructor
+  that never calls it compiles with no error or hint; the ancestor
+  constructor's body then does not run, and what it would have set stays
+  zero-filled (12.1.2 is the mechanism). dcc32 37.0.
+- ⚠️ *The word `constructor` marks the method, not the name `Create`:*
+  with `TFoo = class(TObject) constructor Init; end;` both `TFoo.Init` and
+  the inherited `TObject.Create` construct a TFoo - `Init` neither hides
+  nor replaces `Create`; only a constructor named `Create` of the class's
+  own does. dcc32 37.0.
+- *`AfterConstruction` and `BeforeDestruction`,* virtual methods of
+  `TObject`, are called after the outermost constructor returns and before
+  the outermost destructor starts (18.6.1).
 - *AST:* `MethodDecl { kind: constructor, … }`.
 
 ### 11.3.2 Destructors & `Free`
@@ -796,8 +784,9 @@ var C: TGrid.TCell;     // qualified access
 - ⚠️ *The QUALIFIER need not be the class that declares the nested type - it may
   merely INHERIT it.* A nested type is a member like any other, so
   `TDesc.TNested` resolves through `TDesc`'s ancestors, at any nesting depth and
-  across units. dcc-verified: with `TInner` declaring nested `TDeep` and
-  `TSub = class(TInner)` declaring nothing, `class(TBase.TSub.TDeep)` compiles.
+  across units: with `TInner` declaring nested `TDeep` and `TSub =
+  class(TInner)` declaring nothing, `class(TBase.TSub.TDeep)` compiles - a
+  heritage clause may name its ancestor so.
   This is the qualified counterpart of the bare-name reach described below.
 - A nested CLASS's own methods are implemented with the FULL qualified chain,
   one segment per nesting level: `procedure TGrid.TCell.Method;` (not just
@@ -805,12 +794,12 @@ var C: TGrid.TCell;     // qualified access
   scope (`TGrid` at unit scope, `TCell` inside `TGrid`'s scope), not all at
   unit scope: a nested class's own name is invisible outside its outer
   class. See `06-routines.md` `ImplName` (arbitrary dotted chain) and
-  16.2.1 (each segment carries its own type parameters) for the same rule
+  16.3.5 (each segment carries its own type parameters) for the same rule
   under generics.
 - ⚠️ *The DECLARATION of a nested type sees the members of every class it is
   nested in - and of each of those classes' ANCESTORS.* The same reach as the
   method-body rule below, one step earlier: it applies to the heritage clause
-  itself. dcc-verified - with `TBase` declaring nested `TInner` and a const
+  itself. With `TBase` declaring nested `TInner` and a const
   `MaxRows`, and `TDesc = class(TMid)` where `TMid = class(TBase)`, this
   compiles:
 
@@ -826,55 +815,33 @@ var C: TGrid.TCell;     // qualified access
   The outer classes' members, their ancestors' included, rank there AFTER the
   unit's own declarations made so far and BEFORE the used units: `S: TY` in
   `TDer.TSub` is TBase's nested `TY` with a used unit's `TY` beside it (dcc64
-  37.0, probed 2026-10-07). The NESTING is what opens the ancestry: TDer's own
+  37.0, 2026-10-07). The NESTING is what opens the ancestry: TDer's own
   declaration does not see TBase's members at all (`E2003` - §3.3.2,
   "Outside a routine body").
 - ⚠️ *The body of such a method sees the members of EVERY qualifier segment -
   and of each segment's ANCESTORS.* Not just the innermost class's own
-  inheritance chain: `TParallel.TLoopState32.TLoopStateFlag32.ShouldExit`
-  (`System.Threading.pas`) freely uses `TLoopStateFlagSet`, a private nested
-  type of `TLoopState` - the ancestor of the MIDDLE segment (`TLoopState32 =
-  class sealed(TLoopState)`). Precedence stays innermost-first: the inner
+  inheritance chain: a method `TOuter.TState32.TFlag32.ShouldExit` may use
+  `TFlagSet`, a private nested type of `TState` - the ancestor of the
+  MIDDLE segment (`TState32 = class sealed(TState)`). Precedence stays
+  innermost-first: the inner
   segment's own ancestry is searched before the outer segments', and the
   outer segments come only after the unit's own declarations made so far
   (§3.3.2, step 5: the unit's `KO = 30` over the outer type's `KO = 3`;
-  dcc64 37.0, probed 2026-10-07).
-  One refinement (dcc32 37.0-probed): the OUTER segments contribute name
+  dcc64 37.0, 2026-10-07).
+  One refinement (dcc32 37.0): the OUTER segments contribute name
   VISIBILITY, not a `Self` - an outer segment's (or its ancestor's) CLASS
   function/var/const is callable bare from the nested method's body, while
   its INSTANCE members resolve but fail with `E2124 Instance member
   'F' inaccessible here` (there is no enclosing-class instance to call them on).
-  FMX uses the class-side case bare -
-  `TWinGestureEngine.TRealTimeStylus.CustomStylusDataAdded` calls
-  `IsGesture(...)`, a class function of `TGestureEngine`, the OUTER class's
-  cross-unit ancestor (`FMX.Gestures.Win`).
-- ⚠️ *A member - including an INHERITED one - outranks a compiler-PREDEFINED
-  name.* The implicit System scope is the outermost one, so a class member of
-  the same name shadows it throughout the method body, in **every** position.
-  dcc32 37.0-probed with `Text`, which is a predefined file type (ch.10 §10.2.1):
-
-  ```pascal
-  TBase = class
-    property Text: string read FText;
-  end;
-  TDesc = class(TBase)
-    function Use: Boolean;
-    procedure Decl;
-  end;
-
-  function TDesc.Use: Boolean;
-  begin
-    Result := Text.IsEmpty;   // OK - the inherited PROPERTY, not the file type
-  end;
-
-  procedure TDesc.Decl;
-  var
-    F: Text;                  // E2007 - the property shadows the type here too
-  ...
-  ```
-
-  FMX's canvas units rely on the first form (`TTextLayout.Text`, used bare in
-  descendants across units).
+  The class-side case reaches across units: a nested class's method calls
+  bare a class function of the OUTER class's ancestor declared in another
+  unit.
+- A member, an inherited one included, hides a predefined name of System
+  in the whole method body, declarations included (3.3.2, steps 3
+  and 7): with an inherited `property Text: string`, `Text.IsEmpty` in a
+  descendant's method is the property, and `var F: Text;` there is `E2007`
+  - the property hides the file type (10.2.1) in a type position too.
+  dcc32 37.0.
 - *AST:* nested `TypeDecl`/`ConstDecl` as class members.
 
 ---
@@ -919,9 +886,9 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
   class's and a record's, 11.1.2), and, unlike a record, a **variant part is
   not allowed at all** - `case … of` inside an `object` is a syntax error.
 - ⚠️ *No implicit root.* An `object` with no `( Ancestor )` has no ancestor
-  at all - not `TObject`, which a `class` gets (12.1.1): with `TO1 = object
+  at all - not `TObject`, which a `class` gets (11.1.1): with `TO1 = object
   A: Integer; end`, `O.ClassName` and `O.Free` are `E2003 Undeclared
-  identifier` (dcc64 37.0, probed 2026-10-10).
+  identifier` (dcc64 37.0, 2026-10-10).
 - *Except overriding:* a descendant object overrides with `virtual`, and
   `override` is not a directive in an object (12.2.1).
 - *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.1.1;

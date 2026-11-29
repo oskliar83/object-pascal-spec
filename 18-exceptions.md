@@ -25,8 +25,10 @@ alike; between two handlers it is required (`on A do X on B do Y` is
 `E2066 Missing operator or semicolon`), and it is a single `;`, not a
 statement separator around empty statements (`on E: Exception do ; ; end` is
 `E2029 'END' expected but ';' found`). dcc64 37.0, 2026-10-30.
-Only that E2066 is the rule; the errors dcc reports after it are its
-recovery (dcc64 37.0, 2026-11-22).
+
+Here and in the rest of the chapter the first error of a malformed
+statement is the rule; what dcc reports after it is its recovery (dcc64
+37.0, 2026-11-22).
 
 ---
 
@@ -67,29 +69,23 @@ end;
   not allowed before 'ELSE'`, also when S is an `if` without `else`, and
   `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
   37.0, 2026-10-10).
-- ⚠️ `try` blocks **cannot** have both `except` and `finally` directly - nest them
-  (`try try … finally … end except … end`). Reject a single `try` with both parts.
-  dcc reads the statement list after `except` up to `end` and fails at the
-  `finally`: `try S except T finally U end` is `E2029 'END' expected but
-  'FINALLY' found` (dcc64 37.0, 2026-10-30).
-  ⚠️ The same rule holds for any statement list (dcc64 37.0, 2026-11-20): a
-  `finally`, `except` or
-  `until` that ends no construct of the list is `E2029 '<word>' expected
-  but '<found>' found` at that word, `<word>` being what the list's own
+- ⚠️ *A `try` has exactly one of `except` and `finally`* - to have both,
+  nest (`try try … finally … end except … end`). A second part is a block
+  word that ends no construct of the statement list it stands in, and the
+  rule for that is one for any statement list (dcc64 37.0, 2026-11-20): a
+  `finally`, `except` or `until` there is `E2029 '<word>' expected but
+  '<found>' found` at that word, `<word>` being what the list's own
   construct ends with - `END` after an `except` or `finally` part (an `on`
   handler list too) and inside a `begin`, `UNTIL` inside a `repeat`
-  (5.5.4). `try S finally T except U end`, `try S except T except U end`,
-  `try S except on E: X do T; finally U end` and `begin S; except T; end`
-  are 'END' expected at the second word; `begin S; until C; end` is 'END'
-  expected but 'UNTIL'. What dcc reports after it is its recovery, not a
-  rule.
+  (5.5.4). `try S except T finally U end` is `E2029 'END' expected but
+  'FINALLY' found`; `try S finally T except U end`, `try S except T except
+  U end`, `try S except on E: X do T; finally U end` and `begin S; except
+  T; end` are 'END' expected at the second word; `begin S; until C; end`
+  is 'END' expected but 'UNTIL'.
 - ⚠️ *Only the FIRST token decides the shape:* `except ; on E: Exception do
   ... end` is a catch-all statement list whose second statement starts with
-  the identifier `on` - `E2003 Undeclared identifier: 'on'` (dcc64 37.0,
-  2026-10-30).
-  With `on` declared the error is `E2066 Missing operator or semicolon` at
-  `E`. The `E2029 'END' expected but 'DO' found` dcc may add after either
-  is its recovery, not a rule of the handler syntax (dcc64 37.0,
+  the identifier `on` - `E2003 Undeclared identifier: 'on'`, and with `on`
+  declared `E2066 Missing operator or semicolon` at `E` (dcc64 37.0,
   2026-11-22).
 - *AST:* `TryExceptStmt { body, handlers[], elseBody?, catchAll? }`.
 
@@ -248,11 +244,7 @@ end;
 `raise E` throws an exception object; a **bare** `raise` inside a handler
 re-raises the current exception.
 
-**Grammar**
-
-```ebnf
-RaiseStmt = "raise" [ Expression [ "at" Expression ] ] ;
-```
+**Grammar** - `RaiseStmt`, in the chapter grammar umbrella.
 
 **Example**
 
@@ -268,33 +260,21 @@ raise E at ReturnAddress;           // raise at a specific address
 - ⚠️ *Bare `raise`* is only valid **inside an exception handler** - it re-throws the
   in-flight exception, preserving its original stack trace. Outside a handler it is
   an error: `E2145 Re-raising an exception only allowed in exception handler`.
-- ⚠️ *What "inside a handler" means* is **lexical**, and the deciding scope is the
-  **nearest enclosing part of a `try` statement**, not any enclosing one. A `try`
-  block or a `finally` part therefore *resets* the context an outer handler
-  established (dcc32 37.0):
+- ⚠️ *"Inside a handler" is lexical:* a bare `raise` is legal when, going
+  outward from it, the first boundary met is an `except` part - its
+  `on … do` statements, its `else` branch or its catch-all list. The
+  boundaries are each part of a `try` statement (the guarded part, a
+  `finally` part, an `except` part) and the body of a named routine, from
+  wherever it is called. The body of an anonymous method is none - unless
+  the literal declares a routine: then its whole body is a boundary as a
+  routine's is, for the literals written inside it too (`var`, `const` and
+  `type` sections do not make it one). dcc64 37.0, 2026-10-29.
 
   ```pascal
-  try except try finally raise; end; end;   // error - nearest part is `finally`
-  try finally try except raise; end; end;   // legal - nearest part is `except`
-  try except try raise; except end; end;    // error - nearest part is a try block
+  try except try finally raise; end; end;   // E2145 - first: `finally`
+  try finally try except raise; end; end;   // legal - first: `except`
+  try except try raise; except end; end;    // E2145 - first: guarded part
   try try except raise; end; finally end;   // legal
-  ```
-
-  Both the `on … do` bodies and the `else` branch of an `except` part count as
-  handler context. A **plain anonymous method body does not reset it**: a
-  bare `raise` written inside a `procedure begin ... end` in a handler is
-  accepted, and so is one in a literal with `var`, `const` or `type`
-  sections. A **named routine always resets it**: a routine's `raise` is an
-  error even when the routine is called from a handler, and so is one in a
-  routine declared in an anonymous method's declarations, although that
-  routine stands lexically inside the handler.
-- ⚠️ *An anonymous method that declares a routine resets the context for its
-  whole body.* Written in a handler, such a literal's own `raise` is
-  `E2145`, and so is one in a literal written inside it; a plain literal
-  around it keeps its own context. A `try ... except` inside it gives the
-  context back, as anywhere:
-
-  ```pascal
   try except G := procedure begin raise; end; end;                 // legal
   try except G := procedure var V: Integer; begin raise; end; end; // legal
   try except G := procedure
@@ -307,8 +287,6 @@ raise E at ReturnAddress;           // raise at a specific address
     procedure N; begin end;
   begin try N; except raise; end; end; end;                        // legal
   ```
-
-  dcc64 37.0, 2026-10-29.
 - `raise` **transfers ownership** of the exception object to the RTL - do not free
   the raised instance; who destroys it, and when, is 18.3.2.
 - ⚠️ *The raised expression must be a class INSTANCE:* `raise 5`, an
@@ -319,11 +297,10 @@ raise E at ReturnAddress;           // raise at a specific address
   address must be of a pointer type (`at 5` is `E2017 Pointer type
   required`; `at P`, `at @P`, `at ReturnAddress` compile). `at` is a clause
   word only after an exception expression: in `raise at P;` it is read as the
-  operand, an identifier (`E2003 Undeclared identifier: 'at'`). dcc64 37.0,
-  2026-10-30. `P` is then a stray operand - `E2066 Missing operator or
-  semicolon` (chapter 05's missing-separator rule) where `at` names a
-  variable, hidden behind the E2003 where it names nothing; with `at`
-  declared, `raise at at P` compiles (dcc64 37.0, 2026-11-20).
+  operand, an identifier (`E2003 Undeclared identifier: 'at'`); where `at`
+  names a variable, `P` is a stray operand - `E2066 Missing operator or
+  semicolon` (chapter 05's missing-separator rule) - and `raise at at P`
+  compiles (dcc64 37.0, 2026-11-20).
 - *AST:* `RaiseStmt { exception?, atAddr? }` (no `exception` ⇒ re-raise).
 
 ### 18.3.2 Exception object ownership
@@ -441,37 +418,17 @@ end;
 
 **Semantics & parsing notes**
 
-- This is an RTL mechanism (method calls), not new syntax - included because it
-  changes the *semantics* of nested raises (chaining vs. replacing). No parser
-  impact beyond ordinary calls.
-- The RTL keeps the per-thread list of the exceptions being handled, so
-  nested `try` blocks and bare `raise` find the current one; the compiler
-  only checks, lexically, that a bare `raise` stands in a handler (E2145,
+- *The language's part is the replacing* (18.3.2): the compiler only
+  checks, lexically, that a bare `raise` stands in a handler (E2145,
   18.3.1). A plain `raise EOther.Create('second')` in a handler leaves
   `InnerException = nil` on the new object (dcc64 37.0, 2026-11-29).
-- ⚠️ *`BaseException` is the FIRST (innermost) exception of the chain, distinct from
-  `InnerException` once the chain is more than one level deep* - `InnerException`
-  is only the immediately-preceding exception. With a single nesting they happen to
-  be the same object; with two or more they diverge (dcc-verified, dcc32 37.0):
-
-  ```pascal
-  try
-    raise Exception.Create('Hello');
-  except
-    try
-      Exception.RaiseOuterException(Exception.Create('Another'));
-    except
-      Exception.RaiseOuterException(Exception.Create('A third'));
-    end;
-  end;
-  // caught E: E.Message           = 'A third'
-  //          E.InnerException.Message  = 'Another'   (one level up)
-  //          E.BaseException.Message   = 'Hello'      (first/innermost)
-  ```
-- ⚠️ *`Exception.ToString` concatenates the whole chain's messages*, one per line
-  (`sLineBreak`-joined, outermost first), rather than just the current exception's
-  `Message` - for the chain above, `E.ToString` is `'A third'` + LF + `'Another'` +
-  LF + `'Hello'` (dcc-verified). With no chaining, `ToString` equals `Message`.
+- *The rest is the library's,* reached by ordinary calls and member
+  access: the per-thread list of the exceptions being handled, by which a
+  nested `try` and a bare `raise` find the current one; the chain itself -
+  `InnerException` is the exception before, `BaseException` the FIRST one
+  of the chain (the same object while the chain has one link, another from
+  two on); and `Exception.ToString`, which joins the messages of the whole
+  chain, outermost first, one a line (dcc32 37.0).
 - *AST:* not new syntax - `BaseException`/`ToString` are RTL members reached
   through ordinary member access on an `Exception`-typed expression.
 
@@ -483,41 +440,18 @@ end;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`Exception.RaisingException(P: PExceptionRecord)` is a `virtual` hook invoked on the
-exception object right after it is constructed but **before** the `raise` actually
-transfers control - overriding it gives a single post-creation function that runs
-regardless of which constructor was used.
-
-**Example**
-
-```pascal
-type
-  ECustomException = class(Exception)
-  protected
-    procedure RaisingException(P: PExceptionRecord); override;
-  end;
-
-procedure ECustomException.RaisingException(P: PExceptionRecord);
-begin
-  Log(Message);          // fires before any `except` handler runs
-  inherited;              // required: base impl wires up SetInnerException
-end;
-```
+`Exception.RaisingException(P: PExceptionRecord)` is a virtual method of
+the library's `Exception` class, called on the object after it is
+constructed and before the search for a handler starts.
 
 **Semantics & parsing notes**
 
-- ⚠️ *Fires before the handler, not at construction* - the marker code in an
-  overridden `RaisingException` runs strictly between `raise`'s object-construction
-  step and the stack search for a handler; ordinary `Create` does not trigger it
-  (dcc-verified: overriding `RaisingException` and calling `raise
-  ECustomException.Create(...)` prints the override's output before the enclosing
-  `except` block's own code runs).
-- The base-class implementation calls the internal `SetInnerException` - an
-  override that skips `inherited` breaks inner-exception chaining (18.5.1) for that
-  exception type.
-- Not new syntax - an ordinary virtual method override; included here because it
-  changes exception-raising *semantics* (a guaranteed post-construction/pre-raise
-  hook point), not because it affects parsing.
+- No syntax and no compiler rule: `raise` hands the object to the run-time
+  library (18.3.2), and what the library then does for an `Exception` -
+  this call, and in its base implementation the inner-exception link of
+  18.5.1, which an override that does not call `inherited` leaves unset -
+  is the library's. A constructor does not call it; a `raise` does, before
+  any handler runs (dcc32 37.0).
 
 ---
 
@@ -531,24 +465,15 @@ end;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-If a constructor raises before returning, the runtime immediately invokes the
-destructor on the **partially-initialized** object before the exception continues
-propagating - the object is never silently discarded without cleanup. The same
-non-resumption rule extends to `AfterConstruction`/`BeforeDestruction`: if
-`AfterConstruction` raises, `BeforeDestruction` and the regular destructor still run.
+A constructor call that creates an instance is guarded by the compiler: if
+an exception leaves the constructor, the destructor `Destroy` is called on
+the **partially initialized** instance and the exception then goes on. The
+guard covers `AfterConstruction` too: if it raises, `BeforeDestruction`
+and `Destroy` still run.
 
 **Example**
 
 ```pascal
-type
-  TObjectWithList = class
-  private
-    FStringList: TStringList;
-  public
-    constructor Create(Value: Integer);
-    destructor Destroy; override;
-  end;
-
 constructor TObjectWithList.Create(Value: Integer);
 begin
   if Value < 0 then
@@ -558,37 +483,31 @@ end;
 
 destructor TObjectWithList.Destroy;
 begin
-  if Assigned(FStringList) then      // ⚠️ mandatory guard - see notes
-    FreeAndNil(FStringList);
+  FStringList.Free;                  // reached with FStringList = nil, too:
+                                     // Free checks for nil (11.3.2)
   inherited;
 end;
 ```
 
 **Semantics & parsing notes**
 
-- ⚠️ *A destructor must never assume the constructor ran to completion.* Every
-  sub-object/resource field a destructor touches needs an `Assigned` (or
-  equivalent) guard, because `Destroy` runs even when `Create` raised partway
-  through - the destructor here can be reached with `FStringList` still `nil`
-  (dcc-verified, dcc32 37.0: a constructor that sets one field, raises, then
-  would have set a second field - the destructor is still entered and observes
-  the first field set and the second unset).
-- The caller never calls `Free` on an object whose `Create` raised: `raise`
-  already triggered `Destroy` for it, and the assignment (`Obj := TFoo.Create`)
-  never completes, so there is no reachable reference to free again. This is why
-  the standard idiom creates the object *outside* a `try…finally` - construction
-  is self-protecting; only post-construction use needs the `finally Obj.Free`.
-- ⚠️ *Extends to the pseudo-hooks:* if an override of `AfterConstruction` raises,
-  `BeforeDestruction` and `Destroy` both still run on the object (dcc-verified:
-  overriding `AfterConstruction` to raise, with `BeforeDestruction` overridden to
-  emit a marker - the marker fires, and the exception then propagates out of
-  `Create` normally). `AfterConstruction`/`BeforeDestruction` are TObject's
-  C++-compatibility pseudo-constructor/pseudo-destructor pair; this is not new
-  syntax, but the same lifecycle guarantee applies to them as to `Create`/`Destroy`.
-- This is fundamentally an exception-propagation rule rather than an ordinary
-  control-flow one: the destructor call is *inserted* by the runtime as part of
-  unwinding a failed construction, not written at the call site. See
-  [ch.11](11-classes.md) for the general `Create`/`Destroy`/`AfterConstruction`/
-  `BeforeDestruction` lifecycle model.
+- *`Destroy` runs on an instance whose constructor did not finish:* the
+  fields the constructor had assigned are set, the others still hold what
+  the allocation gave them - nil (a constructor that sets one field,
+  raises, and would have set a second: the destructor is entered with the
+  first set and the second unset). A destructor therefore cannot assume
+  that the constructor ran to its end. dcc32 37.0.
+- *The assignment never completes:* in `Obj := TFoo.Create` with a
+  constructor that raises, `Obj` is not assigned and the instance is
+  already destroyed - there is nothing for the caller to free. Hence the
+  idiom of 20.2.1 creates the object before the `try`, not inside it.
+- ⚠️ *`AfterConstruction` and `BeforeDestruction`* (virtual methods of
+  `TObject`, called after the outermost constructor and before the
+  outermost destructor) are inside the same guard:
+  when an override of `AfterConstruction` raises, `BeforeDestruction` and
+  `Destroy` both run on the object and the exception then leaves the
+  constructor call. dcc32 37.0.
+- The call of `Destroy` is not written at the call site and is no part of
+  the constructor's body: it belongs to the constructor CALL.
 - *AST:* not new syntax - no parser impact; this is a runtime/codegen guarantee
   attached to every constructor call.

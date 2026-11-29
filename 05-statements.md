@@ -78,13 +78,12 @@ PNode^.Value := 1;
 **Semantics & parsing notes**
 
 - *No compound assignment:* Object Pascal has **no** `+=`, `-=`, `++`, etc. `:=`
-  is the only assignment operator. Do not add those to the grammar.
+  is the only assignment operator.
 - *LHS class:* the `Designator` must be assignable - a variable, `var`/`out`
   parameter, field, indexed/array element, dereference, or a **property with a
   write specifier**. Assigning to a read-only property is a semantic error.
-- *Property dispatch:* if the LHS resolves to a property, lower to the setter
-  call/field-store named by its `write` clause - the AST should record that the
-  target is a property so later passes can expand it.
+- *Property dispatch:* if the LHS resolves to a property, the assignment is
+  the setter call or the field store its `write` clause names.
 - ⚠️ *This "assignable" class is NOT the same set that qualifies as a `var`-parameter
   argument*: a property with a `write` specifier is a valid `:=` LHS but is
   `E2197` as a `var` argument. The rule is 6.2.2's.
@@ -132,8 +131,8 @@ Obj.Method;
   between *calling* it and *referencing it as a procedural value*. Resolution is
   **context-sensitive**: in a context expecting a procedural/method-pointer type
   (assignment to a `procedure of object` var, `@`-free event hookup) it is a
-  *reference*; otherwise it is a *call*. The parser must defer this to semantic
-  analysis with the operand type known.
+  *reference*; otherwise it is a *call*. The syntax does not tell the two
+  apart; the expected type does.
 - *`@Foo`* is never a call: it is the routine's address (4.8).
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
@@ -244,7 +243,7 @@ else
   same rule holds for `while`, `until` and an inline `if`'s condition; what is
   accepted besides Boolean (any `ByteBool`/`WordBool`/`LongBool`, a
   `Variant`, a record with `Implicit` to Boolean, a record with `class
-  operator True` - 9.3.1) is stated once in 2.1.1 /
+  operator True` - 9.3.2) is stated once in 2.1.1 /
   2.2.2. dcc64 37.0, 2026-10-30.
 - *AST:* `IfStmt { cond, thenStmt, elseStmt? }`. Distinct node from the inline-`if`
   *expression* (5.4.1).
@@ -286,7 +285,7 @@ end;
 
 - ⚠️ *Selector type:* must be an **ordinal** type (integer, `Char`, enumerated,
   `Boolean`). **Strings and floats are NOT allowed** - there are no string case
-  labels. Enforce in semantic check.
+  labels.
   A string or real selector is `E2001 Ordinal type required`; a `Variant`
   selector is accepted (2.1.1's position table) and matches `V := '2'`
   against the label `2` at run time.
@@ -313,7 +312,7 @@ end;
   silent. Same on dcc32. dcc64 / dcc32 37.0, 2026-10-30.
 - ⚠️ *A label against the selector, in full* (dcc64 / dcc32 37.0, 2026-11-28).
   A label is judged as the same constant assigned
-  to the selector's type is (2.6.1: E1012 or W1012 by the constant's size
+  to the selector's type is (2.6.2: E1012 or W1012 by the constant's size
   and the selector's host), with two differences. Over a selector of a
   64-bit host - Int64, UInt64, a `0..5000000000` - the label is checked
   against INTEGER, never the selector: one outside -2147483648 ..
@@ -384,34 +383,24 @@ Caption := if Connected then 'Online' else 'Offline';
   must be BOOLEAN`; a `ByteBool`, a `Variant`, a parameterless `reference to
   function: Boolean` (called) and a record with an `Implicit` to Boolean are
   accepted. dcc64 37.0, 2026-11-20.
-- *Type rule:* the branches must meet in a common type by the concrete rules
-  below - NOT merely be assignable to one: both `1` and `2.5` are assignable
-  to Double, yet `D := if C then 1 else 2.5` is `E2010 Incompatible types:
-  'Integer' and 'Double'` and `D := if C then 2.5 else 1` `E2010 ... 'Double'
-  and 'Integer'` - the refusal is symmetric and the Double target does not
-  help; the same for variables (`if C then I else D`, `if C then D else I`)
-  and for an integer with a Char or string (`if C then 1 else 'x'`, `if C
-  then Ch else 1`). dcc64 37.0, 2026-10-31. The common type is the type of the
-  whole expression. What it is (dcc32 / dcc64 37.0, 2026-10-12): one type
-  stays itself, a distinct one too (`if C then MI else MI` is `TMyI`); integers meet in the narrowest type covering both, a
-  constant adapting as in 4.2.1 - `if C then B else W` Word, `B else Sh`
-  SmallInt, `C else I` and `C else Sh` Int64, `1 else C` Cardinal, `1 else
-  I64` Int64, `I64 else U64` UInt64, `MW else W` Word; two reals Extended
-  (`Sg else D`), Currency on dcc64 with a Currency value (`Cu else D`);
-  text string when a side is string, Char or a literal (`'a' else 'bc'`, `A
-  else 'x'`, `'x' else A` - the literal does NOT take the AnsiString's type
-  here, unlike `+`), except that a Char value with a one-character literal
-  stays Char (`Ch else 'x'`; `Ch else 'xy'` is string), and WideString
-  beside WideString (`A else WS`); `nil` takes the other branch (`nil else
-  Ob2` TO2, `Ob1 else nil` TO1, `nil else nil` Pointer); two classes the
-  ancestor, in either order (`Ob2 else Ob1` and `Ob1 else Ob2` are TO1), and
-  two neither descending from the other their nearest common ancestor
-  (`C1 else C2` of two TB descendants TB, a TB grandchild with a TB child
-  TB, unrelated classes TObject; dcc64 37.0, 2026-11-13); a
-  set constructor the other branch's set type (`St else [e1]` TES). An
-  integer branch with a real one is the `E2010` above in either order,
-  constants and variables alike, assigned or inferred, and so is a Currency
-  branch with an integer one (dcc64 37.0, 2026-11-13).
+- *Type rule:* the branches must meet in a common type, which is the type
+  of the whole expression - NOT merely be assignable to one target, and no
+  target type helps: both `1` and `2.5` are assignable to Double, yet `D
+  := if C then 1 else 2.5` is `E2010 Incompatible types: 'Integer' and
+  'Double'` and `D := if C then 2.5 else 1` `E2010 ... 'Double' and
+  'Integer'`. The common type by branch pair (dcc32 / dcc64 37.0,
+  2026-11-13):
+
+  | branches | common type |
+  |---|---|
+  | one type | itself, a distinct one too (`if C then MI else MI` is `TMyI`) |
+  | two integers | the narrowest type covering both, a constant adapting as in 4.2.1 (step 2): `if C then B else W` Word, `B else Sh` SmallInt, `C else I` and `C else Sh` Int64, `1 else C` Cardinal, `1 else I64` Int64, `I64 else U64` UInt64, `MW else W` Word |
+  | two reals | Extended (`Sg else D`); Currency on dcc64 with a Currency value (`Cu else D`) |
+  | text | `string` when a side is a string, a Char or a literal (`'a' else 'bc'`, `A else 'x'`, `'x' else A` - the literal does NOT take the AnsiString's type here, unlike `+`); a Char value with a one-character literal stays Char (`Ch else 'x'`; `Ch else 'xy'` is string); WideString beside a WideString (`A else WS`) |
+  | `nil` | the other branch's type (`nil else Ob2` TO2, `Ob1 else nil` TO1); `nil else nil` Pointer |
+  | two classes | the ancestor, in either order (`Ob2 else Ob1` and `Ob1 else Ob2` are TO1); of two neither descending from the other their nearest common ancestor (`C1 else C2` of two TB descendants TB, a TB grandchild with a TB child TB, unrelated classes TObject) |
+  | a set constructor | the other branch's set type (`St else [e1]` TES) |
+  | an integer with a real; an integer with a Char or a string; a Currency with an integer | `E2010`, in either order, constants and variables alike, assigned or inferred (`if C then I else D`, `if C then D else I`, `if C then 1 else 'x'`, `if C then Ch else 1`) |
 - *Evaluation:* short-circuit - only the selected branch is evaluated (contrast
   with the `IfThen` RTL functions, which evaluate both arguments).
 - ⚠️ *Extent and precedence* (dcc64 37.0, 2026-09-26): the inline `if` is
@@ -494,18 +483,19 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     counter;
   - a unit/program-level variable is only `W1019` (same text) inside a
     routine, and silent as the counter of a loop in the main program block.
-  More shapes, same rule (dcc64 37.0, 2026-11-20):
-  "local" means the INNERMOST routine, and an anonymous method is a routine
-  of its own - an enclosing routine's local captured by a literal is
-  `E1019`; `Result` and the routine's own locals and value parameters
-  compile; `E1019` also for a class var (from a method or a class method),
-  a `with` target's field (`with LR do for F := ...`), `P^`, `O.FI`, a
-  typed constant, an `out` and an untyped `var` parameter; a
-  program-qualified global (`for Prog.G := ...`) is the global, `W1019`.
-  The bounds must be assignment-compatible with the counter: `for L := 0 to
-  300` over a Byte `L` is `E1012` (over an Integer `to 3000000000` is only
-  `W1012`, 2.6.1's rule; dcc64 37.0, 2026-11-21), `for L := 0 to 'a'` over an Integer `E2010`. The same location rules hold for a `for ... in` element variable
-  (5.5.2). dcc64 37.0, 2026-10-30.
+  More shapes, same rule (dcc64 37.0, 2026-11-20): "local" means the
+  INNERMOST routine, and an anonymous method is a routine of its own - an
+  enclosing routine's local captured by a literal is `E1019`; `Result` and
+  the routine's own locals and value parameters compile; `E1019` also for a
+  class var (from a method or a class method), a `with` target's field
+  (`with LR do for F := ...`), `P^`, `O.FI`, a typed constant, an `out` and
+  an untyped `var` parameter; a program-qualified global (`for Prog.G :=
+  ...`) is the global, `W1019`. The bounds must be assignment-compatible
+  with the counter: `for L := 0 to 300` over a Byte `L` is `E1012` (over an
+  Integer `to 3000000000` is only `W1012`, 2.6.2's rule; dcc64 37.0,
+  2026-11-21), `for L := 0 to 'a'` over an Integer `E2010`. The same
+  location rules hold for a `for ... in` element variable (5.5.2). dcc64
+  37.0, 2026-10-30.
 - *Bounds evaluated once:* both bounds are computed **before** the first
   iteration and not re-evaluated.
 - *Zero iterations:* the body does not run when the start is past the limit
@@ -513,11 +503,12 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
   the loop is removed with `H2135 FOR or WHILE loop executes zero times -
   deleted` (`for I := 3 to 1 do`, `for I := 1 downto 3 do`; `for I := 1 to
   1 do` runs once and is silent). dcc64 / dcc32 37.0, 2026-11-29.
-- ⚠️ *Counter is read-only in the body:* assigning to the loop variable inside the
-  body is a compile error; its value **after** normal completion is undefined.
-  Reading it after the loop warns `W1037 FOR-Loop variable 'I' may be
-  undefined after loop` - but not when the loop body contains a `Break`
-  (`for I := 0 to 3 do if I = 2 then Break; Writeln(I)` is silent). dcc64 37.0, 2026-10-30.
+- ⚠️ *Counter is read-only in the body:* assigning to the loop variable
+  inside the body is a compile error; its value **after** normal completion
+  is undefined. Reading it after the loop warns `W1037 FOR-Loop variable 'I'
+  may be undefined after loop` - but not when the loop body contains a
+  `Break` (`for I := 0 to 3 do if I = 2 then Break; Writeln(I)` is silent).
+  dcc64 37.0, 2026-10-30.
   - *What counts as a write* - each `E2081 Assignment to FOR-Loop variable
     'I'`: `I := ...`; `Inc(I)` / `Dec(I, 2)`, bare or `System.Inc(I)`; a
     nested `for I := ...` (`to` or `downto`) or `for I in ...` on the same
@@ -527,8 +518,7 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     1 do`). Passing the counter to a `var` or `out` parameter, to an untyped
     `var` one (`FillChar(I, 4, 0)`) or as `Val`'s `Code` is only `W1015
     FOR-Loop variable 'I' cannot be passed as var parameter`; `@I` is
-    accepted. dcc reports a nested `downto` loop inside a `to` loop twice, on
-    the same line. dcc64 37.0, 2026-10-29.
+    accepted. dcc64 37.0, 2026-10-29.
 - ⚠️ *Scope of inline counter:* limited to **the loop statement** - an exception
   to the general to-end-of-enclosing-block rule of 03 §3.1.3. Sibling loops may
   reuse the same counter name.
@@ -564,9 +554,7 @@ for var Item in MyList do Process(Item);
   a string, static/dynamic array, or set - **or** a class, record or
   interface satisfying the **enumerator pattern**: it exposes `function
   GetEnumerator` returning a type with `function MoveNext: Boolean` and a
-  `property Current`. The loop element type = the type of `Current`. The
-  parser emits a `ForInStmt`; **semantic analysis** resolves `GetEnumerator`
-  and the element type.
+  `property Current`. The loop element type = the type of `Current`.
 - ⚠️ *A helper's `GetEnumerator` counts for a class or a record only*
   (Delphi has no interface helpers):
   - a class helper's hides the class's own (15.3.3) - over `TList0` with its
@@ -579,8 +567,8 @@ for var Item in MyList do Process(Item);
   - anything else is `E2430` even with a helper whose GetEnumerator fits:
     `Integer`, `Double`, an enum, a typed pointer - though the helper itself
     is active (`N.GetEnumerator.Current.OnlyFoo` compiles);
-  - a record with BOTH its own GetEnumerator and a record helper's stops
-    dcc64 with `F2084 Internal Error` - code that compiles never has one.
+  - a record with BOTH its own GetEnumerator and a record helper's does
+    not compile (dcc64 37.0 stops with `F2084 Internal Error`).
   dcc64 37.0, 2026-10-31.
 - ⚠️ *The pattern is checked member by member, and stricter than "has these
   names"* (dcc64 37.0). Each failure is `E2431 for-in statement cannot
@@ -599,24 +587,20 @@ for var Item in MyList do Process(Item);
     compiles; a `private`
     `MoveNext` of the enumerator fails for `'MoveNext'`. A type with no
     `GetEnumerator` (`TObject`) fails the same way.
-  What passes (dcc64 37.0, 2026-11-21): a GetEnumerator inherited from a public ancestor method, one of an
-  interface, an enumerator nested in the collection's class, a `MoveNext:
-  LongBool` (a Boolean type, not Boolean itself), a generic class's nested
-  enumerator, and the RTL's collections (TList<T>, TDictionary<K,V> and its
-  Keys / Values, TStrings, TObjectList<T>, TCollection, TComponent,
-  TQueue<T>, TEnumerable<T>, TJSONArray, `TRttiContext.GetTypes`). A record
-  helper whose GetEnumerator returns a record nested in a class
-  (`TBase.TEn`), over a record that has none, stops dcc64 with `F2084
-  Internal Error` at the `end.` after the loop.
-  A collection that is no candidate at all - an `Integer`, `nil` (typed
-  `Pointer`) - is `E2430 for-in statement cannot operate on collection type
-  'Integer'`; a TYPE written as the collection (`for X in TArray<Integer>
-  do`) is `E2029 '(' expected but 'DO' found`. Every scalar and pointer is
-  such a non-candidate, named by its type: Char, Boolean, Variant, Double,
-  an enumeration, `PChar` ('PWideChar'), `PInteger`, `Pointer`, `(nil)`
-  (dcc64 37.0, 2026-11-20). A `GetEnumerator` that is a
-  PROCEDURE crashes dcc (`F2084 Internal Error`) - code that compiles
-  never has one.
+  What passes (dcc64 37.0, 2026-11-21): a GetEnumerator inherited from a
+  public ancestor method, one of an interface, an enumerator nested in the
+  collection's class, a `MoveNext: LongBool` (a Boolean type, not Boolean
+  itself) and a generic class's nested enumerator. A record helper whose
+  GetEnumerator returns a record nested in a class (`TBase.TEn`), over a
+  record that has none, does not compile (dcc64 37.0: `F2084 Internal
+  Error`). A collection that is no candidate at all - an `Integer`, `nil`
+  (typed `Pointer`) - is `E2430 for-in statement cannot operate on
+  collection type 'Integer'`; a TYPE written as the collection (`for X in
+  TArray<Integer> do`) is `E2029 '(' expected but 'DO' found`. Every scalar
+  and pointer is such a non-candidate, named by its type: Char, Boolean,
+  Variant, Double, an enumeration, `PChar` ('PWideChar'), `PInteger`,
+  `Pointer`, `(nil)` (dcc64 37.0, 2026-11-20). A `GetEnumerator` that is a
+  PROCEDURE does not compile either (`F2084 Internal Error`).
 - *The element variable* follows the 5.5.1 counter's location rules (`E1019`
   for a field or a `var` parameter, `W1019` for a global in a routine) and is
   read-only in the body (`X := 5` and `Inc(X)` are `E2081`). `Current` need
@@ -629,8 +613,7 @@ for var Item in MyList do Process(Item);
   Char`, `set of 'a'..'z'`, a `['a'..'c']` constructor) walks byte
   characters ANY character variable takes - `for C in S` of a Char or a
   WideChar over a `set of AnsiChar` and `for A in SC` of an AnsiChar over a
-  `set of Char` compile (Data.DB's TField.IsValidChar walks its `set of
-  AnsiChar` ValidChars with a Char), while the same Char over an `array of
+  `set of Char` compile, while the same Char over an `array of
   AnsiChar` or an AnsiString is `E2010 Incompatible types: 'Char' and
   'AnsiChar'` (dcc32 / dcc64 37.0, 2026-11-07). dcc64 37.0,
   2026-10-30.
@@ -725,44 +708,44 @@ until Succeeded or (Tries >= MaxTries);
 
 ## 5.6 Flow-control statements
 
-> ⚠️ **Lexical fact for all of 5.6.1-5.6.3 (and 5.6.5, `Halt`):** `Break`,
-> `Continue`, and `Exit` are
-> **standard (intrinsic) procedures declared in `System`, not reserved words.**
-> They parse as ordinary `CallStatement`s. Their loop/routine-control meaning is
-> applied during semantic analysis, which also rejects `Break`/`Continue` outside
-> a loop. Consequence: they can be shadowed by a user identifier, and the lexer
-> must **not** tokenise them as keywords. With a program's
-> own `procedure Break;` a `Break` in a `for` body calls it and the loop runs
-> on; with `procedure Exit(N: Integer)` `Exit(5)` in a function calls it and
-> the function goes on; `System.Break` / `System.Exit` reach the intrinsics
-> past such a declaration (and past a variable named `Break`). dcc64 37.0,
-> 2026-10-30.
->
-> The limits are the intrinsics', after 3.3.2 lookup: a QUALIFIED
-> `System.Exit(1)` in a procedure is E2025, `System.Break` /
-> `System.Continue` outside a loop E2097, `System.Exit(2)` in a `finally`
-> of a function E2126 - exactly as the bare forms. A USED unit's own
-> `procedure Break` / `procedure Exit(X: Integer)` hides the intrinsic like
-> a program's (the `uses` are searched before System): `Break` outside a
-> loop is then a plain call, and a bare `Exit;` is that procedure called
-> without its argument, `E2035 Not enough actual parameters` (6.6.1: a call
-> statement of a set with nothing callable without arguments) - and with
-> `overload` on that `Exit(X: Integer)` the intrinsic does not join the set:
-> a bare `Exit;` is `E2250`; `QU.Break`
-> names the unit's. A variable `Break` in a used unit (`Break := 1`) is a
-> variable. dcc64 37.0, 2026-11-23.
->
-> Codes and limits (dcc64 37.0, 2026-10-30): `Break` / `Continue`
-> outside a loop is `E2097 BREAK or CONTINUE outside of loop` - and an
-> anonymous method's body is outside the loop it is written in
-> (`for ... do P := procedure begin Break end` is E2097). Leaving a
-> `finally` part with any of the three is `E2126` - the rule, and its
-> empty-guarded-part exception, are 18's; from an `except` part all three
-> are allowed. A `Break` in a `finally` part with no loop
-> around it at all is E2097, not E2126; a loop is found through `case`,
-> `with`, `if` and compound statements (`for ... do case I of 0: Break; else
-> Continue end`, `for ... do with O do Break` compile) - dcc64 37.0,
-> 2026-11-21.
+`Break`, `Continue`, `Exit` and `Halt` (5.6.5) are **standard procedures
+of `System`, not reserved words**: the lexer gives an identifier, the
+statement is an ordinary `CallStatement`, and the loop or routine it acts
+on is that of the intrinsic the name binds to. The rules the first three
+share:
+
+- ⚠️ *The name is found by the ordinary lookup (3.3.2), and any declaration
+  found first replaces the intrinsic.* With a program's own `procedure
+  Break;` a `Break` in a `for` body calls it and the loop runs on; with
+  `procedure Exit(N: Integer)` `Exit(5)` in a function calls it and the
+  function goes on; a variable named `Break`, the program's or a used
+  unit's, is a variable (`Break := 1`).
+  A USED unit's own `procedure Break` / `procedure Exit(X: Integer)` hides
+  the intrinsic like a program's (the `uses` are searched before System):
+  `Break` outside a loop is then a plain call, and a bare `Exit;` is that
+  procedure called without its argument, `E2035 Not enough actual
+  parameters` (6.6.1: a call statement of a set with nothing callable
+  without arguments) - and with `overload` on that `Exit(X: Integer)` the
+  intrinsic does not join the set: a bare `Exit;` is `E2250`. `System.Break`
+  / `System.Exit` reach the intrinsics past such a declaration, a variable
+  included; `QU.Break` names the unit's. dcc64 37.0, 2026-11-23.
+- *The limits are the intrinsic's, bare or qualified* (`System.Exit(1)`,
+  `System.Break`, `System.Continue` exactly as the bare forms):
+  - `Break` / `Continue` outside a loop is `E2097 BREAK or CONTINUE outside
+    of loop` - and an anonymous method's body is outside the loop it is
+    written in (`for ... do P := procedure begin Break end` is E2097);
+  - `Exit(value)` where the innermost routine has no result is `E2025`
+    (5.6.3);
+  - leaving a `finally` part with any of the three is `E2126`
+    (`System.Exit(2)` in a `finally` of a function too) - the rule and its
+    empty-guarded-part exception are 18.2.1's; from an `except` part all
+    three are allowed. A `Break` in a `finally` part with no loop around it
+    at all is E2097, not E2126.
+
+  dcc64 37.0, 2026-11-23.
+- *A loop is found through* `case`, `with`, `if` and compound statements
+  (`for ... do case I of 0: Break; else Continue end`, `for ... do with O
+  do Break` compile). dcc64 37.0, 2026-11-21.
 
 ### 5.6.1 `Break`
 
@@ -789,8 +772,7 @@ for I := 0 to Count - 1 do
 
 **Semantics & parsing notes**
 
-- *Binds to* the innermost loop; outside any loop it is `E2097` (the 5.6
-  note).
+- *Binds to* the innermost loop; outside any loop it is `E2097` (5.6).
 - *AST:* `Call` with the callee Break - an ordinary call node; the loop it
   leaves is found in semantic analysis.
 
@@ -822,7 +804,7 @@ end;
 
 **Semantics & parsing notes**
 
-- Same intrinsic/shadowing rules as `Break`; `E2097` outside a loop.
+- Lookup and limits: 5.6 (`E2097` outside a loop).
 - *`Continue` transfers to the loop's test,* not to its top: in a `for` to
   the counter's step and bound test, in a `for-in` to the next `MoveNext`,
   in a `while` to the condition, and in a `repeat` to the `until` condition,
@@ -880,7 +862,7 @@ end;
   INNERMOST routine decides), a program's main block and a unit's
   initialization section - `Exit(1)` in each is E2025; in a class function
   or an anonymous function it compiles. dcc64 37.0, 2026-11-21.
-- Intrinsic, not a keyword (see the 5.6 note).
+- Lookup, and the `finally` limit: 5.6.
 - *AST:* `ExitStmt { value? }`.
 
 ### 5.6.4 `goto` and labels
@@ -937,10 +919,8 @@ end;
   a `for` body the counter is undefined - W1036 only); one into or out of a
   `try` statement, a `for-in` whose enumerator has a destructor, or a block
   that declares an inline variable is E2127; one into either branch of an `if`
-  - with or without an `else`, the target in a compound or not - stops the
-  compiler with an internal error (F2084). Enforce what dcc enforces
-  in semantic analysis; a label on a statement in an `if` branch that a `goto`
-  outside it targets is code dcc cannot compile.
+  - with or without an `else`, the target in a compound or not - does not
+  compile (dcc64 37.0 stops with F2084 Internal Error).
 - *A `goto` target is looked up as a label only:* inside `with R do goto Done`
   over a record with a field `Done`, the jump goes to the routine's label
   `Done` (dcc32 / dcc64 37.0, 2026-10-13), and
@@ -978,9 +958,8 @@ Writeln('never reached');
 
 **Semantics & parsing notes**
 
-- Intrinsic (declared in `System`), not a reserved word - same shadowing rule as
-  the 5.6 note above (Appendix B lists it alongside `Break`/`Continue`/`Exit` in
-  the plain-flow intrinsic family).
+- Intrinsic (declared in `System`), not a reserved word - found by lookup
+  as the other three are (5.6; B.4.3).
 - `Halt` optionally takes one `Integer` argument used as the process exit code
   (defaults to 0 when omitted).
 - ⚠️ *`Halt` bypasses `finally` blocks but NOT unit finalization* - it does
@@ -1032,245 +1011,192 @@ end;
 
 **Semantics & parsing notes**
 
-- ⚠️ *Name-resolution hazard (the whole reason to track this carefully):* inside
-  the body, an unqualified identifier is resolved **first** against the members of
-  the `with` targets, **then** against the enclosing scope. With multiple targets
-  `with A, B do`, resolution goes **right-to-left** (the last/innermost target
-  wins). This silently shadows locals/fields and is the classic `with` bug.
-- ⚠️ *A target member the code cannot SEE is passed over* (3.3.2's visibility
-  filter): a `private` member of a class declared in another unit, a `strict
-  private` one outside its class, and the lookup goes on in the declaring
-  class's ancestor, then in the next target, then in the enclosing scopes.
-  dcc64 37.0, 2026-11-06: with
-  `TCv = class(TBase) private State: Integer; strict private Hid: Integer;
-  end` in unit WA and `TBase` declaring a public `State: string`, `with C do
-  Writeln(State)` in another unit prints TBase's string, and `Hid` there is
-  the enclosing routine's parameter. The VCL relies on it: `with Canvas do
-  ... ColorToBorderColor(..., State)` in a TCustomColorBox method of
-  Vcl.ExtCtrls passes the method's `State` parameter, not TCanvas's private
-  `State` field of Vcl.Graphics.
-- ⚠️ *A target member outranks EVERYTHING else in scope* - "first" above is
-  absolute, not merely "before the unit scope". A member wins
-  over an enclosing class's own field, a routine local, a **parameter**, a
-  unit-level global, an **inline `var` declared inside the with body itself**
-  (`with GR do begin var Shared: Integer; Shared := 42; end` is an error when
-  `GR.Shared` is a `string` - the member still won), and even the implicit
-  **`Result`** and **`Self`**: inside `function F: Integer`, `with R do Result
-  := 'x'` compiles when `R.Result` is a `string`, so the member - not the
-  function's return slot - is what that name means.
-  - *The override covers INHERITED members:* a target whose type is declared
-    in the current unit but descends from a class in another one (`TMy =
-    class(TControl)`, or any class with no clause at all - the implicit
-    `TObject`) opens its inherited members too: `with C do Name := 'x'` with
-    `C: TMy` and a local `Name: Integer` compiles and `Name` is
-    `TControl.Name`, in a plain body, a `with R, C do` mixed with a same-unit
-    record, and inside an anonymous method declared in the body. A record has no
-    inherited tier, but it is not closed either: a record helper declared in
-    ANOTHER unit adds members, and they outrank a same-unit declaration of the
-    same name - with `UHelp`'s `record helper for TRec` declaring `function
-    Bump: string` and a unit-level `function Bump: Integer` beside the body,
-    `with R do S := Bump` compiles and prints `helper` (the control `S :=
-    Tag` is `E2010`). dcc64 37.0, 2026-10-31.
-    The record may be the unit's OWN, too: UMain declaring `TRec`,
-    `function Bump: Integer` and, in its implementation `uses`, UHelp -
-    which uses UMain and declares the helper - compiles `with R do S :=
-    Bump` in UMain's body, the helper's (an import cycle is the only way a
-    unit's own type gets another unit's helper; the control `with R do I :=
-    Bump` is `E2010`). Which helper that is follows the position rule of
-    15.3.4. dcc64 37.0, 2026-11-14.
-  - *The member outranks a declaration NESTED in the body as well*, not only
-    the body's own inline var: a nested block's inline var, an anonymous
-    method's parameter or local, an `on E: T do` variable, a `for var`
-    counter. `with P do begin var X: string := 'a'; X := 5; end` (P.X an
-    Integer) compiles and writes P.X; inside a `for Tag := ...` loop, `with C
-    do Tag := 7` writes C's inherited Tag, so it is no `E2081` - while `with
-    C do K := 7` over a target without K still is. dcc32 / dcc64 37.0,
-    2026-10-13.
-  - *Not every name in the body is looked up there:* the dispatch name of a
-    named argument (`Ov.Add(Source := X)`, 4.11.3) is the OLE call's, never a
-    member or an enclosing name - `with L do Ov.Add(Nonexistent := 1)`
-    compiles - and a `goto` target is a label (5.6.4). dcc32 / dcc64 37.0,
-    2026-10-13.
-  - *A name NO target has resolves as it would outside the `with`* - and in a
-    method body that means Self's members, inherited ones included, before a
-    unit-level declaration of the method's unit, a predefined name or a used
-    unit's declaration (the chain of §3.3.2). dcc64 37.0: in
-    `TEd = class(TCtl)`
-    (TCtl in another unit, with a property `Text`, a public field `Kind` and
-    a protected `Insert(const S: string)`), the body `with FCanvas do begin
-    S := Text; Insert('x'); Kind := 7 end` - FCanvas's class having none of
-    the three, declared in TCtl's unit or in TEd's own - reads TCtl.Text
-    (not the predefined file type `Text`), calls TCtl.Insert past a
-    unit-level `procedure Insert(A: Integer; B: string)` of TEd's unit, and
-    assigns TCtl.Kind past a unit-level `const Kind = '...'` (`with Canvas
-    do ... Text` in a control's `Paint` is the VCL's own shape).
-- ⚠️ *A target after the first is resolved INSIDE the targets before it.* This
-  is the point of the multi-target form and not merely a shorthand for several
-  independent targets: target *k* is looked up in the scope opened by targets
-  1..*k*-1, then the enclosing scope. The RTL relies on it heavily -
-  `with DIB, dsbm, dsbmih do` (`Vcl.Graphics`) works only because `dsbm` is a
-  field of `DIB` and `dsbmih` a field of `dsbm`, and `with
-  TDragDockObject(ADragObject), FDockRect do` (`Vcl.Controls`) only because
-  `FDockRect` is a field of the cast.
-- ⚠️ *The override rule two bullets up applies to a later TARGET too, not only to
-  body names.* Target *k* resolving inside targets 1..*k*-1 means a member hit
-  there OUTRANKS whatever else the name denotes: with a global
-  `mid: string` in scope, `with O, mid do W := 7` compiles and means `O.mid`
-  (`W` exists only on the field's type). The same holds for a target name
-  that also names a **used unit**: in `with ZStream, ZLIB do`
-  (`Vcl.Imaging.pngimage`) against `System.ZLib`, `ZLIB` is a field of
-  `ZStream`, and the body's `next_out`, `avail_out` are that field's
-  members. A bare unit name is not a legal target at all.
-- *Multiple targets are nested single-target `with`s:* `with A, B do S` is
-  `with A do with B do S`. That states the two rules above together: the
-  nesting gives both the right-to-left body precedence and the "target sees the earlier
-  targets" scoping, because an inner `with`'s target sits inside the outer
-  `with`'s body.
-- *Targets:* which types open a scope is stated once, under *Which targets
-  those are* below. A target of any other type - a literal and `nil`
-  included (`with 5 do`, `with nil do`) - is
-  `E2018 Record, object or class type required`, and dcc then reports every
-  member in the body as `E2003 Undeclared identifier` as well, since the
-  scope never opened: so for `with V.rgrc do` where `rgrc` is an `array of
-  TRect` - indexing it (`V.rgrc[0]`) is what makes the target legal.
-- A target may be any of the forms that reach a structured value indirectly:
-  a dereference (`P^`), an index (`Arr[I]`), a
-  member chain (`P^.rgrc[0]`), an `as` cast, a *constructor call* - which yields
-  its CLASS, not a result type, in both the paren-less (`TFoo.Create`) and
-  argumented (`TFoo.Create(Self)`) spellings - and indexing a class through its
-  **default array property**, including one it merely INHERITS (`TCollection.
-  Items`, so `with Coll[I] do` is legal on any TCollection descendant).
-  Two of those forms, both from `Vcl`:
-  - the dereference may be of a pointer type written INLINE on the variable's own
-    declaration - `PExtLogPen: ^TExtLogPen` as a local, then `with Result,
-    PExtLogPen^ do` (`Vcl.Graphics.GetPenData`).
-  - the cast may name a NESTED type through its outer one, in another unit:
-    `with TScrollBarStyleHook.TScrollWindow(FMDIScrollSizeBox) do SizeBox := True`
-    (`Vcl.Forms` over a nested class of `Vcl.StdCtrls`).
-- *The full list of accepted target forms* (dcc 37.0):
+- ⚠️ *The scope.* `with T1, ..., Tn do S` is `with T1 do with T2 do ... S`
+  (`with A, B do S` is `with A do with B do S`). A `with` opens, around its
+  body only, one scope nested INSIDE every scope that encloses the
+  statement; its names are exactly what a member lookup on the target's type
+  finds from that place in the code. A name found there is the member; a
+  name not found there resolves as it would outside the `with` (3.3.2). What
+  follows from that:
+  - *A target member outranks EVERYTHING else in scope* - an enclosing
+    class's own field, a routine local, a **parameter**, a unit-level
+    global, an **inline `var` declared inside the with body itself**
+    (`with GR do begin var Shared: Integer; Shared := 42; end` is an error
+    when `GR.Shared` is a `string` - the member still won), and even the
+    implicit **`Result`** and **`Self`**: inside `function F: Integer`,
+    `with R do Result := 'x'` compiles when `R.Result` is a `string`, so
+    the member - not the function's return slot - is what that name means.
+    This silently shadows locals and fields, the classic `with` bug.
+  - *A declaration NESTED in the body is outranked as well:* a nested
+    block's inline var, an anonymous method's parameter or local, an `on
+    E: T do` variable, a `for var` counter. `with P do begin var X: string
+    := 'a'; X := 5; end` (P.X an Integer) compiles and writes P.X; inside a
+    `for Tag := ...` loop, `with C do Tag := 7` writes C's inherited Tag,
+    so it is no `E2081` - while `with C do K := 7` over a target without K
+    still is. dcc32 / dcc64 37.0, 2026-10-13.
+  - *So is a used UNIT's name, in qualifier position.* An undotted `uses`
+    entry is a name in the outermost scope (1.2.3), and a with member
+    outranks it exactly as it outranks a global. In a unit that uses
+    `Lib.Footers`, `with Col do with Footers.Add do Value := ...` compiles
+    and means `Col.Footers.Add` (dcc64 37.0, 2026-09-19) - there not even
+    by outranking: a dotted entry's last segment is no name at all (1.2.3,
+    2026-10-01). `System.Footers.X` is unit-qualified all the same: there
+    the unit is a LONGER prefix and no member is asked about - only the
+    bare head of the chain is subject to the with scope.
+  - *The names are a member lookup's, all of them:*
+    - inherited members, the implicit `TObject`'s included: with `TMy =
+      class(TControl)` declared in the current unit, `C: TMy` and a local
+      `Name: Integer`, `with C do Name := 'x'` compiles and `Name` is
+      `TControl.Name` - in a plain body, in a `with R, C do` mixed with a
+      same-unit record, and inside an anonymous method declared in the
+      body (dcc64 37.0, 2026-10-31);
+    - the type's HELPER members, by 15.3.3's rules unchanged (a helper
+      member hides the type's own of the same name): with `TRecHelper =
+      record helper for TRec`, `with R do Bump` calls the helper's method.
+      A helper declared in ANOTHER unit counts, and its members outrank a
+      same-unit declaration of the same name: with `UHelp`'s `record
+      helper for TRec` declaring `function Bump: string` and a unit-level
+      `function Bump: Integer` beside the body, `with R do S := Bump`
+      compiles and prints `helper` (the control `S := Tag` is `E2010`;
+      dcc64 37.0, 2026-10-31). The record may be the unit's OWN, too:
+      UMain declaring `TRec`, `function Bump: Integer` and, in its
+      implementation `uses`, UHelp - which uses UMain and declares the
+      helper - compiles `with R do S := Bump` in UMain's body, the
+      helper's (the control `with R do I := Bump` is `E2010`). Which
+      helper that is follows the position rule of 15.3.4. dcc64 37.0,
+      2026-11-14;
+    - only the members the code can SEE (3.3.2's visibility filter): a
+      `private` member of a class declared in another unit, or a `strict
+      private` one outside its class, is passed over, and the lookup goes
+      on in the declaring class's ancestor, then in the next target, then
+      in the enclosing scopes. With `TCv = class(TBase) private State:
+      Integer; strict private Hid: Integer; end` in unit WA and `TBase`
+      declaring a public `State: string`, `with C do Writeln(State)` in
+      another unit prints TBase's string, and `Hid` there is the enclosing
+      routine's parameter (dcc64 37.0, 2026-11-06);
+    - closed over the target's instantiation when it is a generic
+      instance: `FThreads: TThreadList<TWorker>` makes `LockList`'s
+      declared `TList<T>` mean `TList<TWorker>`, so `with FThreads.LockList
+      do` opens `TList<TWorker>`. A bare FIELD or PROPERTY of the target is
+      closed the same way as its methods: over `D: TGen<TRec>` with `First:
+      T; Data: TArray<T>`, `with D do X := First.Fld`, `with D do Y :=
+      Data[0].Fld` and `with D do for var E in Data do` read TRec's
+      members, the generic declared in the same unit or in another (dcc64
+      37.0, 2026-11-02);
+    - whatever unit declares the target's type (`with Zone.StandardDate
+      do`, the field's type coming from a unit the body's unit does not
+      name).
+  - *Several targets nest:* the last target's members win in the body
+    (right to left), and a target after the first is resolved INSIDE the
+    targets before it, then in the enclosing scope - `with A, B, C do`
+    where `B` is a field of `A` and `C` a field of `B`, `with TFoo(X),
+    FRect do` where `FRect` is a field of the cast's type. A member found
+    there outranks whatever else the name denotes: with a global `mid:
+    string` in scope, `with O, mid do W := 7` compiles and means `O.mid`
+    (`W` exists only on the field's type), and a later target that also
+    names a used unit is the earlier target's field. A bare unit name is
+    not a legal target at all.
+  - *The scope covers the body only.* A target is evaluated in the
+    enclosing scope (and in the earlier targets'), not in its own: `with
+    A.B do` resolves `A` and `B` outside.
+  - *The scope reaches INTO an anonymous method declared in the body:*
+    `with R do P := procedure begin Writeln(X) end` binds `X` to `R.X` and
+    captures it.
+  - *A name NO target has resolves as it would outside the `with`* - in a
+    method body that means Self's members, inherited ones included, before
+    a unit-level declaration of the method's unit, a predefined name or a
+    used unit's declaration (3.3.2). In `TEd = class(TCtl)` (TCtl in
+    another unit, with a property `Text`, a public field `Kind` and a
+    protected `Insert(const S: string)`), the body `with FCanvas do begin
+    S := Text; Insert('x'); Kind := 7 end` - FCanvas's class having none
+    of the three, declared in TCtl's unit or in TEd's own - reads
+    TCtl.Text (not the predefined file type `Text`), calls TCtl.Insert
+    past a unit-level `procedure Insert(A: Integer; B: string)` of TEd's
+    unit, and assigns TCtl.Kind past a unit-level `const Kind = '...'`
+    (dcc64 37.0).
+- ⚠️ *The target is an expression, typed as any expression is* - the forms
+  of the table below, the cast to a nested type, the class-reference
+  constructor, `inherited Name`, the overload selected by arguments, the
+  generic method with written arguments and the generic instantiation as a
+  qualifier included. Four rules belong to the with position:
+  1. *Only a record, an `object`, a class, an interface or a class
+     reference opens a scope.* A target of any other type is `E2018
+     Record, object or class type required`, and every member named in
+     the body is then `E2003 Undeclared identifier` as well, the scope
+     never having opened: a literal and `nil` (`with 5 do`, `with nil
+     do`), a dynamic or static array (`with V.rgrc do` where `rgrc` is an
+     `array of TRect` - indexing it, `V.rgrc[0]`, is what makes the target
+     legal), a `Variant`, a procedural type - an anonymous-method type
+     such as `TProc` too - and every simple type, even with a helper for
+     that type in scope: under `System.SysUtils`, `with S do
+     Writeln(Length)` (S a string) is `E2018` plus `E2029` on the
+     intrinsic `Length`, and `with I do Writeln(ToString)` `E2018` plus
+     `E2003` `ToString` - the helper does not open.
+  2. *A bare class TYPE NAME or a class reference opens the CLASS scope* -
+     the class variables and class methods (15.2.1). A record type NAME
+     is no target (`with TRec do` is a syntax error, `E2029`).
+  3. *A bare overloaded routine name selects the arity-0 overload* (6.3.3):
+     the syntax provides no arguments, and the empty list is what selects
+     - it may be an overload the class does NOT declare. In a class that
+     overrides `function Bounds(out R: TRect): Boolean` and inherits a
+     parameterless `function Bounds: TRect` from two classes up, `with
+     Bounds do X := (Left + Right) div 2` opens the TRect, not the nearest
+     member's `Boolean`.
+  4. *The implicit pointer dereference does NOT apply.* `P.Field` stands
+     for `P^.Field` (10.1.1), but `with P do` is `E2018`, followed by
+     `E2003` on every member in the body. The `^` is mandatory here.
+- ⚠️ *The write rule is the qualifier's, not the with's:* a with target is
+  the implicit qualifier of the names it supplies, and exactly the writes
+  refused through an explicit qualifier are refused through it - a write
+  into a part of a VALUE that is no variable, `E2064 Left side cannot be
+  assigned to`. Parentheses make a target such a value: `with (R) do X :=
+  1` opens the scope (no `E2018`) and is `E2064` - the members are
+  readable and not assignable. A value is a parenthesised
+  expression, a call's result (`GetR.X := 1`, `with GetR do X := 1`, a
+  paren-less method `R.Me.X := 1`), and a property's value however it is
+  read - `O.PR.X := 1` and `with O.PR do X := 1` are `E2064` with
+  `property PR: TRec read FR write FR` as with a getter, and so is `O[0].X
+  := 1` through a default array property; a field of one of those is a
+  value too (`(R).Sub.Y := 1`, `with (R), Sub do Y := 1`), and so is an
+  element of a static array value (`(SA)[0].X := 1`, `GetSA[0] := 1`).
+  The part written is a field, or a property whose `write` names a field
+  (`with (R) do PX := 1`, PX `read X write X`: `E2064`); a property with a
+  setter METHOD is a call on the value and compiles (`with (R) do Z :=
+  1`). Not values: a cast of a variable (`TRec(R).X := 1` compiles), a
+  selection through a class, an interface or a dereference (`(O).R.X :=
+  1` compiles; `with (P^) do X := 1` is `E2064` all the same - the
+  parenthesis around the dereferenced record is the value),
+  a dynamic array's element (`with (R) do DA[0] := 1` compiles), and a
+  `class var` named through a value (`with GetR do CV := 1` compiles). A
+  value passed to a `var` parameter is `E2197 Constant object cannot be
+  passed as var parameter` instead (`Inc2(GetR.X)`), while the intrinsic
+  `Inc(X)` in `with (R) do` says `E2064`. dcc64 37.0, 2026-11-13.
+- *Two names in the body are never looked up in the with scope:* the
+  dispatch name of a named argument (`Ov.Add(Source := X)`, 4.11.3) is the
+  OLE call's, never a member or an enclosing name - `with L do
+  Ov.Add(Nonexistent := 1)` compiles - and a `goto` target is a label
+  (5.6.4). dcc32 / dcc64 37.0, 2026-10-13.
+- *The target forms* (dcc 37.0); they compose - `with FindData(V)^ do` is
+  call, pointer result, dereference:
 
   | form | example | notes |
   |---|---|---|
   | variable / field / parameter | `with Rec.Field do` | |
   | property | `with Canvas do` | including an INHERITED one, and a bare redeclaration (`property Items;`), which has no type of its own - 13.1.4 |
-  | parameterless function call | `with GetRecord do` | the RESULT type; if the name is OVERLOADED, the arity-0 overload - see below |
-  | constructor call | `with TFoo.Create do` | the CLASS; both spellings |
-  | typecast | `with TVarData(X) do` | the cast's TYPE, not the callee's |
+  | parameterless function call | `with GetRecord do` | the RESULT type; if the name is OVERLOADED, the arity-0 overload (rule 3) |
+  | constructor call | `with TFoo.Create do` | the CLASS, not a result type; both spellings (`TFoo.Create`, `TFoo.Create(Self)`) |
+  | typecast | `with TVarData(X) do` | the cast's TYPE, not the callee's - a cast and a call look alike, what the name resolves to decides; the type may be a NESTED one named through its outer type, of another unit too (`with TOuter.TInner(X) do`) |
   | `as` cast | `with Obj as TSub do` | |
-  | dereference | `with P^ do` | the POINTEE, chasing alias chains |
-  | index | `with Arr[I] do` | element type, or a default array property; a comma list peels ONE LEVEL PER INDEX - `with M[I, J] do` over `TMatrix = array of TRow; TRow = array of TRec` opens TRec, not TRow |
-  | `inherited Name` | `with inherited Canvas do` | 12.1.2 - the member is looked up from the ANCESTOR of the enclosing method's class, never from the class itself (`Vcl.ExtCtrls`) |
-  | class reference | `with C do` where `C: class of TBase` | exposes TBase's class vars and class methods (15.2.1) |
+  | dereference | `with P^ do` | the POINTEE, chasing alias chains (`PAlias = PRec = ^TRec`); the pointer type may be written INLINE on the variable's own declaration (`P: ^TRec`) |
+  | index | `with Arr[I] do` | element type, or a default array property, one the class merely INHERITS included (`with Coll[I] do`); a comma list peels ONE LEVEL PER INDEX - `with M[I, J] do` over `TMatrix = array of TRow; TRow = array of TRec` opens TRec, not TRow |
+  | member chain | `with P^.rgrc[0] do` | each selector as in any expression |
+  | `inherited Name` | `with inherited Canvas do` | 12.1.2 - the member is looked up from the ANCESTOR of the enclosing method's class, never from the class itself |
+  | class reference | `with C do` where `C: class of TBase` | exposes TBase's class vars and class methods (rule 2) |
   | bare class TYPE NAME | `with TBase do Tick` | same reach as the class reference - legal, though the target is a TYPE rather than a value |
   | interface-typed designator | `with I do Go` | |
-  | parenthesised designator | `with (R) do` | see the caveat below |
-  | function call WITH arguments | `with GetRec(I) do` | the RESULT type of the overload the ARGUMENTS select (6.3.1) - not of the nearest declaration of the name; a constructor with arguments is still the CLASS |
+  | parenthesised designator | `with (R) do` | a value: the write rule above |
+  | function call WITH arguments | `with GetRec(I) do` | the RESULT type of the overload the ARGUMENTS select (6.3.5) - not of the nearest declaration of the name; a constructor with arguments is still the CLASS |
   | generic METHOD, type arguments written | `with TFactory.Make<TImage>(Owner) do WrapMode := ...` | the result type with the written arguments substituted - `T` is TImage here (16.5.1); when they are not written they are inferred from the arguments the same way |
   | generic CLASS instantiation as the qualifier | `with TFactory<TLayout>.Make(P) do StyleName := ...` | a static class function's `T` result closed over the instantiation - TLayout |
-  | member chain through an OUTER target | `with Col do with Footers.Add do` | `Footers` is a member of the outer target, resolved by the outer with scope; the inner target types from there - including when `Footers` also names a used unit (see the qualifier rule below) |
-
-- ⚠️ *A call target is subject to OVERLOAD RESOLUTION, against an empty argument
-  list.* The syntax provides no arguments, so the target selects the arity-0
-  overload (6.3.1) - and it may be the one the class does NOT declare: in a
-  class that overrides `function Bounds(out R: TRect): Boolean` and inherits
-  a parameterless `function Bounds: TRect` from two classes up, `with Bounds
-  do X := (Left + Right) div 2` opens the TRect, not the nearest member's
-  `Boolean`. There is no argument list to read; the empty list is what
-  selects.
-- ⚠️ *Two negatives:*
-  - *The implicit pointer dereference does NOT extend to a with target.* Object
-    Pascal lets `P.Field` stand for `P^.Field`, but dcc rejects
-    `with P do` outright with `E2018`, followed by `E2003` on every member in
-    the body. The `^` is mandatory here.
-  - *Parentheses demote the target to a VALUE.* `with (R) do X := 1` opens the
-    scope (no `E2018`) but reports `E2064 Left side cannot be assigned to` - the
-    members are readable and not assignable.
-  - *Which targets those are.* The opening rule is by the target's
-    TYPE: a record, an `object`, a class, an interface, a class reference
-    (and a bare class type name) open; a pointer without `^`, a dynamic or
-    static array, a `Variant`, a procedural type - an anonymous-method type
-    such as `TProc` too - and every simple type are `E2018`, even with a
-    helper for that type in scope: under `System.SysUtils`, `with S do
-    Writeln(Length)` (S a string) is `E2018` plus `E2029` on the intrinsic
-    `Length`, and `with I do Writeln(ToString)` `E2018` plus `E2003`
-    `ToString` - the helper does not open. A record type NAME is no target
-    (`with TRec do` is a syntax error, `E2029`).
-  - *The write rule is the qualifier's, not the with's:* a with target is the
-    implicit qualifier of the names it supplies, and dcc refuses exactly the
-    writes it refuses through an explicit one - a write into a part of a
-    VALUE that is no variable, `E2064`. A value is a parenthesised
-    expression, a call's result (`GetR.X := 1`, `with GetR do X := 1`, a
-    paren-less method `R.Me.X := 1`), and a property's value however it is
-    read - `O.PR.X := 1` and `with O.PR do X := 1` are `E2064` with
-    `property PR: TRec read FR write FR` as with a getter, and so is `O[0].X
-    := 1` through a default array property; a field of one of those is a
-    value too (`(R).Sub.Y := 1`, `with (R), Sub do Y := 1`), and so is an
-    element of a static array value (`(SA)[0].X := 1`, `GetSA[0] := 1`).
-    The part written is a field, or a property whose `write` names a field
-    (`with (R) do PX := 1`, PX `read X write X`: `E2064`); a property with a
-    setter METHOD is a call on the value and compiles (`with (R) do Z :=
-    1`). Not values: a cast of a variable (`TRec(R).X := 1` compiles), a
-    selection through a class, an interface or a dereference (`(O).R.X :=
-    1` compiles; `with (P^) do X := 1` is `E2064` all the same - the
-    parenthesis around the dereferenced record is the value),
-    a dynamic array's element (`with (R) do DA[0] := 1` compiles), and a
-    `class var` named through a value (`with GetR do CV := 1` compiles). A
-    value passed to a `var` parameter is `E2197 Constant object cannot be
-    passed as var parameter` instead (`Inc2(GetR.X)`), while the intrinsic
-    `Inc(X)` in `with (R) do` says `E2064`. dcc64 37.0, 2026-11-13.
-- ⚠️ *The target's type may be declared in ANOTHER unit* (`with
-  LTZ.StandardDate do`, where the field's type comes from `Winapi.Windows` -
-  `System.DateUtils.pas`): its members are in the with scope all the same.
-- ⚠️ *A target designator is evaluated in the ENCLOSING scope, not its own
-  with scope* - the scope covers the body only. `with A.B do` resolves `A`
-  and `B` outside, so an identifier inside a target expression must not be
-  looked up among the target's own members.
-- *Order for an unqualified name in the body:* the with scopes first -
-  innermost `with` before outer ones; within one `with`, targets
-  right-to-left - and then, because the with scope is opened *inside* the
-  enclosing body, the name resolves by 3.3.2 from the enclosing position,
-  exactly as it would outside the `with`.
-- ⚠️ *The override rule holds in QUALIFIER position too, against a used UNIT's
-  name.* An undotted `uses` entry is a name in the outermost scope (1.2.3),
-  and a with member outranks it exactly as it outranks a global. In a unit
-  that uses `Lib.Footers`, `with Col do with Footers.Add do Value
-  := ...` compiles and means `Col.Footers.Add` (dcc64 37.0, 2026-09-19) -
-  there not even by outranking: a
-  dotted entry's last segment is no name at all (1.2.3, 2026-10-01).
-  `System.Footers.X` is unit-qualified all the same: there the unit is a
-  LONGER prefix and no member is asked about - only the bare head of the
-  chain is subject to the with scope.
-- ⚠️ *A target is typed as any expression is* - the cast to a nested type,
-  the class-reference constructor, `inherited Name`, the overload selected
-  by arguments, the generic method with written arguments, the generic
-  instantiation as a qualifier included. What the with position ADDS is
-  small and stated above: a bare type name or class reference opens the CLASS scope, a
-  bare overloaded name selects the arity-0 overload, parentheses demote the
-  target to a value, the implicit pointer dereference does not apply. Those
-  are rules about the position; the typing itself is the ordinary one.
-- The RTL writes the target forms of the table: the typecast `with
-  TVarData(ParamValues[I]) do` in `System.ObjAuto.pas` - a cast and a call
-  look alike, what the name resolves to decides - and the dereference `with
-  LVarData^ do` through `PAlias = PVarData = ^TVarData` in
-  `System.Variants.pas`. The forms compose: `with
-  FindVarData(V)^ do` is call, pointer result, dereference
-  (`System.Variants.pas`).
-- ⚠️ *The with scope carries the target type's HELPER members too.*
-  With `TRecHelper = record helper for TRec`, `with R do Bump` calls the
-  HELPER's method unqualified, and 15.3.3's rules apply unchanged (a helper
-  member hides the type's own of the same name). So the scope a `with` opens is
-  not "the type's member scope" but "whatever a member lookup on that type
-  would find" - helpers, inherited members and implicit `TObject` included.
-- ⚠️ *The with scope reaches INTO an anonymous method declared in the body.*
-  `with R do P := procedure begin Writeln(X) end` binds `X` to
-  `R.X` and captures it.
-- *A member's type must be closed over the target's instantiation frame.* When
-  the target is a generic instance, the member's DECLARED type is written in the
-  open parameters: `FThreads: TThreadList<TWorker>` makes `LockList`'s declared
-  `TList<T>` mean `TList<TWorker>`, so `with FThreads.LockList do` opens
-  `TList<TWorker>` and its members have that element type. A bare FIELD or PROPERTY of the target
-  is closed the same way as its methods: over `D: TGen<TRec>` with `First: T;
-  Data: TArray<T>`, `with D do X := First.Fld`, `with D do Y := Data[0].Fld`
-  and `with D do for var E in Data do` read TRec's members, the generic
-  declared in the same unit or in another (dcc64 37.0, 2026-11-02).
+  | member chain through an OUTER target | `with Col do with Footers.Add do` | `Footers` is a member of the outer target, resolved by the outer with scope; the inner target types from there - including when `Footers` also names a used unit (the qualifier rule above) |
 - *AST:* `WithStmt { targets: Designator[], body }`.

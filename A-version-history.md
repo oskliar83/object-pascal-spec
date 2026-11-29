@@ -4,8 +4,8 @@ Source-of-truth table for the **Introduced** / **Deprecated** tags used
 throughout this reference. "Key language additions" lists only *language &
 compiler* milestones - not RTL/VCL/IDE.
 
-> The rows follow the "What's New" pages of each release; a row marked
-> "version not confirmed" is not confirmed there.
+> The rows follow the "What's New" pages of each release. A cell marked
+> `[n]` has a note below the table.
 
 | Version | Codename | Year | Key language / compiler additions |
 |---------|----------|------|-----------------------------------|
@@ -19,48 +19,47 @@ compiler* milestones - not RTL/VCL/IDE.
 | Delphi 7 | - | 2002 | Compiler warnings/hints maturity; `deprecated`/`platform`/`library` hint directives |
 | Delphi 8 | - | 2003 | .NET compiler (language extensions for .NET; later dropped) |
 | Delphi 2005 | - | 2004 | **Inline functions** (`inline`); **`for-in` loop**; nested types/constants; multi-unit namespaces groundwork |
-| Delphi 2006 | (BDS) | 2005 | **Records with methods**; **operator overloading** (on records); **class helpers**; **strict private/protected**; **`sealed`/`final`/`abstract`** classes; class `var` |
+| Delphi 2006 | (BDS) | 2005 | **Records with methods**; **operator overloading** (on records) `[1]`; **class helpers**; **strict private/protected**; **`sealed`/`final`/`abstract`** classes; class `var` |
 | Delphi 2007 | - | 2007 | (minor; Unicode prep) |
 | Delphi 2009 | - | 2008 | **Generics** (Win32 native); **anonymous methods**; **Unicode `string` = `UnicodeString`**; `AnsiString` with codepage |
 | Delphi 2010 | - | 2009 | **Extended RTTI**; **custom attributes**; **class constructors/destructors**; `delayed` external |
 | Delphi XE | - | 2010 | Regular-expressions RTL (lib); language stable |
-| Delphi XE2 | - | 2011 | **64-bit Windows compiler**; FireMonkey; `PByte`-style pointer math contexts; initial macOS compiler (version not confirmed - see note below) |
-| Delphi XE3 | - | 2012 | **Record helpers for intrinsic types** (string, Integer, Double, …) |
-| Delphi XE4 | - | 2013 | **Mobile (iOS) ARM compiler**; **ARC** (automatic reference counting) for objects on mobile 🧪; `String` immutability rules on mobile |
+| Delphi XE2 | - | 2011 | **64-bit Windows compiler**; FireMonkey; `PByte`-style pointer math contexts; initial macOS compiler `[6]` |
+| Delphi XE3 | - | 2012 | **Record helpers for intrinsic types** (string, Integer, Double, …) `[2]` |
+| Delphi XE4 | - | 2013 | **Mobile (iOS) ARM compiler**; **ARC** (automatic reference counting) for objects on mobile 🧪 `[4]`; `String` immutability rules on mobile |
 | Delphi XE5 | - | 2013 | Android ARM compiler |
 | Delphi XE6 | - | 2014 | (minor) |
 | Delphi XE7 | - | 2014 | **Dynamic array** `+` concatenation & literal init for managed types |
-| Delphi XE8 | - | 2015 | `FixedInt`/`FixedUInt`; extended type helpers reach; first ARM 64-bit compiler, targeting iOS (version not confirmed - see note below) |
+| Delphi XE8 | - | 2015 | `FixedInt`/`FixedUInt`; extended type helpers reach; first ARM 64-bit compiler, targeting iOS `[6]` |
 | Delphi 10.0 | Seattle | 2015 | (minor) |
-| Delphi 10.1 | Berlin | 2016 | **`[weak]`/`[unsafe]`/`[volatile]` attributes on ALL compilers** (previously mobile/ARC-only); `UTF8String`/`RawByteString` restored on mobile |
+| Delphi 10.1 | Berlin | 2016 | **`[weak]`/`[unsafe]`/`[volatile]` attributes on ALL compilers** (previously mobile/ARC-only) `[3]`; `UTF8String`/`RawByteString` restored on mobile |
 | Delphi 10.2 | Tokyo | 2017 | **Linux (x64) compiler**; (minor language) |
 | Delphi 10.3 | Rio | 2018 | **Inline variables** (`var x := …` in a block) + **type inference**; mobile ARC **deprecated** (path to removal) 🧪 |
 | Delphi 10.4 | Sydney | 2020 | **Custom managed records** (record `operator Initialize/Finalize/Assign`); **ARC removed** - unified manual memory model on all platforms |
-| Delphi 11 | Alexandria | 2021 | **Binary literals** (`%1010`); **digit separator** (`1_000_000`); native macOS ARM64 (Apple M1) codegen (version not confirmed - see note below) |
+| Delphi 11 | Alexandria | 2021 | **Binary literals** (`%1010`); **digit separator** (`1_000_000`); native macOS ARM64 (Apple M1) codegen `[6]` |
 | Delphi 12 | Athens | 2023 | **Multiline / long string literals** (triple-quote `'''`); weak type alias for `NativeInt`; NaN comparison handling; disabling FP exceptions across platforms |
-| Delphi 13 | Florence | 2025 | **Inline `if` (ternary) operator**; **`unmanaged` generic constraint** (16.4.1, dcc-verified: dcc 36.0 has none); **`NameOf`** intrinsic; **`{$PUSHOPT}`/`{$POPOPT}`** directives; **`is not` / `not in`** operators; **`noreturn`** directive; implicit `Self` in record `Initialize`/`Finalize` operators; 64-bit IDE (not language) |
-| Delphi 13.1 | Florence | 2026 | **Arm64EC compiler** (Windows-on-Arm, LLVM 20) - *no new syntax*; compiler fixes: AnsiChar/ShortString overload regression, ternary-`if` type-compatibility improvements; new warning W1080 (`noreturn` proc with return path) |
+| Delphi 13 | Florence | 2025 | **Inline `if` (ternary) operator**; **`unmanaged` generic constraint** (16.4.1); **`NameOf`** intrinsic; **`{$PUSHOPT}`/`{$POPOPT}`** directives; **`is not` / `not in`** operators; **`noreturn`** directive; implicit `Self` in record `Initialize`/`Finalize` operators; 64-bit IDE (not language) |
+| Delphi 13.1 | Florence | 2026 | **Arm64EC compiler** (Windows-on-Arm, LLVM 20) - *no new syntax* `[5]`; compiler fixes: AnsiChar/ShortString overload regression, ternary-`if` type-compatibility improvements; new warning W1080 (`noreturn` proc with return path) |
 
 ## Notes on contentious version tags
 
-- **Operator overloading**: introduced for *records* in Delphi 2006; classes do
-  not support operator overloading.
-- **Record helpers for intrinsic types**: **XE3** - `TStringHelper`,
-  `42.ToString` etc. date from XE3.
-- **`[weak]`/`[unsafe]`/`[volatile]`**: introduced with mobile ARC (XE4-era),
-  extended to **all compilers in 10.1 Berlin**; survived ARC removal.
-- **ARC** (🧪): lived only on the mobile/NextGen compilers (XE4 → 10.3),
-  fully **removed in 10.4**. Treat all ARC-specific syntax as historical.
-- **Delphi 13.1**: **no new language syntax** - Arm64EC is a new
-  target/toolchain; the compiler changes are fixes (AnsiChar/ShortString
-  overloads, ternary-`if` type compatibility) plus warning W1080. A point
-  release keeps the version number: 13.1 is `CompilerVersion = 37.0`,
-  `RTLVersion = 37.0` and `VER370` and declares no `RTLVersion13x` constant
-  (11.x has `RTLVersion112`), so `{$IF}` cannot tell the point release
-  (1.3.5; dcc64 37.0, 2026-10-30).
-- **`constref` is NOT Delphi** - it is FreePascal's equivalent of Delphi's
-  `const [Ref]`; dcc does not know the word (6.2.3).
-- **Platform compilers**: the first macOS compiler (Intel) is dated XE2, the
-  first ARM 64-bit compiler (iOS) XE8, and the macOS ARM64 compiler
-  Delphi 11. These three versions are not confirmed. The 37.0 toolchain has
-  the ARM64 iOS and ARM64 macOS targets.
+1. **Operator overloading**: introduced for *records* in Delphi 2006;
+   classes do not support operator overloading.
+2. **Record helpers for intrinsic types**: **XE3** - `TStringHelper`,
+   `42.ToString` etc. date from XE3.
+3. **`[weak]`/`[unsafe]`/`[volatile]`**: introduced with mobile ARC (XE4-era),
+   extended to **all compilers in 10.1 Berlin**; survived ARC removal.
+4. **ARC** (🧪): lived only on the mobile/NextGen compilers (XE4 → 10.3),
+   fully **removed in 10.4**. Treat all ARC-specific syntax as historical.
+5. **Delphi 13.1**: Arm64EC is a new target, not new syntax. A point
+   release keeps the version number - 13.1 is `CompilerVersion = 37.0`,
+   `RTLVersion = 37.0` and `VER370` - so `{$IF}` cannot tell it from 13.0
+   (1.3.5).
+6. **Platform compilers**: the first macOS compiler (Intel) is dated XE2, the
+   first ARM 64-bit compiler (iOS) XE8, and the macOS ARM64 compiler
+   Delphi 11. These three versions are not confirmed. The 37.0 toolchain has
+   the ARM64 iOS and ARM64 macOS targets.
+
+Not Delphi: `constref` is FreePascal's equivalent of Delphi's `const
+[Ref]`; dcc does not know the word (6.2.3). The `unmanaged` constraint of
+the Delphi 13 row is absent from dcc 36.0 (16.4.1).

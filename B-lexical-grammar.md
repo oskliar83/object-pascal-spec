@@ -42,10 +42,10 @@ insignificant (**except inside multiline string literals**, B.6.3, and in
 the places listed below). For dcc
 every control character `#0`..`#31` is whitespace, not only space, tab and
 line breaks - a stray `#$12` after a semicolon or an embedded `#0` compiles
-silently (probed dcc64 35.0, 2026-09-16); `#$7F` is E2038 "Illegal character".
+silently (dcc64 35.0, 2026-09-16); `#$7F` is E2038 "Illegal character".
 Nothing above `#$7F` is whitespace: NBSP (U+00A0), NEL (U+0085), U+2028 and
 U+3000 are identifier characters (B.3) - `X:<NBSP>Integer` is `E2003
-Undeclared identifier: '<NBSP>Integer'` (dcc64 37.0, probed 2026-10-14).
+Undeclared identifier: '<NBSP>Integer'` (dcc64 37.0, 2026-10-14).
 
 **Where whitespace IS significant.** Each is stated in the section it
 cites; this list only gathers them:
@@ -68,28 +68,25 @@ cites; this list only gathers them:
   `.` `)`, `(` `*`, `/` `/`, `{` and the text after it, two words, a word and
   a number, or a number and a `.` changes the token stream. A gap
   may shrink to zero only when the two tokens re-lex unchanged.
-  One fusion dcc takes back: a `>=` right after type arguments
-  (`TArr<Integer>= nil`, `V.AsType<T>=5`) is the `>` closing them and an `=`
-  (dcc64 37.0 compiles both spellings).
+  One fusion is taken back: a `>=` where the `>` closing type arguments or
+  a declaration's type-parameter list is due (`TArr<Integer>= nil`,
+  `V.AsType<T>=5`, `TFoo<T, U>= class`) is that `>` and an `=` (16.3.1;
+  dcc64 37.0 compiles both spellings).
 
-Nothing else - indentation, line breaks between tokens, blank lines - is
-read by dcc as anything but a separator. Line NUMBERS are read: the `.dcu`
-records them - the line tables and the symbol references, which
-`-$D- -$L- -$Y-` remove, and each routine's line, which stays - so a unit
-whose lines move compiles to the same code and NOT to a byte-identical
-`.dcu`, whatever the switches. And the CODE follows the lines where an
-assertion is compiled: `Assert(C)` passes its line to the RTL as a
-constant, so with `$C+` (the default) a moved `Assert` changes its
-routine's code, and under `-$C-` it does not (dcc64 37.0, 2026-11-10).
-Lines kept, columns moved - spaces inside a line, a token's case - leave
-the `.dcu` byte-identical.
-A line break inserted INTO a line, in a gap between two tokens that lex
-apart (after a `,`, a `;` of a parameter list, a binary operator, `:=`),
-and spaces added to such a gap (before `:=`, `:`, `=`, a trailing comment)
-are separators like any other: a unit wrapped at 80 columns and aligned
-that way compiles to the same code under `-$C-` (dcc64 37.0, 2026-11-11).
-The list above still holds: no such gap is next to a `//` comment,
-inside or between a literal's elements, or around a caret character.
+Nothing else - indentation, line breaks and spaces in a gap between two
+tokens that lex apart, blank lines - is read as anything but a separator:
+a unit wrapped and aligned another way compiles to the same code (dcc64
+37.0, 2026-11-11). Line NUMBERS are read, in two places (dcc64 37.0,
+2026-11-10):
+
+- the `.dcu` records them - the line tables and the symbol references,
+  which `-$D- -$L- -$Y-` remove, and each routine's line, which stays - so
+  a unit whose lines move compiles to the same code and NOT to a
+  byte-identical `.dcu`, whatever the switches; lines kept and columns
+  moved (spaces inside a line, a token's case) leave it byte-identical;
+- `Assert(C)` compiles its line into the code as a constant (4.11), so
+  with `$C+` (the default) a moved `Assert` changes its routine's code,
+  and under `-$C-` it does not.
 
 ### B.2.1 Comment forms
 
@@ -127,7 +124,7 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
   (#$7D)`, a stray `*)` the tokens `*` and `)`. The opener's `*` is not
   shared with a closer: `(*)` opens a comment (dcc64 37.0, 2026-11-29).
 - ⚠️ *"Doc comments" (`///` and `{! … }`) are NOT a distinct grammar
-  production* - dcc-verified, dcc32 37.0: a `///`-prefixed line lexes as an
+  production* - dcc32 37.0: a `///`-prefixed line lexes as an
   ordinary `LineComment` (the extra `/`s are just more comment text, and the
   comment still runs to end-of-line exactly like `//`), and a `{!`-prefixed
   block lexes as an ordinary `BraceComment` - it ends at the very first
@@ -164,19 +161,18 @@ DirectiveBody = ?a directive's name or switch letter and its arguments, up to
 
 **Semantics & parsing notes**
 
-- ⚠️ *Directives change what the parser sees.* Conditional-compilation directives
-  (`{$IFDEF}`, `{$IF}`, `{$ELSEIF}`, `{$ELSE}`, `{$ENDIF}`, `{$IFNDEF}`) include
-  or exclude whole token ranges; `{$INCLUDE}` / `{$I}` splices another file's
-  tokens in. A correct parser must run a **directive/conditional pre-pass** (or
-  interleave it with lexing) - it cannot treat directives as inert comments.
+- ⚠️ *Directives change the token stream.* The conditional directives
+  include or exclude whole token ranges (1.3.2) and `{$INCLUDE}` / `{$I}`
+  splices another file's tokens in (1.3.3) - both before parsing, so a
+  directive is not an inert comment.
 - *The `$` touches the opener and the name touches the `$`* (dcc64 37.0,
   2026-11-29): `{ $R+}` is a comment; `{$ R+}` and `{$}` are `E1030 Invalid
   compiler directive`. The two spellings are one directive: `(*$R+,Q+*)`
   sets both switches. A name the compiler does not know is E1030 in live
   text (1.3.1) and is not read in a skipped branch (1.3.2).
-- `{$PUSHOPT}` / `{$POPOPT}` (13.0): see 1.3.4.
-- Full directive catalogue belongs in [01-program-structure.md](01-program-structure.md);
-  the lexer only needs to *recognise and route* them here.
+- The directives themselves - their forms, the catalogue, `{$PUSHOPT}` /
+  `{$POPOPT}` (1.3.4) - are [chapter 1](01-program-structure.md)'s (1.3);
+  this section is only how one is told from a comment.
 
 ## B.3 Identifiers & case rules
 
@@ -201,7 +197,7 @@ IdentChar  = IdentStart | "0".."9" ;
 - *Case-insensitive:* `Count`, `count`, `COUNT` are the same identifier. Fold case
   for symbol lookup; keep original spelling on the token.
 - ⚠️ *Beyond ASCII too, by Windows' lower-case table - not by Unicode case
-  folding* (dcc64 37.0, probed 2026-10-15). Two
+  folding* (dcc64 37.0, 2026-10-15). Two
   names are one exactly when `CharLowerBuffW` lowers them to the same text:
   A-umlaut and a-umlaut, a Cyrillic or Greek capital and its small letter,
   Y-diaeresis U+0178 and U+00FF, an all-capital digraph U+01C4 and U+01C6,
@@ -214,14 +210,14 @@ IdentChar  = IdentStart | "0".."9" ;
   U+13A0 / U+AB70, Georgian Mtavruli U+1C90 / U+10D0, U+2C7E / U+023F). No
   character from U+0080 up folds into ASCII. A unit named in `uses` folds the
   same way (`uses <a-umlaut>ber` finds `unit <A-umlaut>ber` and qualifies
-  with it); conditional symbols almost so (1.3.2).
+  with it); conditional symbols almost so (1.3.7).
 - ⚠️ *Only the FIRST `&` escapes; any further ones are part of the NAME.*
   `&&op_Equality` names `&op_Equality`, which is a **different** member from
   `op_Equality` - dcc32 37.0 accepts both in one record, and rejects
   `&op_Equality` beside `op_Equality` as a redeclaration. `&&&op_Equality` is
-  accepted as a declaration too (naming `&&op_Equality`). This is how the RTL
-  spells the compiler's internal operator names in source
-  (`class function &&op_Equality(const left, right: TValue): Boolean; static`).
+  accepted as a declaration too (naming `&&op_Equality`). It is the spelling
+  of the compiler's internal operator names in source (`class function
+  &&op_Equality(const left, right: TValue): Boolean; static`).
 - ⚠️ *`&`-escape:* a leading `&` lets a **reserved word be used as an identifier**
   (e.g. `&begin`, `&type`). The `&` is not part of the name. Essential for
   interop and code generation.
@@ -229,16 +225,13 @@ IdentChar  = IdentStart | "0".."9" ;
   one identifier, so the two spellings are freely interchangeable in **both**
   directions - dcc-verified: a parameter declared `var Message` may be written
   `&Message` in the body, one declared `var &Message` may be written `Message`,
-  and the escape is not required merely because a *previous* mention used it.
-  It is not stylistic pedantry: `Vcl.Controls` declares `var Message: TWMKeyDown`
-  and then writes both `&Message.CmdType` and `Broadcast(Message)` inside one
-  routine.
-- ⚠️ *Undocumented: `&` before a numeric literal is accepted* - `X := &1;`
-  compiles (verified against dcc64 37.0) and the RTL ships it
-  (`System.Beacon.pas`: `FMDataMask[…] := &1`). The `&` is ignored. A parser
-  should accept `&` + integer literal, not just `&` + identifier.
+  and the escape is not required merely because a *previous* mention used it:
+  after `var Message: TWMKeyDown` one routine may write both
+  `&Message.CmdType` and `Broadcast(Message)`.
+- ⚠️ *`&` before a numeric literal is accepted and ignored* - `X := &1;`
+  compiles (dcc64 37.0).
 - ⚠️ *Every character above ASCII is an identifier character, letter or not*
-  (dcc64 37.0, probed 2026-10-14): an em dash, the
+  (dcc64 37.0, 2026-10-14): an em dash, the
   euro sign, U+00B2, U+3000, an Arabic-Indic digit, NBSP, NEL, U+2028 and
   U+FEFF start or continue a name, and a combining mark (U+0301, what an
   NFD-decomposed accented name holds) continues one - `var <U+2014>Q,
@@ -369,8 +362,7 @@ layer gives them special treatment only *after* name resolution.
 
 #### The complete intrinsic catalog
 
-Verified against the official "Delphi Intrinsic Routines" list and the D13
-`System.pas`. **Behavior class** drives the parser/semantic treatment:
+**Behavior class** is how a call of the routine is read:
 *plain* = ordinary call (compiler may fold), *type-arg* = accepts a type
 identifier as an argument, *by-ref* = argument(s) must be lvalues,
 *special* = non-standard argument grammar.
@@ -387,7 +379,7 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 | Sets (by-ref) | `Include` `Exclude` |
 | Pointers & addresses (plain) | `Addr` `Assigned` `Ptr` `ReturnAddress` (~XE2) `AddressOfReturnAddress` (~XE2) |
 | Atomics (plain; XE3) | `AtomicIncrement` `AtomicDecrement` `AtomicExchange` `AtomicCmpExchange` `MemoryBarrier` - plus `AtomicCmpExchange128`, **64-bit targets only** (see the platform note) |
-| Varargs (by-ref arg list; **every target but Win32**) | `VarArgStart` `VarArgEnd` `VarArgCopy` `VarArgGetValue` (type-arg) - declared NOWHERE, see the note on `System.pas` |
+| Varargs (by-ref arg list; **every target but Win32**) | `VarArgStart` `VarArgEnd` `VarArgCopy` `VarArgGetValue` (type-arg) - see the note on targets |
 | Special grammar | `Write` `WriteLn` `Read` `ReadLn` `Str` (colon-formatted args, §4.11.2; optional leading file var) `Val` (by-ref out params) `Slice` (open-array args only, §4.11) `Assert` `NameOf` (13.0, identifier arg §4.11.1) |
 | Classic file I/O (by-ref file var) | `Append` `Assign`/`AssignFile` `BlockRead` `BlockWrite` `Close`/`CloseFile` `Eof` `Eoln` `Erase` `FilePos` `FileSize` `Rename` `Reset` `Rewrite` `Seek` `SeekEof` `SeekEoln` `SetTextBuf` `Truncate` - `Flush`❌(RTL, not intrinsic) |
 | Directories | `GetDir` only - `ChDir` `MkDir` `RmDir`❌(RTL, not intrinsic) |
@@ -397,11 +389,11 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
 **Semantics & parsing notes**
 
 - ⚠️ *Shadowing is legal:* `var Exit: Integer;` compiles and hides the intrinsic
-  in that scope - a correct parser keeps these as identifiers and lets scope
-  resolution decide. This is the key difference from B.4.1 words.
+  in that scope - these names are identifiers, bound by the name resolution
+  order (3.3.2). This is the key difference from B.4.1 words.
 - ⚠️ *A USED unit's declaration hides the intrinsic too*, not only a local or
   same-unit one: the intrinsics live in the implicit `System` scope, and every
-  unit in `uses` is searched before it. (dcc-verified, dcc64 37.0: a unit
+  unit in `uses` is searched before it (3.3.2). (dcc64 37.0: a unit
   declaring `procedure Low;` makes a bare `Low;` in its importer call that
   procedure; the same for `High(4)`, `Inc(I)`, `SizeOf`, `Ord`, `Copy`,
   `Assigned`, `Length` - also inside a method body when no member of that
@@ -412,11 +404,9 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
   `function Length(A: TObject): Integer; overload;` in the used unit makes
   `Length('abc')` an `E2250` (no overload matches) - the intrinsic is not
   among the candidates - and a C-runtime-style `function write(h: Integer; p:
-  Pointer; c: Cardinal): Integer;` makes `Write('x')` an `E2010`. RTL
-  units do this: `System.TypInfo` declares `HasWeakRef`, `System.Win.Crtl`
-  declares `close`, `read`, `write` and `rename`.
+  Pointer; c: Cardinal): Integer;` makes `Write('x')` an `E2010`.
   - A GENERIC type of the name hides nothing from a bare reference: arity is
-    part of a type's identity (16.1.2). dcc-verified, dcc64 37.0: with a
+    part of a type's identity (16.1.2). dcc64 37.0: with a
     used unit declaring `Pointer<T> = record` and `Integer<T>`, `var P: Pointer;` is the predefined untyped
     pointer and `Integer` the predefined integer type - the `Integer` inside
     `Pointer<Integer>` too - while `Pointer<Integer>` itself is the unit's
@@ -425,42 +415,28 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
     goes on past a wrong-arity candidate, as 16.1.2 says for declarations.
 - ⚠️ *Boundary cases:* `string`, `file`, `set`, `nil` look like predefined names
   but are **reserved words** (B.4.1); `Boolean`/`Integer`/`True` look like
-  keywords but are **identifiers**. Get these eight right and the rest follows.
+  keywords but are **identifiers**.
 - The intrinsics' special argument grammars are specified in the sections
-  referenced above; this table is the lexer-facing index.
+  referenced above; this table is the index.
 - ⚠️ *The routines of the implicit `System` scope are exactly this catalog
   beside what `System.pas` declares - no more, no less* (a type name the
   compiler provides with no declaration - `Real48`, `Comp`, `Extended80`,
   `OpenString` - is said to be one in the section of its type):
   - The whole classic file-I/O family above plus
-    `GetMem`/`FreeMem`/`ReallocMem`, `Halt`, `GetDir`, `CompilerVersion` and
-    the `Var*` four have **no declaration anywhere** - the compiler alone
-    resolves them.
+    `GetMem`/`FreeMem`/`ReallocMem`, `Halt`, `GetDir`, `CompilerVersion`,
+    the `Var*` four and the four `VarArg*` have **no declaration anywhere**
+    - the compiler alone resolves them.
   - `Abort` is not in it: it looks like a flow intrinsic next to
     `Exit`/`Halt`, but it is an ordinary `System.SysUtils` routine, so code
     using it without that unit is an error.
 - ⚠️ *The catalog is not the same on every target.* `AtomicCmpExchange128` and
   the four `VarArg*` routines resolve on a 64-bit target and are plain
-  `E2003 Undeclared identifier` on Win32 - dcc-verified both ways on 37.0, and
-  the RTL itself relies on it (`System.pas`, `System.Variants`,
-  `System.SysUtils` and `System.Rtti` all call them inside `CPUX64` branches).
-  So the catalog above is per-TARGET. The 32-bit ARM target does NOT agree
-  with Win32: dccaarm
-  (Android32) knows the four `VarArg*` names (`E2029 '(' expected` on a bare
-  use, as dcc64 answers) and rejects only `AtomicCmpExchange128` (E2003), and
-  System.pas calls them on that target (`$IF not defined(X86ASMRTL)`) -
-  dccaarm 37.0, probed 2026-10-12. So the VarArg gate is "not Win32", the
-  128-bit compare-and-swap's "64-bit".
-- ⚠️ *`System.pas` spells several intrinsics without declaring them:*
-  `GetMem`/`FreeMem`/`ReallocMem` appear only as **fields** of the
-  deprecated `TMemoryManager` record; `VarClear`/`VarCast`/`VarCopy`/
-  `VarArrayRedim` only as fields of `TVariantManager`;
-  `CompilerVersion`'s `const CompilerVersion = 0.0;` sits inside a
-  `(* … *)` **comment** ("assigned a value by the compiler when the system
-  unit is compiled"); and all four `VarArg*` signatures appear as
-  **commented-out `//` lines** next to the `TVarArgList` declaration they
-  operate on. Conversely `Close`/`Halt` appear in the file, but only
-  as *calls*.
+  `E2003 Undeclared identifier` on Win32 (dcc 37.0, both ways). The 32-bit
+  ARM target does NOT agree with Win32: dccaarm (Android32) knows the four
+  `VarArg*` names (`E2029 '(' expected` on a bare use, as dcc64 answers)
+  and rejects only `AtomicCmpExchange128` (E2003) - dccaarm 37.0,
+  2026-10-12. So the VarArg gate is "not Win32", the 128-bit
+  compare-and-swap's "64-bit".
 - *What makes a name compiler-known:* in a unit whose `uses` clause is
   **empty**, a mention of the name (`procedure P; begin X end;`) is not
   `E2003`, and neither `System` nor `SysInit` declares it. `Abort`,
@@ -471,7 +447,7 @@ identifier as an argument, *by-ref* = argument(s) must be lvalues,
   checked like the file intrinsics.* A bare call binds System's routine, but
   under `{$I+}` dcc follows it with the I/O-result check it gives `Reset` or
   `Erase`; written `System.Flush(T)` the same routine is called with no
-  check. dcc64 37.0, probed 2026-10-06: a unit calling `Flush(T)`,
+  check. dcc64 37.0, 2026-10-06: a unit calling `Flush(T)`,
   `ChDir(S)`, `ChDir(PC)`, `MkDir(S)` or `RmDir(S)` compiles to another
   `.dcu` than the `System.`-qualified spelling under `{$I+}`, to the same one
   under `{$I-}`; `IOResult` and `SetLineBreakStyle` compile alike both ways.
@@ -515,7 +491,7 @@ const
 
 - ⚠️ *Digit separator `_`* is ignored when computing the value, and dcc takes
   it anywhere after a prefix or a first digit - leading, trailing and doubled
-  (dcc64 37.0, probed 2026-10-14): `1__0` (10),
+  (dcc64 37.0, 2026-10-14): `1__0` (10),
   `1_` (1), `$_FF` and `$FF_` (255), `%_1` (1), `#_65` and `#$4_1` ('A'),
   `1_.5` (1.5). A decimal literal still starts with a digit - `_1` is an
   identifier.
@@ -575,7 +551,7 @@ Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
   it lexes as an integer.
 - The fraction may be empty: `100.` is a real literal when the `.` is followed
   by nothing that can start another token - `100. - X` and `X := 1.;` compile
-  (probed with dcc64 35.0, 2026-09-16). `1..2` is still a range, and `100.e2`
+  (dcc64 35.0, 2026-09-16). `1..2` is still a range, and `100.e2`
   is member access on the integer `100` (E2018), not a real with an exponent
   - `1.e1` and `2.E1` the same, and `1._5`, whose fraction does not start
   with a digit (`1.5_` and `1.5_e1` are 1.5 and 15). An exponent needs a
@@ -584,11 +560,11 @@ Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
   Nor does the `.` stay with the number before a `)`: `.)` is the legacy
   alternate for `]` (B.7), so `(X * 100.)` lexes as `100` `.)` - E2029 "')'
   expected but ']' found" - where `(X * 100. )` compiles (dcc64 37.0). The same reading makes
-  `A(.1.)`, `array(.0..3.)` and `(.1, 2.)` compile (probed 2026-10-14).
+  `A(.1.)`, `array(.0..3.)` and `(.1, 2.)` compile (dcc64 37.0, 2026-10-14).
 - ⚠️ *Separators in the exponent:* after its first digit, as anywhere -
   `1e1_0` and `1e+1_0` are 1E10, `2E-0_1` is 0.2, `1e1__0_` 1E10; right after
   the `e` or its sign one is `E2053 Syntax error in real number` (`1e_1`,
-  `1e+_1`). dcc64 37.0, probed 2026-10-14.
+  `1e+_1`). dcc64 37.0, 2026-10-14.
 - Default type is `Extended` (which is `Double`-sized on Win64); see ch.02. On
   Win64 a literal shaped like a Currency (no exponent, at most four fractional
   digits, inside Currency's range) is `Currency` instead - the rule and its
@@ -634,7 +610,7 @@ C := 'A';                   // a 1-char string literal; Char if context demands
   several lines is B.6.3's literal. A `#` needs its number: `#` alone and
   `#$` are `E2026 Constant expression expected` (dcc64 37.0, 2026-11-29).
 - *Concatenation by adjacency:* consecutive string elements (`'..'`, `#n`,
-  `^X`) that TOUCH form **one** literal - the lexer/parser must fold them.
+  `^X`) that TOUCH form **one** literal, a single token.
   Nothing may stand between them, not even whitespace, a line break or a
   comment: `'a' #10`, `'a' 'b'`, `^M 'a'`, `'a'{x}'b'`, `#10 'a' {x} #13`
   and `'a'` newline `#10` are `E2066 Missing operator or semicolon`, while
@@ -738,7 +714,7 @@ identical)
     constructor even when `M` is a single letter that would otherwise be `^M`.
 
   Three shapes the previous token alone does not decide (dcc64
-  37.0, probed 2026-10-14): after a directive word
+  37.0, 2026-10-14): after a directive word
   that takes a constant the caret is a character - `property Esc: Char read
   FEsc default ^[;`, `default ^?`; after a reserved word used as a member
   (B.8) it is a dereference - `TC.Array^[0]` with `class var &Array: PA`; and
@@ -862,7 +838,7 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
 **Semantics & parsing notes**
 
 - ⚠️ *Boolean operators bind tighter than relational.* `a > 0 and b > 0` parses as
-  `a > (0 and b) > 0` → type error. Real code must write `(a > 0) and (b > 0)`.
+  `a > (0 and b) > 0` → type error. The two tests are written `(a > 0) and (b > 0)`.
   This is the single most common precedence surprise; the parse tree follows the
   table strictly - do not special-case it (the one exception dcc makes is `is`
   with a type name on its right - next note).
@@ -870,7 +846,7 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
   ⚠️ One exception to the table: a TYPE NAME on the right of `is` ends that
   operand, and the result continues as the left operand of the following
   multiplicative/additive operators - `O is TFoo and C` is `(O is TFoo) and C`
-  (see 04 §4.9, dcc64 37.0-probed).
+  (see 04 §4.9, dcc64 37.0).
 - *The selectors are above the table*: `-P^` is `-(P^)`, `not P^` is `not
   (P^)` and `@P^` is `@(P^)` (B.9; dcc64 37.0, 2026-11-29).
 - *The inline `if`* (5.4.1) is outside it as well: it stands where a Factor
@@ -905,53 +881,53 @@ Designator     = ( Ident [ GenericArgs ] | Literal | "inherited" [ Ident ]
                                  (* a cast by a reserved-word type: 4.10's
                                     TypeCast with these two CastTypes *)
                  { Selector } ;
-(* `string` and `file` are reserved words, so a cast to them is no Ident
-   followed by a call: it is a head of its own and takes selectors like any
-   other - string(P)[1], string(P).Length, AssignFile(file(G), 'x') compile
-   (dcc64 37.0, 2026-11-29). A cast by a NAMED type is an Ident with a call
-   Selector (B.9). *)
-(* A parenthesized expression takes selectors like a name: (O as TFoo).Bar,
-   (P)^, (S)[1], ('ab' + 'c').Length, (I + 1).ToString, and an anonymous
-   method called in place, (function: Integer begin Result := 7 end)(),
-   all compile; without the parentheses the call is
-   E2066 Missing operator or semicolon - dcc64 37.0, 2026-10-30. *)
-(* Literal heads are legal: helper calls bind to literals -
-   '.amazonaws.com'.Length, 42.ToString, and even nil^ (all shipped in
-   the D13 sources); a caret character too, `^A.IsLetter`, `^[.IsControl`
-   (dcc64 37.0). `inherited` may be selected directly: inherited.Foo. *)
 Selector       = "." MemberName [ GenericArgs ]         (* member access; args → 16.3 *)
                | "[" ExprList "]"                       (* index / array prop *)
                | "(" [ ExprList ] ")"                   (* call *)
                | "^" ;                                  (* pointer dereference *)
 MemberName     = Ident                                  (* "&"-escaped words included, B.3 *)
-               | ?any reserved word? ;                  (* only after a TYPE, below; `string`
+               | ?any reserved word? ;                  (* only after a TYPE, notes; `string`
                                  and `file` after the qualifier System too, 1.2.3 *)
-(* ⚠️ After a TYPE name dcc accepts RESERVED WORDS as member names: FMX
-   declares `TAnimationType = (&In, ...)` but call sites write
-   `TAnimationType.In` - no &-escape needed after '.'. Only after a type:
-   with SCOPEDENUMS ON, `TE.In`, `TE.Type` (scoped-enum values),
-   `TC.Array := 1` (a class var) and `TC.Type` (a static class function)
-   compile, and `TC.Begin` on an instance method gets past the parser to
-   `E2076 This form of method call only allowed for class methods or
-   constructor`; after a VALUE - a record or an instance - the word is
-   `E2029 Identifier expected but 'IN' found`: `R.In`, `R.Type`, `R.End`,
-   `C.Type`, `C.Do`, `C.Array`, `C.Begin`. The `&` escape works after a
-   value (`R.&In`, `C.&Do`, `C.&Type`). dcc64 37.0, 2026-10-31. The same holds
-   for a dotted name in a TYPE position (dcc64 37.0, probed 2026-10-13):
-   `TS = TE.In..TE.Mid`, `array[TE.Begin..TE.Case] of Integer`, `V:
-   TE.In..TE.Mid` and `TArray<TC.Type>` (a nested `&Type`) compile.
-   `asm` there is a name, not a block: `L := TLang.Asm;`, `TC.Asm()` with
-   `TLang = (&Pascal, &Asm, &End)` and `class function &Asm` compile and
-   run the statements after them (dcc64 37.0, probed 2026-10-14). *)
 ExprList       = Expression { "," Expression } ;
 ```
 
 **Semantics & parsing notes**
 
 - A `Designator` covers variable references, field/method access, array
-  indexing, calls, and dereference in one left-to-right chain - this is the core
-  shape the parser builds, then semantic analysis classifies each `Selector`
-  (field vs. method-call vs. default-array-property, etc.).
+  indexing, calls, and dereference in one left-to-right chain; what each
+  `Selector` is - a field, a method call, a default array property - is
+  decided by what the part before it names.
+- *Every head takes selectors like a name.*
+  - A parenthesized expression: `(O as TFoo).Bar`, `(P)^`, `(S)[1]`, `('ab'
+    + 'c').Length`, `(I + 1).ToString`, and an anonymous method called in
+    place, `(function: Integer begin Result := 7 end)()`, all compile;
+    without the parentheses the call is `E2066 Missing operator or
+    semicolon` (dcc64 37.0, 2026-10-30).
+  - A literal - a helper's members bind to it: `'.amazonaws.com'.Length`,
+    `42.ToString`, `nil^`, a caret character too (`^A.IsLetter`,
+    `^[.IsControl`; dcc64 37.0).
+  - `inherited` alone: `inherited.Foo`.
+  - A cast to `string` or `file`. The two are reserved words, so the cast
+    is no Ident followed by a call but a head of its own: `string(P)[1]`,
+    `string(P).Length`, `AssignFile(file(G), 'x')` compile (dcc64 37.0,
+    2026-11-29). A cast by a NAMED type is an Ident with a call Selector
+    (B.9).
+- ⚠️ *After a TYPE name a reserved word is a member name*, with no `&`:
+  with `TAnimationType = (&In, ...)` a use is written `TAnimationType.In`.
+  Only after a type: with SCOPEDENUMS ON, `TE.In`, `TE.Type` (scoped
+  enumeration values), `TC.Array := 1` (a class var) and `TC.Type` (a
+  static class function) compile, and `TC.Begin` of an instance method is
+  read and then `E2076 This form of method call only allowed for class
+  methods or constructor`; after a VALUE - a record or an instance - the
+  word is `E2029 Identifier expected but 'IN' found`: `R.In`, `R.Type`,
+  `R.End`, `C.Type`, `C.Do`, `C.Array`, `C.Begin`. The `&` escape works
+  after a value (`R.&In`, `C.&Do`, `C.&Type`). The same holds for a dotted
+  name in a TYPE position (B.11): `TS = TE.In..TE.Mid`,
+  `array[TE.Begin..TE.Case] of Integer`, `V: TE.In..TE.Mid` and
+  `TArray<TC.Type>` (a nested `&Type`) compile. `asm` there is a name, not
+  a block: `L := TLang.Asm;` and `TC.Asm()`, with `TLang = (&Pascal, &Asm,
+  &End)` and `class function &Asm`, compile and run the statements after
+  them (dcc64 37.0, 2026-10-31).
 - The **call-vs-reference** ambiguity (see [05](05-statements.md) §5.1.2) lives
   here: a trailing `(...)` is an explicit call; its **absence** is resolved by
   context.
@@ -991,7 +967,7 @@ SetElement   = Expression [ ".." Expression ] ;
   prints `2`, i.e. `(-1) and 2` - unary minus binds at level 1, above
   `and` (dcc64-verified 2026-08).
 - The selectors of a `Designator` bind before a prefix operator, a literal's
-  included (dcc64 37.0, probed 2026-09-26): `-2.ToString` is `-(2.ToString)`
+  included (dcc64 37.0, 2026-09-26): `-2.ToString` is `-(2.ToString)`
   (`E2015`, not the string `'-2'` - write `(-2).ToString`), `-I.Plus1` is
   `-(I.Plus1)`; `not 5 = 7` is `(not 5) = 7` (False), `not` taking only its
   Factor.
@@ -1018,19 +994,12 @@ ConstExpr = Expression ;   (* must be evaluable at compile time *)
 - Syntactically identical to `Expression`; the **constraint** (compile-time
   constant) is enforced semantically. Used for case labels, array bounds, enum
   values, default parameters, and `const` declarations.
-- What counts as constant is owned elsewhere: ch.03 §3.2.1 lists what folds
-  (the operators, the typecasts, the intrinsic calls - `High` and `Length`
-  by what their argument's type gives) and how a folded constant is read
-  (by its value, but a typecast, `Default`, `Ptr` and `nil` as a value of
-  their type); a typed constant is NOT one (`E2026`, ch.03 §3.2.2); a
-  folded expression is computed in its operator's type without widening,
-  so `MaxInt + 1` is `E2099` and `1 div 0` is `E2098` (ch.04 §4.2,
-  §4.2.1), except `not` and the shifts, which wrap in their operand's type
-  (`2147483647 shl 1` is -2, `not $80000000` 2147483647; ch.04 §4.4), and
-  `and` / `or` / `xor`, which never overflow; a constant out of the
-  target's range is `E1012` or `W1012` (ch.02 §2.6.1). The folded VALUE is
-  what an operator's other operand, an overload and Hi / Lo / Swap / Succ
-  / Pred read (§4.2.1).
+- What counts as constant is owned elsewhere: what folds and how a folded
+  constant is read - 3.2.1 (a typed constant is not one: `E2026`, 3.2.2);
+  the type a fold computes in, its overflow (`E2099`) and division by zero
+  (`E2098`) - 4.2.1, `not` and the shifts 4.4; a constant out of its
+  target's range (`E1012` / `W1012`) - 2.6.2; the `{$IF}` expression, a
+  constant expression with its own name lookup - 1.3.8.
 
 ## B.11 Type references
 
@@ -1062,22 +1031,20 @@ TypeSegment = Ident [ GenericArgs ] ;
    head is an Ident: `var D: Type;` beside a type &Type is E2029 Type
    expected but 'TYPE' found. dcc64 37.0, 2026-11-29. *)
 (* ⚠️ GenericArgs may appear on EVERY dotted segment, not just the last:
-   TDictionary<K,V>.TPairEnumerator, TObjectList<T>.TEnumerator - the RTL's
-   Generics.Collections relies on this heavily. *)
+   TDictionary<K,V>.TPairEnumerator, TObjectList<T>.TEnumerator. *)
 GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
 (* A structural TypeRef - `TG<array[1..2] of Char>`, `TG<(eA, eB)>` - only in
    a type position; in an expression and an inline var's type an argument is
-   a TypeName. No subrange and no class-like type anywhere (ch.16 §16.3.1). *)
+   a TypeName. No subrange and no class-like type anywhere (ch.16 §16.3.3). *)
 ```
 
 **Semantics & parsing notes**
 
-- ⚠️ *Generic `<` ambiguity:* `<` begins a generic argument list **or** is the
-  less-than operator. In *type* context (after a type name in a declaration,
-  `TList<Integer>`) it is generic args; in *expression* context it is comparison.
-  Delphi resolves this largely by context - the parser must know whether it is
-  reading a type or an expression. Inline-type-args in expressions
-  (`TList<Integer>.Create`) need lookahead. Full rules in ch.16.
+- ⚠️ *`<` after a name* opens a list of type arguments or is the less-than
+  operator. In an expression the reading is decided by what the name
+  denotes, never by the tokens after the list (16.3.1); only a type
+  position, a declaration's name and an implementation heading are decided
+  from the tokens.
 - In a structured type's declaration its fields, methods and properties are
   not in scope (3.3.2), so a member may be named like its own type:
   `Params: Params`. There is no kind filter: a routine's local variable
@@ -1194,8 +1161,8 @@ sections; the section is the owner.
 | 10.1.1 | `PointerType` |
 | 10.2.1 | `FileType` |
 | ch.11, chapter grammar | `Ancestor`, `ClassBody`, `ClassMember`, `ClassModifier`, `ClassType`, `Heritage`, `InterfaceList`, `MethodDecl`, `MethodHead`, `Visibility` |
+| 11.1.3 | `BindingDirective`, `MethodDirective`, `MethodDirectives`, `TailDirective` |
 | 11.5 | `ObjectType` |
-| ch.12, chapter grammar | `MethodDirective` |
 | 12.1.2 | `InheritedExpr` |
 | 12.3.1 | `MessageMethod` |
 | ch.13, chapter grammar | `DispSpec`, `PropArray`, `PropertyDecl` |
@@ -1212,7 +1179,6 @@ sections; the section is the owner.
 | ch.16, chapter grammar | `ConstraintList`, `GenericParams`, `TypeParamDecl`, `TypeParamName` |
 | 16.4.1 | `Constraint` |
 | ch.17, chapter grammar | `AnonMethodExpr`, `AnonMethodType` |
-| ch.18, chapter grammar | `ExceptPart`, `ExceptionHandler`, `FinallyPart`, `HandlerList`, `TryStmt` |
-| 18.3.1 | `RaiseStmt` |
+| ch.18, chapter grammar | `ExceptPart`, `ExceptionHandler`, `FinallyPart`, `HandlerList`, `RaiseStmt`, `TryStmt` |
 | ch.19, chapter grammar | `RttiClause`, `RttiDirective`, `RttiVisibilitySpec` |
 | 19.3.2 | `Attribute`, `AttributeGroup`, `AttributeGroups` |

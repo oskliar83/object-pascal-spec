@@ -33,7 +33,7 @@ compiles. The array-default `default` comes after the declaration's own `;`:
 `read G default;` reads `default` as the value specifier with its expression
 missing - `E2029 Expression expected but ';' found`, and `A[0]` then is
 `E2149 Class does not have a default property` - while `read G; default;`
-compiles. No hint directive can follow a property (13.1.5). dcc64 37.0,
+compiles. No hint directive can follow a property (13.1.1). dcc64 37.0,
 2026-10-31.
 
 ---
@@ -82,12 +82,39 @@ type
   through it as the default), one named in a `with` body; E2130 at any read
   - the source of an assignment, an operand (`O.WO = 1`, `O.WO + 1`), a
   value or `const` argument, an element of a write-only array property
-  (`X := O.W[0]`), in a `with` body. Not these codes: `Inc(O.RO)` and
-  `O.RR.A := 1` (a field of a record property) are `E2064 Left side cannot
-  be assigned to`, a `var` argument `E2197`. dcc64 37.0, 2026-11-20.
-- A specifier names a member declared ABOVE the property or inherited; a
-  member declared below it is `E2168` unless an inherited member of the
-  name is visible at the property, which it then binds (11.1.2).
+  (`X := O.W[0]`), in a `with` body. dcc64 37.0, 2026-11-20.
+- ⚠️ *A property is no variable,* writable or not, field-backed or not:
+  `Inc(Obj.Prop)` and `O.RR.A := 1` (a field of a record property) are
+  `E2064 Left side cannot be assigned to`, and passing it to a `procedure
+  P(var X: Integer)` is `E2197 Constant object cannot be passed as var
+  parameter` - where a field of the same type compiles. A `var` parameter
+  of the property's own SETTER is another matter (13.1.6). dcc32 37.0;
+  dcc64 37.0, 2026-11-20.
+- ⚠️ *A specifier is a member lookup at the property's own position:* the
+  type's fields and methods declared ABOVE the property, then the
+  INHERITED members visible from there (11.2.1), of another unit's
+  ancestor too (`read GetWordBoolProp write SetWordBoolProp`, both an
+  ancestor's) - never the unit's names (3.3.2), and unlike a method BODY,
+  which sees every member of its class.
+  - A name found nowhere above is `E2168 Field or method identifier
+    expected`, one per `read`, `write` and `index ... read`, at the name
+    (`read FP2 write SetP2` with both below is two): `property P: Integer
+    read GetP;` followed by `function GetP: Integer;`, `property Q read
+    FQ` above a later `private FQ: Integer`, in a descendant too. dcc64
+    37.0, 2026-10-30.
+  - A name the class declares only BELOW the property binds an ancestor's
+    member of that name when one is visible, and compiles: an ancestor's
+    virtual method overridden or reintroduced below (a list box descendant
+    that reads `GetDragImages` above its own `override` of TControl's
+    protected one), an ancestor's protected field redeclared below, an
+    ancestor's `private` member of the SAME unit. With no visible
+    inherited member of the name - an ancestor's `private` member of
+    another unit, a `strict private` one in any unit - it is E2168. dcc64
+    37.0, 2026-11-22.
+  - `stored` is the same lookup with another error: a function or a field
+    declared below the property, like a name declared nowhere, is `E2003
+    Undeclared identifier: 'IsBelow'` - with or without `write` and
+    `default`, in a `published` section too. dcc64 37.0, 2026-11-29.
 - *A property declared with a type needs `read` or `write`:* `property
   P: Integer;` is `E2128 INDEX, READ or WRITE clause expected, but ';'
   found`, and `index`, `stored`, `default` or `nodefault` alone do not
@@ -114,26 +141,17 @@ type
   valid identifiers.
 - ⚠️ *A property may be NAMED by any directive word* - including the specifier
   words themselves: `property default: string read FData;`,
-  `property on: string ...`, `property index: ...` all compile (dcc-verified).
+  `property on: string ...`, `property index: ...` all compile.
   Only the parse position distinguishes the name from a specifier.
-- ⚠️ *A specifier may name an INHERITED accessor, including one declared in
-  another unit* - `property StatusBar: WordBool index 403 read GetWordBoolProp
-  write SetWordBoolProp` where both accessors belong to an ancestor
-  (`System.Win.InternetExplorer`'s `TWebBrowser` over
-  `System.Win.OleControls`' `TOleControl`). The specifier sits in the type
-  DECLARATION, yet resolves through the full cross-unit ancestor chain like
-  any bare member reference.
-- ⚠️ *A property is not a memory location, so it cannot be a `var`/reference
-  argument* - even though a plain field of the same type works fine there. Two
-  different call shapes hit two different errors (dcc-verified, dcc32 37.0):
-  `Inc(Obj.Prop)` is `E2064 Left side cannot be assigned to` (the intrinsic
-  lowers to a read-modify-write it cannot express through a property), while
-  passing the property to a user-declared `procedure P(var X: Integer)` is
-  `E2197 Constant object cannot be passed as var parameter` (the property read
-  is treated as a non-addressable rvalue). This holds regardless of whether the
-  property is field-backed or method-backed. See §13.1.6 for the one exception -
-  a `var` parameter inside the property's own *setter*, gated behind
-  `{$VARPROPSETTER}`.
+- ⚠️ *A property takes no hint directive, before or after its semicolon:*
+  `property P: Integer read FP deprecated;` is `E2029 ';' expected but
+  identifier 'deprecated' found` at the hint word, and so are `deprecated
+  'm'`, `platform`, `experimental` and `read FP write FP deprecated;`;
+  `library` is `E2029 ';' expected but 'LIBRARY' found`. After the
+  semicolon, `property P: Integer read FP; deprecated;` reads `deprecated`
+  as a field name: `E2169 Field definition not allowed after methods or
+  properties`. The same in a class, a record and an interface. dcc64 37.0,
+  2026-10-31.
 - ⚠️ *Redeclaration.* A descendant may redeclare an inherited property **without a
   type**: `property Items;` (visibility only), `property Y read GetX;` (new
   accessor), `property X default 5;` (streaming specifier). All three are the
@@ -153,8 +171,8 @@ type
   (`HIDING_MEMBER`): a property declared WITH a type - a class property,
   an array or indexed one too - whose name finds in the ancestors, by the
   lookup W1010 uses (12.2.3: nearest ancestor first, a helper in scope
-  before the class, a `strict private` member and another unit's
-  `private` one passed over), a member that is NOT a property: a field, a
+  before the class, a member the class cannot see passed over), a member
+  that is NOT a property: a field, a
   class var, a constant, a nested type, a method of any kind, a
   constructor. A property found - in the ancestor or in its helper - is
   silent, and so is every other declaration over an inherited member: a
@@ -164,11 +182,8 @@ type
   directive. In a class, an interface (`property N` in `IB =
   interface(IA)` over IA's method, over `QueryInterface`) and an
   `object` type; not in a helper. The name is the property's own
-  spelling (`property meth` over `Meth`: `'meth'`). Reported at the
-  `:` before the property's type, where the state is read too:
-  `property M3 {OFF} : {ON} Integer` is silent, `property N5 {OFF} [
-  {ON} I: Integer]: Integer` and `property {OFF} M2 {ON} : Integer` are
-  not. dcc64 37.0, 2026-11-27.
+  spelling (`property meth` over `Meth`: `'meth'`). Position and state:
+  the `:` before the property's type (1.3.6). dcc64 37.0, 2026-11-27.
 - *AST:* `PropertyDecl { name, type, reader?, writer?, index?, … }`.
 
 ### 13.1.2 Array properties
@@ -211,16 +226,11 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   'Procedure' and 'Integer'`. dcc64 37.0, 2026-11-29.
 - The `[ ... ]` here is a parameter list in the *declaration*, but indexing at the
   *use* site (shares `Selector` `[ExprList]`, §B.8).
-- ⚠️ *The index parameter's NAME is a pure signature placeholder with no
-  scope of its own* (dcc-verified: `System.Actions.pas`'s
-  `TCustomShortCutList.ShortCuts`, whose getter is `function
-  GetShortCuts(Index: Integer): TShortCut`) - nothing in the language can
-  ever reference this name, anywhere, including inside the getter/setter:
-  `Obj.Items[3]` lowers to the getter/setter by parameter POSITION, per the
-  general call-binding rule (ch.06) - Pascal has no named-argument call
-  syntax, so the property's own stated name is never matched against the
-  getter's. (Reusing the same name on both sides is a STYLE choice, not a
-  language requirement; nothing enforces it.)
+- ⚠️ *The index parameter's NAME is a placeholder with no scope of its
+  own:* nothing can refer to it, the accessors included. `Obj.Items[3]`
+  passes its index by POSITION (ch.06), so the name need not be the
+  accessor's parameter name (`property ShortCuts[Index: Integer]` over
+  `function GetShortCuts(I: Integer): TShortCut`).
 
 ### 13.1.3 Indexed properties (`index` directive)
 
@@ -306,14 +316,12 @@ property Items[I: Integer]: TItem read GetItem; default;
 - `Obj[i]` on a class with a default array property lowers to the property access.
   ⚠️ *Including an INHERITED one* - the search walks the ancestor chain, so
   `Coll[I]` is legal on any `TCollection` descendant even though `Items` is
-  declared on `TCollection` itself. The RTL and VCL lean on this constantly
-  (`TStrings.Strings`, `TCollection.Items`).
+  declared on `TCollection` itself.
 - ⚠️ *Overloaded default array properties:* a class may declare **several** array
   properties under the SAME name, each marked `default`, differing by index
-  signature - indexing picks the overload by index type. dcc-verified in the RTL:
-  `System.RegularExpressions.TGroupCollection` has `property Item[const Index:
-  Integer]` and `property Item[const Index: string]`, both `default`. Such
-  a same-name property redeclaration is an overload, not an E2004.
+  signature - indexing picks the overload by index type: `property
+  Item[const Index: Integer]` and `property Item[const Index: string]`,
+  both `default`, are an overload set, not an E2004.
   The boundary (dcc64 37.0, 2026-11-29): only a declaration marked
   `default;` may reuse the name of an array property the class already
   declares. Where the earlier one is `default` too, the two overload - by
@@ -341,13 +349,13 @@ property Items[I: Integer]: TItem read GetItem; default;
   (`M[i, j]` = `M[i][j]`): `S[1][2]` is `E2035 Not enough actual parameters`,
   `S[1, 2, 3]` `E2034 Too many actual parameters`, and the result is indexed
   with a bracket of its own - `N[1, 2][3]` over a `string` property is a
-  `Char` (dcc-verified 2026-09-30).
+  `Char` (dcc64 37.0, 2026-09-30).
 - ⚠️ *The comma list does not cross from an array into a default property:*
   over `A: array[0..3] of TCells`, `A[0, 1]` is `E2016 Array type required` -
   the array's normalisation (8.1.2) runs out at the element, which is not an
   array; `A[0][1]` is the form, the second bracket the property's. The same
   one level down: `G[0, 1, 2]` over `array[0..3, 0..3] of TCells` is E2016
-  (dcc-verified 2026-09-30). A record's default property the same (`AR[0,
+  (dcc64 37.0, 2026-09-30). A record's default property the same (`AR[0,
   1]` over `array of TR`), a `TArray<TCells>` the same; the list DOES run on
   into what indexes by itself - a string, a `PChar`, an inner array:
   `AStr[0, 1]` over `array of string` is a Char, so is `PA[0, 1]` over
@@ -411,7 +419,7 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   with a parameter of its own, or one lacking the index parameter, is
   `E2008 Incompatible types`; a field or a function that is not Boolean is
   `E2010 Incompatible types: 'Boolean' and 'Integer'`; a name not declared
-  above the property is E2003 (11.1.2). dcc64 37.0, 2026-11-29.
+  above the property is E2003 (13.1.1). dcc64 37.0, 2026-11-29.
 - *`nodefault`* states that the property has no default value - what a
   property declared without `default` has anyway (in its RTTI the default
   reads `Low(Integer)`). Its use is in a redeclaration, where it removes
@@ -424,15 +432,7 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   `nodefault default 5` the same at the second word. dcc64 37.0,
   2026-11-29.
 - Only meaningful for `published` properties with RTTI.
-- ⚠️ *A property takes no hint directive, before or after its semicolon:*
-  `property P: Integer read FP deprecated;` is `E2029 ';' expected but
-  identifier 'deprecated' found` at the hint word, and so are `deprecated
-  'm'`, `platform`, `experimental` and `read FP write FP deprecated;`;
-  `library` is `E2029 ';' expected but 'LIBRARY' found`. After the
-  semicolon, `property P: Integer read FP; deprecated;` reads `deprecated`
-  as a field name: `E2169 Field definition not allowed after methods or
-  properties`. The same in a class, a record and an interface. dcc64 37.0,
-  2026-10-31.
+- That a property takes no hint directive is 13.1.1's.
 
 ### 13.1.6 Put-by-reference setters (`{$VARPROPSETTER}`)
 
@@ -471,26 +471,20 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* -
-  `E2282 Property setters cannot take var parameters` (dcc-verified, dcc32 37.0).
+  `E2282 Property setters cannot take var parameters` (dcc32 37.0).
   With the directive on, the same declaration compiles. An `out` parameter
   is the same E2282; a `const` one is an ordinary setter (`procedure
   SetC(const V: Integer)` compiles; dcc64 37.0, 2026-11-29).
 - ⚠️ *Only a variable is assignable once the setter takes `var`* - a constant (or
   any other non-addressable expression) on the right-hand side of the assignment
-  is `E2036 Variable required` (dcc-verified), exactly as for any other `var`
+  is `E2036 Variable required`, exactly as for any other `var`
   parameter binding. `Mic.Number := 10;` fails; `Mic.Number := N;` (`N` a
   variable) succeeds.
-- ⚠️ *The setter can mutate the caller's variable as a side effect of the
-  assignment statement* - `Inc(Value)` inside the setter above changes the
-  caller's `N` in place, in addition to whatever the setter does with
-  `FNumber`. Two syntactically identical consecutive assignments
-  (`Mic.Number := N; Mic.Number := N;`) therefore produce *different* runtime
-  effects each time, since `N` itself changed after the first call
-  (dcc-verified: from `N := 10`, two assignments leave `FNumber = 12`).
-- This is orthogonal to the general "properties are not addressable" rule in
-  §13.1.1 - it does not make the *property itself* passable as a `var` argument
-  anywhere; it only changes what the *setter's own parameter* looks like on the
-  implementation side of the assignment.
+- ⚠️ *The assignment may change its own right side:* `Inc(Value)` in the
+  setter above changes the caller's `N`, so from `N := 10` the statement
+  `Mic.Number := N;` written twice leaves `FNumber = 12`.
+- The property itself stays no variable (13.1.1): the directive changes
+  the setter's parameter, not what the property may be passed to.
 - *AST:* no new grammar - the setter's parameter list already carries `var`/
   `const`/plain per the ordinary `FormalParams` production (ch.06); this is a
   semantic gate on an existing shape, keyed off the `{$VARPROPSETTER}` state.
@@ -512,28 +506,27 @@ Inspector / streaming system.
 
 **Semantics & parsing notes**
 
-- ⚠️ *`{$M+}` is not a hard precondition.* Declaring an explicit `published` member on a class that is
-  **neither** compiled with `{$M+}` **nor** descended from a class compiled with
-  it (e.g. a plain `TObject` descendant) does **not** error: the compiler
-  silently injects `{$M+}` for that type and emits `W1055 PUBLISHED caused RTTI
-  ($M+) to be added to type '<Name>'` - a warning, not a rejection
-  (dcc-verified, dcc32 37.0: a `TObject`-descended class with a `published`
-  property compiles clean-except-for-the-warning, and the property is genuinely
-  reachable afterwards through old-style RTTI, e.g. `TypInfo.GetPropValue`).
-  Published property types are still restricted (below).
-- ⚠️ *W1055 exactly* (`TYPEINFO_IMPLICITLY_ADDED`; dcc64 37.0,
-  2026-11-27):
-  - a CLASS with a `published` section word - an empty section too -
-    whose own `{$M}` flag is off and none of whose ancestors has RTTI.
-    Once per class, at its first `published`: the line of that word, the
-    state read at the token after it. A record and an `object` cannot
-    have the section (`E2184 PUBLISHED section valid only in class
+The section owns three rules of the `published` section: which class has
+RTTI and what a `published` section does to one that has none (W1055), the
+default visibility that follows from it, and which member types may be
+published.
+
+- ⚠️ *A class has RTTI* when its own `{$M}` flag is on (below), when it
+  has a `published` section itself, or when an ancestor has RTTI. Of the
+  RTL, `TPersistent`'s descendants have it, `Exception`'s and
+  `TInterfacedObject`'s do not.
+- ⚠️ *A `published` section in a class without RTTI is no error:* the
+  compiler turns `{$M+}` on for that class and warns `W1055 PUBLISHED
+  caused RTTI ($M+) to be added to type '<Name>'`
+  (`TYPEINFO_IMPLICITLY_ADDED`); the class then has RTTI like one declared
+  under `{$M+}`, for its descendants too - its published property is
+  reached through `TypInfo.GetPropValue`, and `T6 = class(T1)` with a
+  `published` section of its own, under a T1 the warning was reported for,
+  is silent. dcc64 37.0, 2026-11-27:
+  - once per class, at its first `published` section word - an empty
+    section too (position and state: 1.3.6). A record and an `object`
+    cannot have the section (`E2184 PUBLISHED section valid only in class
     types`); a helper's is silent.
-  - *A class has RTTI* when its flag is on, when it has a `published`
-    section itself - the class W1055 was reported for: `T6 = class(T1)`
-    with a `published` section of its own is silent - or when an ancestor
-    has. Of the RTL, `TPersistent`'s descendants are silent,
-    `Exception`'s and `TInterfacedObject`'s are not.
   - *The flag is the `{$M}` (`{$TYPEINFO}`) state at the first token
     after the word `class` - or at the second, when the first is an
     identifier* (a visibility word, `abstract`, `sealed`, a field's
@@ -550,9 +543,15 @@ Inspector / streaming system.
     `{$M+}`, completed under `{$M-}` - silent; the reverse - W1055.
   - *The name* is the type's with its outer types, a generic by its ARITY:
     `TOu.TN`, ``TG`1``, ``TG`2.TNG`1``.
-  - The default visibility follows the same notion of RTTI (11.2.1): after
-    `T1 = class published procedure M; end`, `T2 = class(T1) F: Integer;`
-    is `E2217 Published field 'F' not a class or interface type`.
+- ⚠️ *Default visibility.* The members before a class's first section word
+  are `published` when the class has RTTI, and `public` otherwise. It
+  shows at compile time: `{$M+} TP = class F: Integer; end` is `E2217
+  Published field 'F' not a class or interface type`, and so are `TQ =
+  class(TP) G: Integer; end` declared after `{$M-}` and, after `T1 = class
+  published procedure M; end`, `T2 = class(T1) F: Integer;`. And at run
+  time: a property written there is found by `TypInfo.GetPropInfo` in a
+  class with RTTI and not in the same class without. dcc64 37.0,
+  2026-11-27.
 - ⚠️ *The restriction is narrower than the classic "ordinal, string, set,
   class, method pointer" list.* dcc64 37.0 publishes properties of every
   ordinal and real type (`Int64`, `Char`, `Double`, `Currency`, `Extended`),
@@ -570,18 +569,6 @@ Inspector / streaming system.
   at its first name (`G, G2: Integer` reports G), and holds for a class
   reference, a method pointer, a field after `var` and a `class var` alike.
   dcc64 37.0, 2026-11-21.
-- ⚠️ *`{$M+}` (or a `TPersistent`/RTTI-bearing ancestor, ch.11 §11.2.1) changes
-  the DEFAULT visibility of undecorated members* - a member with no explicit
-  visibility keyword, positioned in the section right after the class header
-  (before any `private`/`protected`/`public`/`published` keyword appears),
-  defaults to `published` under `{$M+}` and to `public` otherwise
-  (dcc-verified: an undecorated property in that position is found by
-  `TypInfo.GetPropInfo` - i.e. is published - when the enclosing class is
-  compiled under `{$M+}`, and is *not* found - i.e. is public - with the exact
-  same source under a class with no `{$M+}`/`TPersistent` ancestry). This is the
-  default-visibility rule of ch.11 §11.2.1 (`public`, or `published` under
-  `{$M+}`), where the compile-time evidence (`E2217` on an undecorated
-  `Integer` field) is given.
 - Full RTTI model → [ch.19](19-rtti-attributes.md).
 
 ---
@@ -619,8 +606,8 @@ type
 - Calling `FOnClick(Self)` after an `Assigned(FOnClick)` check is the standard
   fire pattern.
 - *Reading an event property: its value or a call.* The property
-  changes nothing in the rule of a procedural value (6.6.1, "writing the
-  name of a procedural value in a value position calls it"). With
+  changes nothing in the rule of a procedural value (6.6.1, "the name of a
+  routine or of a procedural value in a value position calls it"). With
   `OnClick: TNotifyEvent`, `OnP: procedure of object` and `OnF: function:
   Integer of object` (dcc64 37.0, 2026-11-29):
   - the VALUE is read by `Assigned(O.OnClick)`, by an assignment to a

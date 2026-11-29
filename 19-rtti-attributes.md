@@ -1,8 +1,8 @@
 # 19 - RTTI & Attributes
 
 Run-time type information and custom **attributes** - the latter being the only
-part with real *syntax* (the `[Attr(...)]` annotations the parser must handle and
-not confuse with set/array constructors or GUIDs).
+part with real *syntax* (the `[Attr(...)]` annotations, told apart from
+set/array constructors and GUIDs by position).
 
 Shared productions (`TypeRef`, `Expression`) → [Appendix B](B-lexical-grammar.md).
 
@@ -55,17 +55,17 @@ etc.; `published` members generate the classic RTTI used by streaming.
 
 **Semantics & parsing notes**
 
-- `{$M+}`/`{$TYPEINFO ON}` enables published RTTI for a class. The rule is
-  per class: a class has it when it is declared in the `{$M+}` state or
-  descends from a class that has it (`TPersistent` is declared so; with
-  `{$M+} TBase = class end; {$M-} TDer = class(TBase) published ... end;`
-  TDer's `published` section draws no W1055 - dcc64 37.0, 2026-11-29).
-  Directive state at the class declaration governs what RTTI is emitted. `{$TYPEINFO ON}` is the same switch: a
-  class declared under it takes a `published` section without the `W1055
-  PUBLISHED caused RTTI ($M+) to be added to type` warning a plain class
-  gets (dcc64 37.0, 2026-10-30). What
-  `published` does without `{$M+}` (W1055), the published-member type
-  restrictions and the `{$M+}` default visibility are owned by §13.2.1.
+- `{$M+}` / `{$TYPEINFO ON}` - one switch, two spellings - enables published
+  RTTI for a class. The rule is per class: a class has it when it is
+  declared in the `{$M+}` state or descends from a class that has it
+  (`TPersistent` is declared so; with `{$M+} TBase = class end; {$M-} TDer =
+  class(TBase) published ... end;` TDer's `published` section draws no
+  W1055 - dcc64 37.0, 2026-11-29). A class declared under either spelling
+  takes a `published` section without the `W1055 PUBLISHED caused RTTI
+  ($M+) to be added to type` warning a plain class gets (dcc64 37.0,
+  2026-10-30). What `published` does without `{$M+}` (W1055), the
+  published-member type restrictions and the `{$M+}` default visibility are
+  owned by §13.2.1.
 - *Not parsing* beyond the directive; affects emitted metadata.
 
 ### 19.1.2 `TypeInfo` and types without type information
@@ -115,9 +115,10 @@ begin
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Rich run-time reflection over types, fields, methods, properties, and attributes
-(the `System.Rtti` unit). The `{$RTTI}` directive controls which member
-visibilities emit extended RTTI.
+The compiler emits a description of a type's fields, methods, properties
+and attributes; the `{$RTTI}` directive controls which member visibilities
+are described. Reading the description back at run time (`System.Rtti`) is
+the library's.
 
 **Example**
 
@@ -153,45 +154,29 @@ visibilities emit extended RTTI.
   EXPLICIT FIELDS([vcPublic])}` leaves a type declared after the second
   with private methods and public fields: the second directive did not
   put METHODS back to its default.
-- Drives `TRttiContext`/`TRttiType` reflection; mostly an RTL concern.
-- ⚠️ *Default visibility differs by member kind* (dcc-verified, dcc32 37.0): with
-  no `{$RTTI}` override, a `private` **field** is still visible via
-  `TRttiType.GetFields` in extended RTTI, but a `private` **method** and a
-  `private` **property** are NOT visible via `GetMethods`/`GetProperties`. This
-  matches the documented system defaults
-  `DefaultFieldRttiVisibility = [vcPrivate..vcPublished]` (all four
-  visibilities) vs. `DefaultMethodRttiVisibility = DefaultPropertyRttiVisibility
-  = [vcPublic, vcPublished]` (public/published only) - fields are RTTI'd at
-  every visibility level by default, methods and properties are not.
-- ⚠️ *`{$RTTI}` cannot precede the `unit`/`program`/`library` header*
-  (dcc-verified, dcc32 37.0): placing `{$RTTI …}` as the first line of a unit,
-  before the `unit Foo;` clause, fails with **`E2609 RTTI directive must be
-  used after PROGRAM, UNIT or LIBRARY header`** (plus a knock-on "undeclared
-  identifier" for the visibility-set constants, since the compiler hasn't
-  processed the `System` unit's declarations yet at that point). The directive
-  must always come after the header.
-- ⚠️ *Extended RTTI restriction and classic `published`/`{$M+}` RTTI are
-  independent - and `published` members bypass the `{$RTTI}` visibility sets
-  entirely* (dcc-verified, dcc32 37.0). Fully disabling extended RTTI with
-  `{$RTTI EXPLICIT METHODS([]) FIELDS([]) PROPERTIES([])}` on a class that also
-  has `published` members under `{$M+}`:
-  - Classic RTTI is untouched: `GetTypeData(ClassInfo)^.PropCount` and
-    `IsPublishedProp` still report the `published` property normally.
-  - A `private`/`public` (non-`published`) field/method/property IS correctly
-    hidden from `TRttiContext` by the empty visibility sets, as expected.
-  - However, a `published` field, `published` property, AND `published`
-    method **all still show up via `TRttiType.GetFields`/`GetProperties`/
-    `GetMethods`** despite the empty `FIELDS([])`/`PROPERTIES([])`/
-    `METHODS([])` sets - i.e. `published` members are exempt from the
-    `{$RTTI}` visibility-set restriction even inside the *extended* RTTI API,
-    not only in the classic one: a `published` member always has extended
-    RTTI, independent of the class's `{$RTTI}` settings.
+- ⚠️ *The default sets differ by member kind:* with no `{$RTTI}` directive
+  they are System's constants `DefaultFieldRttiVisibility =
+  [vcPrivate..vcPublished]` and `DefaultMethodRttiVisibility =
+  DefaultPropertyRttiVisibility = [vcPublic, vcPublished]`. A field is
+  described at every visibility, a method or a property only when public
+  or published: a `private` field is listed by `TRttiType.GetFields`, a
+  `private` method and a `private` property are not listed by
+  `GetMethods`/`GetProperties`. dcc32 37.0.
+- ⚠️ *A `published` member always has extended RTTI, whatever the sets,*
+  and the classic published RTTI (`{$M+}`, 19.1.1) does not depend on them
+  either. Under `{$RTTI EXPLICIT METHODS([]) FIELDS([]) PROPERTIES([])}` a
+  class's `published` field, property and method are still listed by
+  `TRttiType.GetFields`/`GetProperties`/`GetMethods`, its `private` and
+  `public` ones are not, and `GetTypeData(ClassInfo)^.PropCount` and
+  `IsPublishedProp` report the `published` property as before. dcc32 37.0.
+- ⚠️ *`{$RTTI}` cannot precede the `unit`/`program`/`library` header:* as
+  the first line of a unit, before `unit Foo;`, it is `E2609 RTTI directive
+  must be used after PROGRAM, UNIT or LIBRARY header`. dcc32 37.0.
 - `{$WeakLinkRTTI ON|OFF}` and `{$StrongLinkTypes ON|OFF}` are two further
   directives governing whether extended RTTI **survives smart-linking**:
   `$WeakLinkRTTI` lets the linker drop a type (and its RTTI) entirely when
   nothing in the program references it; `$StrongLinkTypes` forces the opposite
-  - every type and its extended RTTI is linked in even if unreferenced, which
-  can noticeably increase program size on some projects.
+  - every type and its extended RTTI is linked in even if unreferenced.
   Both directives compile without error (`{$WeakLinkRTTI ON}
   {$StrongLinkTypes ON}` at the top of a program, dcc32 37.0); their effect
   on the linked output is not verified here.
@@ -225,7 +210,7 @@ type
 - An attribute class is an ordinary class; only its **usage** has special syntax
   (19.3.2). By convention the `Attribute` suffix may be omitted at the use site
   (`[Table('X')]` finds `TableAttribute`); the exact lookup order (suffixed
-  name first) is in 19.3.2.
+  name first) is in 19.3.4.
 
 ### 19.3.2 Applying attributes
 
@@ -236,13 +221,11 @@ type
 | **Status** | ✅ Current |
 
 Attributes are written in `[ ]` immediately **before the NAME** of the
-declaration they annotate, inside its section: a type, a field, a method or
-routine, a property, a parameter, a generic type parameter, an enumeration
-element (2.2.4), a variable (global, local or inline), a field or the tag
-of a record's variant part. A constant takes none. Before a section keyword
-at unit or routine level a group is `E2289` - `[A] type T = class end;` is
-an error, `type [A] T = class end;` the form (the notes below give each
-position).
+declaration they annotate, inside its section. This section gives the
+syntax and the positions. How the name is resolved is 19.3.4; how the
+constructor is chosen and its arguments are checked, 19.3.5; which
+declaration a group lands on and when it is left unattached (`E2289`),
+19.3.6; what a bracket that names no attribute class yields, 19.3.7.
 
 **Grammar**
 
@@ -286,335 +269,37 @@ type
   a short string's length, a property's parameter list. The one exception:
   the first bracket of an interface body is a **GUID** or the first
   member's attribute group, by what it names (14.1.1).
-- ⚠️ *A target before an attribute* (dcc64 37.0, 2026-10-14): `[Result: Tag]
-  function F` is F's result's attribute. The compiler itself reads one such
-  attribute: `[Result: unsafe]` makes an interface result uncounted (20.6.1).
-  The target is one attribute's, not the group's:
-  `[Tag, Result: Other]` targets Other only (RTTI lists a result's
-  attributes before the routine's own). It compiles on a method and on a
-  unit-level function; before a procedure, a field, a property, a type or a
-  parameter it is `E2289 Unresolved custom attribute`. The attribute is
-  resolved and checked like any other (`[Result: Tag(Undeclared)]` is
-  E2003, `[Result: TObject]` E2010). `Result` is the one target word:
-  `[Self: Tag]`, `[Foo: Tag]`, `[1: Tag]` are W1074 and the attribute is
-  dropped with nothing in it looked up (`[Foo: Tag(Undeclared)]` compiles),
-  and `[Result]` alone is `E2029 ':' expected`.
-  ⚠️ *A malformed target* (dcc64 37.0, 2026-11-13): `Result` - any case, `&Result`
-  too - with anything but `:` after it is `E2029 ':' expected but ']'
-  found` at that token (`'('`, `','`, `'+'` alike: `[Result(1)]`, `[Result,
-  Tag]`, `[Result + 1]`), and the attribute is dropped with W1074; a `.`
-  after it is a second `E2029 ',' or ']' expected but '.' found`.
-  A `Result:` attribute is not E2289 where it stands: it waits for the next
-  FUNCTION of the member list and lands there, across fields, procedures
-  and properties (`[Result: Tag] FX: Integer; procedure P1; function F2:
-  Integer;` gives F2 the attribute, no error); `class function` and a
-  unit-level function take it too. Only when no function comes before the
-  list ends is it `E2289 Unresolved custom attribute: TagAttribute` (the
-  class's name as declared, no quotes), reported where the list ends.
-  ⚠️ dcc reports an E2289 only while the compile has reported NO error yet
-  (dcc64 37.0, 2026-11-20), so a source with several shows the first
-  alone. Any error before it hides it, not only an E2289: an `E2003` in a declaration above
-  (`var X: Undeclared;` NEWLINE `[TDbl(1)] type T4 = class end;` shows the
-  E2003 alone), an attribute argument's `E2035` (`[TDbl] type T1 = ...`
-  NEWLINE `[TDbl(1)] type T4 = ...`, also when the first group is taken by
-  a var), and an error on the group's own line (`[TDbl] type T1 = class
-  end;` is the E2035 alone, though its group dangles). An error AFTER it
-  does not (`[TDbl(1)] type T4 = class end;` NEWLINE `var X: Undeclared;`
-  shows both). The argument errors of later groups are reported all the
-  same. So a source with several dangling groups reads as legal past the
-  first - alone in a compile each is E2289.
-  ⚠️ *Where the list ends* (dcc64 37.0, 2026-11-14):
-  - On a parameter it ends at once: E2289 at the last name of that
-    parameter's declaration (`[Result: Tag] A,` NEWLINE `B: Integer` is
-    reported on B's line, `[Result: Tag] A` NEWLINE `:` NEWLINE `Integer`
-    on A's), a function's parameter as well as a procedure's.
-  - In a class or an interface it goes on across fields, procedures,
-    constructors, properties, visibility words and nested `const` sections
-    to the next `function` or `class function` (a constructor does not take
-    it), and into a nested class (`public type TIn = class function G:
-    Integer; end;` takes it); the `end` of a class or an interface, nested
-    or not, ends it - E2289 at that `end`. A record's `end` does not: a
-    `Result:` attribute in a record with no function after it goes on past
-    the record (`TR = record [Result: Tag] X: Integer; end; var V: TR;`
-    is E2289 at the `var`; before a program's `begin` nothing is reported).
-  - Before a procedure, constructor or destructor with a body - a
-    unit-level routine, a nested one, a method's implementation - it ends
-    with that body: E2289 at the token after the routine's final `;` (the
-    next declaration, or the program's `begin`; a function after it does
-    not take it).
-  - A `var` section's end ends it (`var [Result: Tag] V: Integer;`
-    NEWLINE `function F: Integer;` is E2289 at `function`); a type
-    declaration of a class takes it into the class (`[Result: Tag] TZ =
-    class X: Integer; end;` is E2289 at TZ's `end`).
-  - An attribute that did not resolve to an attribute class is its own
-    error alone (`[Result: TObject] procedure P;` the E2010, `[Result: Zork]`
-    the W1074) - no E2289.
-  - A plain group with no member after it before a class's `end` is E2289
-    at that `end`; `[Other, Tag]` there is one E2289, naming
-    `TagAttribute` - one a compile, as above. In a record the group goes
-    on past the `end` (`[Tag] end; var V: TR;` is E2289 at the `var`).
-- ⚠️ *Positions besides a declaration's head* (dcc64 37.0,
-  2026-10-14), each checked like any other
-  (`[Zork]` there is W1074):
-  - *A generic type parameter* (§16): before each name of a type, record,
-    interface, procedural type or method parameter list - `TGen<[A] T>`,
-    `TGen<K; [A] V: class>`, `TGen<T, [A] U>`, `procedure M<[A] T>`.
-  - *A record's variant part* (§9.1.3): before a branch's field
-    (`0: ([A] I: Integer; [A] [B] J: Byte)`), before a nested `case` (the
-    group lands on that part's first field), before the tag
-    (`case [A] Tag: Integer of` - RTTI shows A on Tag AND on the first
-    field of the first branch), and as the last thing of a branch
-    (`0: (I: Integer; [A])` compiles, no E2289).
-  - *An enumeration value:* `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)`
-    compiles; the group is resolved like any other (`([Zork] f1)` is W1074,
-    `([TObject] g1)` E2010).
-  - *A local variable and an inline variable:* `var [A] L: Integer;` in a
-    routine's declarations, and `var [A] I := 1;` and `var [Zork] I:
-    Integer := 1;` (W1074) in a statement list, compile.
+- ⚠️ *Where a group may stand* (dcc64 37.0, 2026-10-30). In each position
+  the group is resolved and checked like any other (`[Zork]` there is
+  W1074, `([TObject] g1)` on an enumeration value E2010):
 
-  dcc64 37.0, 2026-10-30.
-- The attribute's name is resolved to a `TCustomAttribute` descendant; the
-  `( … )` arguments must match one of its constructors (evaluated to build the
-  attribute instance in RTTI). The match is ordinary constructor overload
-  resolution with the ordinary errors: `[Tag(1.5)]` against `Create(I:
-  Integer)` / `Create(const S: string)` is `E2250 There is no overloaded
-  version of 'Create' that can be called with these arguments`, `[Tag(1,
-  2)]` and arguments to a class with no constructor of its own are `E2034 Too
-  many actual parameters`, and `[TDbl]` / `[TDbl()]` against a lone
-  `Create(D: Double)` are `E2035 Not enough actual parameters` - but when the
-  constructor is declared `overload`, TObject's parameterless `Create` joins
-  the set and `[TOv]` compiles. dcc64 37.0, 2026-10-30.
-  ⚠️ *The set, the order of the checks and where each is reported* (dcc64
-  37.0, 2026-11-14):
-  - The set is the class's `Create` and nothing else: the nearest class of
-    the ancestry declaring a member `Create` gives it, its ancestors' sets
-    joining while the set says `overload` (as for any call, 6.3.1) - a plain
-    `constructor Create(I: Integer)` hides an ancestor attribute's
-    `Create(const S: string)` (`[THide('x')]` is E2010, `[THide]` E2035),
-    one declared `overload` joins it (`[TJoin('x')]` compiles). A
-    `class constructor Create` is no candidate (`[TC(1)]` takes the
-    instance one beside it); a constructor of another name is none
-    either (`constructor Make(const S: string)` leaves TObject's: `[TMk('x')]`
-    is E2034); a method named `Create` is `E2003 Undeclared identifier:
-    'Create'`.
-  - One candidate: each argument is converted to its parameter as a value
-    is assigned (2.6.1), left to right; the first that does not convert is
-    `E2010 Incompatible types: '<parameter type>' and '<argument type>'` at
-    that argument and the later arguments are not converted
-    (`[T2('a', 'b')]` against `Create(A: Integer; const B: string)` reports
-    the `'a'` alone). The count is checked after the types: an argument
-    past the last parameter is `E2034 Too many actual parameters` at that
-    argument (`[Tag(1, 2)]` against `Create(const S: string)` is E2010 on the
-    `1`, and an E2034 on the `2` when it stands on another line), a missing
-    one `E2035 Not enough actual parameters` at the `)` - at the token after
-    the name when there are no parentheses (`[T2` NEWLINE `]` reports the
-    `]`'s line).
-  - Two candidates or more (an `overload` set, TObject's `Create` among
-    them): more arguments than any candidate takes is E2034 at the `)`;
-    otherwise no candidate taking them is E2250 at the `)` (`[TA(1, 2)]`
-    against `Create(A, B, C: Integer); overload;` / `Create(const S:
-    string); overload;`).
-  - The constant test comes after the call fits: one `E2026 Constant
-    expression expected` per attribute, at the `)` - for a variable, a typed
-    constant, a function's result, `@X`, a string constant for a `PChar`
-    parameter (`[TPc('abc')]`; `[TPc(nil)]` compiles). A type error before it
-    is reported instead: `[T2(GV, 2)]` with an Integer variable GV is the
-    E2010 on the `2`, and `[TEn(TC)]` with a typed Integer constant for an
-    enumeration parameter E2010, where `[TI(TC)]` is E2026.
-  - A record or Variant parameter takes no constant but by the compiler's
-    own rule, a string constant alone accepted: a record with `class operator Implicit(A: Integer)` - `[TR(1)]`
-    is E2026, `[TR('x')]` E2010 `'TR' and 'Char'`; a Variant - `[TVa(1)]` is
-    E2026, `[TVa('x')]` compiles; System.Rtti's TValue - `[TVal('x')]`
-    compiles, `[TVal(1)]` and `[TVal(TObject)]` are E2026. An untyped `const U` parameter is
-    `E2036 Variable required`. A type name for a `TClass` parameter is a
-    class reference (`[TC(TObject)]`), but `[TC(Integer)]` is `E2029 '('
-    expected but ')' found`.
-  - A constant out of a parameter's range is the assignment's verdict:
-    `[TB(300)]` for a Byte is `E1012 Constant expression violates subrange
-    bounds`, `[TI(300000000000)]` for an Integer the warning W1012.
-  - The type names are the assignment's (2.6.1): `1.5` is `'Double'` on
-    dcc64 and `'Extended'` on dcc32 (an Extended variable is `'Extended'` on
-    both), `'a'` `'Char'`, a constant `CS = 'abc'` `'string'`, an
-    enumeration value its type; a pointer type of another unit is written
-    qualified (`'System.TypInfo.PTypeInfo' and 'Integer'`).
-  - dcc reports at most one error per line: two failing attributes on one
-    line show the first alone.
-- ⚠️ *The suffixed name is looked up FIRST, through the whole search order.*
-  `[X]` means `XAttribute` wherever that name is found - the local scopes,
-  the unit, the used units, `System` - and the bare `X` only when
-  `XAttribute` is found nowhere. A nearer bare `X` does not win: with a used
-  unit declaring `SetupAttribute`, `[Setup] procedure Setup;` in a class
-  compiles (the method is not the attribute); a program's own `Bar =
-  class(TCustomAttribute)` with `constructor Create(A, B: Integer)` loses to
-  a used unit's `BarAttribute.Create(const S: string)` - `[Bar(1, 2)]` is
-  `E2010 Incompatible types: 'string' and 'Integer'` and `[Foo('x')]` beside
-  a local `Foo(A, B: Integer)` compiles. Both names in one unit: `[Baz('x')]`
-  takes `BazAttribute(const S: string)` over `Baz(A, B: Integer)`. Whatever
-  the suffixed name finds decides, a non-type too: a `const QAttribute = 1`
-  makes `[Q]` `W1074 Unknown custom attribute: 'QAttribute'` beside a `Q =
-  class(TCustomAttribute)`. A unit-qualified name takes the suffix the same
-  way in that unit: `[UAt.Test(2)]` is `UAt.TestAttribute`. dcc64 37.0,
-  2026-10-12. A name that already ends in `Attribute` is treated no
-  differently: with `TableAttribute` and `TableAttributeAttribute` both
-  declared, `[TableAttribute]` is `TableAttributeAttribute` (dcc64 37.0,
-  2026-11-29).
-  ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
-  class's declaration and on the parameters of a method's implementation
-  header, the class's OWN members are in scope (`[Qux]` for its nested
-  `QuxAttribute`, `[K]` for its constant - W1074 `'K'`), but no ancestor's,
-  in the same unit or another: `[Zed]` for an ancestor's nested
-  `ZedAttribute`, or `[Foo]` where an ancestor has a method `Foo`, is W1074
-  as an undeclared name, and `procedure TD.M([Foo(1)] A: Integer)` beside a
-  used unit's `FooAttribute.Create(const S: string)` is that class's E2010.
-  In the body (`var [Zed] L: Integer;`) the ancestors' members are in scope
-  as for any name there. dcc64 37.0, 2026-11-13.
-  The ARGUMENTS are resolved in the same scope as the name (dcc64 37.0,
-  2026-11-29): in a class's declaration `[Tag(KO)]` reads the class's own
-  constant `KO` when it is declared above the attribute (below it, `E2003
-  Undeclared identifier: 'KO'`), an ancestor's constant `KB` is E2003
-  there and must be qualified (`[Tag(TBase.KB)]`), and in a method's body
-  `var [Tag(KB)] L: Integer;` finds it unqualified.
+  | Position | Form |
+  |---|---|
+  | a type | after the section word, before the name: `type [A] T = class end;` |
+  | a field, method or property of a class, record or interface | `[A] FX: Integer;`, `[A] procedure M;` |
+  | a unit-level or nested routine | `[A] procedure P;` |
+  | a variable of a `var` section, unit-level or local | `var [A] L: Integer;`, `var X: Integer; [A] Y: Integer;` |
+  | an inline variable (3.1.3) | `var [A] I := 1;` (`var [Zork] I: Integer := 1;` is W1074) |
+  | a parameter | `procedure Save([Ref] const Data: TData)`; beside a mode word on either side (6.2.3) |
+  | a function's result | the target form `[Result: A] function F: T` (19.3.6) |
+  | a generic type parameter (§16) | before each name of a type, record, interface, procedural type or method parameter list: `TGen<[A] T>`, `TGen<K; [A] V: class>`, `TGen<T, [A] U>`, `procedure M<[A] T>` |
+  | an enumeration value (2.2.4) | `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)`; `([Zork] f1)` is W1074 |
+  | a record's variant part (§9.1.3) | before a branch's field (`0: ([A] I: Integer; [A] [B] J: Byte)`); before a nested `case` (the group lands on that part's first field); before the tag (`case [A] Tag: Integer of` - RTTI shows A on Tag AND on the first field of the first branch); as the last thing of a branch (`0: (I: Integer; [A])` compiles, no E2289) |
+  | a constant | none - `const [A] K = 1;` passes the group on (19.3.6) |
+  | before a section word at unit or routine level | none - `[A] type T = class end;` is `E2289` (19.3.6) |
+
+- ⚠️ *No attribute restricts its own targets:* an ordinary
+  `TCustomAttribute` descendant applies to a type, a field, a method and a
+  parameter alike, with no diagnostic. The language has no means to declare
+  that an attribute class may annotate only certain kinds of declarations.
+  dcc32 37.0.
 - *An attribute is emitted with the RTTI of what it annotates:* a type's
   always, a member's when that member has extended RTTI (19.2.1).
   Resolution and checking do not depend on it. Under `{$RTTI EXPLICIT METHODS([]) FIELDS([])
   PROPERTIES([])}` a class's own attribute is still returned by
   `GetAttributes` while its public field and method (and their attributes)
   are gone (dcc64 37.0, 2026-10-30).
-- ⚠️ *Constructor arguments must be compile-time constant expressions*
-  (dcc-verified, dcc32 37.0), because they are resolved at compile time to
-  build the attribute instance in RTTI. With an attribute whose
-  constructor takes an `Integer`:
-  - a literal (`[Tag(3)]`) - OK.
-  - a `const` symbol (`[Tag(CVal)]` with `const CVal = 5;`) - OK.
-  - a plain variable (`[Tag(GVar)]`) - **`E2026 Constant expression expected`**.
-  - a function-call result (`[Tag(SomeFunc)]`) - **`E2026 Constant expression
-    expected`** (same error as the variable case).
-  - a class-reference argument (constructor parameter typed `TClass`, applied
-    as `[ClassRef(TObject)]`) - OK: class references are among the
-    allowed constant-expression kinds alongside ordinals/strings/sets.
-  - Also accepted (dcc64 37.0, 2026-10-30): a real (`[TDbl(1.5)]`), a set
-    constructor of constants, a constant string expression (`'a' + 'b'`),
-    `SizeOf`/`Ord`/`High` folds, `TypeInfo(Integer)` for a `PTypeInfo`
-    parameter, `nil` for a class-reference or pointer parameter, and an
-    interface name for a `const G: TGUID` parameter. Each `E2026 Constant
-    expression expected`: a typed constant (`const TypedC: Integer = 5`),
-    an address (`@GV`), an open-array constructor `[1, 2]` for an `array of
-    Integer` parameter, a variable for a `var` parameter (`[TVar(GV)]`),
-    and a class method call (`T01.ClassName`).
-  - The parameter kinds a constant can never fill, and the members (dcc64
-    37.0, 2026-11-20):
-    - an open array (`array of T`): any `[...]` whose elements convert to
-      T is E2026, the empty `[]` too; an element that does not convert is
-      `E2010` first (`[TArr(['x'])]`: `'Integer' and 'Char'`); a constant
-      that is no `[...]` (`[TArr(CI)]`) is `E2192 Constants cannot be used
-      as open array arguments`. `array of const`: any `[...]` is E2026
-      (`[TArc([1, 'a'])]`).
-    - a `var` parameter: a variable of the parameter's type is E2026, of
-      another type `E2033 Types of actual and formal var parameters must be
-      identical`; a literal, a true constant or a typed constant is `E2197
-      Constant object cannot be passed as var parameter`. An `out`
-      parameter's variable is E2026 as well.
-    - a member qualified by its type: a class or static function
-      (`TRec.F`, `TK.G`, `TObject.ClassName`, `TK.ClassName()`), a class
-      var (`TK.CV`), and an expression over one (`'a' + TK.G`,
-      `Length(TK.ClassName)`) are E2026; a member constant (`TRec.K`,
-      `TK.KS`) is a constant.
-- ⚠️ *No `AttributeUsage`-style target restriction exists* (dcc-verified,
-  dcc32 37.0): an ordinary `TCustomAttribute` descendant with no special
-  marker or metadata compiles cleanly when applied to four different
-  target kinds - a type, a field, a method, and a formal parameter - in the
-  same program, with no restriction-related error or warning from any of the
-  four placements. Object Pascal has no language mechanism (unlike .NET's
-  `AttributeUsageAttribute`) to declare that a given attribute class may only
-  be attached to certain kinds of declarations.
-- ⚠️ *A group annotates the next member, whatever ends before it*
-  (dcc-verified, dcc64 37.0, 2026-09-30): after a `var`,
-  `const` or `type` section - at unit level, in a routine's declarations,
-  and in a class or record body after a `var`, `class var`, `const` or
-  nested `type` section - a group followed by no name of that section is
-  the attribute of the routine, method or property after it:
-  `class var F: Integer; [A] procedure M;` gives `M` the attribute `A`, and
-  so does `const C = 1; [A] [B] procedure M;` (both). It crosses a
-  visibility word: `private [A] public procedure M;` and
-  `class var F: Integer; [A] public procedure M;` annotate `M`, and
-  `const C = 1; [A] strict private FX: Integer;` annotates the field `FX`.
-  A group before a name of the section is that declaration's
-  (`var X: Integer; [A] Y: Integer;`) - except a constant's, below. A
-  group with no member after it - before
-  a class's `end`, before `implementation`, before a routine's `begin` - is
-  `E2289 Unresolved custom attribute`. The ancestry check still applies
-  where the group lands: `var GX: Integer; [TNotAnAttr] procedure P;` is
-  E2010.
-  - ⚠️ *A constant never takes a group:* `const [A] K = 1;` passes A on
-    like any other group - in a class, `public const [A] K = 1; procedure
-    M;` gives `M` the attribute (RTTI) - and with nothing after it the group
-    is E2289: before a class's `end`, before a routine's `begin`, before
-    `implementation` after a unit's interface constant.
-  - ⚠️ *Before a section WORD at unit or program level a group is E2289:*
-    `[A] type T1 = class end;`, `[A] const C = 1;`, `[A] var V: Integer;`,
-    after a type, a var or a routine alike. Inside a class the word is
-    crossed as above (`[B] const K = 1; published procedure M2;` gives `M2`
-    the attribute B, RTTI).
-  - ⚠️ *A program's main block is the exception:* a dangling group before a
-    program's `begin` (`const C = 1; [A] begin end.`, `const [A] C = 1;
-    begin end.`) compiles with no diagnostic.
-  - ⚠️ *A routine's declarations and a unit's implementation* (dcc64 37.0,
-    2026-11-20): a routine's declarations behave as a
-    unit's - a section word ends the group there too (`procedure P; const
-    [A] LC = 2; var L: Integer; begin end;`, `procedure P; [A] const LC =
-    2;`, `type T0 = Integer; [A] var L: Integer;`), and so does `label`,
-    `resourcestring` and `threadvar` as any section word; a group left after
-    `const [A] C = 1; D = 2;` goes on past the other constants of its
-    section. The routine after it takes it, nested or not (`procedure P;
-    const [A] LC = 2; procedure N; ...`, `const [A] C = 1; procedure P;`). In
-    a unit's implementation the unit's `end` ends it (E2289 at `end`) and
-    so does a legacy `begin` initialization, while `initialization` takes it
-    with no diagnostic, as a program's `begin` does. The E2289 is reported
-    at the token that ends the group: the section word, the `begin`,
-    `implementation` or `end`.
-
-  dcc64 37.0, 2026-10-30.
-- ⚠️ *Any expression is accepted as an attribute, and dropped* (dcc-verified,
-  dcc64 37.0, 2026-10-02): `['abc']`, `[1 + 2]`, `[-X]`,
-  `[nil]`, `[(TA)]`, `[(TA)(1)]`, `[[1]]`, `[1..2]`, `[inherited]` compile with
-  `W1074 Unknown custom attribute` and annotate nothing, and the names in them
-  are not looked up: `[(Undeclared)]`, `[-Undeclared]`, `['a' + Undeclared]`
-  compile. A NAME is resolved first: an attribute class takes its arguments and
-  nothing more (`[TA + 1]`, `[TA(1) + 1]`, `[TA(1).ClassName]`, `[TA[1]]`,
-  `[TA<Integer>]`, `[TA = TA]` are E2029 `',' or ']' expected`), its arguments
-  checked (`[TA(Undeclared)]` is E2003); another type is E2010 (`[TObject]`,
-  `[Integer]`); any other name - a constant, a variable, a function, an
-  undeclared one - is W1074 `Unknown custom attribute: 'C'` (`[C]`, `[F(1)]`,
-  `[Undeclared]`), and the tokens after it are skipped up to the `,` or `]`
-  unchecked: `[C + 1]`, `[C.X]`, `[C(Undeclared)]`, `[Undeclared + 1]`, even
-  `[C + + ]` and `[C (]` compile, while `[C )]`, `[C begin]`, `[C;]` are E2029.
-  ⚠️ In detail (dcc64 37.0, 2026-11-14):
-  the name is looked up suffix first as any attribute's (`[Tag + 1]` with
-  only a `TagAttribute` is E2029); another type is `E2010 Incompatible
-  types: 'TObject' and 'TCustomAttribute'` (`[TObject + 1]`, `[Integer +
-  1]`); an attribute class's arguments are judged before the token after
-  them (`[TA(1) + 1]` for a TA with no constructor of its own is E2034); a
-  dotted name past an attribute class is E2029 at the `.`
-  (`[TA.ClassName]`); and after a name that is no attribute class a
-  bracket in the skipped run does not end where it seems to: `[C[1]] F:
-  Integer;` is `E2029 ',' or ']' expected but identifier 'F'
-  found`. A word in the message is upper-cased (`but 'TO' found`).
-  Only the FIRST segment of a dotted name decides it: `[Undeclared.X]` and
-  `[SysUtils.Undeclared]` under `uses System.SysUtils` are W1074, but a unit
-  qualifier is looked into - `[System.Undeclared]`, `[ThisUnit.Undeclared]` are
-  E2003.
-  ⚠️ The warning's text names what the name found, only when it found a
-  declaration: `[C]`, `[C + 1]`, `[C.X]`, `[C(Undeclared)]` are `W1074
-  Unknown custom attribute: 'C'`, `[System.MaxInt]` `...: 'MaxInt'` (past a
-  unit qualifier, the segment it qualifies), `[Q]` beside `const QAttribute
-  = 2` `...: 'QAttribute'`; an undeclared name (`[Undeclared]`,
-  `[Undeclared.X]`), an expression (`[1 + 2]`, `['abc']`) and a target
-  other than Result (`[Foo: TA]`) are `W1074 Unknown custom attribute`, no
-  name (dcc64 37.0, 2026-11-13). With `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
-  OFF}` the same attribute is reported as `W1025 Unsupported language
-  feature: 'custom attribute'` instead (C.2.26); it is an error only
-  behind a unit qualifier (E2003, above).
-  A group's attributes are judged one by one (`[TA, 'x', TA(2)]` keeps both
+- A group's attributes are judged one by one (`[TA, 'x', TA(2)]` keeps both
   TAs), and so is a second GUID bracket after an interface's GUID (§14.1.1).
 - *AST:* attach `attributes: [ { type, args[] } ]` to the annotated declaration node;
   an expression attribute is `Attribute { expr }`.
@@ -654,13 +339,13 @@ type
     (`procedure P([Ref] X: Integer)`, `procedure P(var [Ref] X: Integer)`
     compile clean). dcc64 37.0, 2026-10-30.
   - `[Volatile]` (fields/vars) - every access is a real memory access; no register
-    caching/reordering. The RTL marks e.g. `TObject.FRefCount` with it.
+    caching/reordering. `TObject.FRefCount` is declared with it.
   - `[weak]` / `[unsafe]` (fields, variables and parameters; `[Result:
     unsafe]` for a function's result) - reference-counting opt-outs; full
     semantics, the E2584 placement check included, in ch.20 20.6 (ch.14
     14.3.2 summarizes).
 - *A magic attribute is recognized after ordinary attribute name
-  resolution (19.3.2), by the class the name resolves to* -
+  resolution (19.3.4), by the class the name resolves to* -
   `System.WeakAttribute`, `UnsafeAttribute`, `VolatileAttribute`,
   `RefAttribute` - not by the name's spelling. A class of the same name
   found first is an ordinary attribute: with a program's own `WeakAttribute
@@ -674,6 +359,443 @@ type
   grammar impact.
 - *AST:* same attribute nodes; tag `magic: ref|volatile|weak|unsafe` after resolution.
 
+### 19.3.4 Attribute name resolution
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2010 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+An attribute's name is looked up in the ordinary order (3.3.2, which owns
+it) with two differences: the name with the suffix `Attribute` is tried
+first, and outside a routine body the ancestors' members are left out of
+the scope. What the lookup finds decides what the bracket is.
+
+**Example**
+
+```pascal
+type
+  TableAttribute = class(TCustomAttribute) end;
+  Table          = class(TCustomAttribute) end;
+
+  [Table]                 // TableAttribute: the suffixed name is tried first
+  TCustomer = class end;
+
+  [TObject]               // E2010: a type, but no attribute class
+  TOrder = class end;
+
+  [Zork]                  // W1074 Unknown custom attribute - dropped
+  TItem = class end;
+```
+
+**Semantics & parsing notes**
+
+- ⚠️ *The suffixed name is looked up FIRST, through the whole search order.*
+  `[X]` means `XAttribute` wherever that name is found - the local scopes,
+  the unit, the used units, `System` - and the bare `X` only when
+  `XAttribute` is found nowhere. A nearer bare `X` does not win: with a used
+  unit declaring `SetupAttribute`, `[Setup] procedure Setup;` in a class
+  compiles (the method is not the attribute); a program's own `Bar =
+  class(TCustomAttribute)` with `constructor Create(A, B: Integer)` loses to
+  a used unit's `BarAttribute.Create(const S: string)` - `[Bar(1, 2)]` is
+  `E2010 Incompatible types: 'string' and 'Integer'` and `[Foo('x')]` beside
+  a local `Foo(A, B: Integer)` compiles. Both names in one unit: `[Baz('x')]`
+  takes `BazAttribute(const S: string)` over `Baz(A, B: Integer)`. A name
+  that already ends in `Attribute` is treated no differently: with
+  `TableAttribute` and `TableAttributeAttribute` both declared,
+  `[TableAttribute]` is `TableAttributeAttribute`. dcc64 37.0, 2026-11-29.
+- *What the name finds decides, and whatever the suffixed name finds is
+  final, a non-type too* (dcc64 37.0, 2026-11-14):
+
+  | The lookup finds | The bracket is |
+  |---|---|
+  | a class descending from `TCustomAttribute` | an attribute; its arguments: 19.3.5 |
+  | an alias of a generic instance | `E2565` (19.3.2) |
+  | another type (`[TObject]`, `[Integer]`) | `E2010 Incompatible types: 'TObject' and 'TCustomAttribute'` |
+  | any other declaration - a constant, a variable, a routine (`[C]`, `[F(1)]`) | `W1074 Unknown custom attribute: 'C'`, dropped (19.3.7) |
+  | nothing (`[Undeclared]`) | `W1074 Unknown custom attribute`, dropped (19.3.7) |
+
+  A `const QAttribute = 1` makes `[Q]` `W1074 Unknown custom attribute:
+  'QAttribute'` beside a `Q = class(TCustomAttribute)`.
+- *A dotted name.* A unit-qualified name takes the suffix the same way, in
+  that unit: `[UAt.Test(2)]` is `UAt.TestAttribute` (dcc64 37.0,
+  2026-10-12). Only the FIRST segment decides between an unknown name and
+  a lookup: `[Undeclared.X]`, and `[SysUtils.Undeclared]` under `uses
+  System.SysUtils`, are W1074, but a unit qualifier is looked into -
+  `[System.Undeclared]`, `[ThisUnit.Undeclared]` are E2003, the one case
+  where an unknown attribute is an error.
+- ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
+  class's declaration and on the parameters of a method's implementation
+  header, the class's OWN members are in scope (`[Qux]` for its nested
+  `QuxAttribute`, `[K]` for its constant - W1074 `'K'`), but no ancestor's,
+  in the same unit or another: `[Zed]` for an ancestor's nested
+  `ZedAttribute`, or `[Foo]` where an ancestor has a method `Foo`, is W1074
+  as an undeclared name, and `procedure TD.M([Foo(1)] A: Integer)` beside a
+  used unit's `FooAttribute.Create(const S: string)` is that class's E2010.
+  In the body (`var [Zed] L: Integer;`) the ancestors' members are in scope
+  as for any name there. dcc64 37.0, 2026-11-13.
+- *The ARGUMENTS are resolved in the same scope as the name* (dcc64 37.0,
+  2026-11-29): in a class's declaration `[Tag(KO)]` reads the class's own
+  constant `KO` when it is declared above the attribute (below it, `E2003
+  Undeclared identifier: 'KO'`), an ancestor's constant `KB` is E2003
+  there and must be qualified (`[Tag(TBase.KB)]`), and in a method's body
+  `var [Tag(KB)] L: Integer;` finds it unqualified.
+- The name after a `Result:` target is looked up the same way; after any
+  other target word nothing is looked up (19.3.6). A name in the first
+  bracket of an interface body is looked up the same way too, and what it
+  finds makes the bracket an attribute group or the GUID (14.1.1).
+- *AST:* no node of its own; the resolved class is the `type` of the
+  attribute node (19.3.2).
+
+### 19.3.5 Attribute constructors and constant arguments
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2010 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+The parentheses after an attribute class are a call of its constructor
+`Create`, resolved as any call is (6.3.1). Every argument must in addition
+be a constant expression: the compiler evaluates the call to build the
+attribute instance stored in the RTTI.
+
+**Example**
+
+```pascal
+type
+  TagAttribute = class(TCustomAttribute)
+    constructor Create(I: Integer);
+  end;
+const CVal = 5;
+var   GVar: Integer;
+type
+  [Tag(3)] [Tag(CVal)] [Tag(SizeOf(Integer))]   // constants
+  T1 = class end;
+  [Tag(GVar)]             // E2026 Constant expression expected
+  T2 = class end;
+  [Tag('x')]              // E2010 Incompatible types: 'Integer' and 'Char'
+  T3 = class end;
+  [Tag]                   // E2035 Not enough actual parameters
+  T4 = class end;
+```
+
+**Semantics & parsing notes**
+
+- *The candidates* are the class's `Create` and nothing else (dcc64 37.0,
+  2026-11-14): the nearest class of the ancestry declaring a member
+  `Create` gives the set, its ancestors' sets joining while the set says
+  `overload` (as for any call, 6.3.3).
+  - A plain `constructor Create(I: Integer)` hides an ancestor attribute's
+    `Create(const S: string)` (`[THide('x')]` is E2010, `[THide]` E2035);
+    one declared `overload` joins it (`[TJoin('x')]` compiles), and
+    TObject's parameterless `Create` with it: `[TDbl]` and `[TDbl()]`
+    against a lone `Create(D: Double)` are E2035, against one declared
+    `overload` (`[TOv]`) they compile.
+  - A class with no constructor of its own has TObject's: any argument is
+    `E2034 Too many actual parameters`.
+  - A `class constructor Create` is no candidate (`[TC(1)]` takes the
+    instance one beside it); a constructor of another name is none
+    either (`constructor Make(const S: string)` leaves TObject's: `[TMk('x')]`
+    is E2034); a method named `Create` is `E2003 Undeclared identifier:
+    'Create'`.
+- ⚠️ *The checks come in a fixed order, and the first that fails is the
+  attribute's one error* (dcc64 37.0, 2026-11-14). A name in an argument
+  is resolved as in any expression (`[TA(Undeclared)]` is E2003; its scope
+  is 19.3.4).
+  1. *Types, when there is one candidate.* Each argument is converted to
+     its parameter as a value is assigned (2.6.1), left to right; the
+     first that does not convert is `E2010 Incompatible types: '<parameter
+     type>' and '<argument type>'` at that argument and the later
+     arguments are not converted (`[T2('a', 'b')]` against `Create(A:
+     Integer; const B: string)` reports the `'a'` alone).
+  2. *Count, when there is one candidate.* An argument past the last
+     parameter is `E2034 Too many actual parameters` at that argument
+     (`[Tag(1, 2)]` against `Create(const S: string)` is E2010 on the `1`,
+     and an E2034 on the `2` when it stands on another line); a missing
+     one is `E2035 Not enough actual parameters` at the `)` - at the token
+     after the name when there are no parentheses (`[T2` NEWLINE `]`
+     reports the `]`'s line).
+  3. *Two candidates or more* (an `overload` set, TObject's `Create` among
+     them): more arguments than any candidate takes is E2034 at the `)`
+     (`[Tag(1, 2)]` against `Create(I: Integer)` / `Create(const S:
+     string)`); otherwise no candidate taking them is `E2250 There is no
+     overloaded version of 'Create' that can be called with these
+     arguments` at the `)` (`[Tag(1.5)]` against the same two; `[TA(1,
+     2)]` against `Create(A, B, C: Integer); overload;` / `Create(const S:
+     string); overload;`).
+  4. *The constant test,* once the call fits: one `E2026 Constant
+     expression expected` per attribute, at the `)`. A type error is
+     reported instead of it: `[T2(GV, 2)]` with an Integer variable GV is
+     the E2010 on the `2`, and `[TEn(TC)]` with a typed Integer constant
+     for an enumeration parameter E2010, where `[TI(TC)]` is E2026.
+  5. *Range.* A constant out of its parameter's range is the assignment's
+     verdict: `[TB(300)]` for a Byte is `E1012 Constant expression
+     violates subrange bounds`, `[TI(300000000000)]` for an Integer the
+     warning W1012.
+- ⚠️ *What is a constant here* (dcc64 37.0, 2026-11-20; dcc32 37.0):
+  - *Accepted:* a literal (`[Tag(3)]`), a true constant (`[Tag(CVal)]`
+    with `const CVal = 5;`), a real (`[TDbl(1.5)]`), a set constructor of
+    constants, a constant string expression (`'a' + 'b'`),
+    `SizeOf`/`Ord`/`High` folds, `TypeInfo(Integer)` for a `PTypeInfo`
+    parameter, `nil` for a class-reference or pointer parameter
+    (`[TPc(nil)]`), a class's name for a `TClass` parameter
+    (`[ClassRef(TObject)]`, `[TC(TObject)]` - a class reference; a type
+    that is no class, `[TC(Integer)]`, is `E2029 '(' expected but ')'
+    found`), an interface name for a `const G: TGUID` parameter, and a
+    member constant qualified by its type (`TRec.K`, `TK.KS`).
+  - *E2026:* a variable (`[Tag(GVar)]`), a typed constant (`const TypedC:
+    Integer = 5`), an address (`@GV`), a function's result
+    (`[Tag(SomeFunc)]`), and every other member qualified by its type - a
+    class or static function (`TRec.F`, `TK.G`, `TObject.ClassName`,
+    `T01.ClassName`, `TK.ClassName()`), a class var (`TK.CV`), an
+    expression over one (`'a' + TK.G`, `Length(TK.ClassName)`).
+- ⚠️ *Parameter kinds that no constant, or only one kind of constant,
+  fills* (dcc64 37.0, 2026-11-20):
+
+  | Parameter | Argument | Verdict |
+  |---|---|---|
+  | open array `array of T` | a `[...]` whose elements convert to T, the empty `[]` too (`[1, 2]` for an `array of Integer`) | E2026 |
+  | | a `[...]` with an element that does not convert (`[TArr(['x'])]`) | `E2010` first: `'Integer' and 'Char'` |
+  | | a constant that is no `[...]` (`[TArr(CI)]`) | `E2192 Constants cannot be used as open array arguments` |
+  | `array of const` | any `[...]` (`[TArc([1, 'a'])]`) | E2026 |
+  | `var` | a variable of the parameter's type (`[TVar(GV)]`) | E2026 |
+  | | a variable of another type | `E2033 Types of actual and formal var parameters must be identical` |
+  | | a literal, a true constant, a typed constant | `E2197 Constant object cannot be passed as var parameter` |
+  | `out` | a variable | E2026 |
+  | untyped `const U` | any | `E2036 Variable required` |
+  | a record with `Implicit` operators | a string constant an operator takes (`[TVal('x')]` for a record converting from `string`) | compiles |
+  | | any other constant an operator takes (`[TR(1)]` with `class operator Implicit(A: Integer)`; `[TVal(1)]`, `[TVal(TObject)]`) | E2026 |
+  | | a constant no operator takes (`[TR('x')]`) | E2010 `'TR' and 'Char'` |
+  | `Variant` | a string constant (`[TVa('x')]`) | compiles |
+  | | any other constant (`[TVa(1)]`) | E2026 |
+  | `PChar` | a string constant (`[TPc('abc')]`) | E2026 |
+
+- The type names in the messages are the assignment's (2.6.1): `1.5` is
+  `'Double'` on dcc64 and `'Extended'` on dcc32 (an Extended variable is
+  `'Extended'` on both), `'a'` `'Char'`, a constant `CS = 'abc'`
+  `'string'`, an enumeration value its type; a pointer type of another
+  unit is written qualified (`'System.TypInfo.PTypeInfo' and 'Integer'`).
+- *AST:* the arguments are the `args[]` of the attribute node (19.3.2).
+
+### 19.3.6 What a group attaches to, and the `Result:` target
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2010 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A group attaches to the next declaration that can carry attributes. What
+cannot - a constant, a visibility or section word - passes the group on
+inside a type's body and ends it elsewhere; a group that ends unattached
+is `E2289 Unresolved custom attribute`. An attribute with the `Result:`
+target attaches to a function's result and passes everything that is not
+a function.
+
+**Example**
+
+```pascal
+type
+  TC = class
+    [Tag] FX: Integer;               // FX
+    [Result: Tag] FY: Integer;       // not FY: waits for a function (F)
+    const [Tag] K = 1;               // not K: passed on ...
+    procedure M;                     // ... to M
+    [Tag] public procedure N;        // N, across the visibility word
+    function F: Integer;             // its result takes the group of FY's line
+    [Tag]
+  end;                 // E2289 Unresolved custom attribute: TagAttribute
+```
+
+**Semantics & parsing notes**
+
+- ⚠️ *The rule* (dcc64 37.0, 2026-11-20). A group belongs to the next NAME
+  declared that can carry one - a type, a variable, a field, a routine, a
+  method, a property (19.3.2). `var X: Integer; [A] Y: Integer;` annotates
+  `Y`. Between the group and that name:
+  - *A constant never takes a group.* `const [A] K = 1;` passes A on, past
+    the other constants of its section too (`const [A] C = 1; D = 2;`).
+  - *Inside a class or record body* a visibility word and a section word
+    (`var`, `class var`, `const`, a nested `type`) are passed: `class var
+    F: Integer; [A] procedure M;` gives `M` the attribute `A`, `const C =
+    1; [A] [B] procedure M;` both; `private [A] public procedure M;` and
+    `class var F: Integer; [A] public procedure M;` annotate `M`, `const C
+    = 1; [A] strict private FX: Integer;` the field `FX`; `public const
+    [A] K = 1; procedure M;` gives `M` the attribute, and `[B] const K =
+    1; published procedure M2;` gives `M2` the attribute B (RTTI).
+  - *At unit level and in a routine's declarations* a routine after the
+    group takes it, nested or not - after a `var`, `const` or `type`
+    section whose last declaration the group follows, and after a
+    constant that passed it on (`const [A] C = 1; procedure P;`,
+    `procedure P; const [A] LC = 2; procedure N; ...`). A section WORD
+    there ends the group instead - `type`, `const`, `var`, and `label`,
+    `resourcestring`, `threadvar` alike: `[A] type T1 = class end;`, `[A]
+    const C = 1;`, `[A] var V: Integer;` after a type, a var or a routine
+    alike, and in a routine `procedure P; const [A] LC = 2; var L:
+    Integer; begin end;`, `procedure P; [A] const LC = 2;`, `type T0 =
+    Integer; [A] var L: Integer;`.
+- ⚠️ *Where an unattached group ends.* The E2289 is reported at the token
+  that ends the group:
+
+  | The group reaches | |
+  |---|---|
+  | the `end` of a class or an interface, nested or not | E2289 at that `end` |
+  | the `end` of a record | not ended: the group goes on with the declarations after the record (`[Tag] end; var V: TR;` is E2289 at the `var`) |
+  | a section word at unit level or in a routine's declarations | E2289 at the word |
+  | `implementation` (after a unit's interface constant, for one) | E2289 |
+  | a routine's `begin` | E2289 |
+  | a unit's final `end`, a legacy `begin` initialization | E2289 |
+  | a program's `begin`, a unit's `initialization` | no diagnostic: the group is dropped (`const C = 1; [A] begin end.`, `const [A] C = 1; begin end.`) |
+
+  The message names the attribute's class as declared, without quotes
+  (`E2289 Unresolved custom attribute: TagAttribute`); a group of several
+  is one E2289 - `[Other, Tag]` before a class's `end` names
+  `TagAttribute`. When dcc reports it at all is 19.3.7.
+- The checks of 19.3.4 and 19.3.5 apply where the group lands (`var GX:
+  Integer; [TNotAnAttr] procedure P;` is E2010), and an attribute that did
+  not resolve to an attribute class is its own diagnostic alone, never an
+  E2289 (`[Result: TObject] procedure P;` the E2010, `[Result: Zork]` the
+  W1074).
+- ⚠️ *The target form* (dcc64 37.0, 2026-11-13): `[Result: Tag] function
+  F` is F's result's attribute. The compiler itself reads one such
+  attribute: `[Result: unsafe]` makes an interface result uncounted
+  (20.6.1). The target is one attribute's, not the group's: `[Tag, Result:
+  Other]` targets Other only (RTTI lists a result's attributes before the
+  routine's own). The attribute is resolved and checked like any other
+  (`[Result: Tag(Undeclared)]` is E2003, `[Result: TObject]` E2010).
+  - `Result` is the one target word: `[Self: Tag]`, `[Foo: Tag]`, `[1:
+    Tag]` are W1074 and the attribute is dropped with nothing in it looked
+    up (`[Foo: Tag(Undeclared)]` compiles).
+  - `Result` - in any case, `&Result` too - with anything but `:` after it
+    is `E2029 ':' expected but ']' found` at that token (`'('`, `','`,
+    `'+'` alike: `[Result]`, `[Result(1)]`, `[Result, Tag]`, `[Result +
+    1]`), and the attribute is dropped with W1074; a `.` after it is a
+    second `E2029 ',' or ']' expected but '.' found`.
+- ⚠️ *A `Result:` attribute follows the same walk, taking only a
+  function* (dcc64 37.0, 2026-11-14) - a method, a `class function`, a
+  unit-level function; a constructor does not take it. It is not E2289
+  where it stands: before a field, a procedure, a property or a type it
+  waits for the next function of the list (`[Result: Tag] FX: Integer;
+  procedure P1; function F2: Integer;` gives F2 the attribute, no error),
+  and is E2289 only when the list ends first. What it passes and where it
+  ends:
+  - In a class or an interface it passes fields, procedures,
+    constructors, properties, visibility words and nested `const`
+    sections, and goes into a nested class (`public type TIn = class
+    function G: Integer; end;` takes it); a class type declared after it
+    takes it into the class (`[Result: Tag] TZ = class X: Integer; end;`
+    is E2289 at TZ's `end`). The ends of the table above hold: a class's
+    or an interface's `end` ends it; a record's does not (`TR = record
+    [Result: Tag] X: Integer; end; var V: TR;` is E2289 at the `var`;
+    before a program's `begin` nothing is reported).
+  - On a parameter it ends at once: E2289 at the last name of that
+    parameter's declaration (`[Result: Tag] A,` NEWLINE `B: Integer` is
+    reported on B's line, `[Result: Tag] A` NEWLINE `:` NEWLINE `Integer`
+    on A's), a function's parameter as well as a procedure's.
+  - Before a procedure, constructor or destructor with a body - a
+    unit-level routine, a nested one, a method's implementation - it ends
+    with that body: E2289 at the token after the routine's final `;` (the
+    next declaration, or the program's `begin`; a function after it does
+    not take it).
+  - A `var` section's end ends it, where a plain group would go on to the
+    routine: `var [Result: Tag] V: Integer;` NEWLINE `function F:
+    Integer;` is E2289 at `function`.
+- *AST:* the target is a field of the attribute node (19.3.2); the node is
+  attached to the declaration the group lands on.
+
+### 19.3.7 Unknown attributes and the order of diagnostics
+
+| | |
+|---|---|
+| **Introduced** | Delphi 2010 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A bracket in an attribute position that names no type is no error: an
+unknown name, the name of something that is no type, an expression - each
+is dropped with the warning `W1074 Unknown custom attribute` and annotates
+nothing. An attribute gives one diagnostic, the first of a fixed order.
+
+**Example**
+
+```pascal
+type
+  [Zork]            // W1074 Unknown custom attribute
+  [1 + 2]           // W1074 - any expression is accepted, and dropped
+  [MaxInt]          // W1074 Unknown custom attribute: 'MaxInt'
+  T = class end;
+```
+
+**Semantics & parsing notes**
+
+- ⚠️ *The order, per attribute* (dcc64 37.0, 2026-11-14) - the first step
+  that reports is the attribute's diagnostic:
+  1. *The target* (19.3.6): a target word other than `Result` - W1074,
+     the rest unread; `Result` without its `:` - E2029.
+  2. *What starts it.* Not a name: an expression - W1074, the names in it
+     not looked up. A name: resolved, suffix first (19.3.4).
+  3. *What the name finds* (19.3.4): no attribute class and no type -
+     W1074, the tokens after the name skipped; another type - E2010; an
+     alias of a generic instance - E2565; nothing behind a unit qualifier
+     - E2003.
+  4. *An attribute class:* its arguments (19.3.5), then the token after
+     them, which must be `,` or `]` - E2029.
+  5. *The attachment* (19.3.6): E2289.
+- ⚠️ *Any expression is accepted as an attribute, and dropped* (dcc64
+  37.0, 2026-10-02): `['abc']`, `[1 + 2]`, `[-X]`,
+  `[nil]`, `[(TA)]`, `[(TA)(1)]`, `[[1]]`, `[1..2]`, `[inherited]` compile with
+  `W1074 Unknown custom attribute` and annotate nothing, and the names in them
+  are not looked up: `[(Undeclared)]`, `[-Undeclared]`, `['a' + Undeclared]`
+  compile.
+- ⚠️ *After a name that is no attribute class and no type the tokens are
+  skipped up to the `,` or `]`, unchecked:* `[C + 1]`, `[C.X]`,
+  `[C(Undeclared)]`, `[Undeclared + 1]`, even `[C + + ]` and `[C (]`
+  compile (with the W1074), while `[C )]`, `[C begin]`, `[C;]` are E2029.
+  A bracket in the skipped run does not end where it seems to: `[C[1]] F:
+  Integer;` is `E2029 ',' or ']' expected but identifier 'F'
+  found`. A word in the message is upper-cased (`but 'TO' found`). dcc64
+  37.0, 2026-11-14.
+- ⚠️ *An attribute class takes its arguments and nothing more:* `[TA +
+  1]`, `[TA(1) + 1]`, `[TA(1).ClassName]`, `[TA[1]]`, `[TA<Integer>]`,
+  `[TA = TA]` are E2029 `',' or ']' expected`, and a dotted name past the
+  class is E2029 at the `.` (`[TA.ClassName]`). The name is looked up
+  suffix first as any attribute's (`[Tag + 1]` with only a `TagAttribute`
+  is E2029); the arguments are judged before the token after them (`[TA(1)
+  + 1]` for a TA with no constructor of its own is E2034). Another type is
+  the E2010 whatever follows it (`[TObject + 1]`, `[Integer + 1]`). dcc64
+  37.0, 2026-11-14.
+- ⚠️ *The warning's text names what the name found, only when it found a
+  declaration* (dcc64 37.0, 2026-11-13): `[C]`, `[C + 1]`, `[C.X]`,
+  `[C(Undeclared)]`, `[F(1)]` are `W1074
+  Unknown custom attribute: 'C'`, `[System.MaxInt]` `...: 'MaxInt'` (past a
+  unit qualifier, the segment it qualifies), `[Q]` beside `const QAttribute
+  = 2` `...: 'QAttribute'`; an undeclared name (`[Undeclared]`,
+  `[Undeclared.X]`), an expression (`[1 + 2]`, `['abc']`) and a target
+  other than Result (`[Foo: TA]`) are `W1074 Unknown custom attribute`, no
+  name. With `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
+  OFF}` the same attribute is reported as `W1025 Unsupported language
+  feature: 'custom attribute'` instead (C.2.26).
+- ⚠️ *What dcc reports of several* (dcc64 37.0, 2026-11-20) is its
+  reporting, not a rule of the attributes - alone in a compile each of
+  these is reported:
+  - At most one error per line: two failing attributes on one line show
+    the first alone.
+  - An E2289 only while the compile has reported NO error yet, so a
+    source with several dangling groups shows the first alone. Any error
+    before it hides it: an `E2003` in a declaration above
+    (`var X: Undeclared;` NEWLINE `[TDbl(1)] type T4 = class end;` shows the
+    E2003 alone), an attribute argument's `E2035` (`[TDbl] type T1 = ...`
+    NEWLINE `[TDbl(1)] type T4 = ...`, also when the first group is taken by
+    a var), and an error on the group's own line (`[TDbl] type T1 = class
+    end;` is the E2035 alone, though its group dangles). An error AFTER it
+    does not (`[TDbl(1)] type T4 = class end;` NEWLINE `var X: Undeclared;`
+    shows both).
+  - The argument errors of later groups are reported all the same.
+- *AST:* an expression attribute is the `Attribute { expr }` node of
+  19.3.2; a dropped attribute annotates nothing.
+
 ---
 
 ## 19.4 `TValue` & reflective invocation
@@ -686,13 +808,16 @@ type
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`TValue` (RTL record) is a type-erased container holding a value of any type,
-used by reflective property reads and method invocation.
+`TValue` is a record of the run-time library (`System.Rtti`) that holds a
+value of any type; the reflective property reads and method invocations
+take and return it.
 
 **Semantics & parsing notes**
 
-- Purely an RTL type (no syntax): the reflective `Invoke`/`GetValue` APIs
-  return and accept `TValue`.
+- No syntax and no language rule of its own: to the compiler `TValue` is
+  a record with conversion operators (as an attribute's parameter it
+  follows the record row of 19.3.5). Everything else about it is the
+  library's.
 
 ### 19.4.2 Virtual method interceptors
 
@@ -702,5 +827,10 @@ used by reflective property reads and method invocation.
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-`TVirtualMethodInterceptor` (RTL) allows intercepting virtual calls at runtime via
-RTTI - an RTL facility built on the metadata above, no language syntax.
+`TVirtualMethodInterceptor` is a class of the run-time library that
+intercepts an instance's virtual calls at run time.
+
+**Semantics & parsing notes**
+
+- No syntax and no language rule: it is built on the metadata of 19.2.1
+  and is the library's.
