@@ -1416,7 +1416,10 @@ end;                        // W1035 Return value of function 'Pick' might be un
   take none. A Result no statement names is numbered last: `function F:
   Integer; var V1 .. V31: Integer; begin V1 := 1; ..; V31 := 31 end` reports
   31 dead stores and no W1035, with 30 variables both. There is no second
-  range (H2164's resumes at the 128th).
+  range (H2164's resumes at the 128th). The code generator's temporaries
+  for casts, `is` and string operations are numbered too and are not all
+  probed: a routine with 22 simple locals, Self and two parameters had lost
+  locals to them.
 - *A body with a label, or with an `asm` statement, is analyzed too* (the
   32-bit compiler; b02 T42 - T44); a routine written in assembler is not.
 
@@ -1528,6 +1531,11 @@ end;                        // W1035 Return value of function 'Pick' might be un
   `V := 1` - b02 T06 - T16). An `Exit` inside `try .. finally` reads Result
   where it stands: `Result := False; try .. Exit; .. finally Result := X;
   end` does not report the first store.
+  ⚠️ *A `try .. except` with `on` clauses and no `else`, inside a loop*,
+  keeps the stores before it alive: `F := False; repeat try F := Cond;
+  except on EAccessViolation do F := True; end; until F;` reports nothing,
+  where the same statement outside a loop, or with a bare `except`, makes
+  the first store dead (t02 X01 - X07; found in a library's state machine).
 
 ### 5.8.4 `W1036 Variable '%s' might not have been initialized`
 
