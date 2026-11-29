@@ -1,4 +1,4 @@
-# 10 — Pointers & File Types
+# 10 - Pointers & File Types
 
 Typed and untyped pointers (and the dual role of `^`), plus the legacy `file`
 types. Pointer *operators* (`@`, `^`, pointer math) are in
@@ -9,8 +9,8 @@ Shared productions (`TypeRef`) → [Appendix B](B-lexical-grammar.md).
 ## Chapter grammar umbrella
 
 ```ebnf
-PointerType = "^" TypeRef ;
-FileType    = "file" [ "of" TypeRef ] ;
+PointerType = "^" ( TypeName | "string" | "file" ) ;   (* a NAME after "^", 10.1.1 *)
+FileType    = [ "packed" ] "file" [ "of" TypeRef ] ;
 ```
 
 ---
@@ -22,7 +22,7 @@ FileType    = "file" [ "of" TypeRef ] ;
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 A pointer to a value of a specific type.
@@ -30,7 +30,7 @@ A pointer to a value of a specific type.
 **Grammar**
 
 ```ebnf
-PointerType = "^" TypeRef ;
+PointerType = "^" ( TypeName | "string" | "file" ) ;
 ```
 
 **Example**
@@ -45,18 +45,34 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *Prefix `^` is a type constructor* (`^T`), distinct from the **postfix** `^`
-  dereference (`p^`, ch.04). The parser disambiguates by position: `^` before a
+  dereference (`p^`, ch.04). The two are told apart by position: `^` before a
   type → pointer type; `^` after an expression → dereference.
+- *Only a type NAME follows `^`* - a simple or qualified name, a generic
+  instance included (`^Integer`, `^System.Integer`, `^TG<Integer>`) - or
+  the word `string` or `file` (the untyped file). No structural type, no
+  second `^` and no `string[N]`; name the type first. `^^Integer` is `E2029
+  Identifier expected but '^' found`, and likewise `^array[0..1] of Byte`
+  (`... but 'ARRAY' found`), `^record X: Integer; end` (`'RECORD'`), `^set
+  of Byte` (`'SET'`), `^class`, `^interface`, `^procedure`, `^(a, b)` (`...
+  but '(' found`) and `^1..5` (`... but number found`); `^string[10]` is
+  `E2029 ';' expected but '[' found` and `^file of Integer` `E2029 ';'
+  expected but 'OF' found`. dcc64 37.0, 2026-11-29.
+- *Where `^T` may be written in place:* as a declared type and as the type
+  of a variable, a field, an array element or a generic argument (`var P:
+  ^Integer`, `array[0..1] of ^Integer`, `TG<^Integer>`). A parameter's type
+  and a function's result take no `^`: `procedure F(P: ^Integer)` and
+  `function F: ^Integer` are `E2029 Identifier expected but '^' found`
+  (dcc64 37.0, 2026-11-29). Each `^T` written is a type of its own
+  (10.1.5).
 - ⚠️ *Forward type reference allowed:* `PNode = ^TNode` may reference `TNode`
-  **before** it is declared, within the same `type` section. The resolver must do
-  a two-pass / deferred binding for pointer targets in a type block.
+  **before** it is declared, within the same `type` section: a pointer's
+  target is bound when the section ends.
   The window is that ONE `type` section: a target declared in a later
   `type` section of the same block is `E2003 Undeclared identifier:
   'TNode'` at the pointer, and dcc then also reports the later declaration
   as `E2004 Identifier redeclared: 'TNode'`. A target that is never declared
-  is `E2003` as well. The target may be any type, a class included (`PFoo =
-  ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 PFwd.dpr, PFwd2.dpr).
+  is `E2003` as well. The name may denote a type of any kind, a class
+  included (`PFoo = ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30.
   What the `E2004` follows from: the undeclared target is entered into the
   section's scope as a placeholder. So, in that scope:
   - a later pointer or class-reference target of the same name - in the
@@ -72,28 +88,32 @@ type
     with a `TK` the enclosing block declares after the routine;
   - a later USE of the name as a type (`var V: TG`, before or after the
     later declaration) is `E2007 Constant or type identifier expected`.
-  dcc64 37.0, 2026-11-20 (local/probe-park/sa-decl P1-P4).
-- ⚠️ *Indexing a pointer to an array works WITHOUT the `^`* — `P: ^TSomeArray;
-  ... P[I]` is legal and means `P^[I]`, dcc-verified both as an expression and
-  as a `with` target, no `{$POINTERMATH}` required (that directive only
-  extends the same courtesy to `PInteger`/`PByte`/... and other non-array
-  typed pointers, §4.8). The element type is the array's, exactly as if the
-  `^` had been written. Real code relies on this routinely (`ImageData[i]`
-  over a `pPixelLine = ^TPixelLine` in image-decoding libraries; a
-  `Stack: ^TStackArray` local in a regex engine's bracket-matching pass), and
-  it holds whether the pointer type has a NAME of its own (`PSomeArray =
-  ^TSomeArray`) or is written inline on the variable (`Stack: ^TStackArray`,
-  no separate pointer-type declaration at all) — a resolver that only chases
-  the array through a NAMED pointer type answers nothing for the inline
-  spelling, and every member reached through such an indexed `with` reads as
-  undeclared.
-- ⚠️ *Selecting a member through a pointer works WITHOUT the `^` too* -
-  `P: ^TRec; ... P.Id` means `P^.Id` for a pointer to a record or an
-  `object`, whether the pointer type is named or written inline on the
-  variable (System.Zip's `pField: ^TExtraField`, then `pField.FieldId`), and
-  under `{$X-}` as well: it is not part of the extended syntax (dcc64 37.0,
-  probed 2026-10-08). A resolver must look the member up in the POINTEE; for
-  the inline spelling the pointee exists only as the declaration's type node.
+  dcc64 37.0, 2026-11-20.
+- ⚠️ *Implicit dereference: the `^` may be left out before `[` and before
+  `.`.* For a pointer to a STATIC array `P[I]` means `P^[I]`, and for a
+  pointer to a record or an `object` `P.Id` means `P^.Id`. The pointer is
+  dereferenced before the element or the member is looked up, and the
+  lookup is in the POINTEE: the element type is the array's, exactly as
+  if the `^` had been written. The rule holds
+  - whether the pointer type has a NAME of its own (`PSomeArray =
+    ^TSomeArray`) or is written inline on the variable (`Stack:
+    ^TStackArray`; `pField: ^TExtraField`, then `pField.FieldId`);
+  - as an expression and as a `with` target, at an inner level of a chain
+    (`AO[1][0]` over an array of pointers to arrays, 8.1.2), and composed
+    (`P[I].Field`, `P^.rgrc[0]`);
+  - with no directive. It is not `{$POINTERMATH}`, which gives indexing to
+    the other typed pointers (`PInteger` ...; there `P[I]` is `(P + I)^`,
+    4.8 and 10.1.4), and for a pointer to a static array it wins over that
+    directive: over `PSA = ^TSA`, `TSA = array[0..3] of Byte`, `PS[1]` is a
+    Byte under either setting (`SA := PS[1]` is `E2010 'TSA' and 'Byte'`,
+    `PS[1][2]` is `E2016`). Nor is it part of the extended syntax: it
+    holds under `{$X-}`;
+  - for a STATIC array alone: a pointer to a dynamic array or to a string
+    is not indexed in place. Over `PDA = ^TBA`, `TBA = array of Byte`,
+    `PD[1]` is `E2016 Array type required` without `{$POINTERMATH}` and
+    the pointee - a TBA - with it (4.8).
+
+  dcc64 37.0, 2026-11-07.
 - *AST:* `PointerType { targetType }`.
 
 ### 10.1.2 Untyped `Pointer`
@@ -101,7 +121,7 @@ type
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `Pointer` is the generic untyped pointer; `nil` is the null pointer literal.
@@ -110,8 +130,16 @@ type
 
 - `Pointer` is assignment-compatible with any typed pointer in BOTH
   directions, no cast needed (`G := C` and `F := G` with `G: Pointer`, `C:
-  PInteger`, `F: ^Byte` compile). `nil` (reserved word, §B.4.1) is a literal
+  PInteger`, `F: ^Byte` compile), and compares with every pointer. `nil`
+  (reserved word, §B.4.1) is a literal
   valid for any pointer/class/interface/procedural type.
+- *`U^` of an untyped `Pointer` is an untyped variable.* It has no type of
+  its own: `I := U^` is `E2010 Incompatible types: 'Integer' and
+  'procedure, untyped pointer or untyped parameter'` and `U^ := 1` `E2015
+  Operator not applicable to this operand type`. It is used under a cast
+  (`Integer(U^)`), as the argument of an untyped `var` / `const` parameter
+  (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
+  2026-11-29.
 - ⚠️ *The literal 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
   An integer constant written with literals alone that folds to 0 (`0`,
   `(0)`, `0 + 0`, `1 - 1`, `300 - 300`) goes to the untyped Pointer, to
@@ -120,67 +148,19 @@ type
   reports each), a result, an initializer - and each is W1013, at the token
   after the constant. A named `K0 = 0`, `Integer(0)` and any other
   integer are `E2010`; `Pointer(0)` and `nil` say nothing; a class, an
-  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0, 2026-11-28 (PasTree local/warnings/probe-b4
-  lit, litarg, n3).
-- ⚠️ *Typed pointers are NOMINAL under the default `{$T-}`* (like arrays,
-  8.1.1): every `^T` written in the source is its own type. `PInt2 = ^Integer`
-  and System's `PInteger` are `E2010 Incompatible types: 'PInteger' and
-  'PInt2'` in assignment and in `=` alike; two variables declared on
-  separate lines as `A: ^Integer; X: ^Integer;` are `E2008 Incompatible
-  types` (`A, B: ^Integer;` in ONE list share the type and do assign); an
-  alias `PInt3 = PInteger` is the same type. dcc names an inline pointer
-  type `Pointer` in messages (`E2010 Incompatible types: 'Pointer' and
-  'PInteger'` for `A := C`). Under `{$T+}` (`{$TYPEDADDRESS ON}`) pointer
-  types to the SAME base type become assignment-compatible and comparable
-  (all the above compile), while pointers to different bases stay apart
-  (`C := @B` with `B: Byte` is E2010) and a `var` parameter still needs the
-  identical type (`E2033 Types of actual and formal var parameters must be
-  identical: PInteger and PInt2`). dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 PCompat.dpr, PCompat2.dpr, PCompat3.dpr,
-  PCompat4.dpr).
-- *The message and the comparison* follow the arrays' rule (8.1.1): `E2008
-  Incompatible types` when BOTH pointer types are anonymous - two inline
-  `^Integer`, `^Integer` against `^PInteger` or `^string`, and under
-  `{$T+}` an inline `^Byte` against `@I` of an Integer (the `@` is an
-  anonymous `^Integer` there) or against an inline `^Integer` - else
-  `E2010` naming both, an anonymous one as `Pointer` (`'PInteger' and
-  'Pointer'` for `C := F` with `F: ^Byte`). `=` and `<>` take what the
-  assignment takes in either direction and report the same error with the
-  operands in order (`A = C` is `'Pointer' and 'PInteger'`, `C = A`
-  `'PInteger' and 'Pointer'`, `C <> D` `'PInteger' and 'PInt2'`); against
-  the untyped Pointer or nil a comparison compiles. The predefined
-  character pointers are nominal too: `PC = PA` of a PChar and a PAnsiChar
-  is `E2010 'PWideChar' and 'PAnsiChar'` (dcc names PChar `PWideChar`),
-  `PC = PB` with a PByte `'PWideChar' and 'PByte'`, `PB = IB` with an
-  inline `^Byte` `'PByte' and 'Pointer'`; `PC = PW` of a PWideChar
-  compiles (one type). Under `{$T+}` two
-  pointers to ONE base compare and assign whether named or anonymous; to
-  two bases they are `E2008` (both anonymous) or `E2010`. The fields of one
-  record list share a type (`F3, F4: ^Integer`), as variables do. dcc64
-  37.0, 2026-11-20 (PasTree local/probe-park/sa-compat P2.dpr, P3.dpr, P5.dpr).
-- ⚠️ *The `{$T}` state that decides is the one where the value is PASSED.*
-  A procedure `F(A: PI2)` declared under `{$T+}` still refuses a `PI`
-  under `{$T-}` at the call, and one declared under `{$T-}` takes it from a
-  call under `{$T+}`. In an argument a typed pointer goes to the untyped
-  Pointer and (under `{$T+}`) to the typed pointers of its base, to no
-  class, number, string or Variant; only the predefined `PChar` /
-  `PAnsiChar` are strings too (a `PC2 = ^Char` for string is E2010); a
-  literal `0` (not a named constant of value 0) goes to every pointer. The
-  ranking of all of it is 6.3.1's pointers bullet. dcc64 37.0, 2026-11-06
-  (PasTree local/type-conv-2026-11/n7 Sets C, D).
-- Of the predefined typed pointers only `PByte` and the character pointers
-  (`PChar`, `PWideChar`, `PAnsiChar`) carry `{$POINTERMATH}` semantics on their
-  own (ch.04 §4.8); `PWord`, `PShortInt`, `PInteger`, `PCardinal`,
-  `PUInt64`, `PNativeInt`, `PDouble` do not (`W + 1` is `E2015`; dcc64 37.0,
-  2026-10-30, spec audit g4, local/probe-park/spec-audit/g4 PArith6.dpr).
-  See 10.1.4.
+  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0,
+  2026-11-28. A comparison takes no such 0: `P = 0` is `E2015` (dcc64 37.0,
+  2026-11-29).
+- An untyped `Pointer` has no `Inc` / `Dec` and no pointer arithmetic
+  (10.1.4). When two TYPED pointers are one type, assign and compare is
+  10.1.5.
 
 ### 10.1.3 Manual allocation intrinsics
 
 | | |
 |---|---|
 | **Introduced** | Pascal/D1 |
-| **Deprecated** | — |
+| **Deprecated** | - |
 | **Status** | ✅ Current |
 
 `New`/`Dispose` (typed), `GetMem`/`FreeMem`/`ReallocMem` (raw) manage heap
@@ -210,8 +190,7 @@ end;
   members and not in the caller's scope - and `New` has a function form
   whose first argument is a pointer type: `New(P, Init)`, `New(P,
   Init(5))`, `B := New(PObj, Init)`, `Dispose(P, Done)`. The rules are in
-  [ch.11 §11.5](11-classes.md#115-legacy-object-types) (PasTree audit
-  E1-26).
+  [ch.11 §11.5](11-classes.md#115-legacy-object-types).
 
 ### 10.1.4 What each pointer kind supports (comparison, `Inc`/`Dec`, arithmetic)
 
@@ -221,14 +200,13 @@ end;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-The operator rules of §4.8 split by pointer kind; a type checker needs the
-whole matrix, since the same expression is legal on one pointer and E2015 on
-the next.
+The operator rules of §4.8 split by pointer kind: the same expression is
+legal on one pointer and E2015 on the next.
 
 **Semantics & parsing notes**
 
 - `=` and `<>` work on every pointer (typed, untyped, `nil`), subject to the
-  identity rule of 10.1.2.
+  identity rule of 10.1.5.
 - `Inc(P)` / `Dec(P)` / `Inc(P, N)` work on EVERY typed pointer with no
   directive, stepping by `SizeOf` of the pointee (`Inc(P)` on a `PInteger`
   advances 4 bytes, `Inc(P, 2); Dec(P)` a further 4). On an untyped
@@ -246,7 +224,10 @@ the next.
   `{$POINTERMATH ON}` is in effect has it everywhere, the directive off at
   the use included (System brackets `PByte = ^Byte` with it, which is the
   whole of PByte's privilege), and any typed pointer has it where the switch
-  is ON at the operator. An ALIAS declared under the switch adds none (`PI4
+  is ON at the operator. Of the predefined typed pointers only `PByte` and
+  the character pointers have it on their own: `PWord`, `PShortInt`,
+  `PInteger`, `PCardinal`, `PUInt64`, `PNativeInt`, `PDouble` do not (`W +
+  1` is `E2015`). An ALIAS declared under the switch adds none (`PI4
   = PInteger` inside `{$POINTERMATH ON}`: `I4 + 1` is E2015), nor does a
   `^Char`, `^AnsiChar`, `^WideChar` or `^Byte` of one's own (`PC2 = ^Char`:
   `C2 + 1` is E2015) - only the predefined `PChar`, `PAnsiChar` and
@@ -257,14 +238,86 @@ the next.
   so is `N - P`. An ordering against `nil` is E2015 for a typed pointer
   even with pointer math (`M < nil`). The character pointers are strings
   as well: `C < nil`, `C - nil`, `C > 'a'` and, against an untyped Pointer,
-  `C - U`, `U - C`, `C < U` compile (System's `P - @Result[1]`, getmem.inc's
-  `LMsgPtr > @LLeakMessage[...]`), while `C + U` is E2015, and so are a
+  `C - U`, `U - C`, `C < U` compile (`P - @Result[1]`), while `C + U` is
+  E2015, and so are a
   typed pointer against an untyped one (`B - @X[0]`, `B < @X[0]`, `P - U`)
-  and `@A[0] + 1` under `{$T-}`. dcc64 37.0, 2026-11-21 (PasTree
-  local/probe-park/sa4-types PM1.dpr - PM4.dpr).
-- dcc64 37.0, 2026-10-30 (spec audit g4, local/probe-park/spec-audit/g4
-  PArith.dpr - PArith5.dpr, PMath.dpr; run-time
-  output for the step sizes).
+  and `@A[0] + 1` under `{$T-}`. dcc64 37.0, 2026-11-21.
+- dcc64 37.0, 2026-10-30.
+
+### 10.1.5 Pointer type identity and `{$T}`
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+Which typed pointers are one type, which of them assign and compare, and
+what `{$T+}` (`{$TYPEDADDRESS ON}`) changes.
+
+**Example**
+
+```pascal
+type
+  PInt2 = ^Integer;       // a type of its own, not System's PInteger
+  PInt3 = PInteger;       // an alias: the same type
+var
+  C: PInteger;
+  D: PInt2;
+  E: PInt3;
+  U: Pointer;
+begin
+  E := C;                 // one type
+  U := D;                 // the untyped Pointer takes every pointer
+  // C := D;              // E2010 'PInteger' and 'PInt2'; compiles under {$T+}
+end;
+```
+
+**Semantics & parsing notes**
+
+- ⚠️ *Typed pointers are NOMINAL under the default `{$T-}`:* every `^T`
+  written in the source is its own type, as every type written in place is
+  (2.6.1; arrays alike, 8.1.1). `PInt2 = ^Integer`
+  and System's `PInteger` are `E2010 Incompatible types: 'PInteger' and
+  'PInt2'` in assignment and in `=` alike; an
+  alias `PInt3 = PInteger` is the same type. A `^T` written on a
+  declaration is a type per declaration, shared by the names of one list:
+  two variables declared as `A: ^Integer; X: ^Integer;` do not assign,
+  `A, B: ^Integer;` do, and the fields of one record list (`F3, F4:
+  ^Integer`) likewise. The predefined
+  character pointers are nominal too: `PC = PA` of a PChar and a PAnsiChar
+  is `E2010 'PWideChar' and 'PAnsiChar'` (dcc names PChar `PWideChar`),
+  `PC = PB` with a PByte `'PWideChar' and 'PByte'`, `PB = IB` with an
+  inline `^Byte` `'PByte' and 'Pointer'`; `PC = PW` of a PWideChar
+  compiles (one type).
+- *The message:* `E2008 Incompatible types` when BOTH pointer types are
+  anonymous - two inline `^Integer`, `^Integer` against `^PInteger` or
+  `^string` - else `E2010` naming both, an anonymous one as `Pointer`
+  (`'Pointer' and 'PInteger'` for `A := C`, `'PInteger' and 'Pointer'` for
+  `C := F` with `F: ^Byte`).
+- *Comparison:* `=` and `<>` take what the
+  assignment takes in either direction and report the same error with the
+  operands in order (`A = C` is `'Pointer' and 'PInteger'`, `C = A`
+  `'PInteger' and 'Pointer'`, `C <> D` `'PInteger' and 'PInt2'`); against
+  the untyped Pointer or nil a comparison compiles (10.1.2).
+- *Under `{$T+}`* (`{$TYPEDADDRESS ON}`) two pointers to ONE base type
+  assign and compare, whether named or anonymous (all the pairs above
+  compile). Pointers to two bases stay apart: `E2010` (`C := @B` with `B:
+  Byte`), or `E2008` when both are anonymous - an inline `^Byte` against
+  an inline `^Integer`, or against `@I` of an Integer (the `@` is an
+  anonymous `^Integer` there, 4.8). A `var` parameter still needs the
+  identical type (`E2033 Types of actual and formal var parameters must be
+  identical: PInteger and PInt2`). dcc64 37.0, 2026-11-20.
+- ⚠️ *The `{$T}` state that decides is the one where the value is PASSED.*
+  A procedure `F(A: PI2)` declared under `{$T+}` still refuses a `PI`
+  under `{$T-}` at the call, and one declared under `{$T-}` takes it from a
+  call under `{$T+}`. In an argument a typed pointer goes to the untyped
+  Pointer and (under `{$T+}`) to the typed pointers of its base, to no
+  class, number, string or Variant; only the predefined `PChar` /
+  `PAnsiChar` are strings too (a `PC2 = ^Char` for string is E2010); a
+  literal `0` (not a named constant of value 0) goes to every pointer
+  (10.1.2). The
+  ranking of all of it is 6.3.6's (*Pointers*). dcc64 37.0, 2026-11-06.
 
 ---
 
@@ -275,7 +328,7 @@ the next.
 | | |
 |---|---|
 | **Introduced** | Pascal (pre-1995) |
-| **Deprecated** | — (legacy I/O; prefer streams) |
+| **Deprecated** | - (legacy I/O; prefer streams) |
 | **Status** | ⚠️ Legacy |
 
 Classic Pascal file types: `file of T` (typed records), `TextFile`/`Text` (line
@@ -284,7 +337,7 @@ text), and untyped `file`.
 **Grammar**
 
 ```ebnf
-FileType = "file" [ "of" TypeRef ] ;
+FileType = [ "packed" ] "file" [ "of" TypeRef ] ;
 ```
 
 **Example**
@@ -299,33 +352,59 @@ var
 **Semantics & parsing notes**
 
 - `file` is a **reserved word** (§B.4.1). `file of T` is a typed file; bare `file`
-  is untyped. `Text`/`TextFile` are predefined types (not a `file` form).
-- File variables cannot be assigned/copied and have special parameter rules (passed
-  by `var`). Operated on by the classic `Assign`/`Reset`/`Rewrite`/`Read`/`Write`
-  intrinsics.
-- ⚠️ *The exact restrictions and their codes:* `A := B` between two
-  `TextFile`s or two `file of Integer` is `E2015 Operator not applicable to
-  this operand type`; a by-value file parameter (`procedure P(F:
-  TextFile)`) is `E2002 File type not allowed here`, while `var` and
-  `const` parameters compile; a file function result is `E2024 Invalid
-  function result type`; `file of file` is E2002. The element type of `file
-  of T` must need no finalization: `file of string`, `file of Variant` and
-  `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
-  finalization - not allowed in file type`, while `file of ShortString` and
-  `file of TObject` compile. dcc64 37.0, 2026-10-30 (spec audit g4,
-  local/probe-park/spec-audit/g4 FFile.dpr).
-- ⚠️ *Each of those in full:* an assignment TO a file is E2015 whatever the
-  source - `T := '0'`, `T := nil`, an untyped `file` from a `Text` - where
-  the assignment's own rule would say E2010; a record or a static array
-  holding a file copies as a whole (`R1 := R2` compiles), and `T = T2` is
-  E2008. A file-typed value parameter is E2002 in every header: a method's
-  declaration and its implementation, a forward and its body, a procedural
-  type's parameter list (`procedure(F: file)`); `out`, `var`, `const` and
-  `const [ref]` compile. A file result is E2024 there alike (`function:
-  Text`). `file of` a named file type is E2002 as `file of file` is, and
-  the element that needs finalization is named as written: `Type
-  'IInterface'`, `'array of Integer'`, `'array[0..1] of string'` (a record
-  of a ShortString and an Integer compiles). dcc64 37.0, 2026-11-21
-  (PasTree local/probe-park/sa4-types FF1.dpr, FF2.dpr).
-- Listed for completeness; modern code uses `TStream` (RTL, out of scope).
+  is untyped. `Text`/`TextFile` are predefined types (not a `file` form), and
+  one type: `T := T2` of a `Text` and a `TextFile` is the file assignment's
+  E2015 below, no E2010.
+- ⚠️ *A file is not a value:* it is not assigned, not passed by value and
+  not returned, and a file type has no file and nothing managed as its
+  element (dcc64 37.0, 2026-11-29).
+  - *Assignment* TO a file is `E2015 Operator not applicable to
+    this operand type` whatever the source - `A := B` between two
+    `TextFile`s or two `file of Integer`, `T := '0'`, `T := nil`, an
+    untyped `file` from a `Text` - where
+    the assignment's own rule would say E2010; a record or a static array
+    holding a file copies as a whole (`R1 := R2` compiles), and `T = T2` is
+    E2008.
+  - *A value parameter* of a file type (`procedure P(F:
+    TextFile)`) is `E2002 File type not allowed here` in every header: a
+    method's declaration and its implementation, a forward and its body,
+    a procedural type's parameter list (`procedure(F: file)`); `out`,
+    `var`, `const` and `const [ref]` compile.
+  - *A file result* is `E2024 Invalid
+    function result type`, in every header alike (`function: Text`).
+  - *The element type:* `file of file`, and `file of` a named file type,
+    are E2002. The element must need no finalization: `file of string`,
+    `file of Variant` and
+    `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
+    finalization - not allowed in file type`, the element that needs it
+    named as written (`Type 'IInterface'`, `'array of Integer'`,
+    `'array[0..1] of string'`), while `file of ShortString`,
+    `file of TObject` and a record of a ShortString and an Integer
+    compile. A custom managed record
+    (9.4.1) has its own code: `E2652 Type 'TM' is managed record - not allowed
+    in file type`.
+- *Size.* `file` and `file of T` are the same size whatever `T` is - that
+  of System's `TFileRec`, 592 bytes on Win32 and 616 on Win64; `Text` /
+  `TextFile` are System's `TTextRec`, 730 / 754. Both records are declared
+  **packed**, yet a file VARIABLE is pointer-aligned (`record A: Byte; F:
+  file of Byte; end` is 596 on Win32, not 593): the packing describes the
+  record's own field offsets, not where a file is placed (9.1.2).
+- *The I/O intrinsics by file kind.* Files are operated on by `Assign`,
+  `Reset`, `Rewrite`, `Read`, `Write` and their kin, typed by the file's
+  kind (`F: file of Integer`, `T: Text`,
+  `U: file`; dcc64 37.0, 2026-11-29):
+
+  | | `file of T` | `Text` / `TextFile` | untyped `file` |
+  |---|---|---|---|
+  | `Read` / `Write` | VARIABLES of exactly `T`, one or more (`Read(F, I, J)`) | values of the printable types, with `:width` (4.11.2) | `E2010 Incompatible types: 'procedure, untyped pointer or untyped parameter' and 'Integer'` |
+  | `Readln` / `Writeln` | `Writeln(F, I)` is `E2054 Illegal type in Write/Writeln statement` | yes | E2054 |
+  | `Reset` / `Rewrite` | `Reset(F)`; a record size (`Reset(F, 1)`) is `E2034 Too many actual parameters` | `Reset(T)`; `Reset(T, 1)` is E2034 | `Reset(U)` and `Reset(U, RecSize)` |
+  | `BlockRead` / `BlockWrite` | `E2008 Incompatible types` | E2008 | `BlockRead(U, Buf, Count)`, with a fourth `var` result argument too |
+
+  For a typed file the argument is passed as a variable of the element
+  type: a constant (`Write(F, 5)`) is `E2036 Variable required`, a variable
+  of another type `E2010 Incompatible types: 'Integer' and 'Double'` (a
+  `Byte` too: `'Integer' and 'Byte'`), and a width (`Write(F, I:5)`) `E2029
+  ',' or ')' expected but ':' found`. A value with no text form written to
+  a `Text` (a record) is E2054.
 - *AST:* `FileType { elementType? }`.
