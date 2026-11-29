@@ -1673,8 +1673,19 @@ end;                        // W1035 Return value of function 'Pick' might be un
   `Result := Result + 1`, `Inc(Result)` are W1035, never W1036 - c01 R41 -
   R44). `Exit(E)` assigns it. A way that ends in `raise` or a noreturn call
   is no exit (R34 - R38), nor is a loop for ever (R62, R65).
-- *One row*, at the token **after** the body's final `end` (its `;` - a06
-  M17), for a nested and an anonymous function at their own.
+- *One row*, at the first such place in source order (n01, n02): an `Exit`
+  reached with Result unassigned is reported at the `Exit` itself - its own
+  line in `if C then` / `Exit;` on two lines, in an `else` branch, a `case`
+  arm, a loop, an `except` part, and inside a `try .. finally` too (G01 -
+  G20) - whatever follows it, another such `Exit`, a read or the end; a
+  read of Result at the line its statement begins on (G02; after an earlier
+  `Exit` the row stays at the Exit - G03, G19); the body's end, when no
+  `Exit` and no read came first, at the token **after** the final `end`
+  (its `;` - a06 M17, G10). An `Exit` after `Result` was assigned on every
+  way, and an `Exit(E)`, are no such place (G01, G14). A nested and an
+  anonymous function report at their own (`P18.[0]`). The earlier text of
+  this rule - always after the final `end` - came from probes that held a
+  function on one line.
 - *Never*: a constructor, a procedure; a function with an `asm` body,
   `external`, `forward`, `abstract`.
 
