@@ -143,7 +143,7 @@ end;
 - The object `E` names is owned by the RTL and destroyed when the handler
   ends - do **not** `Free` it (18.3.2).
   `E` is an ordinary assignable variable: `E := nil` compiles (hint `H2077
-  Value assigned to 'E' never used`) and changes nothing the RTL does - a
+  Value assigned to 'E' never used`, 5.8.1) and changes nothing the RTL does - a
   bare `raise` after it still re-raises the original exception (dcc64 37.0,
   2026-10-30).
 - `else` (no type) catches anything unmatched.

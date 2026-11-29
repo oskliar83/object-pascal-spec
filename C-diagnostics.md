@@ -902,11 +902,12 @@ libraries, implementation sections and routine bodies, with and without
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Reported at** | the function's closing `end` |
-| **Governed by** | [6.1.1](06-routines.md), [5.6.3](05-statements.md) |
+| **Reported at** | the token after the function's closing `end` |
+| **Governed by** | [5.8.5](05-statements.md) |
 
-A function with a path to its end on which `Result` (or the function name)
-is not assigned; the compiler's data-flow analysis decides it.
+A function with a way to an exit - its end, an `Exit` with no value - on
+which `Result` (or the function name) is not assigned, or that reads
+`Result` before assigning it (5.8.5).
 
 ```pascal
 function G(B: Boolean): Integer;
@@ -914,9 +915,6 @@ begin
   if B then Result := 1;
 end;   // W1035 Return value of function 'G' might be undefined
 ```
-
-Not determined: managed result types (silent in dcc), `Exit`, `raise`, `noreturn`
-callees, loops, `try` blocks, `asm` bodies.
 
 ### C.2.37 W1036 Variable '%s' might not have been initialized
 
@@ -928,12 +926,11 @@ callees, loops, `try` blocks, `asm` bodies.
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Reported at** | the read |
-| **Governed by** | [3.1.1](03-variables-constants.md), [3.3.1](03-variables-constants.md) |
+| **Reported at** | the line the first such reading statement begins on; the routine's `end` line in the cases of 5.8.2 |
+| **Governed by** | [5.8.4](05-statements.md), [5.8.1](05-statements.md) |
 
-A read of a local variable on a path where it has not been assigned; the
-compiler's data-flow analysis decides it. Managed types and globals are
-exempt.
+A read of a variable on a way where it has not been assigned, one row per
+variable (5.8.4; the variables judged are 5.8.1's).
 
 ```pascal
 procedure Q;
@@ -942,9 +939,6 @@ begin
   J := I;   // W1036 Variable 'I' might not have been initialized
 end;
 ```
-
-Not determined: `var`/`out` arguments as definitions, records and arrays, inline
-variables, loops.
 
 ### C.2.38 W1037 FOR-Loop variable '%s' may be undefined after loop
 
@@ -956,12 +950,11 @@ variables, loops.
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Reported at** | the read |
-| **Governed by** | [5.5.1](05-statements.md) |
+| **Reported at** | the line the first such reading statement begins on |
+| **Governed by** | [5.8.6](05-statements.md), [5.5.1](05-statements.md) |
 
 A read of a `for` control variable after its loop, with no assignment in
-between (5.5.1). A loop whose body holds a `Break` is exempt; one left by
-`Exit` is not (dcc64 37.0, 2026-11-29).
+between and no `Break` in the loop's body (5.8.6).
 
 ```pascal
 for I := 1 to 3 do ;
@@ -1936,13 +1929,12 @@ and 2618 (`E2618`, the `Assign` operator's second parameter,
 | **Default** | on |
 | **Class** | flow |
 | **Repro** | verified |
-| **Reported at** | the assignment |
-| **Governed by** | [5.1.1](05-statements.md), [3.3.1](03-variables-constants.md) |
+| **Reported at** | the line the store begins on |
+| **Governed by** | [5.8.3](05-statements.md), [5.8.1](05-statements.md) |
 
-An assignment to a local variable or a value parameter whose value no path
-reads before the next assignment or the end of the routine; the compiler's
-data-flow analysis decides it. A program-level variable assigned in the main
-block takes it too.
+A store to a local variable, a value parameter or `Result` whose value no
+way reads before the next store or the end of the body, one row per dead
+store; `Result` is named by the function (5.8.3).
 
 ```pascal
 procedure Q;
@@ -1951,9 +1943,6 @@ begin
   I := 1;   // H2077 Value assigned to 'I' never used
 end;
 ```
-
-Not determined: managed types (exempt), `var` arguments, `Result`, loops,
-`try`/`finally`, captured variables.
 
 ### C.4.2 H2135 FOR or WHILE loop executes zero times - deleted
 
@@ -2822,9 +2811,6 @@ The text 2162 (`%s: %s`), which has no item, was not seen printed either.
 | W1021, W1022 | C.2.22 | two constants compared; a constant written with a sign at the very left of the comparison |
 | W1024 | C.2.25 | two constants folded |
 | W1025 | C.2.26 | the feature names under C++ output other than the one listed |
-| W1035 | C.2.36 | the flow rule: managed result types, `Exit`, `raise`, `noreturn` callees, loops, `try` blocks, `asm` bodies |
-| W1036 | C.2.37 | the flow rule: `var` / `out` arguments as definitions, records and arrays, inline variables, loops |
-| H2077 | C.4.1 | the flow rule: managed types, `var` arguments, `Result`, loops, `try` / `finally`, captured variables |
 | W1046 | C.2.47 | the full list of types; the three slots of the text |
 | W1047 | C.2.48 | whether the list of construct names is complete |
 | W1057 | C.2.58 | the intrinsics other than those 7.3.2 lists |

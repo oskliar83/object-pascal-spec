@@ -505,10 +505,7 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
   1 do` runs once and is silent). dcc64 / dcc32 37.0, 2026-11-29.
 - ⚠️ *Counter is read-only in the body:* assigning to the loop variable
   inside the body is a compile error; its value **after** normal completion
-  is undefined. Reading it after the loop warns `W1037 FOR-Loop variable 'I'
-  may be undefined after loop` - but not when the loop body contains a
-  `Break` (`for I := 0 to 3 do if I = 2 then Break; Writeln(I)` is silent).
-  dcc64 37.0, 2026-10-30.
+  is undefined - reading it there is `W1037` (5.8.6).
   - *What counts as a write* - each `E2081 Assignment to FOR-Loop variable
     'I'`: `I := ...`; `Inc(I)` / `Dec(I, 2)`, bare or `System.Inc(I)`; a
     nested `for I := ...` (`to` or `downto`) or `for I in ...` on the same
@@ -1200,3 +1197,445 @@ end;
   | generic CLASS instantiation as the qualifier | `with TFactory<TLayout>.Make(P) do StyleName := ...` | a static class function's `T` result closed over the instantiation - TLayout |
   | member chain through an OUTER target | `with Col do with Footers.Add do` | `Footers` is a member of the outer target, resolved by the outer with scope; the inner target types from there - including when `Footers` also names a used unit (the qualifier rule above) |
 - *AST:* `WithStmt { targets: Designator[], body }`.
+
+---
+
+## 5.8 Flow analysis of a body
+
+When a routine's body is complete the compiler follows the values of its
+simple variables through it and reports three things: a value stored that
+nothing reads (`H2077`, 5.8.3), a variable read that some way to the read
+never assigned (`W1036`, 5.8.4; a function's Result at an exit is `W1035`,
+5.8.5), a `for` loop's counter read after the loop (`W1037`, 5.8.6). They
+are one analysis: one set of variables (5.8.1), one notion of a statement's
+ways out (5.8.2), one place where its settings are read (5.8.7). Both
+compilers give the same rows unless said (dcc64 / dcc32 37.0, 2026-11-29);
+the messages' items are appendix
+[C.2.36 - C.2.38 and C.4.1](C-diagnostics.md).
+
+**Example**
+
+```pascal
+function Pick(B: Boolean; N: Integer): Integer;
+var
+  I, Sum, Last: Integer;
+begin
+  Sum := 0;                 // H2077 Value assigned to 'Sum' never used
+  if B then
+    Last := N;
+  Sum := Last;              // W1036 Variable 'Last' might not have been initialized
+  for I := 0 to N do
+    Inc(Sum, I);
+  if I > Sum then           // W1037 FOR-Loop variable 'I' may be undefined after loop
+    Result := Sum;
+end;                        // W1035 Return value of function 'Pick' might be undefined
+```
+
+### 5.8.1 The bodies and the variables
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+Which bodies are analyzed and which of their variables are judged. Every
+message of 5.8 is said of a judged variable only; of any other the analysis
+says nothing.
+
+**Example**
+
+```pascal
+procedure P;
+var
+  A, B: Integer;
+  S: string;
+begin
+  S := 'x';        // a string is never judged: no H2077
+  Use(A);          // W1036 Variable 'A' might not have been initialized
+  Use(B);          // silent: the address of B is taken below
+  ByVar(B);        // procedure ByVar(var X: Integer)
+end;
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *A body* is a routine's, an anonymous method's (each on its own - a nested
+  routine and an anonymous method are bodies of their own), a unit's
+  initialization part, its finalization part, a program's main block.
+- *Judged* are the variables of a simple type:
+  - a local variable (`var` section or inline, 3.1.3) and a **value**
+    parameter of an ordinal type (integer of any size, Boolean, character,
+    enumeration, subrange), a real type (`Single` .. `Extended`, `Currency`,
+    `Comp`, `Real48`), a pointer (`PChar` too), a class, a class reference,
+    a procedural type; a method pointer for W1036 alone (no H2077 for it,
+    and no W1035 for a method-pointer Result);
+  - a function's Result of such a type; it is named by the function in the
+    messages - `'F'`, `'TCls.M'`, `'Unit1.TGen<T>.M'`, `'Outer.[0]'` for an
+    anonymous function - exactly as H2164 names the routine (3.3.3);
+  - an inline `var X := E` and an inline `const` (their declaration is the
+    store: `var W := 5;` never read is `H2077 Value assigned to 'W' never
+    used` at the declaration - `var S := 'a'` declares a Char);
+  - a variable of a unit's `implementation` section, or of a program, **every
+    name of which stands in that one body** - an initialization part or the
+    main block; one a routine names, or two parts name, is never judged, and
+    neither is one named in the **finalization** part alone (`finalization
+    U1 := U1;` is silent where the same line in the initialization part is
+    H2077);
+  - the variable of an `on E: T do` handler takes H2077.
+- *Never judged*: a set, a record, a static array, a string of any kind, an
+  interface, a `Variant`, a dynamic array, a method reference, a file; a
+  `var`, `out` or `const` parameter; a variable declared `absolute` and its
+  target; a `threadvar`.
+- ⚠️ *A variable whose address is taken anywhere in the body is not judged
+  at all - not even its uses before that point*: `@V`, an argument for a
+  `var`, `out`, untyped or `const [Ref]` parameter, `FillChar(V, ..)`,
+  `Move`, the error position of `Val` (`Use(V); ByVar(V);` is silent about
+  the first line). The same holds for
+  - a variable named in a nested routine or an anonymous method, a function's
+    Result included;
+  - a variable cast to a record or an array type (`LongRec(V).Lo := X`,
+    `Int64Rec(Result).Hi := Y` - the cast names its memory), and a real cast
+    through another real type's name (`Double(V)` over a `TDateTime`);
+  - a variable assigned to a property whose setter takes its value by
+    reference (`procedure Set_Weight(var Param1: Single)`, as an imported
+    type library may declare it): the assignment passes the variable;
+  - the Self of a helper method called on it (`I.SetBit(3)`).
+- ⚠️ *Only 31 variables of a body are judged* - by both compilers (H2164's
+  limit, 3.3.3, is dcc32's alone). The compiler numbers the variables of a
+  body and judges the first 31: the most used first (a name inside a loop
+  counts more; a variable named three times is judged where the 31st of
+  those named once is not), parameters before locals at the same use, then
+  declaration order. One number each: Self of a method (named or not),
+  every named parameter (a `var` one too), every named local of a judged
+  type, an inline variable, a `for` counter, the `E` of an `on` clause, a
+  Result some statement names; one more for a `for` whose bound is no
+  literal, one for a `with` over an expression, two for a `for .. in` over
+  a dynamic array. A string, a record and a variable whose address is taken
+  take none. A Result no statement names is numbered last: `function F:
+  Integer; var V1 .. V31: Integer; begin V1 := 1; ..; V31 := 31 end` reports
+  31 dead stores and no W1035; with 30 variables it reports both. There is
+  no second range (H2164's resumes at the 128th). The compiler's own
+  temporaries for casts, `is` and string operations take numbers too.
+  Not determined: the full list of those temporaries - in a body within a
+  few variables of the limit a simple local may not be judged.
+- *A body with a label, or with an `asm` statement, is analyzed too* (the
+  32-bit compiler); a routine written in assembler is not.
+- *AST:* none - the analysis reads the statement tree of the body.
+
+### 5.8.2 How a statement is left
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+The ways out of each statement as the analysis reads them. Where its
+reading differs from what the code does, the note is marked ⚠️.
+
+**Example**
+
+```pascal
+type
+  TE = (eA, eB);
+
+procedure P(E: TE);
+var
+  W: Integer;
+begin
+  case E of
+    eA: W := 1;
+    eB: W := 2;
+  end;
+  Use(W);
+end;               // W1036 Variable 'W' might not have been initialized
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *Sequence, `if`, `case`.* Both arms of an `if` are ways; a `case` with no
+  `else` has the way of a selector that matches no label.
+  - ⚠️ *A `case` whose labels list every value* has no such way when they
+    cover everything the selector's storage holds - `False` and `True` of a
+    Boolean, `0 .. 255` of a Byte, the whole range of a Char, a ShortInt, a
+    Word, an Integer. When they cover every value of an **enumeration or a
+    subrange** the compiler reads the statement twice: first as complete -
+    W1036 says nothing at the read - and then as open, and what the second
+    reading adds is reported **at the line of the routine's final `end`**,
+    not at the read (`case E of eA: W := 1; eB: W := 2; end; Use(W);` is
+    `W1036 Variable 'W' ...` at `end;`). W1035 takes the second reading
+    alone: a function whose every enumeration value assigns Result still
+    warns.
+- *A constant condition is folded first* (the folding of 3.3.3): `if True`,
+  `if False`, `while False` (the loop is no code), a `for` over an empty
+  constant range (`H2135`), `while True` (left by its `Break`s alone).
+- *Loops.* A `while` and a `for` whose bounds are not both constants may run
+  zero times; a `repeat` runs once; a `for` over constant bounds that hold a
+  value (`1 to 3`, `3 downto 1`, `0 to High(StaticArray)`) and a `for .. in`
+  over a static array run at least once.
+- *`Break`, `Continue`* leave to the loop's end and head; what follows them
+  in the same statement list is not reached.
+  ⚠️ In `repeat if C then Continue; Result := 1; Exit; until D; Result :=
+  3;` the store after the loop is reported dead - the `Continue` of a
+  `repeat` is not read as a way to its `until`, though the code does reach
+  it (5.6.2).
+- *`raise`, `Halt`, `RunError`, a call of a `noreturn` routine (6.8 -
+  `Abort`, `RaiseLastOSError`, `System.Error`, a user's), `Assert(False)`*
+  under `{$C+}`: nothing follows. An overloaded noreturn routine named with
+  no arguments (`RaiseLastOSError;`) is one when every overload is.
+  ⚠️ *Inside a `try` statement a noreturn CALL ends the flow only where it
+  is a statement of the try block itself* (`try Fatal; finally .. end`).
+  Nested deeper - the branch of an `if` - the code after the statement it
+  sits in is read as reached: `try if C then Result := 1 else Fatal;
+  finally .. end; end;` is W1035, a `Result := 0` before that `try` is not
+  a dead store, and a variable assigned in the other branch is W1036 at the
+  routine's `end` line. A `raise` statement in the same place does end it.
+- ⚠️ *`Exit` leaves the body - but the statements after it in its own list
+  are read as code it runs into*: in `V := 1; Exit; Use(V);` the store is
+  not dead, and in `Exit; Use(W);` the read of the never-assigned `W` is
+  W1036, while after `if C then Exit else Exit;` nothing is said. Inside a
+  loop such a read is reported at the routine's `end` line.
+- *`try .. finally`.* The finally part runs on every way out of the block:
+  after it, to the enclosing handler, to where an `Exit` / `Break` /
+  `Continue` leads.
+- *`try .. except`.* A handler is entered from any point of the block. An
+  `on` list with no `else` lets other exceptions pass to the enclosing
+  handler.
+- *`goto`.* Followed as written; a read reached only so is reported at the
+  `end` line.
+
+### 5.8.3 `H2077 Value assigned to '%s' never used`
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A store to a judged variable (5.8.1) whose value no way (5.8.2) reads
+before the next store or the end of the body.
+
+**Example**
+
+```pascal
+procedure P;
+var
+  V, W: Integer;
+begin
+  W := 1;          // H2077 Value assigned to 'W' never used
+  V := W;          // H2077 Value assigned to 'V' never used
+end;
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *A store* is an assignment to the bare variable (`V := E`, Result by
+  `Result := E` or the function's own name), `Inc(V)` / `Dec(V)`, the
+  variables of `Read` / `Readln`, `New(V)`, `GetMem(V, N)`, the value of
+  `Val(S, V, Code)`, an inline declaration with a value. A `for`
+  statement's own assignment of its counter is never reported, but it ends
+  the store before it (`I := 0; for I := ..`). A write through the variable
+  (`V.X := 1`, `P^ := 1`) reads it.
+- *It is dead when no way from it reads the variable before the next store
+  or the body's end.* At the end only Result is read - and only when the end
+  is reached: in `Abort; Result := 0; end;` the store is dead, in `if Ok
+  then Result := 1 else begin RaiseLastOSError; Result := 0; end; end;` it
+  is not (the end follows the `if`).
+- *One row per dead store*, at the line the statement begins on, stores in
+  loops and in code no way reaches included.
+- ⚠️ *The cascade.* A dead store whose right side makes **no call** is
+  removed whole, and the names in it are no reads: `W := 1; V := W;` with
+  `V` never read reports both, and W1036 says nothing of an unassigned `W`
+  there. A right side with a call stays, and so do its reads (`V :=
+  Fn1(W)`). No call: a field, a property read from a field, a dereference,
+  an index, a cast between simple types, `Ord Chr Odd Succ Pred Sqr Lo Hi
+  Swap Length Assigned SizeOf High Low`, `Abs` of an integer, `in`, the
+  integer and real operators. A call: a routine, a method, a property's
+  getter, a constructor, `as`, `Sqrt Sin Cos Int Frac`, an inline `if`. By
+  platform: `Trunc`, `Round`, `is` and a 64-bit `* div mod shl shr` are
+  calls for the 32-bit compiler alone.
+- ⚠️ *Inside a loop the cascade stops at the back edge*: what is alive
+  around the loop stays alive. `W := 0; while C do begin V := W; W := W +
+  1; end;` reports `V := W` alone, two variables that read each other
+  around a loop are both alive; within one iteration the cascade holds.
+- ⚠️ *A store made in place does not read its own variable* unless the
+  variable is read afterwards: `Inc(V)` / `Dec(V)`, `V := V op X` with `V`
+  the left operand of `+ - * div mod shl shr and or xor` or the right one
+  of `+ * and or xor`, `V := Succ(V)` / `Pred(V)` - for an integer of at
+  most 32 bits, a character, a pointer, `X` not naming `V`. `V := 0; while
+  C do V := V + 1;` reports both lines. Every other self-reading store
+  reads: `V := F(V)`, `N := N.Parent`, `V := 1 - V`, `V := -V`, `V := V +
+  V`, `V := Abs(V) + 1`, an Int64, a real, a Boolean, an enumeration - in a
+  loop none of them is dead. `V := V` is dead, and with optimization off
+  (`{$O-}`) its read of `V` stays.
+- *`try`.* A store in a block is read by its handler and its finally part
+  (`V := 1; try V := 2; Cond; V := 3; except Use(V); end` reports nothing,
+  the store before the `try` included); the ways are otherwise exact (`V :=
+  1; try V := 2; finally Cond; end; Use(V);` reports `V := 1`). An `Exit`
+  inside `try .. finally` reads Result where it stands: `Result := False;
+  try .. Exit; .. finally Result := X; end` does not report the first
+  store.
+  ⚠️ *A `try .. except` with `on` clauses and no `else`, inside a loop*,
+  keeps the stores before it alive: `F := False; repeat try F := Cond;
+  except on EAccessViolation do F := True; end; until F;` reports nothing,
+  where the same statement outside a loop, or with a bare `except`, makes
+  the first store dead.
+
+### 5.8.4 `W1036 Variable '%s' might not have been initialized`
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A read of a judged variable (5.8.1) on a way (5.8.2) that has no store
+before it.
+
+**Example**
+
+```pascal
+procedure P;
+var
+  V: Integer;
+begin
+  try
+    V := Compute;
+  except
+    Use(V);        // W1036 Variable 'V' might not have been initialized
+  end;
+end;
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *A read on a way that has no store before it.* A local starts unassigned;
+  a parameter does not. An inline variable is unassigned from its
+  declaration. Reads: any use of the value - in an expression, as a `const`
+  or value argument, `V.Member`, `V^`, `with V do` (a class or pointer),
+  `Dispose(V)`, `FreeMem(V)`, a `for` bound, the amount of `Inc`.
+- *One row per variable*: its first such read in the text, at the line its
+  statement begins on (a `case` at its selector's line, `Exit(V)` at the
+  argument's, `until` at the condition's); at the line of the routine's
+  final `end` in the cases 5.8.2 names.
+- *Not a read*: a name inside `SizeOf`, `TypeInfo`, `Low`, `High` (the
+  list of 3.3.3) at any depth (`SizeOf(P^)`), a name in the right side of a
+  dead store that is removed (5.8.3), the variable of an in-place store
+  nothing reads (`Inc(V);` alone is H2077 only).
+- *`try`.* A handler and a finally part start from what was assigned
+  **before the `try`**; after `try .. finally` what both the block and the
+  part assigned is assigned; after `try .. except` what the block and every
+  handler that completes assigned.
+- *After `for .. in`* the element variable is as it was before the loop:
+  reading it is W1036 when it was unassigned.
+
+### 5.8.5 `W1035 Return value of function '%s' might be undefined`
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A function's Result of a judged type (5.8.1) that some way to an exit does
+not assign, or that is read before it is assigned.
+
+**Example**
+
+```pascal
+function F(N: Integer): Integer;
+begin
+  if N > 0 then
+    Exit(N);                // assigns Result
+  if N = 0 then
+    raise EArgumentException.Create('zero');   // no exit
+end;   // W1035 Return value of function 'F' might be undefined
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *Result not assigned on a way to an exit* - the body's end or an `Exit`
+  with no value - **or read before it is assigned** (`Use(Result)`,
+  `Result := Result + 1`, `Inc(Result)` are W1035, never W1036). `Exit(E)`
+  assigns it. A way that ends in `raise` or a noreturn call (6.8) is no
+  exit, nor is a loop for ever.
+- *One row*, at the token **after** the body's final `end` (its `;`), for a
+  nested and an anonymous function at their own.
+- *Never*: a constructor, a procedure; a function with an `asm` body,
+  `external`, `forward`, `abstract`.
+
+### 5.8.6 `W1037 FOR-Loop variable '%s' may be undefined after loop`
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A read of a `for .. to` / `downto` counter (5.5.1) after its loop: the
+counter's value after normal completion is undefined.
+
+**Example**
+
+```pascal
+for I := 0 to 3 do
+  Work(I);
+Writeln(I);        // W1037 FOR-Loop variable 'I' may be undefined after loop
+
+for I := 0 to 3 do
+  if I = 2 then Break;
+Writeln(I);        // silent: the body holds a Break
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *A read of the counter after its loop with no store in between*, when
+  the body holds no `Break` of that loop - a `Break` leaves the counter
+  defined (`for I := 0 to 3 do if I = 2 then Break; Writeln(I)` is silent);
+  an `Exit`, a `Continue`, a `raise` and an inner loop's `Break` do not
+  count. One row, at the first read. `Inc(I)` after the loop is not
+  reported and leaves the counter undefined for the next read.
+- *Where the loop is one of two ways to the read* the row stands at the
+  `for` line; a read inside a later loop, or after a body with `Continue`,
+  is reported twice.
+- The element variable of a `for .. in` takes W1036 instead (5.8.4).
+
+### 5.8.7 Where, and under what settings
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+Where the directive state that decides the four messages is read; the
+lines they are reported at are in each message's section and in the table
+of 1.3.6.
+
+**Example**
+
+```pascal
+procedure P;
+var
+  V: Integer;
+begin
+  {$HINTS OFF}
+  V := 1;          // H2077 all the same: the state is read after the end
+  {$HINTS ON}
+end;
+```
+
+**Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
+
+- *The settings are read once per body, at the token after the final `end`
+  of the OUTERMOST routine* (1.3.6): `{$HINTS OFF}` / `{$WARN USE_BEFORE_DEF
+  OFF}` around a statement change nothing, around the routine's `end ;`
+  they silence it, a nested routine's rows answer to the outer one's. The
+  identifiers are `NO_RETVAL`, `USE_BEFORE_DEF`, `FOR_LOOP_VAR_UNDEF`;
+  H2077 answers to `{$HINTS}`. An identifier raised to an error (`{$WARN
+  USE_BEFORE_DEF ERROR}`, `DCC_USE_BEFORE_DEF` = `error`) makes each such
+  row an error (1.3.6).
+- *After the unit's first error none is said* (1.3.6).
+- *Optimization (`{$O-}`) does not turn them off*; it changes one row (`V
+  := V`, 5.8.3).

@@ -95,7 +95,7 @@ begin Result := A + B; end;
   its caller (dcc32 37.0).
 - A function whose `Result` is never assigned returns an undefined value (managed
   types excepted) - a warning, not an error: `W1035 Return value of function
-  'F' might be undefined` (dcc64 37.0, 2026-11-29). A function declared with
+  'F' might be undefined` (its rule is 5.8.5; dcc64 37.0, 2026-11-29). A function declared with
   no result type is `E2023 Function needs result type` (`function F; begin
   end;` with no earlier declaration of `F`; dcc64 37.0, 2026-11-29).
 - *AST:* `Routine { kind, name, params[], resultType?, directives[], body? }`.
@@ -2551,6 +2551,15 @@ procedure Fatal(const Msg: string); noreturn;
   (W1035 after it), and so is a call of an `override` that does not repeat
   the directive, though the virtual method it overrides has it; the virtual
   method called through its own class is not. dcc64 37.0, 2026-11-29.
+- *What the flow analysis makes of it* (5.8.2; dcc64 / dcc32 37.0,
+  2026-11-29): after the call nothing is reached - no W1036 for what
+  follows, no W1035 for a way that ends in it (5.8.5) - and a store before
+  it is dead unless a handler reads it (5.8.3). An overloaded noreturn
+  routine named without arguments (`RaiseLastOSError;`) is one when every
+  overload carries the directive. The RTL's own: `Abort`,
+  `RaiseLastOSError`, `OutOfMemoryError`, `ConvertError`, `System.Error`,
+  `RunErrorAt`, `ErrorAt`, `EndThread`, `VarCastError`, `VarInvalidOp`
+  and the intrinsics `Halt`, `RunError`.
 - *AST:* flag `noReturn: true` on the routine node.
 
 ---

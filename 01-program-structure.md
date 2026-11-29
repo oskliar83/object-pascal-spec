@@ -1158,10 +1158,11 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     "Read at" of 1.3.1): the state is the one at the token AFTER the
     construct, so a directive between the construct and that token counts
     and one after that token does not.
-  - *A message about a routine's body as a whole* (W1035, W1036, H2077,
-    H2164, and the second message of a dispatched call, 2.5.3) is raised
-    when the routine is complete: the state is the one at the token after
-    its final `end` - the outermost routine's for H2164.
+  - *A message about a routine's body as a whole* (W1035, W1036, W1037,
+    H2077, H2164, and the second message of a dispatched call, 2.5.3) is
+    raised when the routine is complete: the state is the one at the token
+    after its final `end` - the outermost routine's for H2164 and for the
+    four of the flow analysis (5.8.7).
   - *A message about the unit as a whole* (W1029, W1079, the second reading
     of H2219) answers to the state at the unit's final `end.`
 
@@ -1190,13 +1191,14 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not |
   | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns |
   | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not |
-  | W1035, W1036 (return value undefined, variable not initialized), H2077 (value never used) | the function's `end`, the use, the assignment | the token after the routine's final `end` - its `;`: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not |
+  | W1035, W1036, W1037 (return value undefined, variable not initialized, `for` counter after its loop), H2077 (value never used) - the flow analysis of a body, 5.8 | W1035 at the token after the function's own `end`; W1036 / W1037 at the line the reading statement begins on (a `case` at its selector, `Exit(V)` at the argument) - or at the routine's `end` line for the second reading of a complete `case` (5.8.2); H2077 at the line the store begins on | the token after the final `end` of the OUTERMOST routine, as H2164: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not, and a nested routine's rows answer at the outer routine's end |
   | H2164 (variable never used, 3.3.3) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) |
   | H2219 (private symbol never used, 11.2.2) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none |
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 |
 
   Appendix C gives the position in the items that have one.
-- *After the unit's first error the routine-end messages stop*: a W1035 or
+- *After the unit's first error the routine-end messages stop*: a W1035
+  (as every message of 5.8) or
   H2164 of a routine after an `E2003` is not reported - of the routine
   holding the error, of every later one and of the unit's own variables -
   the ones of the routines before it are; a parse-time warning (W1000),

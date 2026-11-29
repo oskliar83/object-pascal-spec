@@ -1331,7 +1331,9 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
 - **What is a use.** Any occurrence in code that is generated: a read, a
   write (`V := 1` alone is `H2077 Value assigned to 'V' never used`, never
   H2164 - the border between the two messages is "named in generated code
-  at all"), `@V`, a `var` / `out` / `const` / untyped argument, a field or
+  at all"; what H2077, W1035, W1036 and W1037 then say of a variable that
+  is named is the flow analysis of the body,
+  [5.8](05-statements.md)), `@V`, a `var` / `out` / `const` / untyped argument, a field or
   method reached through it, the control variable of a `for`, a name in an
   `asm` statement, a use in a nested routine or an anonymous method even
   when that routine is never called, a use only inside a
