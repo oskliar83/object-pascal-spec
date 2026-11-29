@@ -187,6 +187,49 @@ and ShortString pass (dcc64 37.0, 2026-11-27).
     Integer`, `A: array[0..1] of string`); a distinct alias `type string`.
 - `Default(T)`, `Initialize`, `Finalize` intrinsics interact with this.
 
+### 20.3.2 `Initialize` / `Finalize` of a value that needs none
+
+| | |
+|---|---|
+| **Introduced** | Delphi 1-era intrinsics; the hints as below in dcc 37.0 |
+| **Deprecated** | — |
+| **Status** | ✅ Current |
+
+`Initialize(V [, Count])` and `Finalize(V [, Count])` set up and tear down
+the managed parts of a variable the compiler does not manage itself (memory
+from `GetMem`). Applied to a value with nothing managed in it they generate
+no code, and dcc says so - two hints, `{$HINTS}` alone (dcc64 and dcc32 37.0,
+2026-11-29, local/warnings/probe-b5 f04, g04):
+
+- **`H2243 Expression needs no Initialize/Finalize`** - the argument's type is
+  not managed (20.3.1) and is no pointer: an integer, real, Boolean,
+  character, enumeration, set, `ShortString`, a class or
+  class reference, a file, a procedural or method type (a `reference to`
+  is managed), a record, `object` or static array with no managed part - a
+  record whose only managed member is a `class var` or an `[unsafe]` field
+  included -, an untyped `var` parameter, an untyped pointer's `P^`, an
+  open array parameter of such elements and `array of const`.
+- **`H2244 Pointer expression needs no Initialize/Finalize - need ^
+  operator?`** - the argument IS a pointer: `Pointer`, `PChar`, `^string`,
+  `^TRec`, `^TProcedure`. `Finalize(P^)` is then judged by the pointee.
+- **Silent** - a managed type: the strings, `Variant`, an interface, a
+  dynamic array, a `reference to`, a record with a managed field or a
+  lifecycle operator (9.4.1), a `[weak]` field, a static array of those -
+  and everything of a TYPE PARAMETER inside a generic: `F: T`, `L: T`
+  under any constraint, `P: ^T` (not even H2244), `array[..] of T`. A
+  value of a plain type in a generic routine is still told (`I: Integer`),
+  and so is a field of a closed instance from outside (`TG<Integer>`'s `F:
+  T` is H2243, `TG<string>`'s silent).
+
+The designator may be anything - a local, a global, a parameter of any mode,
+a field (`R.A`, a method's own, through `with`), an element, `P^`, a cast
+(`TRec(P^)`), `Result`; the count argument changes nothing; `System.Finalize`
+is the same intrinsic. The row stands at the token after the call's `)` and
+the setting is read there: `Finalize(I) {OFF} ; {ON}` is silent, off anywhere
+inside the parentheses is not. A for loop's counter as the argument is W1015
+as well (5.5.1). Both are said as the call is read - in dead code and after
+an earlier error too.
+
 ---
 
 ## 20.4 Reference counting

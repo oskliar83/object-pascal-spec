@@ -489,7 +489,8 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
   - `E2032 For loop control variable must have ordinal type` for a real
     counter;
   - a unit/program-level variable is only `W1019` (same text) inside a
-    routine, and silent as the counter of a loop in the main program block.
+    routine, and silent as the counter of a loop in the main program block -
+    the whole rule is *W1019* below.
   More shapes, same rule (local/probe-park/sa2-stmt F1.dpr, 2026-11-20):
   "local" means the INNERMOST routine, and an anonymous method is a routine
   of its own - an enclosing routine's local captured by a literal is
@@ -526,6 +527,76 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     accepted. dcc reports a nested `downto` loop inside a `to` loop twice, on
     the same line; once is enough for a tool. dcc64 37.0, 2026-10-29 (PasTree
     audit E3-15, local/probe-m-b/e315 fc.dpr, fc2.dpr, fc3.dpr).
+- ⚠️ *`W1019 For loop control variable must be simple local variable`* (id
+  `FOR_VARIABLE`; dcc64 and dcc32 37.0, 2026-11-29, local/warnings/probe-b5
+  f02, g02): the counter of a `for` or `for ... in` loop is a variable of the
+  unit's or the program's own - declared in its interface, its
+  implementation or the program's declaration part, named bare or through
+  the unit's name (`for U.G := ...`) - and the loop stands where the
+  variable is no local: in a routine, a method, a class method, a nested
+  routine, an anonymous method (one written in the main block or in an
+  initialization part too) and anywhere in a unit's `finalization` part. A
+  loop written directly in a program's main block or in a unit's
+  `initialization` part is silent: there the variable is the "local". The
+  error cases stay errors whatever the setting: a variable of ANOTHER unit
+  (`for OtherUnit.G`, or bare through `uses`) is `E1019` everywhere, the
+  main block included, and so are a `threadvar` and a routine's variable
+  declared `absolute` (over a global or over a local).
+  The row stands at the token after the counter (the `:=` or `in`; its line
+  when the heading is written over several), and the setting is read there:
+  `for G {OFF} := {ON} 1 to 3` is silent, off around the name or around
+  any later token is not.
+- ⚠️ *`W1015 FOR-Loop variable '%s' cannot be passed as var parameter`* (id
+  `FOR_LOOP_VAR_VARPAR`; probe-b5 f01, g01, h01, h02): inside the body of a
+  `for` or `for ... in` loop its counter - a local, an inline `for var`
+  counter, a W1019 global alike, of any ordinal type - is an argument for a
+  `var`, `out` or untyped `var` parameter. ONE ROW PER ARGUMENT: `P2(I, I)`
+  is two rows, `P3(I, J, K)` inside three nested loops three, `PVal(FV(I) +
+  FV(I))` two. What counts:
+  - every kind of callee: a routine, a method (`O.M(I)`, bare inside a
+    method, through `with`), a class method, a constructor, an interface's
+    method, `inherited M(I)`, a generic method with its type argument
+    written or inferred, a value of a procedural, method or `reference to`
+    type (a variable, a field, a property), a library routine
+    (`InterlockedIncrement(I)`);
+  - the compiler's own routines that take the variable by reference:
+    `FillChar(I, ..)`, `Move(.., I, ..)` (the destination; the source is
+    `const`), `Val(S, V, I)` (the code; the value `V` is E2081),
+    `BlockRead(F, I, ..)`, the result count `BlockRead(F, B, N, I)` and
+    `BlockWrite(F, B, N, I)`, `Initialize(I)` / `Finalize(I)`. Silent: the
+    `Atomic*` intrinsics, `Str(I, S)`, `Insert` / `Delete` / `SetLength`
+    (the counter is a value there), `Swap(I)`;
+  - the counter in parentheses or in a value cast is the counter:
+    `PV((I))`, `PV(Integer(I))`, `PU(Byte(I))`;
+  - a counter of any ENCLOSING loop, from an inner loop's body and from an
+    anonymous method written in the body.
+  Silent: a `const`, `const [Ref]` or untyped `const` parameter, `@I` and
+  `Addr(I)`, `PV(PInteger(@I)^)`, the counter after its loop, a loop's
+  counter passed where the loop is not around the call. The name printed is
+  the declaration's spelling. The row stands at the token after the
+  argument (the `,` or `)`), and the setting is read there, per argument:
+  `P2(I {OFF} , {ON} J)` reports J alone, `PV(I {OFF} ) {ON}` nothing.
+  Among OVERLOADS the counter is no argument for a `var` / `out` parameter
+  at all: `TryStrToInt(S, I)`, `TInterlocked.Increment(I)` are `E2250`
+  (dcc64 prints the W1015 beside it, dcc32 not always).
+- ⚠️ *`H2135 FOR or WHILE loop executes zero times - deleted`, the `for`
+  half* (a hint: `{$HINTS}` alone; probe-b5 f03, g03): both bounds are
+  constant expressions and the range is empty - `1 to 0`, `5 downto 6`, and
+  every constant dcc folds: true constants (`K1 to K0`), operators (`K to K
+  - 1`, `10 div 3 to 10 mod 3`, `1 shl 2 to 1 shl 1`), `SizeOf`, `Ord`,
+  `Chr`, `Succ` / `Pred`, `Abs`, `Length` of a literal, `High` / `Low` of a
+  type, casts (`Byte(1) to Byte(0)`, `TE(1) to TE(0)`), enumeration values
+  (`ec to ea`), characters (`'b' to 'a'`), Booleans (`True to False`), for a
+  counter of any ordinal type and for an inline one. `1 to 1` runs; a
+  typed constant or a variable as a bound is no constant; `for X in []` is
+  silent. It is said as the loop is READ, so also in code another fold
+  removes (`if False then for I := 1 to 0`), in a generic routine, in a
+  routine never called, in a nested zero loop (`for .. 1 to 0 do for .. 1
+  to 0` is two rows), and after an earlier error of the unit. The row
+  stands at the `do` (the token after the upper bound), and the setting is
+  read there: `for I := 1 to 0 {OFF} do {ON}` is silent. The loop is
+  removed: a variable named only in it is H2164's (3.3.1). The `while`
+  half is 5.5.3's.
 - ⚠️ *Scope of inline counter:* limited to **the loop statement** — an exception
   to the general to-end-of-enclosing-block rule of 03 §3.1.3. Sibling loops may
   reuse the same counter name; a resolver that declares the counter into the
@@ -689,6 +760,30 @@ while not Eof(F) do
 **Semantics & parsing notes**
 
 - *Condition* must be `Boolean`, tested **before** each iteration.
+- ⚠️ *`H2135 FOR or WHILE loop executes zero times - deleted`, the `while`
+  half* (dcc64 and dcc32 37.0, 2026-11-29, local/warnings/probe-b5 f03, g03,
+  g03b, g03e): the condition folds to False - `while False`, a true
+  constant, `not True`, a comparison of constants (`1 > 2`, `SizeOf(Char) =
+  1`, `'a' = 'b'`, `ea > eb`, `nil <> nil`), `Assigned(nil)`, `Boolean(0)`,
+  an `or` of two such, and an `and` with such an operand: the LEFT one
+  whatever stands right of it (`False and F` - the call is never made),
+  the RIGHT one only after an operand that computes nothing (`B and
+  False`, `B and B and False`; `F and False` with a call is no constant). A
+  typed constant is none; `repeat .. until True` and `if False then` have
+  no such hint. Unlike the `for` half this one belongs to the pass that
+  removes dead code, with the flow analysis's manners (5.8.7): not for a
+  loop in code a fold has already removed (`if False then while False`,
+  the body of a zero loop - `while False do while False` and `for .. 1 to
+  0 do while False` are one row -, the branch of a `case` over a constant
+  selector that is not taken); not in a generic routine or a method of a
+  generic type; not after the unit's first error (the routines that end
+  before it still report). A loop after an `Exit`, a `raise` or a noreturn
+  call in its own statement list is reported, and so is one in a body with
+  labels or with more than 31 variables. The row stands at the `while`,
+  and the setting is the body's: read at the token after the final `end`
+  of the OUTERMOST routine (a main block's and an initialization part's at
+  the unit's closing `end`), so `{$HINTS OFF} while False do ; {$HINTS
+  ON}` reports and `{OFF} end; {ON}` silences.
 - *AST:* `WhileStmt { cond, body }`.
 
 ### 5.5.4 `repeat … until`

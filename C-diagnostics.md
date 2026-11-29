@@ -496,17 +496,22 @@ end.
 | **Repro** | verified |
 | **Governed by** | [5.5.1](05-statements.md), [6.2.2](06-routines.md) |
 
-The control variable of an enclosing `for` loop passed as a `var`, `out` or
-untyped `var` argument inside the loop body.
+The control variable of an enclosing `for` or `for ... in` loop passed as a
+`var`, `out` or untyped `var` argument inside the loop body - to any kind of
+callee, a value of a procedural type and the compiler's own `FillChar`,
+`Move`, `Val`, `BlockRead` / `BlockWrite`, `Initialize` / `Finalize`
+included. One row per argument, at the token after it, where the setting is
+read. The whole rule is 5.5.1's.
 
 ```pascal
 for I := 1 to 3 do
   Q(I);   // Q(var X: Integer): W1015 FOR-Loop variable 'I' cannot be passed as var parameter
 ```
 
-5.5.1 lists what is an error instead (assignment to the counter, E2081).
+5.5.1 lists what is an error instead (assignment to the counter, E2081; the
+counter for a `var` parameter of an OVERLOADED routine, E2250).
 
-*Probes:* w1015.
+*Probes:* w1015; local/warnings/probe-b5 f01, g01, h01, h02.
 
 ### C.2.17 W1016 Typed constant '%s' passed as var parameter
 
@@ -581,10 +586,14 @@ end.
 | **Repro** | verified |
 | **Governed by** | [5.5.1](05-statements.md) |
 
-A `for` loop inside a routine whose control variable is a unit-level or
-program-level variable. The same loop in the main block is silent. A counter
-that is not a simple variable at all is the error `E1019` with the same text
-(5.5.1).
+A `for` or `for ... in` loop whose control variable is a variable of the
+unit or the program itself, standing in a routine, a method, an anonymous
+method or a unit's `finalization` part. The same loop directly in the main
+block or in an `initialization` part is silent. A counter that is not a
+simple variable at all is the error `E1019` with the same text - and so is a
+variable of ANOTHER unit, a `threadvar` and an `absolute` variable, whatever
+the setting. The row and the setting: the token after the counter. The whole
+rule is 5.5.1's.
 
 ```pascal
 var G: Integer;
@@ -594,7 +603,7 @@ begin
 end;
 ```
 
-*Probes:* w1019.
+*Probes:* w1019; local/warnings/probe-b5 f02, g02.
 
 ### C.2.21 W1020 Constructing instance of '%s' containing abstract method '%s.%s'
 
@@ -2138,14 +2147,20 @@ end;
 | **Repro** | verified |
 | **Governed by** | [5.5.1](05-statements.md), [5.5.3](05-statements.md) |
 
-A `for` loop whose constant bounds give no iteration (`1 to 0`, `5 downto 6`),
-or `while False do`. The statement is removed.
+A `for` loop whose constant bounds give no iteration (`1 to 0`, `5 downto 6`,
+any constant expressions of any ordinal type), or a `while` loop whose
+condition folds to False. The statement is removed. Two messages under one
+number: the `for` loop's is said as the loop is read - at its `do`, under
+the setting there, in dead code, in a generic and after an error too
+(5.5.1); the `while` loop's with the flow analysis - at the `while`, under
+the setting after the outermost routine's `end`, not in code already
+removed, not in a generic routine, not after the unit's first error (5.5.3).
 
 ```pascal
 for I := 1 to 0 do Writeln;   // H2135 FOR or WHILE loop executes zero times - deleted
 ```
 
-*Probes:* h2135.
+*Probes:* h2135; local/warnings/probe-b5 f03, g03, g03b, g03e.
 
 ### C.4.3 H2161 %s
 
@@ -2277,8 +2292,11 @@ A package that requires a package it uses nothing of. Not reproduced.
 | **Repro** | verified |
 | **Governed by** | [10.1.3](10-pointers-files.md), [9.4.1](09-records.md) |
 
-`Initialize` or `Finalize` applied to a variable whose type holds nothing
-managed (an Integer, a record of plain fields).
+`Initialize` or `Finalize` applied to a value whose type holds nothing
+managed and is no pointer (an Integer, a class reference, a procedural type,
+a record of plain fields, an untyped `var` parameter). Silent for everything
+of a type parameter inside a generic. At the token after the call, where the
+setting is read. The rule is 20.3.2's.
 
 ```pascal
 var I: Integer;
@@ -2303,8 +2321,9 @@ as a hint.
 | **Repro** | verified |
 | **Governed by** | [10.1.3](10-pointers-files.md) |
 
-`Initialize` or `Finalize` applied to a POINTER variable (the pointee was
-probably meant).
+`Initialize` or `Finalize` applied to a POINTER - typed or not, `PChar`
+included (the pointee was probably meant); not to a `^T` of a type parameter.
+The rule is 20.3.2's.
 
 ```pascal
 var P: ^string;

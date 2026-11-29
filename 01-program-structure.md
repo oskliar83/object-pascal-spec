@@ -1391,6 +1391,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
   | W1035, W1036, W1037 (return value undefined, variable not initialized, for counter after its loop), H2077 (value never used) - the flow analysis of a body, 5.8 | W1035 at the token after the function's own `end`; W1036 / W1037 at the line the reading statement begins on (a `case` at its selector, `Exit(V)` at the argument) - or at the routine's `end` line for the second reading of a complete `case` (5.8.2); H2077 at the line the store begins on | the token after the final `end` of the OUTERMOST routine, as H2164: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not, and a nested routine's rows answer at the outer routine's end (P4, P5, UD; probe-b8 a05 W41 - W47) |
   | H2164 (variable never used, 3.3.1) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) (probe-b6 s01-s12, v01, v02) |
   | H2219 (private symbol never used, 11.2.1) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none (probe-b6 s01, s03-s05) |
+  | W1019 (a unit's variable as a for counter, 5.5.1) | the token after the counter - the `:=` or `in` | there: `for G {OFF} := {ON} 1 to 3` is silent (probe-b5 f02) |
+  | W1015 (a for counter for a var parameter, 5.5.1) | the token after the argument - the `,` or `)` | there, per argument: `P2(I {OFF} , {ON} J)` reports J alone (probe-b5 f01, g01, h01) |
+  | H2135 (a loop that runs zero times): the `for` (5.5.1) | the `do` | there: `for I := 1 to 0 {OFF} do {ON}` is silent (probe-b5 f03) |
+  | H2135: the `while` (5.5.3) | the `while` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows (probe-b5 f03, g03, g03b) |
+  | H2243, H2244 (`Initialize` / `Finalize` with nothing to do, 20.3.2) | the token after the call's `)` | there: `Finalize(I) {OFF} ; {ON}` is silent (probe-b5 f04, g04) |
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 (P16) |
 
   The rule behind the first rows is the one-token lookahead of 1.3.1's
@@ -1401,9 +1406,11 @@ PasTree local/warnings/probe-infra P1-P15, UA-UE, M1.dproj.
 - *After the unit's first error the routine-end messages stop*: a W1035 or
   H2164 of a routine after an `E2003` is not reported - of the routine
   holding the error, of every later one and of the unit's own variables -
-  the ones of the routines before it are; a parse-time warning (W1000),
-  `{$MESSAGE}` and H2219 (decided where names are bound, 11.2.1) still
-  are (UD, P9; probe-b6 e01, e02).
+  the ones of the routines before it are; a parse-time warning (W1000,
+  W1015, W1019, the `for` half of H2135, H2243), `{$MESSAGE}` and H2219
+  (decided where names are bound, 11.2.1) still are, while H2135 for a
+  `while` loop stops with the flow analysis (UD, P9; probe-b6 e01, e02;
+  probe-b5 g03e).
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown
