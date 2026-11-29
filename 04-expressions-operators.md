@@ -298,7 +298,19 @@ may differ:
     `0..2147483647`); `W1073 Combining signed type and unsigned 64-bit type
     - treated as an unsigned type` when a UInt64 meets an operand that can
     be negative or whose host is Int64 (`U64 + I`, `U64 + I64`, `U64 + X5G`
-    of a `0..5000000000`; not `U64 + C`, `U64 + Su`);
+    of a `0..5000000000`; not `U64 + C`, `U64 + Su`). `NativeUInt` is the
+    UInt64 of the 64-bit compiler and the Cardinal of the 32-bit one: `NU +
+    I` and `NativeUInt(P) + I * 8` are W1073 for the first and W1024 for
+    the second. An operand that is itself an operator mixes by the type it
+    computes in (steps 1 - 3), and a constant beside an unsigned operand
+    takes that operand's host however the constant is written: `C * 8`,
+    `C * SizeOf(TRec)` and `W * K + SizeOf(TRec)` cannot be negative, so
+    `U64 + C * SizeOf(TRec)`, `NativeUInt(@R^.F) + C * SizeOf(TRec)` and
+    `KU64 + (W + SizeOf(TRec))` are silent, where `U64 + I * SizeOf(Double)`,
+    `U64 + Sm * SizeOf(Pointer)` and `KU64 + (I + SizeOf(TRec))` are W1073
+    (`I` an Integer, `Sm` a SmallInt, `C` a Cardinal, `W` a Word, `KU64` a
+    constant typed NativeUInt). `Inc(U64, I)` and `Dec(U64, I)` say nothing
+    (dcc64 / dcc32 37.0, 2026-11-29);
   - `or`, `xor`: W1024 by the COMPARISON's rule (4.5) - one host unsigned,
     the other operand able to be negative in a host no larger (`Sh or B`,
     `Sm xor W`, `I or C`; not `Sm or B`, `I or W`) - and nothing with a

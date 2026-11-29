@@ -1480,9 +1480,11 @@ end;               // W1036 Variable 'W' might not have been initialized
   `repeat` is not read as a way to its `until`, though the code does reach
   it (5.6.2).
 - *`raise`, `Halt`, `RunError`, a call of a `noreturn` routine (6.8 -
-  `Abort`, `RaiseLastOSError`, `System.Error`, a user's), `Assert(False)`*
-  under `{$C+}`: nothing follows. An overloaded noreturn routine named with
-  no arguments (`RaiseLastOSError;`) is one when every overload is.
+  `Abort`, `RaiseLastOSError`, `System.Error`, a user's)*: nothing
+  follows. An overloaded noreturn routine named with no arguments
+  (`RaiseLastOSError;`) is one when every overload is; `Halt` and
+  `RunError` written through the unit's name (`System.RunError(N)`) are
+  the same.
   ⚠️ *Inside a `try` statement a noreturn CALL ends the flow only where it
   is a statement of the try block itself* (`try Fatal; finally .. end`).
   Nested deeper - the branch of an `if` - the code after the statement it
@@ -1490,6 +1492,29 @@ end;               // W1036 Variable 'W' might not have been initialized
   finally .. end; end;` is W1035, a `Result := 0` before that `try` is not
   a dead store, and a variable assigned in the other branch is W1036 at the
   routine's `end` line. A `raise` statement in the same place does end it.
+- ⚠️ *An assertion that always fails* - `Assert(False)`, `Assert(False,
+  'text')`, `System.Assert(False)`, a condition that is a constant False
+  (`Assert(KF)`, `Assert(1 > 2)`) - is such a call **only with assertions
+  on and optimization on**: then `Result := 0; Assert(False); end;` reports
+  the store (H2077), `Assert(False); end;` in a function reports no W1035,
+  a variable first read after it is not W1036, and inside a `try` it
+  follows the rule of the noreturn call above.
+  - The assertions switch (`{$C}` / `{$ASSERTIONS}`) is read at the
+    **token after the call**: `Assert(False, 'x') {$C-} ; {$C+}` is off,
+    `Assert(False, 'x' {$C-} ) {$C+} ;` is on. With assertions off the
+    statement is no code.
+  - The optimization switch (`{$O}` / `{$OPTIMIZATION}`) is read where
+    the body's settings are (5.8.7) - at the token after the final `end`
+    of the outermost routine: `{$O-}` around the statement or before the
+    routine's `begin` changes nothing, `end {$O-} ;` turns it off, a
+    nested routine answers to the outer one's `end`. With optimization
+    off the assertion is a call like any other and the statements after it
+    are reached: `function F: Integer; begin Assert(False); end;` is
+    W1035, a variable read after the assertion is W1036, and `Result := 0;
+    Assert(False);` reports nothing: a project compiled with optimization
+    off reads every such assertion as an ordinary call.
+  - An assertion whose condition is not a constant is a call like any
+    other.
 - ⚠️ *`Exit` leaves the body - but the statements after it in its own list
   are read as code it runs into*: in `V := 1; Exit; Use(V);` the store is
   not dead, and in `Exit; Use(W);` the read of the never-assigned `W` is
@@ -1662,13 +1687,28 @@ end;   // W1035 Return value of function 'F' might be undefined
 - *One row*, at the first such place in source order: an `Exit` reached
   with Result unassigned is reported at the `Exit` itself - its own line in
   `if C then` / `Exit;` on two lines, in an `else` branch, a `case` arm, a
-  loop, an `except` part, and inside a `try .. finally` too - whatever
+  loop, an `except` part - whatever
   follows it, another such `Exit`, a read or the end; a read of Result at
   the line its statement begins on (after an earlier `Exit` the row stays
   at the Exit); the body's end, when no `Exit` and no read came first, at
   the token **after** the final `end` (its `;`). An `Exit` after `Result`
   was assigned on every way, and an `Exit(E)`, are no such place. A nested
   and an anonymous function report at their own.
+- ⚠️ *An `Exit` inside a `try .. finally`* with Result unassigned is such
+  a place too - **unless a finally part on its way out assigns Result on
+  every way**: `try if C then Exit; Result := 1; finally Result := 2; end;`
+  reports no W1035 (and the store in the block is H2077), the same with the
+  assignment in the part of an enclosing `try .. finally`, or inside a
+  `try` nested in the part. A part that assigns Result under a condition
+  does not answer the Exit, and a part that ends in `raise` leaves no exit
+  at all. An `Exit` in an `except` part, or in the block of a `try ..
+  except` nested in a `try .. finally`, follows the same rule. A read of
+  Result earlier in the block takes the row (`try Use(Result); if C then
+  Exit; ..`); a read in the finally part after an unanswered Exit leaves it
+  at the Exit.
+  A `Break` is read differently: `for I := 0 to 3 do try if C then Break;
+  finally Result := 1; end;` reports W1035 at the body's end - the part's
+  assignment is not taken along the Break.
 - *Never*: a constructor, a procedure; a function with an `asm` body,
   `external`, `forward`, `abstract`.
 
@@ -1744,5 +1784,6 @@ end;
   USE_BEFORE_DEF ERROR}`, `DCC_USE_BEFORE_DEF` = `error`) makes each such
   row an error (1.3.6).
 - *After the unit's first error none is said* (1.3.6).
-- *Optimization (`{$O-}`) does not turn them off*; it changes one row (`V
-  := V`, 5.8.3).
+- *Optimization (`{$O-}`) does not turn them off*; it changes two readings:
+  `V := V` (5.8.3) and the assertion that always fails (5.8.2). The switch
+  is read at the same token as the settings above.
