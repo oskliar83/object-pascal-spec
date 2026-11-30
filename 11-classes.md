@@ -585,6 +585,16 @@ type
     unrelated class or of a helper changes nothing;
   - a class operator applied through its symbol (`R := 5`, `R + R`, `R =
     R2`) is used; one never applied is reported (`Implicit`, `Assign`).
+    Each operator is judged alone (dcc64 and dcc32 37.0, 2026-11-30): of
+    two `Implicit` overloads the one no conversion takes is reported, of
+    `Explicit(Integer): T` and `Explicit(T): Integer` the one `T(5)`
+    does not call; `NotEqual` is not used by `=`, `Positive` not by
+    `-R`, `Dec` not by `Inc(R)`. An application inside a body of the
+    type's own counts (`X + X` in its `Implicit`). `Initialize` and
+    `Finalize` are never reported. A `strict private` operator is no
+    operator outside its type - `I - I` there is `E2015 Operator not
+    applicable to this operand type` - and unapplied inside it is
+    reported.
 - ⚠️ *Not uses:* a default array property reached by `[ ]` alone
   (`Self[I]` with `property Items[..]; default;` private is still `H2219
   .. 'Items'`); an attribute on the member; the implementation heading of
