@@ -258,6 +258,31 @@ type
     TMyInt): LongInt` with `TMyInt = Integer` implements `A(X: Integer):
     Integer`), a default value (`A(X: Integer = 5)`) and visibility (a
     `strict private` method implements, and runs through the interface).
+  -   *`Integer` and `HRESULT` stand for each other, with a warning.* A
+    class method whose signature is the interface method's but for
+    `Integer` where the other has `HRESULT` - in the result, in a value,
+    `const`, `var` or `out` parameter, in an open array's element, in any
+    number of places and either direction - implements it, and the class
+    is reported `W1008 Integer and HRESULT interchanged` (`HRESULT_COMPAT`,
+    on by default): once for each method bound so, at the class's line and
+    once more at the line of the token ending the type section, both under
+    the state at that token (a class under `{$WARN HRESULT_COMPAT OFF}` is
+    reported when the section's end is past the `ON`). `Integer` is the
+    type under any of its names (`Longint`, `Int32`, `FixedInt`, an alias;
+    `NativeInt` under dcc32, where it is `Integer`, and not under dcc64),
+    `HRESULT` likewise (`TMyHR = HRESULT`). Nothing else is interchanged:
+    `Cardinal`, `Int64`, `SmallInt`, `LongBool`, a subrange, an
+    enumeration, a distinct `type Integer` or `type HRESULT`, `^HRESULT`
+    against `PInteger` and `TArray<HRESULT>` against `TArray<Integer>` are
+    E2291. Among the class's overloads of the name the FIRST declared that
+    fits - exactly or with the interchange - is the one bound: `A(X:
+    Integer)` declared before `A(X: HRESULT)` warns for an interface's
+    `A(X: HRESULT)`, the two in the other order do not. An inherited
+    method and one named by a resolution clause count alike; a method of
+    an ancestor interface is asked of the class that lists the descendant.
+    Where the pair differs in something else too - another parameter's
+    type, the calling convention - the warning is printed and E2291 with
+    it. dcc64 and dcc32 37.0, 2026-11-30.
   - *What is asked for:* every method of every listed interface AND of
     its ancestor interfaces - listing `IDer = interface(IBase)` asks for
     `IBase.A` too, and `class(TObject, IBase)` asks for IInterface's

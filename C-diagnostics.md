@@ -296,30 +296,33 @@ uses u;   // W1007 Unit 'u' is experimental
 | **Default** | on |
 | **Class** | source |
 | **Repro** | verified |
-| **Reported at** | the class's heading |
+| **Reported at** | the class's line, and the line of the token ending the type section |
 | **Governed by** | [14.2.1](14-interfaces.md), [6.5.1](06-routines.md) |
 
-A class method offered for an interface method where one is `safecall`
-returning T and the other `stdcall` returning `HRESULT` with the result as an
-`out` parameter. In the shape below the warning comes TOGETHER with `E2291
-Missing implementation of interface method`. The pair
-warns in either direction (the interface's method the `stdcall` one too); a
-`safecall` procedure against a `stdcall` function returning `HRESULT` with no
-`out` parameter is E2291 alone (dcc64 37.0, 2026-11-29). Assigning between
-`Integer` and `HRESULT` values is silent; routines of the two result types
-through procedural types are E2010.
+A class's method that implements an interface's method with `Integer` and
+`HRESULT` standing for each other in the result or in a parameter: the class
+compiles, the method is bound, and the binding is reported (14.2.1 has the
+rule: which types count, the overload taken, the two rows).
 
 ```pascal
 type
   II = interface
-    function A: Integer; safecall;
+    function A: HRESULT; stdcall;
   end;
-  TC = class(TInterfacedObject, II)   // W1008 + E2291
-    function A(out R: Integer): HRESULT; stdcall;
+  TC = class(TInterfacedObject, II)   // W1008 Integer and HRESULT interchanged
+    function A: Integer; stdcall;
   end;
 ```
 
-Not determined: a shape that compiles with W1008 alone.
+The warning also comes TOGETHER with `E2291 Missing implementation of
+interface method` for a pair the compiler does not bind: one method
+`safecall` returning T and the other `stdcall` returning `HRESULT` with the
+result as an `out` parameter (either direction; a `safecall` procedure
+against a `stdcall` function returning `HRESULT` with no `out` parameter is
+E2291 alone), and an interchange beside a place that differs otherwise or a
+calling convention that differs. Assigning between `Integer` and `HRESULT`
+values is silent; routines of the two result types through procedural types
+are E2010 (dcc64 and dcc32 37.0, 2026-11-30).
 
 ### C.2.10 W1009 Redeclaration of '%s' hides a member in the base class
 
@@ -792,7 +795,8 @@ An object file linked with `{$L}` defines a global symbol badly. Linker-side.
 Two constructors of one class or record with identical parameter lists under
 different names, or a second destructor, in a type of a unit's interface
 section - reported by dcc64 with or without C++ output, by the other
-compilers under C++ output alone (11.3.1).
+compilers under C++ output (a `-J` switch other than `-JL`) and for the
+units of a package (11.3.1).
 
 ```pascal
 unit U;
@@ -1160,8 +1164,38 @@ Each is reported where it is read: `absolute` at that word, `ASM` at the
 routines at the token after their name, the string index at the token after
 the argument (dcc64 and dcc32 37.0, 2026-11-29).
 
-Not determined: whether the list of names is complete; when a construct
-repeated in one statement is reported once (`I := P^ + P^` is one row).
+*Every use is one row.* `I := P^ + P^;` is two rows of one line and one
+text, `P^ := Q^ + 1` two, `X := @R^.A` one for the `^` and one for the `@`,
+`PP^^` two; a statement spread over lines reports each use on its own line
+(the `^` of `I := P^ +` and of the `P^;` below it). Nothing is counted once
+per statement or per variable. The state is read where the row stands, use
+by use: `@RP^ {OFF} . {ON} A;` silences the `^` and keeps the `@`.
+
+*The string index, in full* - an element `S[I]` of a long string (`string`,
+`AnsiString`, `UnicodeString`, `WideString`, `RawByteString`, `UTF8String`;
+a field of such a type too: `R.S[1]`, `C.FS[1]`) that is
+- assigned: `S[1] := 'a'`, at the token after the `:=`, under the state
+  there (`S[1] {OFF} := {ON} 'a'` warns, `S[1] := {OFF} 'a' {ON};` does not);
+- passed for a `var`, an `out`, an untyped `var` or an untyped `const`
+  parameter, `Inc(S[1])`, `FillChar(S[1], ..)`, `Move(S[1], ..)` included;
+- the operand of `@` or `Addr`: `PC := @S[1]` is the `@` row and this one,
+  `Addr(S[1])` the `Addr` row and this one.
+Read (`Ch := S[1]`, `Integer(S[1])`), passed by value or as a typed `const`,
+and `Read(S[1])`: silent. An element of a `PChar` is none (`@PC[1]` is the
+`@` alone).
+
+*`@`, in full.* Reported for every operand that is not a routine's name -
+a variable, a field, `Self`, an element, a dereference, in a typed
+constant's or an initialized variable's value too (`const P: Pointer =
+@G;`, at the token after the operand). `@Proc`, `@TC.Method` and `@V` of a
+variable of a procedural type are silent - also inside `Assigned(@V)` and
+`@V = nil` - and `@@V` is one row. `Addr` is reported whatever its operand
+(`Addr(Proc)` too). A dereference is reported wherever `^` is written, under
+`SizeOf` and as a `with` target too; an implicit one (`P.A`, `PC[1]`) never.
+`BlockRead` and `BlockWrite` belong to the list. An `asm` statement inside
+a `begin` block is reported by dcc32; dcc64 refuses the statement itself
+(`E1025 Unsupported language feature: 'ASM'`). dcc64 and dcc32 37.0,
+2026-11-30.
 
 ### C.2.49 W1048 Unsafe typecast of '%s' to '%s'
 
@@ -1542,7 +1576,11 @@ a typed constant of type `Double` too and for a true constant;
 `1.234567890123456789012345` and `1.0E300` warn, `0.1`, `1.5`, `1/3` and an
 Integer value do not (dcc64 and dcc32 37.0, 2026-11-29).
 
-Not determined: the test - it is not "the literal is inexact in Double".
+*The test* (2.3.1): the literal's value, rounded to an Extended's 64-bit
+mantissa, is not a value a Double holds - and the literal is not one the
+compiler keeps as an exact decimal (no exponent, at most four fractional
+digits, within Currency's range). Reported at the literal, for every real
+literal of the compiled text whatever it is written for.
 
 ### C.2.68 W1067 Unable to load DLL %s
 
@@ -2870,14 +2908,12 @@ The text 2162 (`%s: %s`), which has no item, was not seen printed either.
 
 | Message | Item | Not determined |
 |---|---|---|
-| W1008 | C.2.9 | a shape that compiles with the warning alone |
 | W1021, W1022 | C.2.22 | two constants compared; a constant written with a sign at the very left of the comparison |
 | W1024 | C.2.25 | two constants folded |
 | W1025 | C.2.26 | the feature names under C++ output other than the one listed |
 | W1046 | C.2.47 | whether any type but a variant record is reported; the three slots of the text |
-| W1047 | C.2.48 | whether the list of construct names is complete; when a construct repeated in one statement is reported once |
+| W1047 | C.2.48 | whether the list of construct names is complete |
 | W1057 | C.2.58 | the intrinsics other than those 7.3.2 lists |
-| W1066 | C.2.67 | the test that decides which constants are reported |
 
 The position is not recorded for the printed messages whose item has no
 **Reported at** row.

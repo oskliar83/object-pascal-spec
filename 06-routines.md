@@ -2268,7 +2268,10 @@ SITE governs, and it can be toggled between calls in the same file):
     `&op_LessThanOrEqual`, GreaterThan `&op_GreaterThan`,
     GreaterThanOrEqual `&op_GreaterThanOrEqual`, In `&op_In`, Implicit
     `&op_Implicit`, Explicit `&op_Explicit`, Inc `&op_Increment`, Dec
-    `&op_Decrement`, Trunc `&op_Trunc`, Round `&op_Round`. An operator
+    `&op_Decrement`, Trunc `&op_Trunc`, Round `&op_Round`, LogicalAnd
+    `&op_LogicalAnd`, LogicalOr `&op_LogicalOr`, LogicalXor
+    `&op_ExclusiveOr` (the last three as the hint-directive warnings
+    print them, 2.5.3). An operator
     is a call like any other: one row for each operator the expression
     applies (`R + R + R2` two rows; `R + 1` with `Add(TRec, TRec)` alone
     two - the `Implicit` that converts the 1 and the `Add`), at the
