@@ -1384,13 +1384,21 @@ end;
   - an inline `var X := E` and an inline `const` (their declaration is the
     store: `var W := 5;` never read is `H2077 Value assigned to 'W' never
     used` at the declaration - `var S := 'a'` declares a Char);
+  - a variable, a value parameter and a Result **of a type parameter's
+    type** (`procedure TGen<T>.M(A: T); var W: T;`), in the generic's own
+    body and whatever the constraint (none, `class`, `record`,
+    `constructor`, an interface) - a method's own type parameter alike:
+    `A := W;` with nothing after it is H2077, `F := W;` over an unassigned
+    `W` is W1036, a function that never assigns its `T` Result is W1035;
   - a variable of a unit's `implementation` section, or of a program, **every
     name of which stands in that one body** - an initialization part or the
     main block; one a routine names, or two parts name, is never judged, and
     neither is one named in the **finalization** part alone (`finalization
     U1 := U1;` is silent where the same line in the initialization part is
     H2077);
-  - the variable of an `on E: T do` handler takes H2077.
+  - the variable of an `on E: T do` handler: assigned where its handler
+    starts, a class reference like any other after that (`on E: Exception
+    do E := nil;` is H2077, `E := nil; Use(E.Message);` is not).
 - *Never judged*: a set, a record, a static array, a string of any kind, an
   interface, a `Variant`, a dynamic array, a method reference, a file; a
   `var`, `out` or `const` parameter; a variable declared `absolute` and its
@@ -1403,8 +1411,19 @@ end;
   - a variable named in a nested routine or an anonymous method, a function's
     Result included;
   - a variable cast to a record or an array type (`LongRec(V).Lo := X`,
-    `Int64Rec(Result).Hi := Y` - the cast names its memory), and a real cast
-    through another real type's name (`Double(V)` over a `TDateTime`);
+    `Int64Rec(Result).Hi := Y` - the cast names its memory);
+  - a real cast through **another name of its own representation**:
+    `Double(V)` over a `TDateTime`, a `Real` or a `TDate`, `TDateTime(V)`
+    over a `Double` - and `Extended(V)` over a `Double` or the reverse for
+    the 64-bit compiler, whose Extended is a Double. A cast through the
+    variable's own type's name (an alias of it too) or to another
+    representation - `Double(V)` over a `Comp`, a `Real48`, a `Single`, a
+    `Currency` - is a conversion of its value: a read like any other (81
+    pairs, both compilers);
+  - a variable that is no character and no pointer to characters cast to a
+    string type (`string(P)` over a `Pointer`, a `PByte`, a class, a
+    NativeInt). Over a `Char`, an `AnsiChar`, a `PChar`, a `PAnsiChar` or a
+    `PWideChar` the cast to any string type is a conversion - a read;
   - a variable assigned to a property whose setter takes its value by
     reference (`procedure Set_Weight(var Param1: Single)`, as an imported
     type library may declare it): the assignment passes the variable;
@@ -1432,8 +1451,15 @@ end;
   31. The same body compiled with the other variables taken out - every
   line kept - gets the row: the function above, cut down to its Result and
   a few of its locals, gets its W1035 (both compilers).
-- *A body with a label, or with an `asm` statement, is analyzed too* (the
-  32-bit compiler); a routine written in assembler is not.
+- *A body with a label is analyzed too* (both compilers; the jumps are
+  followed, 5.8.2), *and so is one with an `asm` statement* (the 32-bit
+  compiler; the 64-bit one takes no `asm` statement in a body); a
+  routine written in assembler is not. The `asm` statement is read as one
+  that falls through, whatever it holds (a `jmp`, a `ret`), and **a
+  variable it names is not judged at all** - `mov eax, V`, `mov V, 1`, `lea
+  eax, W`, `mov eax, offset V`, Result by `mov Result, 1` or `mov @Result,
+  1`. A function whose `asm` statement loads its value with no name of
+  Result (`mov eax, 1`) is W1035.
 - *AST:* none - the analysis reads the statement tree of the body.
 
 ### 5.8.2 How a statement is left
@@ -1486,13 +1512,24 @@ end;               // W1036 Variable 'W' might not have been initialized
 - *Loops.* A `while` and a `for` whose bounds are not both constants may run
   zero times; a `repeat` runs once; a `for` over constant bounds that hold a
   value (`1 to 3`, `3 downto 1`, `0 to High(StaticArray)`) and a `for .. in`
-  over a static array run at least once.
+  over a static array run at least once. A `for .. in` over anything else -
+  a dynamic array, a string, a set, a class or record with an enumerator -
+  may run no time.
 - *`Break`, `Continue`* leave to the loop's end and head; what follows them
   in the same statement list is not reached.
-  ⚠️ In `repeat if C then Continue; Result := 1; Exit; until D; Result :=
-  3;` the store after the loop is reported dead - the `Continue` of a
-  `repeat` is not read as a way to its `until`, though the code does reach
-  it (5.6.2).
+  ⚠️ *A `repeat` whose body never reaches its `until`* - a statement of
+  its own list is an `Exit`, a `raise` or a call that does not return, and
+  it holds no `Break` - is read as a loop that never completes, a
+  `Continue` in it or not: the body's end is not a place Result is read or
+  found unassigned. In `Result := 0; repeat if C then Continue; Result :=
+  1; Exit; until D; Result := 3;` both outer stores are dead and no W1035
+  is said with neither of them, although the `Continue` does reach the
+  `until` (5.6.2). For every other variable the statements after the loop
+  are read as the code runs them (`V := 0; repeat if C then Continue; V :=
+  1; Exit; until D; Use(V);` keeps the first store, and an unassigned `V`
+  there is W1036 at the read), and such a store of Result keeps the reads
+  of its right side (`Result := V` after the loop is dead, the store of
+  `V` before it is not).
 - *`raise`, `Halt`, `RunError`, a call of a `noreturn` routine (6.8 -
   `Abort`, `RaiseLastOSError`, `System.Error`, a user's)*: nothing
   follows. An overloaded noreturn routine named with no arguments
@@ -1506,6 +1543,17 @@ end;               // W1036 Variable 'W' might not have been initialized
   finally .. end; end;` is W1035, a `Result := 0` before that `try` is not
   a dead store, and a variable assigned in the other branch is W1036 at the
   routine's `end` line. A `raise` statement in the same place does end it.
+  The two messages come from two readings of the body: in the first the
+  call ends the flow - what the other ways assigned is assigned, a
+  variable none of them assigned is reported at its read's own line; in
+  the second it returns, and what that adds is reported at the `end` line
+  (W1036: one row a variable, the first reading's row stays; W1035: after
+  the `end`, unless the first reading found a place - an earlier `Exit` -
+  which then keeps the row). `Halt` and a failing assertion follow the
+  same rule; the branch of an `if` or a `case` and the body of a loop are
+  such nested places, a plain `begin .. end` of the try block is the block
+  itself. In a handler or a finally part nothing is added: `finally if C
+  then V := 1 else Fatal; Use(V); end` says nothing.
 - ⚠️ *An assertion that always fails* - `Assert(False)`, `Assert(False,
   'text')`, `System.Assert(False)`, a condition that is a constant False
   (`Assert(KF)`, `Assert(1 > 2)`) - is such a call **only with assertions
@@ -1532,16 +1580,60 @@ end;               // W1036 Variable 'W' might not have been initialized
 - ⚠️ *`Exit` leaves the body - but the statements after it in its own list
   are read as code it runs into*: in `V := 1; Exit; Use(V);` the store is
   not dead, and in `Exit; Use(W);` the read of the never-assigned `W` is
-  W1036, while after `if C then Exit else Exit;` nothing is said. Inside a
-  loop such a read is reported at the routine's `end` line.
+  W1036, while after `if C then Exit else Exit;` nothing is said.
+  For H2077 only a bare `Exit;` reads on so: `V := 1; Exit(2); Use(V);`
+  reports the store.
+  *Inside a loop the innermost loop decides*, whatever encloses it (120
+  probed bodies):
+  - a `repeat`, a `for .. to` / `downto`, a `for .. in` over a static
+    array, a `while True`: as outside a loop - the statements after the
+    `Exit` in its list are read on, a read of an unassigned variable is
+    W1036 at its own line, the `Exit` is W1035's place at its own line;
+  - a `while` over a run-time condition, the `Exit` in the loop's own list
+    or in a block, a try block or a `with` of it: the statements after it
+    are read **in the second reading** - W1036 at the routine's `end` line
+    (`while C do begin Exit; Use(W); end`), and the `Exit` itself is
+    W1035's place only there (`while C do begin Use(1); Exit; Result := 1;
+    end; Result := 2;` is W1035 after the `end`). What those statements
+    assign goes on to the loop's condition and past the loop, not into
+    its body again: `Exit; Use(W); W := 1;` reports the store, `Exit;
+    Result := 1;` before the body's end does not, and neither does
+    `Exit(False); Dec(I);` under `while I >= 0 do`. With a `Break` in the loop's body, or under an `if` or a `case`
+    of the loop, the statements are read on at their own line;
+  - a `for .. in` over a dynamic array reports such a read at the `for`
+    line.
 - *`try .. finally`.* The finally part runs on every way out of the block:
   after it, to the enclosing handler, to where an `Exit` / `Break` /
   `Continue` leads.
 - *`try .. except`.* A handler is entered from any point of the block. An
   `on` list with no `else` lets other exceptions pass to the enclosing
   handler.
-- *`goto`.* Followed as written; a read reached only so is reported at the
-  `end` line.
+- *`goto`.* Followed as written (70 probed bodies).
+  - *H2077*: a store is read by whatever the code reaches from it through
+    the jumps - `V := 1; if C then goto L; V := 2; L: Use(V);` reports
+    nothing, `V := 1; goto L; L: V := 2;` both, a jump back is a loop
+    (`V := 0; L: V := V + 1; if C then goto L;` reports both lines, as the
+    in-place store of a loop). The statements after a `goto` are not read
+    as code it runs into (`V := 1; goto L; Use(V); L:` reports the store -
+    unlike an `Exit`), and the cascade (5.8.3) does not cross a jump: `W :=
+    1; goto L; L: V := W;` reports the second store alone.
+  - *W1036 / W1035*: the first reading ends the flow at a `goto`; a label
+    takes what runs into it. A jump to the statement that follows anyway
+    is no jump - `goto L; L: Use(V);`, and a `goto L` that ends each branch
+    of the `if` before `L:` - so a read there is reported at its own line.
+    The second reading follows the jumps: what a jump brings unassigned to
+    its label is reported at the routine's `end` line - `if C then goto L;
+    V := 1; L: Use(V);`, `goto L; V := 1; L: Use(V);` - and a function left
+    so is W1035 after the `end`. A main block reports at its `end.` line.
+  - ⚠️ A label that only a jump BACK reaches (`goto M; L: Use(V); Exit; M:
+    if C then V := 1; goto L;`) is read in the first reading with what the
+    jump brings: the row stands at the read.
+  - A `goto` out of a `for` loop is no `Break` for W1037 (5.8.6).
+  - An `Exit` right before a label: after a bare `Exit;` the label is
+    read on with what the Exit left (`if C then begin V := 1; goto L; end;
+    Exit; L: Use(V);` is W1036 at the read); after `Exit(E)` it is not
+    where a jump reaches the label too (the same body with `Exit(-2)` says
+    nothing), and it is where none does (`Exit(1); L: Use(W); .. goto L`).
 
 ### 5.8.3 `H2077 Value assigned to '%s' never used`
 
@@ -1589,12 +1681,14 @@ end;
   Fn1(W)`). No call: a field, a property read from a field, a dereference,
   an index, a cast between simple types, `Ord Chr Odd Succ Pred Sqr Lo Hi
   Swap Length Assigned SizeOf High Low`, `Abs` of an integer, `in`, the
-  integer and real operators. A call: a routine, a method, a property's
+  integer and real operators, a call of an `inline` routine whose body
+  makes none once it is expanded in place (`V := Inl(W)` for `function
+  Inl(A: Integer): Integer; inline; begin Result := A + 1; end`). A call: a routine, a method, a property's
   getter, a constructor, `as`, `Sqrt Sin Cos Int Frac`, an inline `if`. By
   platform: `Trunc`, `Round`, `is` and a 64-bit `* div mod shl shr` are
   calls for the 32-bit compiler alone.
-- ⚠️ *Inside a loop the cascade stops at the back edge*: what is alive
-  around the loop stays alive. `W := 0; while C do begin V := W; W := W +
+- ⚠️ *Inside a loop the cascade stops at the back edge* (and at a `goto`,
+  5.8.2): what is alive around the loop stays alive. `W := 0; while C do begin V := W; W := W +
   1; end;` reports `V := W` alone, two variables that read each other
   around a loop are both alive; within one iteration the cascade holds.
 - ⚠️ *A store made in place does not read its own variable* unless the
@@ -1605,8 +1699,23 @@ end;
   C do V := V + 1;` reports both lines. Every other self-reading store
   reads: `V := F(V)`, `N := N.Parent`, `V := 1 - V`, `V := -V`, `V := V +
   V`, `V := Abs(V) + 1`, an Int64, a real, a Boolean, an enumeration - in a
-  loop none of them is dead. `V := V` is dead, and with optimization off
-  (`{$O-}`) its read of `V` stays.
+  loop none of them is dead. The operand may stand under parentheses, a
+  unary `+`, and a cast to **its own type or to a whole number type of
+  more bytes** (`V := Integer(V) + 1`, `V := Int64(V) + 1` and `V :=
+  NativeInt(V) + 1` over an Integer, `Word(V) + 1` over a ShortInt, `PByte(V)
+  + 1` over a PByte); a cast to the same size with the other sign
+  (`Cardinal(V)` over an Integer), to fewer bytes, or to a type declared
+  `type Integer` of the same size is a read. `Succ` / `Pred` take the
+  variable's own type alone. `V := V` is dead, and its read goes with it;
+  with optimization off (`{$O-}`) the read stays - `V := 1; V := V;`
+  reports both lines, with `{$O-}` the second alone, and a `V := V` over
+  an unassigned `V` is then W1036 too.
+- ⚠️ *With optimization off the cascade is off*: no right side is removed,
+  every name in a dead store is read. `W := 1; V := W;` reports the second
+  line alone, `V := W` over an unassigned `W` is H2077 and W1036, and so
+  for `V := Byte(V)` and `V := -V` after `V := 1`. A store made in place
+  still does not read its own variable (`V := 0; V := V + W;` reports both
+  lines and keeps `W`).
 - *`try`.* A store in a block is read by its handler and its finally part
   (`V := 1; try V := 2; Cond; V := 3; except Use(V); end` reports nothing,
   the store before the `try` included); the ways are otherwise exact (`V :=
@@ -1665,8 +1774,10 @@ end;
   **before the `try`**; after `try .. finally` what both the block and the
   part assigned is assigned; after `try .. except` what the block and every
   handler that completes assigned.
-- *After `for .. in`* the element variable is as it was before the loop:
-  reading it is W1036 when it was unassigned.
+- *After `for .. in`* over a dynamic array, a string, a set or an
+  enumerator the element variable - and what the body assigned - is as it
+  was before the loop: reading it is W1036 when it was unassigned. Over a
+  static array both are assigned (the loop ran).
 
 ### 5.8.5 `W1035 Return value of function '%s' might be undefined`
 
@@ -1707,7 +1818,10 @@ end;   // W1035 Return value of function 'F' might be undefined
   at the Exit); the body's end, when no `Exit` and no read came first, at
   the token **after** the final `end` (its `;`). An `Exit` after `Result`
   was assigned on every way, and an `Exit(E)`, are no such place. A nested
-  and an anonymous function report at their own.
+  and an anonymous function report at their own. A place the second
+  reading alone finds (5.8.2 - a noreturn call nested in a `try`, an `Exit`
+  in the list of a `while`) is reported after the `end`, and only when the
+  first reading found none.
 - ⚠️ *An `Exit` inside a `try .. finally`* with Result unassigned is such
   a place too - **unless a finally part on its way out assigns Result on
   every way**: `try if C then Exit; Result := 1; finally Result := 2; end;`
@@ -1757,9 +1871,18 @@ Writeln(I);        // silent: the body holds a Break
   an `Exit`, a `Continue`, a `raise` and an inner loop's `Break` do not
   count. One row, at the first read. `Inc(I)` after the loop is not
   reported and leaves the counter undefined for the next read.
-- *Where the loop is one of two ways to the read* the row stands at the
-  `for` line; a read inside a later loop, or after a body with `Continue`,
-  is reported twice.
+- *The counter is undefined on SOME way to the read*: `for I := 0 to 3 do
+  ; if C then I := 1; Use(I);` is reported.
+- *Where the row stands.* At the read while the read is inside the
+  statement that holds the loop - the loop's own list, at any depth (`for
+  ..; if C then I := 1; Use(I);`, `for ..; while C do Use(I);`). Once the
+  flow has left that statement - the loop was the branch of an `if` or a
+  `case`, the body of another loop, a statement of a try block - at the
+  line of the `for` (`if C then for I := 0 to 3 do ; Use(I);` - and W1036
+  at the read too when no other way assigned `I`). Two loops that reach
+  the read so are a row each, at their own lines.
+- A read inside a later loop, after a body with `Continue`, or of a loop
+  inside a `while`, is reported twice.
 - The element variable of a `for .. in` takes W1036 instead (5.8.4).
 
 ### 5.8.7 Where, and under what settings
@@ -1798,6 +1921,7 @@ end;
   USE_BEFORE_DEF ERROR}`, `DCC_USE_BEFORE_DEF` = `error`) makes each such
   row an error (1.3.6).
 - *After the unit's first error none is said* (1.3.6).
-- *Optimization (`{$O-}`) does not turn them off*; it changes two readings:
-  `V := V` (5.8.3) and the assertion that always fails (5.8.2). The switch
-  is read at the same token as the settings above.
+- *Optimization (`{$O-}`) does not turn them off*; it changes three
+  readings: the cascade and `V := V` (5.8.3 - with it off no right side of
+  a dead store is removed) and the assertion that always fails (5.8.2).
+  The switch is read at the same token as the settings above.
