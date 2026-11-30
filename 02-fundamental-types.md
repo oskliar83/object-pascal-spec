@@ -314,12 +314,23 @@ type
   `array[(spA = 0, spB = 10, spC = 99)] of Integer` and `set of` that type. What
   can still fail is the `set of` *cardinality* rule - an explicit value above 255
   is `E2028`, §2.4.1 - not sparseness.)
-- ⚠️ *An explicit value is cut to its low 32 bits, silently.* dcc64 37.0
-  compiles `(h0 = $100000005)`, `(e0 = -$8000000000000000)` and
-  `(j0 = $80000000)` with no diagnostic, and `Ord` of them prints 5, 0 and
+- ⚠️ *An explicit value is cut to its low 32 bits, with a warning.* dcc64
+  37.0 compiles `(h0 = $100000005)`, `(e0 = -$8000000000000000)` and
+  `(j0 = $80000000)` with no error, and `Ord` of them prints 5, 0 and
   -2147483648; `set of` the first two is legal, since their values ARE 5 and
   0. The value is the signed 32-bit integer of its low bits, and the
   cardinality rule applies to that.
+  Each such value is `W1012 Constant expression violates subrange bounds`
+  ([C.2.13](C-diagnostics.md); dcc64 and dcc32 37.0, 2026-11-30): a value
+  outside `-2147483648..2147483647`, by the value alone whatever types it -
+  `$80000000`, `$A0000001`, `$FFFFFFFF`, `3000000000`, `-2147483649`,
+  `Cardinal($80000000)`, `Int64($80000000)`, `High(Cardinal)`,
+  `High(Int64)`, `$FFFFFFFFFFFFFFFF`, a true constant naming one - and
+  never an error. `$7FFFFFFF`, `-1`, `-2147483648`, `Int64(5)` and
+  `Cardinal(5)` say nothing, and neither does an element with no value that
+  follows `2147483647` (`(s0 = 2147483647, s1)`). One row for each such
+  element of the list; it stands at the token after the value, as every
+  W1012 (2.6.2).
 - ⚠️ *Scope of element names:* by default enum element identifiers are injected
   into the **enclosing scope** (so `Clubs` is directly visible). With
   `{$SCOPEDENUMS ON}` they must be qualified (`TSuit.Clubs`). The directive

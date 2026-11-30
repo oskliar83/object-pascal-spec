@@ -1351,10 +1351,33 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   reaches (`if False and (V = 1)`, `if True or V`), and the condition
   itself; the constant may be a literal, a true constant, `not`, a
   comparison of constants (`SizeOf(Char) = 1`, `1 > 2`), a `case` over a
-  constant selector. Code after `Exit`
+  constant selector. Every constant condition is folded, whatever types it
+  (dcc64 and dcc32 37.0, 2026-11-30): a comparison of enumeration values
+  (`ea > eb`, `Low(TE) <> ea`, `High(TE) < Low(TE)`, `TE(1) < TE(0)`,
+  `Succ(ea) = ea`), of characters (`'a' = 'b'`, `Chr(65) = 'B'`), of
+  Booleans (`KF = True`), of strings - literals and true constants (`'abc'
+  = 'abd'`, `KS = ''`) -, of reals (`1.5 > 2.5`), of `nil` with `nil`;
+  `Assigned(nil)`; a cast to a Boolean type (`Boolean(0)`, `ByteBool(0)`,
+  a type declared as one); `Odd(2)`; `Trunc(1.5) = 2`; `ea in [eb]`;
+  `High(V) < 0` of an ordinal variable; `SizeOf` of any type or variable
+  (`SizeOf(TRec) = 4`, `SizeOf(R) = 0`, `SizeOf(TE) > 4`). A `case` over
+  a constant selector - an integer, an enumeration value, a character, a
+  Boolean, a true constant, `SizeOf(Char)` - is the branch it takes: the
+  first whose labels (ranges too) hold the value, else the `else` part,
+  and with neither nothing at all; a name in the other branches is not
+  used, and one read in the taken branch is judged as if it stood there
+  alone (`case 1 of 1: Writeln(A); 2: Writeln(B); end` - W1036 for A,
+  H2164 for B). The inline counter of a loop that is removed - `for var J
+  := 1 to 0 do`, `if False then for var J := 1 to 2 do Writeln(J)` - is
+  H2164 too, typed or not; the row stands where an inline variable's
+  does. Code after `Exit`
   is NOT removed (`Exit; V := 1` is H2077). (c) `Assert(V = 0)` under
-  `{$C-}`, `Initialize(V)` / `Finalize(V)` of a type that needs none
-  (`H2243`). (d) The target of a `with` whose body reads no member through
+  `{$C-}` - `System.Assert` alike; the state is read at the token after
+  the call, and an `if V = 0 then Assert(..)` still reads V in its
+  condition -, `Initialize(V)` / `Finalize(V)` of a type that needs none
+  (`H2243`, `H2244`: a number, a Boolean, a character, an enumeration, a
+  set, a pointer, a record or a static array of such - `Initialize(V)`
+  after `V := 1` leaves the store with no H2077). (d) The target of a `with` whose body reads no member through
   it: `with V do GX := 1`, `with V do ;`, and for `with V, W do X := 1`
   the target that X is not a member of - a `with` over a variable computes
   nothing by itself. `with V[I] do`, `with P^ do`, `with V.Create do` do

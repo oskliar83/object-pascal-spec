@@ -289,6 +289,11 @@ end;
   A string or real selector is `E2001 Ordinal type required`; a `Variant`
   selector is accepted (2.1.1's position table) and matches `V := '2'`
   against the label `2` at run time.
+  A constant of ONE character is a Char selector: `case 'a' of`, `case #65
+  of`, `case ^A of`, `case ('a') of` and `case KCh of` for `const KCh =
+  'a'` compile; `case 'ab' of`, `case '' of`, a string constant and a
+  string variable are E2001 (dcc64 and dcc32 37.0, 2026-11-30). A constant
+  selector leaves the one branch it takes (3.3.3).
 - *Labels:* each `CaseLabel` must be a **compile-time constant** (or constant
   range `a..b`); ranges and label sets must not overlap and must fit the selector
   type. Overlap is a compile error. The codes (dcc64 37.0):
