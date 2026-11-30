@@ -1200,9 +1200,18 @@ end.
   (`const KC = 3000000000` alike), a folded operator (`B := 255 + 1`), one
   folded from a cast (`TSub(3) + 10`) or from `Low` / `High` of a static
   array variable (`A[Low(A) - 1]`) - against the range of the target it
-  goes to. A cast silences the check (`B := Byte(300)` compiles,
-  truncating), and a non-constant operand anywhere does too (`B := A +
-  300`). A folded expression is judged by the value and the type its fold
+  goes to. A cast TO THE TARGET'S type silences the check (`B := Byte(300)`
+  compiles, truncating), and a non-constant operand anywhere does too (`B
+  := A + 300`). A constant typed by a cast to another type, or by an
+  intrinsic, is judged by the value the cast leaves, as a constant read by
+  its value is: `B := Word(300)`, `B := KW` of `KW = Word(300)`, `Sh :=
+  Byte(200)`, `B := Integer(-1)`, `W := Integer(70000)`, `C := Integer(-1)`,
+  `Sm := Word(40000)`, `B := High(Word)`, `B := Low(ShortInt)` and `B :=
+  Int64(300)` are E1012, `I := Cardinal(3000000000)`, `I :=
+  High(Cardinal)` and `I := Int64(3000000000)` W1012, while `B :=
+  Byte(Word(300))`, `Sh := Byte(100)`, `W := Word(-1)` (65535), `B :=
+  Word(300) - 100` and `U64 := UInt64(-1)` compile with no message (dcc64 /
+  dcc32 37.0, 2026-11-30). A folded expression is judged by the value and the type its fold
   gives (4.2.1): `I64 := 18446744073709551615 + 0` is W1012 like the
   literal alone, `I := 3000000000 + 0` like `I := 3000000000` (dcc64 37.0,
   2026-11-29).
@@ -1213,7 +1222,10 @@ end.
   1. A constant whose own type is 64-bit - its value is below -2147483648
      or above 4294967295, or a cast or an intrinsic says so (`Int64(-1)`,
      `Trunc(X)`, `High(Int64)`) - is `E1012` for a target whose host is
-     under 4 bytes and for a UInt64 (a negative value), and `W1012` for
+     under 4 bytes, for a subrange of a 4-byte signed host that reaches
+     neither bound of Integer (`R := 5000000000`, `R := Int64(-2)`, `R :=
+     4294967296` for a `0..65536` or a `-1..65535`; a `0..2147483647` is
+     the warning) and for a UInt64 (a negative value), and `W1012` for
      every other target: `I := -2147483649`, `I := 5000000000`, `C :=
      5000000000`, `C := -2147483649`, `C := Int64(-1)`, `X5G := Int64(-1)`
      of a `0..5000000000` and `I64 := 18446744073709551615` are W1012,
@@ -1309,7 +1321,13 @@ end.
   field, a property's setter - not an index, a cast, `Inc` / `Dec`,
   `SetLength`, `Copy`. A constant never (its range is 2.6.2's); a typed
   constant is a variable. The row stands at the token after the value
-  (1.3.6).
+  (1.3.6). The ELEMENT of a for-in over an array or a set is such a value
+  for the loop variable, named by the element's type: `for B in AI` of an
+  `array of Integer` is W1072 from 'Integer', `for Sh in AB` and `for Sh
+  in SetB` of a `set of Byte` W1071 from 'Byte', `for U64 in AI` W1071,
+  `for ES in AE` of an enumeration's array for a subrange of it W1071
+  from 'TE' to 'TES'; `for I64 in AI` and `for B in ASu` of an `array of
+  0..9` are silent (dcc64 / dcc32 37.0, 2026-11-30).
 - *The names in the message:* a type by its own name, a builtin by its
   canonical one (`NativeInt` is 'Int64' or 'Integer', `DWORD` 'Cardinal');
   the value of an operator, and of `Length`, `High`, `Ord`, `Abs`, `Succ`,
@@ -1317,7 +1335,23 @@ end.
   'signed 32-bit integer', 'unsigned 32-bit integer', 'signed 64-bit
   integer', 'unsigned 64-bit integer', and for `Ord` of a character or an
   enumeration 'unsigned 16-bit integer', 'signed 8-bit integer'; `not X`
-  keeps X's name.
+  keeps X's name. `Swap(X)` of a 2- or 4-byte X is a value of X's own
+  type and named so (`B := Swap(W)` W1072 from 'Word', `B := Swap(I)`
+  from 'Integer', `Sm := Swap(W)` W1071 from 'Word', `I := Swap(C)` W1071
+  from 'Cardinal'); of a Byte it is a 'signed 16-bit integer', and `I :=
+  Swap(I64)` says nothing (dcc64 / dcc32 37.0, 2026-11-30).
+- *The value of `and` / `or` / `xor`* is of the cover type 4.2.1 gives
+  (step 3) and named by it - 'signed 8-bit integer', 'unsigned 8-bit
+  integer', 'signed 16-bit integer', 'unsigned 16-bit integer' beside the
+  four above. Its values are the cover's, but a SmallInt or an Integer
+  cover of operands that cannot be negative starts at 0, while a ShortInt
+  cover keeps -128 .. 127: `B := Su and Sh` and `B := Su and Su2` of two
+  `0..9` are W1071 from 'signed 8-bit integer', `B := B and 300` W1072
+  from 'signed 16-bit integer' where `W := B and 300` and `C := Su or W`
+  are silent, `Sm := W xor Su` W1071 from 'unsigned 16-bit integer', `I :=
+  C or Sh` W1072 from 'signed 64-bit integer' beside its W1024. 3,072
+  pairs of operand types under each operator into six targets, dcc64 /
+  dcc32 37.0, 2026-11-30.
 - *One exception:* the value of `+ - * div mod or xor` over a UInt64 and a
   signed operand (the W1073 mix of 4.2.1) reports no loss at all (`B := Sh
   + U64` is the W1073 alone).

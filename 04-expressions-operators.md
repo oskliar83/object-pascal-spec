@@ -204,11 +204,31 @@ may differ:
       anonymous subrange `B and 300` is (dcc64 37.0, 2026-11-05).
 
     dcc64 37.0, 2026-11-03.
-  - *One reading is the compiler's own and not this rule's:* a constant
-    written with a sign or a `not` at the very LEFT of the expression is
-    not judged (`-2147483648 + C`, `not 0 + C` are silent, `C +
-    (-2147483648)` and `C + (not 0)` W1024). dcc64 / dcc32 37.0,
-    2026-11-28.
+  - *A constant under a `-` written at the very LEFT of an operator, with
+    no parentheses, does not adapt:* it is a typed operand - a signed one
+    of the type of its value, whatever the value's sign, and an Int64 when
+    the `-` is over a Cardinal or a 64-bit operand (step 3: `-C` is Int64).
+    So `-1 + C`, `-0 + C`, `- -1 + C`, `-K5 * C` and `-Integer(5) + C` are
+    W1024 where `0 + C` and `1 + C` are silent, `-2147483648 + C`,
+    `-Cardinal(5) + C` and `-3000000000 + C` are silent (Int64 with
+    Cardinal) where `C + (-2147483648)` is W1024, `-1 + U64` and
+    `-2147483648 + U64` are W1073, and `-9223372036854775808 + Sh` is
+    W1073 too - the literal is a UInt64 before its sign. Under `or` /
+    `xor` a value narrower than Integer follows the comparison's reading
+    (4.5): W1024 unless the other operand's host is Integer (`-1 or Sh`,
+    `-1 or B`, `-129 or Sm`; not `-1 or I`). In parentheses, or as the
+    value of a folded operator (`-1 * 2 + C`), it is read by its value
+    again. A constant under `not` or `+` at the left that is read by its
+    value mixes with nothing (`not 0 + C`, `not 5 + C`, `+1 + C` are silent,
+    `C + (not 0)` W1024); one under a unary `+` elsewhere is an Integer of
+    its one value (`C + (+200)` silent, `C + (+-1)` W1024). dcc64 / dcc32
+    37.0, 2026-11-30.
+  - *Two constants mix as two operands do,* each adapting to the other's
+    type when it holds the value: `-1 + 4294967295`, `KN + KG` (`KG =
+    3000000000`) and `-1 + Cardinal(5)` are W1024, `128 or -1` and `-1 xor
+    High(Byte)` W1024 by the comparison's rule, `-1 + UInt64(5)` and
+    `Int64(5) + UInt64(5)` W1073, `5 + 4294967295` and `Byte(5) + (-1)`
+    nothing. dcc64 / dcc32 37.0, 2026-11-30.
 - ⚠️ *Step 3: the type the operation computes in,* by operator family, over
   the operands as steps 1 and 2 leave them. Signedness, not width, decides
   a 32-bit mix; the result is never simply the wider operand's type.
@@ -245,11 +265,21 @@ may differ:
     `-5..5`, `X3G or XN5`; `C or B`, `C or Su` of a `0..9` stay Cardinal;
     dcc64 37.0, 2026-11-13); beside a 64-bit one UInt64 or Int64 as under
     `+` (`I64 and C` Int64, `U64 and Sh` UInt64). A SUBRANGE operand covers
-    as its host does (2.2.5), in either order: `Su and Su2` and `Su or 5`
-    are ShortInt, `W and Su` and `S510 and W` Word, `XN and B` of a
-    `-5..300` SmallInt, `S510 and I` Integer, and `X128 and X200`, `X200
-    and X128`, `X200 or X128`, `5 and X128`, `X128 and 5`, `X128 xor 5`
-    (`0..128`, `0..200`) are all Byte. dcc64 / dcc32 37.0, 2026-11-29.
+    by its own RANGE, in either order, and so does a constant by its
+    value: the cover of two operands of 4 bytes or less is the first of
+    ShortInt, Byte, SmallInt, Word, Integer, Cardinal that holds both
+    ranges - `Su and Su2` and `Su or 5` are ShortInt, `Su and B` Byte (a
+    ShortInt host with a Byte, which two builtins make a SmallInt), `W and
+    Su` and `S510 and W` Word, `X3 and B` of a `0..300` and `XN and B` of a
+    `-5..300` SmallInt, `R32k1 and Sh` of a `0..32768` and `S510 and I`
+    Integer, `XG and B` of a `0..3000000000` Cardinal, and `X128 and
+    X200`, `X200 and X128`, `X200 or X128`, `5 and X128`, `X128 and 5`,
+    `X128 xor 5` (`0..128`, `0..200`) are all Byte; `Sh and 200` and `B
+    and 300` are SmallInt, `W and -1` Integer, `Sh and KTB` of `KTB =
+    Byte(5)` SmallInt (a typed constant by its type). Where no type of 32
+    bits holds both, `and` is Cardinal (`C and Sh`, `XG and Sh`). 1,024
+    pairs of types and 352 of a type with a constant under each of the
+    three operators, dcc64 / dcc32 37.0, 2026-11-30.
 - ⚠️ *Step 4: the result is the computing type with a value range.* The
   range shows where the result is read - in overload resolution (6.3.6), as
   an operand that can or cannot be negative (step 1), in a comparison
@@ -727,10 +757,54 @@ Hi := Value shr 8;
   Boolean are never judged (`E >= e0`, `Ch >= #0` are silent). With a
   W1023 on the same comparison both are reported (`B < -1`: W1021 and
   W1023). All three rows stand at the token after the right operand
-  (1.3.6). Not this rule's: two constants compared (dcc judges each
-  against the other's ladder type: `K5 < 300` of `K5 = 5` is W1022), and
-  a constant written with a sign at the very left (`-1 < Sh` is W1023).
-  dcc64 / dcc32 37.0, 2026-11-28.
+  (1.3.6). dcc64 / dcc32 37.0, 2026-11-28.
+- ⚠️ *Two constants compared: each is the constant for the other read as
+  a value of its own type.* The comparison is folded, and both readings
+  are still made - so one line may carry two W1021 / W1022 and a W1023:
+  - the type of a constant read by its value is the type of its value
+    (3.2.1's ladder: ShortInt, Byte, SmallInt, Word, Integer, Cardinal),
+    with the correction above - one that is not negative in a SmallInt or
+    Integer type starts at 0; a typed constant has its type (`Integer(5)`,
+    `High(Byte)`, `Ord('A')` a Word, `Length('abc')` an Integer); `SizeOf`
+    is an Integer that is not negative;
+  - `0 < 128` is one W1022 (every ShortInt is below 128; `0 < V` of a Byte
+    is not decided), `128 < 0` two W1021, `K5 < 300` of `K5 = 5` W1022,
+    `127 < 0` W1021, `0 < 127` nothing, `-1 < 256` two W1022 (every
+    ShortInt is below 256 and -1 is below every value of `0..32767`),
+    `127 < SizeOf(Integer)` nothing and `-1 < SizeOf(Integer)` W1022;
+  - W1023 by the two types as the rule above mixes them, a constant read
+    by its value negative only when its value is: `128 < -1` is two W1021
+    and a W1023 (Byte with ShortInt), `256 < -1` two W1021 alone, `0 < 128`
+    no W1023, `Cardinal(5) < -1` W1021 and W1023;
+  - a constant of a 64-bit type or value on either side silences all three
+    (`0 < 4294967296`, `-2147483649 < 0`, `Int64(5) < 300`).
+
+  The same pairs under the other five operators follow the one rule (`0 =
+  128`: W1021; `128 >= 0`: two W1022). 5,776 pairs under each operator,
+  dcc64 / dcc32 37.0, 2026-11-30.
+- ⚠️ *A constant under a `-` written at the very left of the comparison*,
+  with no parentheses, is not read by its value (4.2.1, step 2): it is a
+  typed operand, computed in Integer. Its type is the type of its value;
+  where that is narrower than Integer BOTH operands are widened unless the
+  other's host is Integer itself - `-1 < Sh`, `-1 < Sm`, `-129 < B`, `-0 <
+  C`, `- -1 < W`, `-K5 < X3` of a `0..300`, `-Integer(5) < Sh` and
+  `-High(Byte) < Sm` are W1023, `-1 < I`, `-1 < RNW` of a `-1..65535` and
+  `-1 < R64k1` of a `0..65536` are not; a value of Integer's own
+  (`-32769 < Sh`) mixes as an Integer does (W1023 beside a Cardinal
+  alone). W1021 / W1022 are by its value as ever (`-1 < B`: W1022 and
+  W1023; `-129 < Sh`: W1022 and W1023). Over a Cardinal or a 64-bit
+  operand the `-` computes in Int64 and the comparison says nothing
+  (`-2147483648 < B`, `-Cardinal(5) < B`, `-Int64(5) < B`) - under `=` and
+  `<>` it is reported all the same (`-2147483648 = B`: W1021 and W1023).
+  In parentheses the constant is read by its value again (`(-1) < Sh` is
+  silent), and so is a folded operator (`-1 * 2 < Sh`, `-1 + 0 < Sh`). A
+  constant under `not` or `+` at the left mixes with nothing where it is
+  read by its value (`not 0 < B`, `not 5 < C`, `+200 < Sh` are the W1022 /
+  W1021 of the value alone). A constant under a unary `+` anywhere else is
+  an Integer of that one value - it takes no narrower host and is negative
+  only by its value (`(+200) < Sh` and `Sh < +200` are W1021 / W1022 with
+  no W1023, `B < +-1` W1021 alone, `C < +-1` W1021 and W1023). dcc64 /
+  dcc32 37.0, 2026-11-30.
 
 ---
 
