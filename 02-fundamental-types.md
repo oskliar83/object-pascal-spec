@@ -966,6 +966,12 @@ where said - 2026-11-27)
   in a resolution clause (`function I.M = Impl;` reports a marked `I.M`).
   A `with` changes nothing. A generic type is named with its arity
   (`'TOldG`1'`); `TG<TOld>` reports `TOld`.
+- *Trivia after the name moves nothing:* the row stands on the line the
+  name is written on, whatever follows it - a comment, a line break, a
+  directive (`OldProc` alone on its line, its `;` three lines below). A
+  unit's W1004 - W1007 is the one that follows the token AFTER the name
+  (1.2.1): `U { c }` on one line and its `,` on the next reports at the
+  `,`. dcc64 and dcc32 37.0, 2026-11-30.
 - ⚠️ *The declaration's own name is no use, and in the declaring unit a
   directive holds from the END of its declaration.* A class naming itself
   in its members, a forward class used before its completion (`TFwd =
@@ -973,7 +979,12 @@ where said - 2026-11-27)
   routine's heading: silent. After the declaration the unit's own uses
   report like anyone's, the name segments of an implementation heading
   excepted (`procedure TOld.M(A: TOld)` reports the parameter's type, not
-  the qualifier). One exception to the order: the target of a pointer type
+  the qualifier). A member's OWN directive holds from the end of the
+  member's declaration, its type's share from the end of the type's: in
+  `TE = class function GetCur: Integer; platform; property Cur: Integer
+  read GetCur; end deprecated;` the property's `read GetCur` is `W1002
+  Symbol 'GetCur' is specific to a platform` and no W1000 (dcc64 and dcc32
+  37.0, 2026-11-30). One exception to the order: the target of a pointer type
   declared BEFORE the marked type (`PF = ^TFwd2;` above `TFwd2 = class ...
   end deprecated`) is reported - dcc resolves it at the end of the type
   section.
@@ -1024,17 +1035,72 @@ where said - 2026-11-27)
     the section's end is past the `ON`. A descendant does not repeat its
     ancestor's interfaces. The interface's own marked method implemented by
     an unmarked one reports nothing.
-  - *Reported too:* a marked class operator
-    (`A + B`, an `Implicit` / `Explicit` conversion - dcc names it
-    `'&op_Addition'`, `'&op_Implicit'`, ...), the `GetEnumerator` /
-    `MoveNext` / `Current` of a `for ... in`, a name in a `{$IF}`
-    expression (`{$IF Declared(OldProc)}` reports), and the abstract method
-    W1020 names (`TC.Create` over a marked abstract method reports it).
+  - *A class operator the compiler applies* (9.3.1) is a use of it, named
+    by its internal name (`W1000 Symbol '&op_Addition' is deprecated`; the
+    names are listed in 6.4.1):
+    - an operator over a record - `A + B`, `-A`, `not A`, `A = B`, `A in
+      B`, each of the binary and unary operators - reports the operator
+      the operands choose, as a call's arguments choose an overload: of
+      `Multiply(TR, TR)`, `Multiply(TR, Integer)` and `Multiply(Integer,
+      TR)` marked differently, `A * B`, `A * 2` and `2 * A` report each
+      its own. A conversion that takes an operand to the operator's
+      parameter is reported with it (`A + 1` under `Add(TR, TR)`: the
+      `Add` and the `Implicit` of the 1);
+    - `Inc(A)`, `Dec(A)`, `Round(A)`, `Trunc(A)` over a record with that
+      operator (`&op_Increment`, `&op_Decrement`, `&op_Round`,
+      `&op_Trunc`);
+    - a value that goes where another type is wanted through an
+      `Implicit` operator: the right side of an assignment (a variable, a
+      field, a property, `Result`), `Exit(V)`, an argument of a value or
+      `const` parameter, each element of `[a, b]` for an open array
+      parameter or a dynamic array, an inline variable's or constant's
+      initializer, a `for` loop's bounds, the condition of `if`, `while`
+      and `repeat` (an `Implicit` to Boolean). Among several, the one
+      from exactly the value's type to exactly the wanted one, else the
+      one a built-in conversion completes (`M := 'x'` takes
+      `Implicit(string)`, `M := 1.5` `Implicit(Double)`);
+    - a cast `T(V)`: the `Explicit` operator when one takes V to T, else
+      the `Implicit` one (`Integer(A)` with `Implicit(TR): Integer` alone
+      reports that).
+    The operators of a marked RECORD are not marked by it (as its other
+    members are not). The place silences its own kind as for a name, and
+    in the declaring unit an operator holds from the end of its
+    declaration: the record's own methods report it. Every row stands on
+    the line of the token AFTER the expression and answers to the state
+    there (1.3.6), and is printed twice.
+  - *A `for ... in` loop* (5.5.2) uses the collection's `GetEnumerator`,
+    the enumerator's `MoveNext`, its `Current` property and the method that
+    property reads, and reports each one that is marked - `Current` itself
+    when its type marks it, `GetCurrent` by its own name - at the line of
+    the token after the collection (the `do`), under the state there. Of
+    overloads the one with no parameter is the one used; a helper's
+    `GetEnumerator`, an interface's and a record's count alike; a
+    `virtual` one is reported once more at the `end` of the body, as any
+    dispatched call. `GetEnumerator` and `MoveNext` are printed twice, the
+    read of `Current` once. A loop over an array, a string or a set uses
+    none.
+  - *A name inside a `{$IF}` or `{$ELSEIF}` expression* is a use of what
+    it finds - a constant compared (`{$IF OldK = 5}`), the argument of
+    `Declared`, `SizeOf`, `High` - with no short circuit (`{$IF True or
+    (OldK = 5)}` reports), in an `{$ELSEIF}` after a branch already taken,
+    and in a directive inside a region another condition skips. At the
+    name's own line, under the state at the directive (`{$IF OldK = 5}
+    {$WARN SYMBOL_DEPRECATED OFF}` reports); a routine body that silences
+    the kind silences it here. One exception: `Declared(U.Name)` with a
+    unit qualifier says nothing (`{$IF U.OldK = 5}` reports).
+  - *The abstract methods of a class constructed* (W1020, 12.2.4): each
+    one that is marked is reported before its own W1020 row, at the same
+    token - the one after the call - and under the state there, whatever
+    the state of W1020 is (`{$WARN CONSTRUCTING_ABSTRACT OFF}` leaves the
+    W1000). The method is the one the class's own lookup finds: a
+    descendant that overrides it reports nothing for it.
+  dcc64 and dcc32 37.0, 2026-11-30 - the same rows from both.
 - *Where and under which state.* The message stands on the line of the
   name and answers to the state at the token after the name (1.3.6, which
   owns the positions - those of the second messages above too). dcc
   prints a use in a type position, a member named through its type
-  (`TC.OldClassM`) and an operator twice - the same line and text. The
+  (`TC.OldClassM`), an operator and a conversion twice - the same line and
+  text. The
   state at the DECLARATION is irrelevant: a symbol
   declared under `{$WARN SYMBOL_DEPRECATED OFF}` or `ERROR` warns where it
   is used like any other. The text is `Symbol '<name>' is deprecated`, with
@@ -1045,7 +1111,8 @@ where said - 2026-11-27)
 - *From a compiled unit.* A `.dcu` carries the directives of every symbol,
   of the unit heading, the members' share of their type's, and one written
   on an implementation heading alone: a program compiled against the `.dcu`
-  gets the rows it gets from the source. One loss: `deprecated ''` is
+  gets the rows it gets from the source - those of the operators, the
+  conversions, the for-in loops and the `{$IF}` names too. One loss: `deprecated ''` is
   stored as `deprecated`, and dcc itself then prints no text.
 
 ---

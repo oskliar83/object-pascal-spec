@@ -555,6 +555,18 @@ published.
     declaration `T = class;` fixes the flag at its `;`, and the
     completing declaration does not read it again: forward under
     `{$M+}`, completed under `{$M-}` - silent; the reverse - W1055.
+  - *A class of a compiled unit keeps the answer.* The `.dcu` records for
+    each class whether it has RTTI - one flag, set alike for a class
+    declared under `{$M+}` or `{$TYPEINFO ON}`, for a descendant of one
+    and for a class a `published` section gave it to - so a program
+    compiled against the `.dcu` gets the rows it gets from the source: of
+    thirteen classes of a used unit (plain, flagged, descended from a
+    flagged one once and twice, with a `published` section, descended from
+    that, `sealed`, `abstract`, forward-declared under either state), a
+    `published` section in a descendant warns for the five without RTTI
+    and for none of the others, from source and from the `.dcu` alike
+    (dcc64 and dcc32 37.0; the flag is the same in a unit compiled by dcc
+    35 and 36; 2026-11-30).
   - *The name* is the type's with its outer types, a generic by its ARITY:
     `TOu.TN`, ``TG`1``, ``TG`2.TNG`1``.
 - ⚠️ *Default visibility.* The members before a class's first section word

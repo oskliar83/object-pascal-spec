@@ -646,7 +646,15 @@ end;
   interface section. The one message of this group the compilers differ
   in: dcc32, dccosx64, dccaarm64, dcciosarm64 and dccosxarm64 are silent
   on the same units and say it under C++ output alone (dcc32 `-JPHNE`,
-  every row twice). A class or a record (a nested one as `TOu.TIn.N2`), not
+  every row twice). For dcc32 that is: any `-J` switch that asks for
+  object files or headers - `-J`, `-JP`, `-JPH`, `-JPHN`, `-JPHNE`,
+  `-JPE`, `-JH`, `-JHNE` give dcc64's rows on every unit tried - but not
+  `-JL`, the package form, which leaves a unit compiled on its own
+  silent; and the units a PACKAGE contains, with no switch at all
+  (`package P; contains U;` compiled by dcc32 reports U's rows). In a
+  project file the switch is `DCC_CBuilderOutput`, whose value is the
+  switch's letters (`JPHNE`; `All` is `-JL`, `None` none). dcc32 and
+  dcc64 37.0, 2026-11-30. A class or a record (a nested one as `TOu.TIn.N2`), not
   generic, a constructor of which has the parameter list of an EARLIER
   constructor of the same type under another name: the same count, and
   parameter by parameter the same type - by identity, `Longint` is

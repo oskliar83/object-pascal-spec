@@ -792,7 +792,8 @@ An object file linked with `{$L}` defines a global symbol badly. Linker-side.
 Two constructors of one class or record with identical parameter lists under
 different names, or a second destructor, in a type of a unit's interface
 section - reported by dcc64 with or without C++ output, by the other
-compilers under C++ output alone (11.3.1).
+compilers under C++ output (a `-J` switch other than `-JL`) and for the
+units of a package (11.3.1).
 
 ```pascal
 unit U;
