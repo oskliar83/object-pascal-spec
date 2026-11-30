@@ -117,10 +117,17 @@ type
   Integer` is `array[0..1] of array[2..3] of Integer`, the text of the
   nested declaration too; `array of array of Integer`, `array of TSA`).
 - *Comparison:* `=` / `<>` between two static arrays is `E2015 Operator
-  not applicable to this operand type`, even of one type - unless both
-  are arrays of a character, which compare as strings whatever their
-  types and bounds (`C1 = C2` of two `array[0..3] of Char` types, of two
-  `array[1..3] of Char`, of two `array[0..3] of AnsiChar` compile; 7.3.3).
+  not applicable to this operand type`, even of one type - unless one of
+  them is an array of a character and the two have the same SIZE in
+  bytes, whatever their types and bounds: `C1 = C2` of two `array[0..3]
+  of Char` types, of an `array[0..3]` and an `array[1..4] of Char`, of two
+  `array[0..3] of AnsiChar` compile (7.3.3), and so do an `array[0..3] of
+  Char` against an `array[0..7] of AnsiChar`, an `array[0..7] of Byte` or
+  an `array[0..3] of Word`, and `<` between them; another size is E2015
+  (`array[0..3] of Char` against `array[0..7] of Char` or `array[0..3] of
+  AnsiChar`, `array[0..3]` against `array[0..7] of AnsiChar`), and so are
+  two arrays with no character among them (`array[0..7] of Byte` against
+  `array[0..3] of Word`). dcc64 / dcc32 37.0, 2026-11-30.
   Between two dynamic arrays of ONE type it compiles and compares the
   references: after `A := [1, 2]; B := [1, 2]`, `A = B` is False, and
   after `B := A` True. Of

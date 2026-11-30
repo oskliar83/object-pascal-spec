@@ -550,8 +550,14 @@ end;
   takes no string constant either.
 - *From the array.* It is assigned to a string (`S := A`, whatever its low
   bound), concatenated (`S + A`) and compared with a string, a literal or
-  another character array (`A = 'abc'`, `A = S`; 8.1.1). The conversion's
-  warnings name the array by its character (7.3.2).
+  another character array (`A = 'abc'`, `A = S`; 8.1.1) - but not with
+  everything a string meets: two `Char` arrays do not concatenate, and a
+  `Char` array meets no character, short string or one-character constant
+  (`E2008`). Which operands an array takes, the common type and the rows
+  are 4.7's (*A static array of characters as an operand*). The
+  conversion's warnings name the array by its character (7.3.2). `Copy` of
+  the array is a string's - `string` for a Char array, `AnsiString` for an
+  AnsiChar one (4.11.4).
 - Only a zero-based array goes to the character pointer of its element (`P
   := A0`); `P := A1` of an `array[1..4] of Char` is `E2010 'PWideChar' and
   'array[1..4] of Char'`.

@@ -1644,6 +1644,22 @@ parameter types it reaches in an overload set and their order.
     the PWideChar overload). A dynamic `TArray<Char>` is no string (`E2250`
     for string, PChar), though it goes to Pointer and Variant. dcc64 / dcc32
     37.0, 2026-11-28.
+    An array type WRITTEN IN PLACE ranks as a named one - the argument is a
+    value of that unnamed type (2.6.1): for `var Buf: array[0..200] of Char`
+    `P.GetPrinter(Buf, Buf, Buf, H)` takes `GetPrinter(ADevice, ADriver,
+    APort: PChar; var AMode: THandle)` over the `var ... string` overload
+    (and reports its `deprecated`), `Q(Buf)` takes `Q(P: PChar)` beside
+    `Q(var S: string)` and `T(const S: string; N: Integer)` beside `T(P:
+    PChar; N: Integer)`; a field declared so (`FBuf: array[0..9] of Char`,
+    `R.IP`) alike. No array takes an Integer: `W(X)` of an `array[0..1] of Integer` beside `W(P: PChar)`
+    and `W(I: Integer)` is `E2250`, and so is an `array[0..15] of AnsiChar`
+    there. Across two units the same holds: with System.SysUtils and
+    System.AnsiStrings both used, `StrPas(WBuf)` and
+    `ExcludeTrailingPathDelimiter(WBuf)` of a Char buffer call SysUtils'
+    (PWideChar / string) overloads, while
+    `StrPas(ABuf)` and `StrLen(ABuf)` of an AnsiChar buffer are `E2251
+    Ambiguous overloaded call` - both units declare the PAnsiChar one.
+    dcc64 / dcc32 37.0, 2026-11-30.
   - *ShortString parameters.* `var X: ShortString` is an OPEN string (6.2.2;
     `{$P+}`, the default, read at the token after the parameter's type - under
     `{$P-}` it takes a ShortString alone, and a `string[10]` goes to a `const
