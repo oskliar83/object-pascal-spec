@@ -2520,6 +2520,18 @@ type
     argument for a parameter that is not procedural (`TakeI(H)` with `TakeI(A:
     Integer)`). A PROCEDURAL target takes the routine as a value instead (`P
     := G`, `TakeP(G)`). dcc64 37.0, 2026-11-14.
+  - *The value a statement reads* is one too: the condition of an `if`, a
+    `while`, a `repeat` and an if-expression, the selector of a `case`, both
+    bounds of a `for`, an index (and a parenthesized operand, a set element,
+    the left side of `in`). With `function Ex: Boolean; overload; virtual;`
+    and `function Ex(P: Integer): Boolean; overload; virtual;` in TBase and
+    only `function Ex(P: Integer): Boolean; override;` in TDer, `if D.Ex
+    then`, `while D.Ex do`, `repeat until D.Ex` and `I := if D.Ex then 1 else
+    2` each run TBase's parameterless `Ex` for a `D: TDer`; the same with an
+    Integer pair `Num` for `case D.Num of`, `for I := D.Num to D.Num`,
+    `A[D.Num]`, `(D.Num)`, `[D.Num]` and `D.Num in S` (a VCL dialog's `if
+    Dlg.Execute then`, where the class overrides `Execute(ParentWnd: HWND)`
+    alone, is the shape). A traced run, dcc64 37.0, 2026-11-30.
   - *An OVERLOADED name* there is a call with no arguments of its set: the
     overload callable without arguments, found as for any call. The rule is
     6.3.3's, with the errors of a name that has nothing so callable (`E2035`,
