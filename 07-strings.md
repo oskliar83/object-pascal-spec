@@ -152,7 +152,12 @@ type TName = string[20];   // ShortString of capacity 20
   record. The constant is any constant expression - a literal, a true
   constant (`S := K5`), a folded `+` (`K3 + 'x'`, `'ab' + 'cd'`), escapes
   (`#65#66#67#68`) - and N the capacity of the target as declared (a
-  variable's own `string[2]` written in place: `STRING[2]`). Silent: a
+  variable's own `string[2]` written in place: `STRING[2]`; a record
+  field's or an array element's too - `R1: TR = (S: 'abcdefgh')` for a
+  field `S: string[5]`, a field of a variant part, of a nested record or
+  of an `object`, `('a', 'abc')` for an `array[0..1] of string[2]`,
+  `G[0] := 'abcd'`, `R.S := 'abcdefgh'`; dcc64 and dcc32 37.0,
+  2026-11-30). Silent: a
   constant that fits, a cast `TS3('abcdef')`, `S + 'abcdef'` (no constant),
   a comparison. dcc64 and dcc32 37.0, 2026-11-28.
 
@@ -423,7 +428,16 @@ the code page changes; the character and pointer types are stricter.
   page (`AnsiString`, a `type AnsiString(N)`, `UTF8String`,
   `RawByteString`, a distinct `type AnsiString`), a short string
   (`ShortString`, `string[N]`), `AnsiChar`, `PAnsiChar`, a static array of
-  `AnsiChar`; a `Variant` / `OleVariant`. A conversion of a VALUE (not a
+  `AnsiChar`; a `Variant` / `OleVariant`. **A character subrange** is a
+  value of the character type of its LOW bound, in every row below and as
+  an operand (4.7) - a Char for `'a'..'z'`, `#32..#$FF`, `'a'..High(AnsiChar)`,
+  `Chr(128)..Chr(255)`, `Low(Char)..High(Char)` and `KC..KZ` (`KC = 'a'`),
+  an AnsiChar for `#$80..#$FF`, `#200..#250`, `Low(AnsiChar)..'z'`,
+  `KA..KD` (`KA = AnsiChar('a')`), `Succ(KA)..KZ` and `Low(TSubH)..#$90` -
+  so `A := Sub` for `TSub = 'a'..'z'` is `W1058 from 'TSub' to
+  'AnsiString'` and `U := SubH` for `TSubH = #$80..#$FF` `W1057 from
+  'TSubH' to 'string'`, `S := Sub` `from 'string' to 'ShortString'`, `A :=
+  SubH` silent (dcc64 and dcc32 37.0, 2026-11-30). A conversion of a VALUE (not a
   constant - below) is reported so, and a pair no row lists is silent
   (Unicode to Unicode: `WideString := string`, `string := WideString`,
   `string := PChar`, `string := Char`):
@@ -450,7 +464,9 @@ the code page changes; the character and pointer types are stricter.
   **The names.** A source is named by its own type - an alias by the type it
   names (`TMyAnsi = AnsiString`: `'AnsiString'`), a distinct type by its own
   name (`TS5 = string[5]`: `'TS5'`, `type string`: `'TDS'`, a character
-  subrange `'TSub'`), with its unit when another unit declares it
+  subrange `'TSub'` - one written in place at a variable or field by its
+  character type, `'Char'` / `'AnsiChar'`), with its unit when another unit
+  declares it
   (`'NU.TUnitAnsi'`; System's never), a `string[N]` written in place
   `'ShortString'`, `UnicodeString` `'string'`, `PChar` `'PWideChar'`,
   `WideChar` `'Char'`, a static array of Char `'Char'` and of AnsiChar
@@ -494,7 +510,13 @@ the code page changes; the character and pointer types are stricter.
   A constant longer than a `string[N]` target is truncated: W1014 (7.1.3).
   A `#` escape in `#$80..#$FF` is an **AnsiChar** of the compiler code page
   (under `{$HIGHCHARUNICODE ON}` a WideChar, and then narrowed like any
-  other): alone it is its byte in every 1-byte target (`TCy := #$E9` is
+  other; the directive is read at the escape's own token - `Cy := {$HIGHCHARUNICODE
+  OFF} #$E9 {$HIGHCHARUNICODE ON};` is an AnsiChar - and a constant keeps
+  what its literal was where it was declared). Written in hex with three
+  digits or more it is a WideChar whatever the directive (`#$0E9`,
+  `#$00E9`, `#$0080`: `TCy := #$00E9` is W1058 + W1062); a decimal one's
+  leading zeros change nothing (`#0233`), nor does a digit separator
+  (`#$E_9`). dcc64 and dcc32 37.0, 2026-11-30. Alone it is its byte in every 1-byte target (`TCy := #$E9` is
   silent), in a literal of two characters or more it is read through the
   compiler code page (`TCy := 'a'#$E9` under 1252: W1058 + W1062). In a
   **multi-byte** compiler code page (`--codepage:65001`, 932) such a
