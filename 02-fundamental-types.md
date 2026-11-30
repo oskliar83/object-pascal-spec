@@ -1200,9 +1200,18 @@ end.
   (`const KC = 3000000000` alike), a folded operator (`B := 255 + 1`), one
   folded from a cast (`TSub(3) + 10`) or from `Low` / `High` of a static
   array variable (`A[Low(A) - 1]`) - against the range of the target it
-  goes to. A cast silences the check (`B := Byte(300)` compiles,
-  truncating), and a non-constant operand anywhere does too (`B := A +
-  300`). A folded expression is judged by the value and the type its fold
+  goes to. A cast TO THE TARGET'S type silences the check (`B := Byte(300)`
+  compiles, truncating), and a non-constant operand anywhere does too (`B
+  := A + 300`). A constant typed by a cast to another type, or by an
+  intrinsic, is judged by the value the cast leaves, as a constant read by
+  its value is: `B := Word(300)`, `B := KW` of `KW = Word(300)`, `Sh :=
+  Byte(200)`, `B := Integer(-1)`, `W := Integer(70000)`, `C := Integer(-1)`,
+  `Sm := Word(40000)`, `B := High(Word)`, `B := Low(ShortInt)` and `B :=
+  Int64(300)` are E1012, `I := Cardinal(3000000000)`, `I :=
+  High(Cardinal)` and `I := Int64(3000000000)` W1012, while `B :=
+  Byte(Word(300))`, `Sh := Byte(100)`, `W := Word(-1)` (65535), `B :=
+  Word(300) - 100` and `U64 := UInt64(-1)` compile with no message (dcc64 /
+  dcc32 37.0, 2026-11-30). A folded expression is judged by the value and the type its fold
   gives (4.2.1): `I64 := 18446744073709551615 + 0` is W1012 like the
   literal alone, `I := 3000000000 + 0` like `I := 3000000000` (dcc64 37.0,
   2026-11-29).
@@ -1213,7 +1222,10 @@ end.
   1. A constant whose own type is 64-bit - its value is below -2147483648
      or above 4294967295, or a cast or an intrinsic says so (`Int64(-1)`,
      `Trunc(X)`, `High(Int64)`) - is `E1012` for a target whose host is
-     under 4 bytes and for a UInt64 (a negative value), and `W1012` for
+     under 4 bytes, for a subrange of a 4-byte signed host that reaches
+     neither bound of Integer (`R := 5000000000`, `R := Int64(-2)`, `R :=
+     4294967296` for a `0..65536` or a `-1..65535`; a `0..2147483647` is
+     the warning) and for a UInt64 (a negative value), and `W1012` for
      every other target: `I := -2147483649`, `I := 5000000000`, `C :=
      5000000000`, `C := -2147483649`, `C := Int64(-1)`, `X5G := Int64(-1)`
      of a `0..5000000000` and `I64 := 18446744073709551615` are W1012,
