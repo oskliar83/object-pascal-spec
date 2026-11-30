@@ -285,13 +285,33 @@ end;
   `Procedure` (`SizeOf(X)` is 8 on Win64) that cannot be called - `X;` is
   `E2014 Statement expected, but expression of type 'Procedure' found`.
   dcc64 37.0, 2026-11-09.
-- *A `+` over string constants infers `string`*, whatever its operands were
-  typed: `var X := 'a' + sLineBreak`, `var X := AnsiString('a') + 'b'` and
-  `var X := KA + 'x'` (`KA = AnsiString('abc')`) are `string` variables, and
-  so is one initialized from a constant declared as such a sum - where the
-  constant alone keeps its type: `var X := sLineBreak`, `var X := KA` and
-  `var X := AnsiString('a')` are AnsiStrings, `var X := KAC` an AnsiChar
-  (seen through 7.3.2's W1057 at `U := X`). dcc64 and dcc32 37.0, 2026-11-28.
+- *A `+` over string constants has the type the operator gives its
+  operands' types* (4.7), written in place or as a true constant's value
+  (`KL = 'lit' + sLineBreak; var X := KL` - the constant's type is the
+  variable's). A literal is a Unicode operand - but one `#$80`..`#$FF`
+  escape, an AnsiChar (7.3.2) - and nothing folds to a short string:
+
+  | operands | type | examples |
+  |---|---|---|
+  | one of them Unicode (a literal, a Char, a `string`) | `string` | `'a' + sLineBreak`, `AnsiString('a') + 'b'`, `KA + 'x'`, `KAC + #13`, `KS + 'x'`, `#$E9 + 'a'` |
+  | a ShortString constant beside any 1-byte one; two AnsiChars | `AnsiString`, whatever the other's code page | `KS + KS`, `KS + KAC`, `KAC + KAC`, `#$E9 + #$EA`, `KS + KU8`, `KCy + KS` |
+  | a long 1-byte string beside an AnsiChar or another long one | the LEFT operand's type, the AnsiChar read as an `AnsiString`; where the two code pages differ, `string` (`RawByteString` meets every one) | `KA + KA`, `KA + #$E9` AnsiString; `KU8 + KU8` UTF8String; `KR + KA` RawByteString; `KDA + KAC` the distinct `TDA`; `KU8 + KA`, `KU8 + KAC`, `KAC + KU8` `string` under code page 1252 |
+
+  (`KA = AnsiString('abc')`, `KAC = AnsiChar('a')`, `KS =
+  ShortString('abc')`, `KU8 = UTF8String('abc')`, `KCy = TCy('abc')` for
+  `TCy = type AnsiString(1251)`, `KR` a RawByteString, `KDA` a `type
+  AnsiString`.) The code page is the compiler's (7.3.2): `KCy + KA` is a
+  `TCy` under `--codepage:1251` and a `string` under 1252. A chain is read
+  pair by pair, left to right: `KS + KS + KU8` is an AnsiString beside a
+  UTF8String - a `string` under 1252. Under a multi-byte compiler code
+  page a literal of `#$80`..`#$FF` escapes that is no text of it is an
+  AnsiString operand (`'a'#$E9 + #$EA` under 65001).
+  A constant alone keeps its type: `var X := sLineBreak`, `var X := KA`
+  and `var X := AnsiString('a')` are AnsiStrings, `var X := KAC` and `var X
+  := #$E9` AnsiChars, `var X := #$7F` and `var X := #$00E9` Chars (seen
+  through 7.3.2's W1057 / W1058 at `U := X`, `A := X`). dcc64 and dcc32
+  37.0, 2026-11-30 (probes under code pages 1252, 1251 and 65001); the first
+  form of this rule (2026-11-28) said every such `+` a `string`.
 - *Scope and redeclaration:* an inline variable is visible from the end of
   its declaration to the end of its block, a `for var` counter in its loop
   statement alone, and neither may take a name its body already holds

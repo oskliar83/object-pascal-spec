@@ -664,7 +664,9 @@ end;
   - the `*Bool` interop types are `E2028` - including `ByteBool`, which is a
     single byte. `set of Boolean` is fine, so this is about the type and not
     about its size.
-  - a **Char subrange** base is reduced to a byte char like `set of Char`
+  - a **Char subrange** base (a character subrange is of its low bound's
+    type, 7.3.2: `set of #$80..#$FF` is a set of AnsiChar, with no row) is
+    reduced to a byte char like `set of Char`
     and is never `E2028`, however far its bounds reach: `set of 'a'..#$100`,
     `set of #0..#300` and `set of #$410..#$42F` (directly or through a
     named `TCyr = #$410..#$42F`) are `W1050`; so is `set of 'a'..'z'`.
