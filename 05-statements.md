@@ -292,7 +292,12 @@ end;
   A constant of ONE character is a Char selector: `case 'a' of`, `case #65
   of`, `case ^A of`, `case ('a') of` and `case KCh of` for `const KCh =
   'a'` compile; `case 'ab' of`, `case '' of`, a string constant and a
-  string variable are E2001 (dcc64 and dcc32 37.0, 2026-11-30). A constant
+  string variable are E2001 (dcc64 and dcc32 37.0, 2026-11-30). The
+  constant is judged by its value, wherever it is declared: `const KS =
+  'ab'`, `KE = ''`, `KP = ('ab')`, `KC = 'a' + 'b'`, `KH = #65#66`, a
+  local or an inline one, another unit's named bare or as `Unit1.KS` are
+  all E2001; `KA = #65` and `KQ = ''''` (one apostrophe) are characters,
+  and so is another unit's `UK1 = 'a'`. A constant
   selector leaves the one branch it takes (3.3.3).
 - *Labels:* each `CaseLabel` must be a **compile-time constant** (or constant
   range `a..b`); ranges and label sets must not overlap and must fit the selector
@@ -583,7 +588,11 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
   literal, `High` / `Low` of a type, casts (`Byte(1) to Byte(0)`, `TE(1) to
   TE(0)`), enumeration values (`ec to ea`), characters (`'b' to 'a'`),
   Booleans (`True to False`), for a counter of any ordinal type and for an
-  inline one. `1 to 1` runs; a typed constant or a variable as a bound is
+  inline one. `SizeOf` is of any type or variable - `SizeOf(TE) + 1 to
+  SizeOf(TE)` for an enumeration, `SizeOf(TRec) to SizeOf(TPacked)` - and
+  a true constant declared with one is a constant like any other (`KQ =
+  SizeOf(TRec) div 4`, `KQ + 1 to KQ`; dcc64 and dcc32 37.0, 2026-11-30).
+  `1 to 1` runs; a typed constant or a variable as a bound is
   no constant; `for X in []` is silent. It is said as the loop is READ, so
   also in code another fold removes (`if False then for I := 1 to 0`), in a
   generic routine, in a routine never called, in a nested zero loop (`for

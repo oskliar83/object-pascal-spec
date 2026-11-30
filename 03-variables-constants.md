@@ -1377,11 +1377,36 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   condition -, `Initialize(V)` / `Finalize(V)` of a type that needs none
   (`H2243`, `H2244`: a number, a Boolean, a character, an enumeration, a
   set, a pointer, a record or a static array of such - `Initialize(V)`
-  after `V := 1` leaves the store with no H2077). (d) The target of a `with` whose body reads no member through
-  it: `with V do GX := 1`, `with V do ;`, and for `with V, W do X := 1`
-  the target that X is not a member of - a `with` over a variable computes
-  nothing by itself. `with V[I] do`, `with P^ do`, `with V.Create do` do
-  compute. (e) Text in a branch `{$IFDEF}` drops.
+  after `V := 1` leaves the store with no H2077). The call is deleted
+  whole, whatever designator it is given: `Finalize(GI.F)` over a
+  `TG<Integer>`, `Finalize(AA[0])`, `Finalize(S[1])`, `Initialize(Q^)`
+  leave GI, AA, S and Q unused, and nothing in the argument is read -
+  after `I := 0; Finalize(AB[I, 1])` the store to I is H2077 (dcc64 and
+  dcc32 37.0, 2026-11-30). (d) The target of a `with` whose body reads no
+  member through it: `with V do GX := 1`, `with V do ;` - a `with` over
+  a variable computes nothing by itself, a variable of a class type
+  included. Which target a bare name goes through is 5.7's lookup: the
+  LAST target whose type has a member of that name, so in `with V, W do
+  X := 1` over two records of one type V is not used, in `with V, W do
+  F := 1` the target F is no member of is not, and a name no target has
+  is Self's or an outer `with`'s (`with V do F := 1` in a method whose
+  class declares F: V is not used); a `with` nested in the body comes
+  first (`with V do with W do X := 1`). A member named where the compiler
+  answers itself is no read: `SizeOf(X)`, `Low(X)`, `High(X)` of an
+  ordinal member, a branch a constant condition removes, `Assert` under
+  `{$C-}`; neither is a `class var` of the target's type. A field of a
+  record and an element at constant indexes compute nothing either:
+  `with V.R do GX := 1`, `with V[0] do`, `with V[K1] do`, `with V[0,
+  1] do`, `with V[0].R do` leave V unused, and so does a later target
+  named through an earlier one when nothing goes through it (`with V, R do
+  GX := 1`, `with V do with R do GX := 1` - while `with V, R do X := 1`
+  uses V). A target that computes - `with V[I] do`, `with P^ do`, a
+  dynamic array's `V[0]`, a field or property reached through an
+  instance - names its variable (no H2164), but with no member read
+  through it nothing of it is evaluated: `I := 0; with V[I] do GX := 1`
+  is H2077 for the store to I, and an unassigned `P` in `with P^ do GX
+  := 1` is no W1036 (dcc64 and dcc32 37.0, 2026-11-30; 62 shapes). (e)
+  Text in a branch `{$IFDEF}` drops.
 - **Routines written in assembler** (`procedure P; var V: Integer; asm ..
   end;`, 6.10) report nothing; a Pascal body with an `asm` statement
   reports the locals the statement does not name (dcc32).

@@ -281,7 +281,13 @@ dcc32 37.0, 2026-11-29):
   is managed), a record, `object` or static array with no managed part - a
   record whose only managed member is a `class var` or an `[unsafe]` field
   included -, an untyped `var` parameter, an untyped pointer's `P^`, an
-  open array parameter of such elements and `array of const`.
+  open array parameter of such elements and `array of const`. An element
+  is judged like a variable of its type, an array type written in place
+  included: `AA[0]` and `AA[0][1]` of an `array[0..3] of array[0..1] of
+  Integer`, `AB[0]` (one index of two dimensions) and `AB[0, 1]`, a
+  character `S[1]` of a string; an element that is a pointer is H2244
+  (`AP[0]`), and so is `GP.F` of a `TG<Pointer>` (dcc64 and dcc32 37.0,
+  2026-11-30).
 - **`H2244 Pointer expression needs no Initialize/Finalize - need ^
   operator?`** - the argument IS a pointer: `Pointer`, `PChar`, `^string`,
   `^TRec`, `^TProcedure`. `Finalize(P^)` is then judged by the pointee.
