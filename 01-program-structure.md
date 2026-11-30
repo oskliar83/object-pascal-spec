@@ -1208,7 +1208,7 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | H2135 (a loop that runs zero times): the `for` (5.5.1) | the `do` | there: `for I := 1 to 0 {OFF} do {ON}` is silent |
   | H2135: the `while` (5.5.3) | the `while` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows |
   | H2243, H2244 (`Initialize` / `Finalize` with nothing to do, 20.3.4) | the token after the call's `)` | there: `Finalize(I) {OFF} ; {ON}` is silent |
-  | H2443, H2445 (a call of an inline routine that is not expanded, 6.4.1) | H2443 on the first line of the call's statement, H2445 on the line of the calling routine's final `end` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows - and `{$INLINE OFF}` is read at that same token |
+  | H2443, H2445 (a call of an inline routine that is not expanded, 6.4.1) | H2443 on the line of the call's statement - its first, but for the first statement of a list and the statement a `with` takes (6.4.1) -, H2445 on the line of the calling routine's final `end`, or on the statement's line for a call under a short-circuit `and` / `or` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows - and `{$INLINE OFF}` is read at that same token |
   | W1075 (an array property over an inherited one, 13.1.4) | the token after the property's declaration | there: `default; {OFF} end {ON};` is silent |
   | W1076, W1077, W1048 (pointer / whole-number casts, 4.10) | the token after the cast | there |
   | W1046 (a variant record, 9.1.3) | the `case` | that token |

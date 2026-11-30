@@ -1207,11 +1207,41 @@ Btn := TButton(Sender);     // unchecked reference cast
     stands for - and a nested type through its owner (`'TOuter.TInner'`,
     `'UnitA.TFoo.TNest'`); a type of the compiled unit, a System type
     (`TObject`, `TClass`) and a builtin stay bare, and so does a generic
-    instance (`'TGen<Integer>'`). W1076 and W1077 name the same types bare
-    (`from 'Integer' to 'TFoo'`). An operator's value is `'Integer'` /
-    `'Int64'` here, where W1076 / W1077 say `'signed 32-bit integer'`. A
-    class's NAME as the value (`NativeInt(TFoo)`) is a class reference -
-    `'class of TFoo'` in W1076 / W1077, no W1048.
+    instance, whatever unit declares the generic (`'TGen<Integer>'`,
+    `'TList<string>'`, `'TDictionary<Integer,string>'` - the arguments with
+    no space). W1076 and W1077 name the same types with no unit, a nested
+    one still through its owner (`from 'Integer' to 'TFoo'`, `'TFoo.TNest'`,
+    a nested pointer type `'TOwn.PRec'`). An operator's value is
+    `'Integer'` or `'Int64'` here by its size, signed or not (`TObject(Ca +
+    1)` with a Cardinal on Win32: `'Integer'`; `TObject(U64 + 1)` on Win64:
+    `'Int64'`), where W1076 / W1077 say `'signed 32-bit integer'` /
+    `'unsigned 32-bit integer'`; `not X` is no operator's value in any of
+    the three - it is named by the type of X (`TObject(not Ca)`:
+    `'Cardinal'`).
+  - *An enumeration* has the size its values need (1, 2 or 4 bytes), raised
+    to the `{$Z}` / `{$MINENUMSIZE}` state at its declaration (2.2.4), and
+    that size chooses the message: on Win32 `TE(P)` and `Pointer(E)` are
+    W1076 for a 1- or 2-byte enumeration and W1077 for a 4-byte one (`{$Z4}`
+    before the type, a value above 65535), and a 4-byte one against a class
+    is W1048 beside its W1077 (`TObject(E4)`: `'TE4' to 'TObject'`); on
+    Win64 every enumeration is narrower than a pointer (W1076). A SUBRANGE
+    of an enumeration has the size its own bounds need - neither `{$Z}`
+    where it is declared nor its base's size reaches it (`{$Z4} TSub =
+    a1..b1` and a subrange of a 4-byte enumeration are W1076 on Win32).
+  - *A class's NAME as the value* (`NativeInt(TFoo)`, `Integer(TOwn.TIn)`,
+    `Integer(TGen<Integer>)`) is a class reference, named `'class of
+    TFoo'` (`'class of TOwn.TIn'`, `'class of TGen<Integer>'`): W1076 /
+    W1077 against an ordinal by the ordinal's size, nothing against a
+    pointer or a class reference (`Pointer(TFoo)`, `TClass(TFoo)`), and
+    W1048 against a class - there with the class's unit inside the name
+    (`TObject(TFoo)`: `'class of UnitA.TFoo' to 'TObject'`). `Self` in a
+    CLASS method is the same class reference (`Integer(Self)`: `'class of
+    TOwn'`); in an instance method it is the instance (`Pointer(Self)`:
+    W1048 `'TOwn' to 'Pointer'`).
+  - *A cast written through an instantiation* (`TArray<Integer>(I)`,
+    `TGen<Integer>(P)`, `TList<string>(I)`) is judged as the cast to that
+    type: W1076 / W1077 for the dynamic array and the class against a
+    narrower ordinal, W1048 for the class.
   A constant is none of them (`Pointer(1)`, `Integer(nil)`, `TObject(0)`),
   nor is `Boolean(P)`. The names in the messages: a builtin integer by its
   size and sign (`NativeInt` is `Int64` or `Integer`, `LongWord`
@@ -1219,7 +1249,8 @@ Btn := TButton(Sender);     // unchecked reference cast
   subrange by their own name, an operator's value by what it computes in
   (`Pointer(I + 1)`: `'signed 32-bit integer'`). The row stands at the token
   after the cast and the setting is read there: `Integer(P) {OFF} ; {ON}` is
-  silent.
+  silent. dcc64 and dcc32 37.0, 2026-11-30 for the enumeration sizes, the
+  class's name, `Self`, the instantiations and `not`.
 - *String casts and their warnings.* A cast between the string classes of
   7.3.2 is the conversion made explicit, and reports nothing unless asked:
   `EXPLICIT_STRING_CAST` (W1059) and `EXPLICIT_STRING_CAST_LOSS` (W1060) are
