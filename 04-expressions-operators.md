@@ -399,6 +399,26 @@ may differ:
     `(UInt64(1) shl 48) - 1` (and a constant initialized by it) UInt64.
     As an operand of the next operator the same constant adapts by its
     value (step 2): `C + (KS1 or KS4)` is Cardinal. dcc64 37.0, 2026-11-05.
+  - *A 64-bit result is a value of its type for the NEXT operator of the
+    same expression too* - it does not adapt by its value, as a typecast's
+    does not. `UInt64(8) * 1024 * 1024 * 1024` multiplies in UInt64 three
+    times and `Int64(8) * 1024 * 1024 * 1024` in Int64 (`8 * 1024 * 1024 *
+    1024` is E2099: Integer throughout); so do `1024 * UInt64(8) * 1024 *
+    1024`, `(Int64(8) div 1) * 1073741824`, `(UInt64(8) mod 5) * 1073741824
+    * 4`, `(UInt64(8) shl 1) * 1073741824`, `(Int64(8) or 1) * 1073741824`,
+    `(8 and Int64(15)) * 1073741824`, `(not Int64(8)) * 1073741824`,
+    `(+Int64(8)) * 1073741824`, and `K64 * 1024 * 1024` of `K64 = Int64(8) *
+    1024`. The other way round the type holds as well: `(UInt64(8) * 1) -
+    9`, `(UInt64(8) or 1) - 10` and `(UInt64(8) shl 1) - 17` are E2099
+    (computed in UInt64), `(UInt64(8) * 1) + High(Int64)` is W1073 with
+    E2099, `(Int64(8) or 1) + High(Int64)` E2099. A shift is of its LEFT
+    operand's type: `(8 shl Int64(1)) * 1073741824` is E2099. The result of
+    the W1073 mix is an Int64: `(UInt64(5) * (-1)) * 4294967296` compiles.
+    *Unary `-` alone reads its operand by value again:* `(-Int64(8)) *
+    1073741824`, `(-(Int64(8) * 1)) * 1073741824` and `(- -Int64(8)) *
+    1073741824` are E2099 (Integer -8), while `-Int64(8) * 1073741824`
+    compiles - the sign before a term is the term's (`-(Int64(8) *
+    1073741824)`, B.10). dcc64 37.0, 2026-11-30.
 - ⚠️ *There is no Single or Double arithmetic.* Every real operation yields
   Extended - which on dcc64 is the 8-byte type, so `Sg + Sg` there is a
   Double-sized Extended - except dcc64's Currency and Comp results (next
