@@ -2240,6 +2240,23 @@ SITE governs, and it can be toggled between calls in the same file):
     (`THolder.GetVal` for a read of `Val`, `THolder.SetVal` for a write), an
     operator's internal name (`TRec.&op_Addition`, `TRec.&op_Implicit`). The
     unit is named as its heading declares it (`System.SysUtils`).
+    The internal names (an inline `class operator` of each kind, one use
+    each; dcc64 and dcc32 37.0, 2026-11-30): Add `&op_Addition`, Subtract
+    `&op_Subtraction`, Multiply `&op_Multiply`, Divide `&op_Division`,
+    IntDivide `&op_IntDivide`, Modulus `&op_Modulus`, LeftShift
+    `&op_LeftShift`, RightShift `&op_RightShift`, BitwiseAnd
+    `&op_BitwiseAnd`, BitwiseOr `&op_BitwiseOr`, BitwiseXor
+    `&op_BitwiseXOR`, Negative `&op_UnaryNegation`, Positive
+    `&op_UnaryPlus`, LogicalNot `&op_LogicalNot`, Equal `&op_Equality`,
+    NotEqual `&op_Inequality`, LessThan `&op_LessThan`, LessThanOrEqual
+    `&op_LessThanOrEqual`, GreaterThan `&op_GreaterThan`,
+    GreaterThanOrEqual `&op_GreaterThanOrEqual`, In `&op_In`, Implicit
+    `&op_Implicit`, Explicit `&op_Explicit`, Inc `&op_Increment`, Dec
+    `&op_Decrement`, Trunc `&op_Trunc`, Round `&op_Round`. An operator
+    is a call like any other: one row for each operator the expression
+    applies (`R + R + R2` two rows; `R + 1` with `Add(TRec, TRec)` alone
+    two - the `Implicit` that converts the 1 and the `Add`), at the
+    statement's line.
   - **Needed**, beside the list above: a resource string, a type named
     under `is` / `as` / `TypeInfo` / `Default`, a type before a member that
     is code or data (`TY.F`). **Not needed** beside it: a real or set
