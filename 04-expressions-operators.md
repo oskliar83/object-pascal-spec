@@ -802,7 +802,7 @@ Both := S1 * S2;
   |---|---|---|
   | both Unicode (`string`, `Char`, `PChar`, `WideString`) | `string`; `WideString` only for two WideStrings | none |
   | one Unicode, one 1-byte | `WideString` beside a WideString, else `string` | the 1-byte operand: `W1057 from '<its name>' to 'string'` (`'WideString'`) |
-  | two short values whose capacities sum to 255 or less (`string[N]`, `AnsiChar` as 1) | `ShortString` | none |
+  | two short values whose capacities sum to 254 or less (`string[N]`, `AnsiChar` as 1) | `ShortString` | none |
   | two 1-byte operands otherwise | anything short (`ShortString`, `string[N]`, `AnsiChar`, `PAnsiChar`) first becomes an `AnsiString`, silently; then the LEFT operand's type | none |
   | ... of two code pages (7.3.2; `RawByteString` meets every one) | `string` | both operands: `W1057 from '<name>' to 'string'`, the promoted one named `'AnsiString'` |
   | a Variant beside anything but a pointer | the Variant | none |
@@ -822,7 +822,44 @@ Both := S1 * S2;
   (`AC + #$E9`, `AC + AnsiChar('a')`, and two of them joined: `K1 + K2 + AC`
   for `K1 = #255`); beside a `PAnsiChar` one character makes an AnsiString
   and a longer literal a `string`; beside a short string the value is a
-  ShortString while the capacity and the literal's length sum to 255 or less.
+  ShortString while the capacity and the literal's length sum to 254 or less.
+  *The sum is 254, not 255* (dcc64 / dcc32 37.0, 2026-11-30): `string[250] +
+  string[4]`, `string[253] + AC` and `string[253] + 'x'` are ShortStrings,
+  while `string[250] + string[5]`, `string[254] + AC`, `string[127] +
+  string[128]`, `string[254] + 'x'` and `ShortString + 'x'` are AnsiStrings
+  (assigned to a `string` each reports `W1057` from the type named).
+  **A static array of characters as an operand** (7.3.3) has rows of its
+  own - the same for `+` and for a comparison, for a named array type and
+  one written in place, for a variable, a field and a field through a
+  dereference (`S + P^.Buf`):
+
+  | array of | beside | common type | rows |
+  |---|---|---|---|
+  | `AnsiChar` | `string`, `WideString` | that string | the array: `W1057 from 'AnsiChar' to 'string'` (`'WideString'`) |
+  | `AnsiChar` | a long 1-byte string | the array is a short value (row 4 of the table above): an `AnsiString`, then the LEFT operand's type; two code pages meet in `string` with both rows, the array named `'AnsiString'` | none otherwise |
+  | `AnsiChar`, of 255 elements or fewer | a short string, an `AnsiChar`, another such array | the array is a short value of its LENGTH: a `ShortString` while the two sum to 254 or less (`array[0..252] of AnsiChar` + AC), else an `AnsiString` | none |
+  | `AnsiChar` | a `Char` | `AnsiString` - the array is read as its pointer | the Char: `W1058 from 'string' to 'ShortString'` |
+  | `AnsiChar` | a Variant | `AnsiString` | the Variant: `W1058 from 'Variant' to 'ShortString'` |
+  | `Char` | `string`, `WideString` | `string`; `WideString` beside a WideString | none |
+  | `Char` | a long 1-byte string | the array narrows to an `AnsiString`, which then meets the other operand as a short value does | the array's row FIRST, whichever side it stands on: `W1058 from 'Char' to 'AnsiString'`; then the rows of the pair (`CA + U8`: also `'AnsiString' to 'string'` and `'UTF8String' to 'string'`) |
+  | either | a constant of two characters or more, `''` | `string` | none - `A := Buf + 'xy'` is the value's `W1058 from 'string' to 'AnsiString'` |
+  | `AnsiChar`, of 255 elements or fewer | a constant of one character (`'x'`, `#$E9`, `AnsiChar('a')`, a true constant) | a `ShortString` up to 253 elements, an `AnsiString` for 254 and 255 | none |
+
+  So `S := S + P^.IPAddress` for a field `IPAddress: array[0..15] of
+  AnsiChar` is one row (`'AnsiChar' to 'string'`), `S := Buf1 + Buf2` of two
+  AnsiChar arrays one (`'ShortString' to 'string'`, the value's), `A := A +
+  WBuf` of a Char array one (`'Char' to 'AnsiString'`), and a chain is read
+  pair by pair like any other (`U + AA + AA`: two rows).
+  Every other pair does not compile: `E2008 Incompatible types` for a
+  Char array beside a short string, a `Char`, an `AnsiChar`, a Variant, a
+  one-character constant or another character array (`WBuf1 + WBuf2`,
+  `WBuf = 'x'`, `WBuf + ABuf`), and for an AnsiChar array of 256 elements
+  or more beside anything short or a one-character constant; `E2015` for
+  `+` between a zero-based array and a `PChar` / `PAnsiChar` - compared,
+  the two are addresses, no text. An AnsiChar array with another low
+  bound is no pointer and takes `+` with one (`A1 + PC` is a ShortString,
+  `A1 + PA` an AnsiString). Two arrays compared: 8.1.1. dcc64 and dcc32
+  37.0, 2026-11-30 (a matrix of 1,808 accepted statements, 1,101 rejected).
   **Position:** every row of an operator stands at the token after its RIGHT
   operand, where the state is read too (1.3.6): `U := A {OFF} + {ON} U2;`
   still warns.
@@ -1611,7 +1648,7 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
 | `Abs(X)` | integer: the widening note under the step rule (`Abs(Byte)` = `Integer`, `Abs(UInt64)` = `Int64`, `Abs(NativeUInt)` = `NativeInt`). Real: **`Extended` on dcc32 for every real type**; on dcc64 `Currency` stays `Currency` and `Comp` stays `Comp` (as their arithmetic does there, 4.2.1), every other real is `Extended` (printed `Double`). `Abs(2.5)` is a real. `Abs(Variant)` is a real |
 | `Sqr(X)` | integer: `Integer` for anything up to 32-bit SIGNED, but a 32-bit **unsigned stays `Cardinal`**, and the 64-bit ones keep their signedness (`Int64`, `UInt64`, `NativeInt`, `NativeUInt`). Real: `Extended` for every real, **`Currency` and `Comp` included** (unlike `Abs`), and so is `Sqr(Variant)` (dcc32 / dcc64, 2026-10-12) |
 | `Swap(X)` | a 16- or 32-bit integer keeps its type (`Word`, `SmallInt`, `Integer`, `Cardinal`); `Byte` and `ShortInt` give `SmallInt` (2026-10-12), `Int64` and a constant `Integer` |
-| `Copy(S, I, N)` / `Copy(A, I, N)` | the FIRST argument's type: `AnsiString` stays `AnsiString`, `ShortString` stays `ShortString`, a string literal is `string`, a dynamic array (incl. `TArray<T>`) stays that array type; `Copy(A)` with no range and `Copy(A, I)` with no count work for a dynamic array (8.2.2), and `Copy(S)` is `E2035` for a string; a static array is `E2008` |
+| `Copy(S, I, N)` / `Copy(A, I, N)` | the FIRST argument's type: `AnsiString` stays `AnsiString`, `ShortString` stays `ShortString`, a string literal is `string`, a dynamic array (incl. `TArray<T>`) stays that array type; `Copy(A)` with no range and `Copy(A, I)` with no count work for a dynamic array (8.2.2), and `Copy(S)` is `E2035` for a string; a static array of characters is a string to Copy and gives one - `string` for an `array[..] of Char`, `AnsiString` for one of `AnsiChar`, whatever the low bound, named or written in place (`St := Copy(ABuf, 0, 2)` is `W1057 from 'AnsiString' to 'string'`, `D := Copy(Buf, 0, 2)` for a `TArray<Integer>` D `E2010 'TArray<Integer>' and 'string'`; dcc64 / dcc32 37.0, 2026-11-30); any other static array is `E2008`, the one error of its statement |
 | `Concat(A, B, ...)` | the `+` of its arguments folded left to right: strings and characters by the common type of 4.7 (`Concat(A, 'x')` and two ShortStrings `AnsiString`, two AnsiChars `ShortString`, `Concat(A, U8)` of two code pages `string`), dynamic arrays of one type that type (4.2.1). dcc32 / dcc64, 2026-10-12 |
 | `Default(T)` | `T` for a record, an ordinal, a real, a string, a STATIC array. **`Pointer` for every reference type** - class, interface, dynamic array, procedural/method/reference type, class reference, pointer: `var X := Default(TObj); X.Free` is `E2018 Record, object or class type required` and `var A := Default(TDynI); A[0]` is `E2016` |
 | `AtomicIncrement`/`AtomicDecrement`/`AtomicExchange`/`AtomicCmpExchange` | the first argument's type (`Integer`, `Cardinal`, `Int64`, `UInt64`, `NativeInt`, `Pointer`); an object reference is `E2008` |
