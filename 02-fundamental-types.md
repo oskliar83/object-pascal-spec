@@ -601,6 +601,29 @@ dcc32 37.0, 2026-11-29; `Extended` on the other targets in the first note):
   one written like a Currency (no exponent, at most four fractional digits)
   is a `Currency` constant under dcc32 and dcc64 alike (3.2.1) and infers
   `Currency` wherever `Extended` is 8 bytes (3.1.3).
+-   *`W1066 Lost Extended floating point precision. Reduced to Double`*
+  (`LOST_EXTENDED_PRECISION`, off by default) is the 64-bit compiler's
+  message for a real literal whose value an 8-byte `Extended` does not
+  hold: the compiler reads the literal as an 80-bit value - its decimal
+  value rounded to 64 bits of mantissa - and warns when that value is not
+  exactly a `Double`. So an exactly representable value is silent however
+  it is written (`1.5`, `0.25`, `2E22`, `1E20`, `9007199254740992.0`,
+  `18446744073709551616.0`), and every other one warns: `1.23456`,
+  `3.14159`, `1.0E-1`, `9E22`, `1E23`, `9007199254740993.0`, a literal past
+  a Double's range (`1.0E4932`) or below it (`4.9E-324`). The one exception
+  is the literal held as a Currency (above): no exponent, at most four
+  digits after the point AS WRITTEN and a value up to
+  `922337203685477.5807` - `0.1`, `0.3`, `1.2345` and `100000.3` are
+  silent, `1.0E-1`, `0.10000`, `1.23456` and `922337203685477.5808` warn.
+  It is said of the LITERAL, at its own line and under the state at it,
+  wherever it stands and whatever takes it - a true or typed constant of
+  any real type (`Single`, `Currency` and `Comp` too), a default parameter
+  value, an argument, an operand, `Round(1.23456)`, `Writeln(1.23456)` - once
+  for each literal (`1.23456 + 2.34567` twice); a named constant used later
+  says nothing. dcc32, whose `Extended` has its 80 bits, is silent. 906
+  literals - digit counts, exponents, powers of two and their neighbours,
+  the edges of Currency's range, 700 drawn at random - against dcc64 37.0,
+  2026-11-30.
 
 ---
 
