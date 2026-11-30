@@ -1321,7 +1321,13 @@ end.
   field, a property's setter - not an index, a cast, `Inc` / `Dec`,
   `SetLength`, `Copy`. A constant never (its range is 2.6.2's); a typed
   constant is a variable. The row stands at the token after the value
-  (1.3.6).
+  (1.3.6). The ELEMENT of a for-in over an array or a set is such a value
+  for the loop variable, named by the element's type: `for B in AI` of an
+  `array of Integer` is W1072 from 'Integer', `for Sh in AB` and `for Sh
+  in SetB` of a `set of Byte` W1071 from 'Byte', `for U64 in AI` W1071,
+  `for ES in AE` of an enumeration's array for a subrange of it W1071
+  from 'TE' to 'TES'; `for I64 in AI` and `for B in ASu` of an `array of
+  0..9` are silent (dcc64 / dcc32 37.0, 2026-11-30).
 - *The names in the message:* a type by its own name, a builtin by its
   canonical one (`NativeInt` is 'Int64' or 'Integer', `DWORD` 'Cardinal');
   the value of an operator, and of `Length`, `High`, `Ord`, `Abs`, `Succ`,
@@ -1329,7 +1335,23 @@ end.
   'signed 32-bit integer', 'unsigned 32-bit integer', 'signed 64-bit
   integer', 'unsigned 64-bit integer', and for `Ord` of a character or an
   enumeration 'unsigned 16-bit integer', 'signed 8-bit integer'; `not X`
-  keeps X's name.
+  keeps X's name. `Swap(X)` of a 2- or 4-byte X is a value of X's own
+  type and named so (`B := Swap(W)` W1072 from 'Word', `B := Swap(I)`
+  from 'Integer', `Sm := Swap(W)` W1071 from 'Word', `I := Swap(C)` W1071
+  from 'Cardinal'); of a Byte it is a 'signed 16-bit integer', and `I :=
+  Swap(I64)` says nothing (dcc64 / dcc32 37.0, 2026-11-30).
+- *The value of `and` / `or` / `xor`* is of the cover type 4.2.1 gives
+  (step 3) and named by it - 'signed 8-bit integer', 'unsigned 8-bit
+  integer', 'signed 16-bit integer', 'unsigned 16-bit integer' beside the
+  four above. Its values are the cover's, but a SmallInt or an Integer
+  cover of operands that cannot be negative starts at 0, while a ShortInt
+  cover keeps -128 .. 127: `B := Su and Sh` and `B := Su and Su2` of two
+  `0..9` are W1071 from 'signed 8-bit integer', `B := B and 300` W1072
+  from 'signed 16-bit integer' where `W := B and 300` and `C := Su or W`
+  are silent, `Sm := W xor Su` W1071 from 'unsigned 16-bit integer', `I :=
+  C or Sh` W1072 from 'signed 64-bit integer' beside its W1024. 3,072
+  pairs of operand types under each operator into six targets, dcc64 /
+  dcc32 37.0, 2026-11-30.
 - *One exception:* the value of `+ - * div mod or xor` over a UInt64 and a
   signed operand (the W1073 mix of 4.2.1) reports no loss at all (`B := Sh
   + U64` is the W1073 alone).

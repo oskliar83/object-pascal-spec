@@ -265,11 +265,21 @@ may differ:
     `-5..5`, `X3G or XN5`; `C or B`, `C or Su` of a `0..9` stay Cardinal;
     dcc64 37.0, 2026-11-13); beside a 64-bit one UInt64 or Int64 as under
     `+` (`I64 and C` Int64, `U64 and Sh` UInt64). A SUBRANGE operand covers
-    as its host does (2.2.5), in either order: `Su and Su2` and `Su or 5`
-    are ShortInt, `W and Su` and `S510 and W` Word, `XN and B` of a
-    `-5..300` SmallInt, `S510 and I` Integer, and `X128 and X200`, `X200
-    and X128`, `X200 or X128`, `5 and X128`, `X128 and 5`, `X128 xor 5`
-    (`0..128`, `0..200`) are all Byte. dcc64 / dcc32 37.0, 2026-11-29.
+    by its own RANGE, in either order, and so does a constant by its
+    value: the cover of two operands of 4 bytes or less is the first of
+    ShortInt, Byte, SmallInt, Word, Integer, Cardinal that holds both
+    ranges - `Su and Su2` and `Su or 5` are ShortInt, `Su and B` Byte (a
+    ShortInt host with a Byte, which two builtins make a SmallInt), `W and
+    Su` and `S510 and W` Word, `X3 and B` of a `0..300` and `XN and B` of a
+    `-5..300` SmallInt, `R32k1 and Sh` of a `0..32768` and `S510 and I`
+    Integer, `XG and B` of a `0..3000000000` Cardinal, and `X128 and
+    X200`, `X200 and X128`, `X200 or X128`, `5 and X128`, `X128 and 5`,
+    `X128 xor 5` (`0..128`, `0..200`) are all Byte; `Sh and 200` and `B
+    and 300` are SmallInt, `W and -1` Integer, `Sh and KTB` of `KTB =
+    Byte(5)` SmallInt (a typed constant by its type). Where no type of 32
+    bits holds both, `and` is Cardinal (`C and Sh`, `XG and Sh`). 1,024
+    pairs of types and 352 of a type with a constant under each of the
+    three operators, dcc64 / dcc32 37.0, 2026-11-30.
 - ⚠️ *Step 4: the result is the computing type with a value range.* The
   range shows where the result is read - in overload resolution (6.3.6), as
   an operand that can or cannot be negative (step 1), in a comparison
