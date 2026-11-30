@@ -2178,14 +2178,13 @@ SITE governs, and it can be toggled between calls in the same file):
     which `uses` UnitY still gets H2443 for UnitY.
   - A unit is needed for: a routine the body calls; a variable or a typed
     constant it reads; a STRING true constant; a local variable's type; the
-    routine's own parameter or result type (no other mention needed; a
-    class-typed result is the exception stated under *H2443 in full*); a member
-    reached through a value (`GetY.V`, V a field of UnitY's class, nothing of
-    UnitY named); the declared type of what the body touches (`O := GetY`,
-    GetY UnitX's own function returning UnitY's class); a unit of UnitX's
-    IMPLEMENTATION `uses`; what an inline routine called by the body needs
-    (nested expansion); the body of a property's inline getter when the caller
-    reads the property.
+    routine's own parameter or result type (no other mention needed); the
+    declared types the body passes through with no name of theirs written -
+    the result and parameter types of every routine it calls, the type of
+    every field and property it reads or writes (*H2443 in full*); a unit
+    of UnitX's IMPLEMENTATION `uses`; what an inline routine called by the
+    body needs (nested expansion); the body of a property's inline getter
+    when the caller reads the property.
   - Not needed (constant-folded): an enum value (`Ord(eyB)`), an ordinal true
     constant, `SizeOf(TRecY)`, a cast of a constant (`NativeInt(TY(nil))`).
   - Consequence: a `uses` entry no name of which the unit spells can still be
@@ -2201,25 +2200,52 @@ SITE governs, and it can be toggled between calls in the same file):
     GW's unit, `FV(GW)` FV's, `-GV + GW` GV's. A METHOD's own unit comes
     before anything of its body: a call `Obj.M` from a unit that does not
     list the class's unit names that unit, whatever the body is (`Result :=
-    1` too). The units of the routine's parameter, result and local types
-    come after the body's (`function F(O: TY): Integer; begin Result := GV;
-    end` names GV's unit, with `Result := 7` TY's); a record's field read
-    through a value is no mention in the order (`R.A := GW` with R of
-    another unit's record type names GW's unit).
+    1` too). The units of the routine's OWN types come after the body's
+    names - its parameters' in their order, then its result's, then its
+    locals' in theirs (`function F(O: TY): Integer; begin Result := GV;
+    end` names GV's unit, with `Result := 7` TY's; `function F(A: TRecW):
+    TEnV` names TRecW's unit, `function F: TEnV; var L: TRecW` TEnV's). A
+    type of ANY kind counts - an enumeration, a set, a record, a static or
+    dynamic array, a pointer, an interface, a class, a class reference, a
+    procedural type, a subrange, a distinct `type string` / `type Integer`
+    / `type Double`, a short string - and the unit is the one that DECLARES
+    the type; an alias of a builtin (`TAlias = Integer`) asks for nothing
+    (17 kinds of type, each as a parameter by value, `const` and `var`, as
+    a result and as a local; dcc64 and dcc32 37.0, 2026-11-30).
+  - **The types a body passes through** come last, in the order of its
+    text, with no name of theirs written in the body: the RESULT type and
+    every PARAMETER type of a routine it calls - the inline routine's own
+    unit's plain routine too, a call whose value is dropped too (`G :=
+    GetY`, `Take(G)`, `GetY;`, `Take([eyA])` with a set parameter) - and
+    the type of a FIELD or property it reads or writes (`R.F := R2.F`,
+    `Result := FRes^.Font.Style`). `Result := Ord(GetEnV) + GW` and `Result
+    := GW + Ord(GetEnV)` both name GW's unit; `TakeEnV(G); TakeRecW(R)`
+    names TEnV's unit and the reverse order TRecW's; a local's type comes
+    before a called routine's parameter type. NOT a need: the unit of the
+    record or class a field BELONGS to (`V.A`, `P^.A`, `Obj.V` with V, P
+    and Obj variables of the inline routine's own unit - a field is an
+    offset), a record-typed field a member is selected from at once
+    (`V.FRec.A`), a variable of another unit's type that is copied,
+    compared, indexed or passed to `Ord` / `Length` (`G2 := G`, `G = G2`,
+    `GDyn[0]`). A value COMPUTED in such a type, or a literal stored into
+    it, does need the unit - `GSet := []`, `GSet := GSet + G2`, `GCls :=
+    nil`, `GDyn := nil`, `GInt := 1` (a distinct integer), `GSub := I` (a
+    subrange), `GStr + S`, `Succ(GEn)`, and the copy of an enumeration
+    variable (`G2En := GEn`) - while `GPtr := nil`, `GIntf := nil`, `GSub
+    := 1` and `GStr := 'a'` do not. A routine reached through a value needs
+    the unit of the value's class wherever the routine is declared
+    (`Obj.Free`, `ClassRef.Create`).
   - **The name** is the routine's as its implementation heading writes it:
     `F`, `TType.M`, a helper's `THelper.M`, a property's ACCESSOR
     (`THolder.GetVal` for a read of `Val`, `THolder.SetVal` for a write), an
     operator's internal name (`TRec.&op_Addition`, `TRec.&op_Implicit`). The
     unit is named as its heading declares it (`System.SysUtils`).
-  - **Needed**, beside the list above: a resource string, a class's field,
-    a type named under `is` / `as` / `TypeInfo` / `Default`, a type before
-    a member that is code or data (`TY.F`). **Not needed** beside it: a real
-    or set constant, a type inside `High` / `Low`, `Length` of a string
-    constant. A unit named only as the unit of an ALIAS (`Winapi.Windows.TRect`
-    for `System.Types.TRect`) is not the type's; the unit of a CLASS-typed
-    result is not needed by the result alone (`function GetControl: TBase;
-    inline` from a unit that never lists TBase's), though `O := GetY` into
-    a `TObject` variable needs the unit of GetY's result type.
+  - **Needed**, beside the list above: a resource string, a type named
+    under `is` / `as` / `TypeInfo` / `Default`, a type before a member that
+    is code or data (`TY.F`). **Not needed** beside it: a real or set
+    constant, a type inside `High` / `Low`, `Length` of a string constant.
+    A unit named only as the unit of an ALIAS (`Winapi.Windows.TRect` for
+    `System.Types.TRect`) is not the type's.
   - **A nested inline call** is judged where the outer body was compiled.
     Expanded there - its unit in the INTERFACE uses of the outer routine's
     unit (or the unit's own routine, implemented earlier) and its own needs
@@ -2256,10 +2282,34 @@ SITE governs, and it can be toggled between calls in the same file):
     setting is read at the token after the final `end` of the OUTERMOST
     routine, nothing is said after the unit's first error, and a call in
     the branch a constant `if` drops is not reported (one in a `while
-    False` body is, and one after `Exit`). Two shapes put the row
-    elsewhere: a multi-line assignment that is the first statement of its
-    body (at the call's line), and `with X do <one statement>` calling X's
-    method (at the `with`).
+    False` body is, and one after `Exit`).
+  - **The line of an assignment and of a call statement** is not always
+    its first (dcc64 and dcc32 37.0, 2026-11-30; 130 statements). It IS
+    the statement's first line when something stands before the statement
+    in its list, and when the statement is the one a `then`, `else`, `do`
+    of `for` / `while`, a case arm or an `on` takes (a begin block of ONE
+    statement there is that statement). Two places differ:
+    - The FIRST statement of a list that has no line yet - a list of two
+      statements or more (a routine's body, the main block, a begin block
+      wherever it stands, the lists of `repeat`, `finally`, `except` and a
+      case's `else`), the block of a `try` and an initialization section,
+      of one statement too: an assignment stands at the first line of its
+      RIGHT side (`I := <newline> F;` at F's line, `I <newline> :=
+      <newline> F` too, `I := 1 + <newline> F` at its own), `Inc(I,
+      <newline> F)` / `Dec` at their second argument's line; a call
+      statement, `Writeln` and `if` at their own. The one statement of a
+      routine's body, of a `finally` / `except` list, of a `repeat` and of
+      a finalization section has its own line.
+    - The statement a `with` takes - directly, or as the one statement of
+      its begin block - stands at the line of the `with` (the outermost,
+      for `with A do with B do`): `with H do <newline> L := M;`, `with H do
+      <newline> P;`, `with H do <newline> Inc(L, M);`, and for a call of no
+      member of H too. `Write` / `Writeln`, `Exit(F)` and a structured
+      statement there keep their own line. When the `with` is itself the
+      first statement of a list with no line yet, the statement stands at
+      its own first line (`begin with H do <newline> L := <newline> M;
+      Writeln(L) end`: the `L :=` line). The first statement of a begin
+      block of two or more under a `with` follows the first rule.
 - ⚠️ *`H2445` in full* (`... because its unit '%s' is specified in USES
   statement of IMPLEMENTATION section and current function is inline
   function or being inline function`; dcc64 and dcc32 37.0, 2026-11-29): a
@@ -2267,9 +2317,22 @@ SITE governs, and it can be toggled between calls in the same file):
   declaration or by its implementation heading alone, a method too - of an
   inline routine (a property's inline accessor included) whose unit the
   calling unit lists in its IMPLEMENTATION uses only. One row per call, at
-  the line of the calling routine's final `end` (a call under `and` / `or`
-  at its statement's line instead). It comes before H2443: the callee's own
-  needs are not looked at. A non-inline caller in the same unit expands the
+  the line of the calling routine's final `end` - but a call under a
+  short-circuit `and` / `or` stands at its STATEMENT's line, the line H2443
+  would have (`Result := BF and BG`, `Result := (BI > 0) and (BI < 5)`,
+  `Foo(BF and BG)`, `Exit(BF and BG)`, `while BF and BG do`, `until BF or
+  BG` at the `repeat`, `not (BF and BG)`; in `Ord(BF and BG) + BI` BF and BG
+  at the statement and BI at the end). An `if` with no `else` whose
+  condition IS an `and` is the exception: its two operands are conditions
+  of their own and their calls stand at the end again (`if BF and BG then`:
+  both at the end; `if (BF and BG) and BH then`: BF and BG at the `if`, BH
+  at the end; `if BF and (BG or BH) then`: BF at the end). With an `else`,
+  under an `or` and under any other operator over the `and` (`not (..)`,
+  `(..) = True`, an argument) the `if` line stands. A bitwise `and`, `xor`
+  and `not` alone change nothing, nor does `and` / `or` under `{$B+}` -
+  read at the token after the operator's operands (`Result := BF and
+  BG{$B+};` at the end). It comes before H2443: the callee's own needs are
+  not looked at (dcc64 and dcc32 37.0, 2026-11-30 for the lines). A non-inline caller in the same unit expands the
   call and is silent; with the unit in the interface uses there is no
   H2445. Under the settings H2443 is under.
 - ⚠️ *Units that use each other.* Whether the inline body was there when
