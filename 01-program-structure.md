@@ -91,12 +91,54 @@ end.
   `{$IFDEF NOPE}x{$ENDIF}`), and also a `{ }` or `(* *)` comment alone. The
   warning is on the line where that FIRST element ends - a comment over
   lines 4 to 6 warns on 6, one left unclosed on the file's last line, a
-  word on its own line; what follows it does not matter. A directive there
-  is still read: an `{$IFDEF}` left open after `end.` is W1011 and then
-  E2280. An `end.` an include supplies is followed by the rest of that
-  include, then by the includer's text after the `{$I}`: `{$I wend.inc}`
-  with `begin end.` in `wend.inc`, then `foo` on the program's line 3,
-  warns on line 3 of the program.
+  word on its own line; what follows it does not matter.
+- ⚠️ *What follows the final `end.` is skipped as a conditional branch not
+  taken is* (dcc64 and dcc32 37.0, 2026-12-01): the conditional directives
+  in it are matched and no other directive is read.
+  - *Matched:* an `{$ENDIF}` or `{$ELSE}` there with nothing open is `E1030
+    Invalid compiler directive: '$ENDIF'` (`'$ELSE'`), printed before the
+    W1011 of the same line, and the skipping goes on; an `{$IFDEF}` or
+    `{$IFOPT}` left open there is W1011 and then `E2280 Unterminated
+    conditional directive`, reported at that directive, as is one opened
+    before the `end.` and never closed (two of them: two rows, the inner
+    first). A balanced `{$IFDEF X} ... {$ELSE} ... {$ENDIF}` there reports
+    nothing, and nothing in either branch is read; neither is a `{$IF}`
+    expression (`{$IF Zork > 1}` there is no error).
+  - *Not read:* `{$MESSAGE 'x'}` prints nothing - the `ERROR` and `FATAL`
+    kinds too, on the line of the `end.` as on a later one; `{$I
+    nosuch.inc}` is no F1026; `{$WARN NOSUCH OFF}` no E1030; `{$L
+    nosuch.obj}` no error; `{$POPOPT}` no W1078; a `{$PUSHOPT}` or
+    `{$POPOPT}` there does not count for W1079 (`{$PUSHOPT} begin end.` and
+    then `{$POPOPT}` is W1079, 1.3.4); a `{$WARN}` there changes no state
+    (after `{$PUSHOPT}`, `end {$WARN MISSING_POPOPT OFF} . {$WARN
+    MISSING_POPOPT ON}` is silent, and `end.` then `{$WARN MISSING_POPOPT
+    OFF}` warns). A directive between the `end` and its `.` is read (`end
+    {$MESSAGE 'x'} .` prints x).
+  - *Where the skipping ends:* where the OUTERMOST conditional open at the
+    `end.` is closed - at its `{$ENDIF}` / `{$IFEND}`, its `{$ELSE}` and
+    `{$ELSEIF}` branches skipped with the rest - or, with none open, at the
+    end of the file that holds the `end.`. `{$IFDEF MSWINDOWS} end. {$ELSE}
+    end. {$ENDIF}` and then `{$MESSAGE 'x'}` prints x, and a `{$PUSHOPT}`
+    there is W1079; with two conditionals open at the `end.` a directive
+    between the two `{$ENDIF}`s is not read, one after the second is.
+    Behind that point directives are read up to the first token of text,
+    and none after it (`{$ENDIF}`, `foo`, `{$MESSAGE 'x'}` prints nothing);
+    a `{$I nosuch.inc}` there is no F1026.
+  - *An `end.` an include file supplies* ends the reading of that include
+    alone: the rest of the include is skipped as above, and its includer is
+    read on as source - a directive after the `{$I}` is read (`{$MESSAGE
+    'y'}` prints y, `{$POPOPT}` is W1078, `{$PUSHOPT}` W1079, a further
+    `{$I}` is opened), a comment there is a comment, and the first token
+    there is the text W1011 names when the include's own rest held none:
+    `{$I wend.inc}` with `begin end.` in `wend.inc`, then `foo` on the
+    program's line 3, warns on line 3 of the program; with a `{$MESSAGE
+    'x'}` after the `end.` in `wend.inc` the W1011 is the include's line
+    and the program's `foo` gives no second one. One W1011 a module.
+  - *An `end.` that does not end the module* - after a routine's body
+    (`E2029 ';' expected but '.' found`), inside a statement, after a
+    record type, after a unit's `interface` with no `implementation` - is
+    that error, and the text after it is read as ever (a `{$MESSAGE}` there
+    prints).
 - ⚠️ The program's name is declared in its global scope: a global of the same
   name is `E2004 Identifier redeclared` (see §1.1.2 for the whole rule).
 - ⚠️ *The main `begin ... end` is optional in a program too, not only in a
@@ -1043,10 +1085,46 @@ PopOptDirective  = "{$POPOPT}" ;      (* text after either word is not read *)
   than it popped gets a row of its own at its end, though its includer may
   pop right after, and the unit a row naming the line of the directive
   wherever it is written (in the include: that file's line number). A
-  `{$PUSHOPT}` after the final `end.` is not read. The row stands one line
-  past the file's last line (two past, for the unit's main file), and the
-  setting is the one in effect at the file's end: `{$WARN MISSING_POPOPT
-  OFF}` anywhere before it silences, `ERROR` makes it `E1079`.
+  `{$PUSHOPT}` after the final `end.` is not read, and neither is a
+  `{$POPOPT}` there: `{$PUSHOPT} begin end.` then `{$POPOPT}` is W1079
+  (1.1.1). The row stands one line past the file's last line (two past, for
+  the unit's main file), and the setting is the one in effect at the file's
+  end, of the directives that are read: `{$WARN MISSING_POPOPT OFF}`
+  anywhere before the final `.` silences, the same directive after it does
+  not, `ERROR` makes it `E1079`. No W1079 after a `{$MESSAGE FATAL}`
+  (1.3.6).
+- ⚠️ *A `{$POPOPT}` matches a snapshot saved since its own file began*
+  (dcc64 and dcc32 37.0, 2026-12-01) - by the file itself or by a file it
+  included. One that finds only its includer's snapshot is W1078 naming the
+  include file, and restores that snapshot all the same:
+
+  ```pascal
+  // p.dpr                 // inc.inc
+  {$R-}                    {$POPOPT}   // W1078 ... in inc.inc; R is off again
+  {$PUSHOPT}
+  {$R+}
+  {$I inc.inc}
+  {$POPOPT}                // W1078 ... in p.dpr: the snapshot is gone
+  ```
+
+  - The includer's snapshot is consumed: its own `{$POPOPT}` after the
+    include is a second W1078, and with no such `{$POPOPT}` the unit ends
+    with no W1079. Two includes deep the same holds at each level (`b.inc`
+    pops `a.inc`'s snapshot, `a.inc` the program's: three W1078, one a
+    file).
+  - The row answers to the state BEFORE the restore: with
+    `POPOPT_WITH_NO_MATCHING` on outside the `{$PUSHOPT}` and off inside,
+    the include's `{$POPOPT}` is silent; off outside and on inside, it
+    warns; `ERROR` outside and on inside, it is a warning.
+  - The other direction is free: a snapshot an include leaves open (W1079
+    at its end) is its includer's to restore, with no W1078 - after an
+    include of two `{$PUSHOPT}`s the includer's third `{$POPOPT}` is the
+    first W1078.
+  - A snapshot the include saves after such a pop is its own again:
+    `{$POPOPT}` `{$PUSHOPT}` in the include is W1078, then W1079 at the
+    include's end, and the includer's first `{$POPOPT}` restores it;
+    `{$POPOPT}` `{$PUSHOPT}` `{$POPOPT}` `{$POPOPT}` after two snapshots of
+    the includer is W1078 at the first and at the last.
 
 ### 1.3.5 Compiler-version symbols
 
@@ -1134,10 +1212,25 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   `{$WARN NO_SUCH_ID OFF}` - `E1030 Invalid compiler directive:
   'NO_SUCH_ID'`; a message number is not an identifier (`{$WARN 1000 OFF}`,
   `{$WARN W1000 OFF}`: E1030 `'1000'`, `'W1000'`); `{$WARN}` alone is E1030
-  `''`. A directive E1030 rejects changes nothing. Text after the state
+  `''`. A directive E1030 rejects changes nothing - but for `{$HINTS}`,
+  which switches the hints OFF when it is refused: after `{$HINTS}`,
+  `{$HINTS ERROR}`, `{$HINTS +}`, `{$HINTS DEFAULT}` or `{$HINTS MAYBE}` a
+  `{$MESSAGE 'h'}` prints nothing and an unused variable gives no H2164
+  (`{$HINTS ON}` brings them back; `{$HINTS ON junk}` is `{$HINTS ON}`), while a refused `{$WARNINGS}` leaves the warnings and a
+  refused `{$WARN}` its identifier as they were (dcc64 and dcc32 37.0,
+  2026-12-01). Text after the state
   word is ignored, a comma included: `{$WARN A OFF,B OFF}` switches A alone,
   `{$HINTS OFF,WARNINGS OFF}` the hints alone, `{$WARNINGS OFF junk}` is
   `{$WARNINGS OFF}`.
+- ⚠️ *The argument ends with the directive's first line* (dcc64 and dcc32
+  37.0, 2026-12-01): the identifier, the state word, the kind word and the
+  text are read on the line the directive begins on, and what a later line
+  of the same braces holds is not read. `{$WARN` NEWLINE `SYMBOL_DEPRECATED
+  OFF}` is E1030 `''` and `{$WARN SYMBOL_DEPRECATED` NEWLINE `OFF}` E1030
+  `'WARN'`, the warning still reported; `{$WARNINGS` NEWLINE `OFF}` is E1030
+  `'WARNINGS'`; `{$HINTS` NEWLINE `OFF}` and `{$HINTS` NEWLINE `ON}` are
+  E1030 `'HINTS'`, hints off after either; `{$MESSAGE` NEWLINE `'x'}` is
+  E1030 `''`, `{$MESSAGE HINT` NEWLINE `'x'}` E1030 `'MESSAGE'`.
 - *`DEFAULT` is the state the unit started in* for that identifier - the
   command line's, not the compiler's built-in one: under
   `-W-SYMBOL_DEPRECATED` a `{$WARN SYMBOL_DEPRECATED DEFAULT}` is off, under
@@ -1203,7 +1296,7 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1059, W1060, W1044 (a string cast, 4.10) | the token after the cast's `)` | that token: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not |
   | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not |
   | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns |
-  | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not |
+  | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not; an expression's first token (`[ {OFF} 1 {ON} + 2]` and `[ {OFF} Zork {ON} + 1]` do not warn, `[1 {OFF} + {ON} 2]` and `[1 + 2 {OFF} ] {ON}` do); past a target word, the token after its `:` (`[ {OFF} assembly {ON} : Zork]` and `[assembly {OFF} : {ON} Zork]` warn, `[assembly: {OFF} Zork {ON} ]` does not) |
   | W1035, W1036, W1037 (return value undefined, variable not initialized, `for` counter after its loop), H2077 (value never used) - the flow analysis of a body, 5.8 | W1035 at the first place Result is found unassigned (5.8.5): an `Exit`, a read, or the token after the function's own `end`; W1036 / W1037 at the line the reading statement begins on (a `case` at its selector, `Exit(V)` at the argument) - or at the routine's `end` line for the second reading of a complete `case` (5.8.2); H2077 at the line the store begins on | the token after the final `end` of the OUTERMOST routine, as H2164: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not, and a nested routine's rows answer at the outer routine's end |
   | H2164 (variable never used, 3.3.3) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) |
   | H2219 (private symbol never used, 11.2.2) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none |
@@ -1216,8 +1309,8 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1075 (an array property over an inherited one, 13.1.4) | the token after the property's declaration | there: `default; {OFF} end {ON};` is silent |
   | W1076, W1077, W1048 (pointer / whole-number casts, 4.10) | the token after the cast | there |
   | W1046 (a variant record, 9.1.3) | the `case` | that token |
-  | W1079 (a `{$PUSHOPT}` left open, 1.3.4) | past the file's last line | the state at the file's end |
-  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 |
+  | W1079 (a `{$PUSHOPT}` left open, 1.3.4) | past the file's last line | the state at the file's end, of the directives read: the unit's at its final `.` (`end {OFF} . {ON}` is silent) |
+  | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read (1.1.1): `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011. A W1078 that restores its includer's snapshot (1.3.4): the state before the restore |
 
   Appendix C gives the position in the items that have one.
 - *After the unit's first error the routine-end messages stop*: a W1035
@@ -1263,7 +1356,31 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   the hint form too - while `ERROR` (and `{$WARNINGS ERROR}`) raises the
   `WARN` form alone to E1054 and leaves the hint a hint. The hint form
   also answers to `{$HINTS OFF}`, the `WARN` form to `{$WARNINGS OFF}`,
-  each not to the other's.
+  each not to the other's. The `ERROR` and `FATAL` kinds answer to none of
+  the three: under `{$WARN MESSAGE_DIRECTIVE OFF}`, or `{$HINTS OFF}` with
+  `{$WARNINGS OFF}`, `{$MESSAGE ERROR 'x'}` is E1054 and `{$MESSAGE FATAL
+  'x'}` F1054.
+- ⚠️ *`{$MESSAGE FATAL}` ends the compile where it stands* (dcc64 and dcc32
+  37.0, 2026-12-01). Nothing behind it is reported: no later `{$MESSAGE}`,
+  in the file, in the includer of the file that holds it or in a unit
+  compiled later; no W1000 of a later use; no W1078; no W1079 for a
+  `{$PUSHOPT}` open before it; no H2219 (said at the unit's end, 11.2.2).
+  What was reported before it stands - the `{$MESSAGE}`s above it, the
+  H2164 of a routine complete before it. One in a branch not taken or
+  behind the final `end.` (1.1.1) is not read and ends nothing.
+- ⚠️ *The text ends with its line* (dcc64 and dcc32 37.0, 2026-12-01). A
+  literal the directive's first line does not close is `E2052 Unterminated
+  string` at the directive, and the message is still said with the text up
+  to the line's end: `{$MESSAGE 'one` NEWLINE `two'}` is E2052 and `H1054
+  one`, `{$MESSAGE 'abc''` NEWLINE `def'}` prints `abc'`, and a literal on
+  the second line does not replace it (`'abc` NEWLINE `'def'}` prints
+  `abc`). The E2052 is said whatever the settings (`MESSAGE_DIRECTIVE`
+  off, hints off: the E2052 alone). With the `ERROR` kind, or a `WARN` one
+  raised to an error, the line shows the E2052 alone - one error a line;
+  with `FATAL` both the E2052 and the F1054. A literal that the directive's
+  own closing brace cuts short on the same line is no error: `{$MESSAGE
+  'abc}` and `(*$MESSAGE 'abc*)` print `abc`, `{$MESSAGE 'ab}c'}` prints
+  `ab` and leaves `c'}` as source text.
 - *W1074 switched off is W1025* - C.2.26.
 
 ### 1.3.7 Conditional symbols

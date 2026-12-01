@@ -668,6 +668,21 @@ type
   - `Result` is the one target word: `[Self: Tag]`, `[Foo: Tag]`, `[1:
     Tag]` are W1074 and the attribute is dropped with nothing in it looked
     up (`[Foo: Tag(Undeclared)]` compiles).
+  - What may stand before the `:` (dcc64 and dcc32 37.0, 2026-12-01): any
+    identifier (`[assembly: Zork]`, `[module: Zork]`, `[&unit: Zork]`),
+    the reserved word `unit` and no other (`[unit: Zork]` is the W1074,
+    `[type: Zork]` `E2029 ',' or ']' expected but 'TYPE' found`), and any
+    expression, which is the dropped attribute of 19.3.7 with the `:` and
+    what follows it unread: `[1: Zork]`, `['s': Zork]`, `[1.5: Zork]`,
+    `[$FF: Zork]`, `[1 + 2: Zork]`, `[(1): Zork(Undeclared)]`. One W1074
+    each. `unit` with no `:` after it is, like `Result`, `E2029 ':'
+    expected but ']' found` and the W1074 (`[unit]`, `[unit Zork]`).
+  - Behind a target other than `Result` nothing is read up to the
+    attribute's `,` or `]`, parentheses matched: `[assembly: Zork(1, 2)]`
+    is one W1074, `[module: Zork, Other]` two (the second is `Other`'s
+    own), `[unit: Zork(Undeclared), unit: 1 + 2]` two, `[Zork: 1 + 2]`,
+    `[Zork: Other: Third]` and `[unit: 'abc']` one each. At unit level as
+    before a declaration (`program p; [assembly: Zork] type ...`).
   - `Result` - in any case, `&Result` too - with anything but `:` after it
     is `E2029 ':' expected but ']' found` at that token (`'('`, `','`,
     `'+'` alike: `[Result]`, `[Result(1)]`, `[Result, Tag]`, `[Result +
@@ -776,7 +791,9 @@ type
   other than Result (`[Foo: TA]`) are `W1074 Unknown custom attribute`, no
   name. With `{$WARN UNKNOWN_CUSTOM_ATTRIBUTE
   OFF}` the same attribute is reported as `W1025 Unsupported language
-  feature: 'custom attribute'` instead (C.2.26).
+  feature: 'custom attribute'` instead (C.2.26) - every form of it, the
+  expression, the string, the target word and the named one alike (dcc64
+  and dcc32 37.0, 2026-12-01); where the setting is read is 1.3.6's table.
 - ⚠️ *What dcc reports of several* (dcc64 37.0, 2026-11-20) is its
   reporting, not a rule of the attributes - alone in a compile each of
   these is reported:
