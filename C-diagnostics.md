@@ -1312,7 +1312,9 @@ end.
 
 The text of `{$MESSAGE}` (1.3.6). The number is 1054 for every kind of the
 directive and the letter follows the kind - `H1054` is the one hint with a
-1xxx number and an identifier.
+1xxx number and an identifier. The text ends with the directive's line
+(`E2052` beside it when the literal is not closed there), the `FATAL` kind
+ends the compile, and none is read behind the final `end.` (1.1.1).
 
 ```pascal
 {$MESSAGE WARN 'a warning'}   // W1054 a warning
@@ -1815,7 +1817,9 @@ I := Integer(P);   // dcc32: W1077 Typecasting between pointer and 32-bit intege
 | **Reported at** | the directive |
 | **Governed by** | [1.3.4](01-program-structure.md) |
 
-`{$POPOPT}` with no open `{$PUSHOPT}`. 1.3.4 states the rule.
+`{$POPOPT}` with no `{$PUSHOPT}` open since its own file began - in an
+include file, one that restores its includer's snapshot is this warning
+too, and restores it. 1.3.4 states the rule.
 
 ```pascal
 {$POPOPT}   // W1078 {$POPOPT} with no matching {$PUSHOPT} in <file>
