@@ -1920,7 +1920,10 @@ end;
   H2077 answers to `{$HINTS}`. An identifier raised to an error (`{$WARN
   USE_BEFORE_DEF ERROR}`, `DCC_USE_BEFORE_DEF` = `error`) makes each such
   row an error (1.3.6).
-- *After the unit's first error none is said* (1.3.6).
+- *After the unit's first error none is said* (1.3.6) - of the bodies that
+  end after it. One of these rows raised to an error is that error for the
+  bodies after its own; its own body's rows are said, two of one kind on
+  one line as one (1.3.6).
 - *Optimization (`{$O-}`) does not turn them off*; it changes three
   readings: the cascade and `V := V` (5.8.3 - with it off no right side of
   a dead store is removed) and the assertion that always fails (5.8.2).
