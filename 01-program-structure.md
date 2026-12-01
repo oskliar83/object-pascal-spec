@@ -1177,15 +1177,45 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
 
   Read AT a token of the construct, not after it: W1004 - W1007 at the
   unit's name, W1074 at the attribute's name, W1009 at the `:`, H2509 at
-  the type parameter, H2219 at the member's name. What the construct is,
-  per message, with the line each is reported at:
+  the type parameter, H2219 at the member's name, W1055 at the word
+  `published`, and a member named after a `.` on a value at its own name.
+
+  ⚠️ *Past the token after: `>`, and `<` after a name.* In two places the
+  compiler has read further than the token after the construct when it
+  raises the message, and the directives it passed count (dcc64 and dcc32
+  37.0, 2026-12-01):
+  - *A message raised when a binary operator is complete* - W1024 / W1073
+    of a sum or a product, W1000 - W1003 of a class operator - whose next
+    token is a `>` answers to the state at the token AFTER the `>`: `I + C
+    {OFF} > {ON} 0` warns, `I + C > {OFF} 0 {ON} then` does not (`I2` in
+    `I + C > I2 + 1`, the `(` in `I + C > (I2)`). Not before `>=`, `=`,
+    `<>`, `<=`, `in` (`I + C {OFF} >= {ON} 0` is silent), and not a
+    NAME's message: `OldV {OFF} > {ON} 0` is silent.
+  - *After `name <` the compiler tries a type-argument list*, and what it
+    read while trying stays read: a message raised at that `<` - the
+    name's own, or an operator's whose right operand ends in the name -
+    answers to the state where the attempt stops: the token after the `<`,
+    and, when that token is a name, the one after it. `OldV < {OFF} 0
+    {ON}` and `OldV < I2 {OFF} then {ON}` are silent, `OldV {OFF} < {ON}
+    I2` warns; the stop is the `+` in `OldV < I2 + 1`, the `(` in `OldV <
+    Fn(1)`, the `.` in `OldV < Rc.F`, the `,` in `P(OldV < I2, B)`, the
+    `)` in `(OldV < I2)`. `I + C < I2 then` reads its W1024 at the
+    `then`; `I + C * 2 < I2`, where no name stands before the `<`, at the
+    `<` itself. Not before `<=` and `<>`. A list that IS one is read to
+    its end: a name with type arguments answers at their closing `>`
+    (`TOld<Integer {OFF} > {ON}` is silent, in a declaration's type, a
+    cast and before `.Make` alike; `TPair<Integer, Byte>` at its `>`).
+  The row stands where it would without this - at the name, or at the
+  token after the right operand - on that token's line.
+
+  What the construct is, per message, with the line each is reported at:
 
   | Message | Reported at | State read at |
   |---|---|---|
-  | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.3) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not |
+  | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.3) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not. A member named after a `.` on a VALUE - an instance, a record, a pointer (dereferenced or not), a class reference, an interface, a call's result, a cast, an indexed element: `C.M`, `R.F`, `P^.F`, `CR.CM`, `MakeC.M`, `TC(G).M`, `Arr[0].M`, a field, a method, a class variable, a constant, a helper's method alike - is read AT its own name: `C . {OFF} V {ON} ;` is silent, `C . V {OFF} ; {ON}` and `C . VF {OFF} + {ON} 1` warn. A member named through a type or a unit (`TC.CM`, `TC.OldCreate`, `TR.S`, `U.OldP`, `U.TQ.CV`) and a bare name - inside a `with` too - at the token after. Before a `<`: above |
   | the same four, for a dispatched call's second message and a property's virtual accessor (2.5.3) | the `end` closing the routine | the token after that `end`: `C.V; {OFF} end {ON};` reports, `C.V; end {OFF};` does not, and an `{OFF} C.V; {ON}` around the call does not silence it |
-  | the same four, for a class's method bound to an interface's (2.5.3) | the class's line, and the token ending the type section | that token, for both |
-  | the same four, for a class operator an expression applies and for a conversion operator (2.5.3) | the token AFTER the expression: an operator's after its right operand (a conversion of one of its operands there too), an assignment's value's, an argument's, a condition's; a cast's and `Inc` / `Dec` / `Round` / `Trunc`'s after the `)` | that token: `A {OFF} + {ON} B;` and `A + {OFF} B {ON};` warn, `A + B {OFF}; {ON}` does not; `{OFF} A := {ON} 5;` warns, `A := 5 {OFF}; {ON}` does not |
+  | the same four, for a class's method bound to an interface's (2.5.3) | the class's line, and the token ending the type section - for a class nested in a class or a record, at any depth, the OUTERMOST section (the token after the outer type's `;`, or after the last type declared beside it). A generic class, a class nested in a generic type and a generic class nested in a plain one: the class's line alone | that token, for both - of the outermost section for a nested class, and for the single row of a generic one |
+  | the same four, for a class operator an expression applies and for a conversion operator (2.5.3) | the token AFTER the expression: an operator's after its right operand (a conversion of one of its operands there too), an assignment's value's, an argument's, a condition's; a cast's and `Inc` / `Dec` / `Round` / `Trunc`'s after the `)` | that token: `A {OFF} + {ON} B;` and `A + {OFF} B {ON};` warn, `A + B {OFF}; {ON}` does not; `{OFF} A := {ON} 5;` warns, `A := 5 {OFF}; {ON}` does not. An operator before `>`, or before `<` after a name: one token further, above (`A + B > {OFF} A {ON} then` and `A + B < A {OFF} then {ON}` are silent) |
   | the same four, for the methods a `for ... in` loop calls (2.5.3) | the token after the collection - the `do`; a virtual one once more at the `end` closing the routine | that token: `for I in {OFF} C {ON} do` warns, `for I in C {OFF} do {ON}` does not |
   | the same four, for a name in a `{$IF}` / `{$ELSEIF}` expression (2.5.3) | the name, inside the directive | the directive: `{OFF}` on the line above silences it, `{$IF OldK = 5} {OFF}` does not |
   | the same four, for an abstract method of a class constructed (2.5.3) | the token after the call, before the method's W1020 | that token: `TA.Create {OFF}; {ON}` is silent, `TA {OFF} .Create {ON};` warns |
@@ -1193,11 +1223,11 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1010 (a method hiding a virtual one, 12.2.3) | the method's name | the first token after the heading's `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`, `override`, `message`: `V5; {OFF} inline; {ON}` and `V; virtual; {OFF} abstract; {ON}` are silent, `V1; {OFF} virtual; {ON}` warns |
   | H2365, H2269 (an override's letter case, its visibility, 12.2.1) | the method's name; H2269 at the token after the binding directives when H2365 is said of the method too | the same token: `override; {OFF} final; {ON}` is silent, `{OFF} override {ON};` hints |
   | W1009 (a property hiding an inherited member, 13.1.1) | the `:` before the property's type | there: `property M3 {OFF} : {ON} Integer` is silent |
-  | W1055 (`published` without RTTI, 13.2.1) | the first `published` of the class | the token after that word |
+  | W1055 (`published` without RTTI, 13.2.1) | the first `published` of the class | AT that word: `public A: Integer; {OFF} published {ON} F: TObject` is silent, `published {OFF} F {ON}` warns - after a member, a visibility word (an empty section too), the heritage's `)`, an attribute. Only when the word stands directly after `class` is it the token after the word (`class published {OFF} F {ON}` is silent, `class {OFF} published {ON} F` warns; an empty section's `end`, a `public` that follows) |
   | W1020 (constructing a class with an abstract method, 12.2.4) | the token after the call | that token: `TA.Create {OFF}; {ON}` is silent |
   | H2509 (a type parameter named like a container's, 16.2.1) | the inner type parameter | there |
-  | W1029 (duplicate constructor, 11.3.1) | the line after the one the file ends on | the unit's final `end.` |
-  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | the token after the operator's right operand | the token after the right operand: `I + C {ON} > 0` and `I + {ON} C` warn, `I + C > 0 {ON} then` does not; `I > C {ON} then` warns, `I > C then {ON}` does not |
+  | W1029 (duplicate constructor, 11.3.1) | the line after the one the file ends on | the unit's final `.`: `end {OFF} . {ON}` and `end {OFF} .` are silent, `{OFF} end {ON} .` reports - with an initialization part too. A directive after the `.` is not read: `end . {OFF}` reports, `{OFF} end . {ON}` is silent |
+  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | the token after the operator's right operand | the token after the right operand - the `;`, the `)`, the next operator (`J := I + C {OFF} + {ON} 1` is silent; `=`, `>=`, `<=`, `<>`, `in`, `of`, `do`, `,`, `]` alike): `I + {ON} C` warns, `I > C {ON} then` warns, `I > C then {ON}` does not. A sum before `>`, or before `<` after a name, answers one token further, above: `I + C {ON} > 0` and `I + C > {ON} 0` warn, `I + C > 0 {ON} then` does not |
   | W1012, W1013, W1018, W1071, W1072 (a constant outside its target, a literal 0 for a pointer, a case label, a value its target does not hold; 2.6.2, 10.1.2, 5.3.2, 2.6.3) | the token AFTER the constant or the value - the `;`, `,`, `)`, `:` or `do` that follows it | that token: `{OFF} I := 3000000000 {ON};` and `I := {OFF} 3000000000 {ON};` warn, `I := 3000000000 {OFF}; {ON}` does not; `P := 0 {OFF}; {ON}` does not; `if B > 255 {OFF} then {ON}` does not |
   | W1057, W1058 (an implicit string cast, 7.3.2), W1014, W1061, W1062, W1063, W1064 (a constant truncated or narrowed, 7.1.3, 2.2.3) | the token AFTER the converted expression - the source of an assignment, an argument, an element - so the line of the `;`, `,` or `)` that follows it; for the operands of `+` or a comparison (4.7) the token after the RIGHT operand, for both | that token: `{OFF} U := A {ON};` and `U := {OFF} A {ON};` warn, `U := A {OFF}; {ON}` does not; `P(A {OFF}, {ON} A2)` does not; `U := A {OFF} + {ON} U2;` warns, `U := A + U2 {OFF}; {ON}` does not; `if A = U {OFF} then {ON}` does not |
   | W1059, W1060, W1044 (a string cast, 4.10) | the token after the cast's `)` | that token: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not |

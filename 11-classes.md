@@ -682,7 +682,7 @@ end;
   and `Create(AOwner: TComponent; AShow: Boolean); reintroduce; overload`
   are a pair; a `const X: string` and a `const X: JsonString` of an alias
   too). The rows come when the unit is complete - where, and that the
-  state is the one at the unit's final `end.`: 1.3.6. Under `-JPHNE` dcc64
+  state is the one at the unit's final `.`: 1.3.6. Under `-JPHNE` dcc64
   prints every row five times. dcc64 37.0 and the compilers named,
   2026-11-27.
 - ⚠️ *Calling `inherited Create` is OPTIONAL:* a descendant's constructor

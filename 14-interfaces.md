@@ -258,7 +258,7 @@ type
     TMyInt): LongInt` with `TMyInt = Integer` implements `A(X: Integer):
     Integer`), a default value (`A(X: Integer = 5)`) and visibility (a
     `strict private` method implements, and runs through the interface).
-  -   *`Integer` and `HRESULT` stand for each other, with a warning.* A
+  - ï¿½ *`Integer` and `HRESULT` stand for each other, with a warning.* A
     class method whose signature is the interface method's but for
     `Integer` where the other has `HRESULT` - in the result, in a value,
     `const`, `var` or `out` parameter, in an open array's element, in any
@@ -267,7 +267,13 @@ type
     on by default): once for each method bound so, at the class's line and
     once more at the line of the token ending the type section, both under
     the state at that token (a class under `{$WARN HRESULT_COMPAT OFF}` is
-    reported when the section's end is past the `ON`). `Integer` is the
+    reported when the section's end is past the `ON`). The section is the
+    OUTERMOST one for a class nested in a class or a record; a generic
+    class - `TD<T> = class(TInterfacedObject, II<T>)` with `A(X: T):
+    Integer` against `A(X: T): HRESULT`, or over `II<Integer>`, or over a
+    plain interface -, a class nested in a generic type and a generic class
+    nested in a plain one are reported at the class's line alone (1.3.6;
+    dcc64 and dcc32 37.0, 2026-12-01). `Integer` is the
     type under any of its names (`Longint`, `Int32`, `FixedInt`, an alias;
     `NativeInt` under dcc32, where it is `Integer`, and not under dcc64),
     `HRESULT` likewise (`TMyHR = HRESULT`). Nothing else is interchanged:
