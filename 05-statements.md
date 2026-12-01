@@ -1779,7 +1779,11 @@ end;
   argument's, `until` at the condition's); at the line of the routine's
   final `end` in the cases 5.8.2 names.
 - *Not a read*: a name inside `SizeOf`, `TypeInfo`, `Low`, `High` (the
-  list of 3.3.3) at any depth (`SizeOf(P^)`), a name in the right side of a
+  list of 3.3.3) at any depth (`SizeOf(P^)`), a name in the argument of an
+  `Initialize` / `Finalize` the compiler deletes (3.3.3 (c): `Initialize(Q^)`,
+  `Finalize(PInteger(Q)^)` - no W1036 at the call, and a later `X := Q^` is
+  the first read, W1036 there; `Initialize(Q)` itself counts as a store of
+  Q; dcc64 and dcc32 37.0, 2026-12-01), a name in the right side of a
   dead store that is removed (5.8.3), the variable of an in-place store
   nothing reads (`Inc(V);` alone is H2077 only).
 - *`try`.* A handler and a finally part start from what was assigned
