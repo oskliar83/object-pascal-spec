@@ -1220,14 +1220,59 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read: `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011 |
 
   Appendix C gives the position in the items that have one.
-- *After the unit's first error the routine-end messages stop*: a W1035
-  (as every message of 5.8) or
-  H2164 of a routine after an `E2003` is not reported - of the routine
-  holding the error, of every later one and of the unit's own variables -
-  the ones of the routines before it are; a parse-time message (W1000,
-  W1015, W1019, the `for` half of H2135, H2243), `{$MESSAGE}` and H2219
-  (decided where names are bound, 11.2.2) still are, while H2135 for a
-  `while` loop stops with the flow analysis.
+- *After an error the compiler says less* (dcc64 / dcc32 37.0, 2026-12-01).
+  It counts the errors of the whole compile, and a warning raised to an
+  error (`{$WARN X ERROR}`, `{$WARNINGS ERROR}`, `-W^X`, `DCC_X` =
+  `error`) is counted like any other. From the first one on:
+  - *No routine-end message of a body judged later.* The messages of 5.8
+    (W1035, W1036, W1037, H2077), H2164, the `while` half of H2135 and
+    H2443 / H2445 are said where a body ends, the bodies in the order of
+    their ends - a nested routine and an anonymous method before the
+    routine around them, the unit's own variables last. A body that ends
+    after the first error is not judged: after an `E2003` the routine
+    holding it, every later one and the unit's own variables say nothing,
+    the routines before it do (one that ends on the error's line before
+    the error too). A body whose judging has begun is finished: when one
+    of its own rows is the error - `function F1: Integer; begin end;
+    function F2: Integer; begin end;` under `-W^NO_RETVAL` is `E1035` for
+    F1 and nothing for F2 - its other rows are still said (`E1036`, then
+    W1035 and H2164 of the same function), and every body after it is
+    silent: the nested routines after a nested one, the routine around
+    it, the unit's variables.
+  - *No message of a pass at the end of a section or of the unit*: the
+    second W1008 (14.2.1, said where the type section ends) and W1029
+    (11.3.1, said at the unit's end) are not said once an error is
+    counted - of several W1029 raised to errors the first is said. What is
+    said where the text is read goes on: W1000 - W1003, W1009, W1010,
+    W1012, W1015, W1019, W1023, the first W1008 (at the class), the `for`
+    half of H2135, H2243, `{$MESSAGE}`; and so does H2219 (decided where
+    names are bound, 11.2.2).
+  - *A message beside the last one is not said.* A message of the kind
+    (error, warning, hint) of the message said last, on its line and at
+    most 10 columns from it, is dropped: with W1000 raised `Old; Old;` is
+    one `E1000`, and two when the second `Old` stands 11 columns after the
+    first; `A := U1; A := 'x';` is `E2003` alone; after an error anywhere
+    above `B:=I<C; B:=I<C;` is one W1023, where a compile with no error
+    says two. A message of another kind between the two brings the second
+    back (`E1023`, W1000, `E1023` on one line are three rows). The column
+    is the compiler's own for the message - mostly the token its state is
+    read at (the table above). The rows about a variable have none: two
+    `E1036` of one line are one row however far apart the reads, two
+    H2164 of one line after an error are one, while W1035 stands at its
+    `end` (`E1036` and `E1035` of a one-line function are both said). A
+    body's rows come in this order: H2077, W1037 from the last variable to
+    the first, W1036, W1035, H2164. So under `-W^` a case label out of
+    range is `E1012` alone - its `E1018` stands at the same place -, and
+    under `-W^BOUNDS_ERROR` it is `E1012` and W1018.
+  - *The next unit to compile ends the compile.* A `uses` entry reached
+    after an error that names a unit to be compiled now - not one compiled
+    already, not one found as a `.dcu` - is `F2063 Could not compile used
+    unit` at that entry, and nothing of the importer follows. That unit is
+    compiled first and its own messages are said, without the routine-end
+    ones (the count is the compile's). So with W1006 raised `uses UH1,
+    UH2;` over two deprecated units is `E1006` for UH1 and F2063 at UH2;
+    with UH1 the last entry the unit goes on. A unit that failed is F2063
+    at its importer's entry, as ever.
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown

@@ -1402,7 +1402,15 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   `TG<Integer>`, `Finalize(AA[0])`, `Finalize(S[1])`, `Initialize(Q^)`
   leave GI, AA, S and Q unused, and nothing in the argument is read -
   after `I := 0; Finalize(AB[I, 1])` the store to I is H2077 (dcc64 and
-  dcc32 37.0, 2026-11-30). (d) The target of a `with` whose body reads no
+  dcc32 37.0, 2026-11-30). A unit's or program's own variable is the one
+  exception: named by such a call in a routine, a method, a nested
+  routine, an anonymous method or the finalization part - itself, a field
+  or an element of it, not what a `^` in the designator points at - it is
+  used (`var GP: PChar; procedure T; begin Finalize(GP); end;` is H2244
+  and no H2164; `Initialize(GI)`, `Finalize(GR.A)`, `Finalize(GA[0])`
+  alike, while `Initialize(GQ^)` and `Finalize(GC.P^)` leave GQ and GC
+  unused), and named so in the initialization part or the main block it
+  is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) The target of a `with` whose body reads no
   member through it: `with V do GX := 1`, `with V do ;` - a `with` over
   a variable computes nothing by itself, a variable of a class type
   included. Which target a bare name goes through is 5.7's lookup: the
@@ -1464,10 +1472,13 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   and main block at its closing `end`. A `{$HINTS OFF}`
   around the declaration alone changes nothing.
 - **After an error.** dcc stops saying H2164 once the unit has an error:
-  routines that end before the first error's line are reported, the
+  routines that end before the first error are reported, the
   routine holding it and every later one are not, nor the unit's own
   variables. A unit that failed also ends the program's
   compilation (`F2063`), so nothing is said of the program's routines.
+  A warning raised to an error is such an error, and where it is a
+  routine-end row itself its own routine is still reported - with one
+  H2164 per line (1.3.6, "After an error the compiler says less").
 - **Object files.** A unit variable an object file linked with `{$L}`
   names is used by that file; nothing in the source shows it (a unit
   whose tables are read only by its object files gets no row).
