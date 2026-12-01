@@ -534,9 +534,10 @@ Not emitted by dcc 37.0: under `{$J-}` an assignment to a typed constant is
 | **Reported at** | the token after the label |
 | **Governed by** | [5.3.2](05-statements.md) |
 
-A case label outside a selector that is a subrange, beside the E1012 or
-W1012 the label takes for its value (5.3.2). The one shape that compiles is
-a 64-bit label over a subrange of a 4-byte host.
+A case label that, cut to the bytes of the selector's host, lies outside a
+selector that is a subrange - beside the E1012 or W1012 the label takes for
+its value (5.3.2). The one shape that compiles is a 64-bit label over a
+subrange of a 4-byte host.
 
 ```pascal
 type TX = 0..3000000000;
@@ -1465,7 +1466,8 @@ A := AnsiString(S);   // W1060 Explicit string cast with potential data loss fro
 | **Governed by** | [2.2.3](02-fundamental-types.md), [7.3.2](07-strings.md) |
 
 A character constant the compiler's code page does not hold as one byte,
-where an `AnsiChar` is expected (2.2.3, 7.3.2).
+where an `AnsiChar` is expected - a cast `AnsiChar(#$0100)` too, at the
+token after its `)` (2.2.3, 7.3.2).
 
 ```pascal
 var C: AnsiChar;
@@ -1510,8 +1512,10 @@ end.
 | **Reported at** | the token after the constant |
 | **Governed by** | [2.2.3](02-fundamental-types.md), [7.3.2](07-strings.md) |
 
-An `AnsiChar` constant that is no character of a multi-byte compiler code
-page (`--codepage:932`, `65001`), widened to a `WideChar`; never under a
+An `AnsiChar` constant - a literal or a cast, not one read through its
+name - that is no character of a multi-byte compiler code page
+(`--codepage:932`, `65001`), widened to a `WideChar`: assigned, passed,
+a `case` label, an operand of a comparison (`W = #$81`); never under a
 single-byte code page (2.2.3, 7.3.2).
 
 ```pascal
@@ -1534,8 +1538,10 @@ end.
 | **Governed by** | [7.3.2](07-strings.md) |
 
 The string form of W1063: a 1-byte constant that is no text of a multi-byte
-compiler code page, for a static array of `Char`; never under a single-byte
-code page (7.3.2).
+compiler code page - a literal (`#$9F#$9F` under 950), a cast
+(`AnsiString(#$81'x')` under UTF-8) - for a static array of `Char`; a
+`+` of it with a constant that is not 1-byte is a wide string and silent;
+never under a single-byte code page (7.3.2).
 
 ### C.2.66 W1065 Typecast of %s to %s is non-portable; code may run differently on 32bi...
 

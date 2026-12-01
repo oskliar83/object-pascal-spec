@@ -328,14 +328,26 @@ end;
   against INTEGER, never the selector: one outside -2147483648 ..
   2147483647 is `W1012`, a negative label over a UInt64 says nothing, and
   nothing is an error. And `W1018 Case label outside of range of case
-  expression` is added where the selector is a SUBRANGE: beside the E1012
-  of a label outside it (`case R of 20:` for `1..10`, `case ES of e3:`
-  for an enumeration's `e1..e2`, `5..20:` alike - not over a whole Byte
-  or ShortInt, which is the E1012 alone), and beside the W1012 of a 64-bit
-  label over a subrange of a 4-byte host when the label cut to 32 bits
-  lies outside it (`case XG of 9223372036854775807:` for a
-  `0..3000000000`: its low 32 bits are 4294967295; `4294967296` cuts to
-  0 and is the W1012 alone). Both rows stand at the token after the label.
+  expression` is added where the selector is a SUBRANGE (not over a whole
+  Byte or ShortInt, which is the E1012 alone; an enumeration's `e1..e2`
+  with a label `e3` alike): beside the E1012 or W1012 of a label that,
+  CUT TO THE SELECTOR'S HOST - its 1, 2 or 4 bytes, read with the host's
+  sign (2.6.1) - lies outside the subrange. So for a `1..10` (a ShortInt)
+  `20:`, `300:` (44) and `-20:` are E1012 + W1018 while `266:`,
+  `65546:` and `4294967306:` (each 10) are the E1012 alone; for a
+  `0..200` (a Byte) `300:` (44) and `100001:` (161) are the E1012 alone
+  and `4294968296:` (232) has both; for a `0..100000` (an Integer)
+  `5000000000:` (705032704) has both and `4294967296:` (0),
+  `4294967297:` and `4295067296:` (100000) the E1012 alone; for a
+  `0..3000000000` (a Cardinal) `9223372036854775807:` is W1012 + W1018
+  (4294967295) and `4294967296:` the W1012 alone. Each bound of a label
+  range is judged so: `5..20:` and `266..267:` (10, 11) for the `1..10`
+  are E1012 + W1018, `20..30:` both rows twice, `261..266:` (5, 10) one
+  E1012 - the high bound's E1012 right after the low bound's is the same
+  row and is said once. Both rows stand at the token after the label. Where
+  the label sits in the routine changes nothing (a method, a second
+  `case`); the W1018 beside a W1012 is not said in a routine that holds an
+  error. dcc64 / dcc32 37.0, 2026-12-01.
 - *`else`, not `otherwise`:* the keyword of the default branch is `else`.
 - *At least one branch; the `else` part may be empty.* `case I of end` is
   `E2029 Expression expected but 'END' found` and `case I of else S end`
