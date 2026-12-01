@@ -570,15 +570,60 @@ the code page changes; the character and pointer types are stricter.
   leading zeros change nothing (`#0233`), nor does a digit separator
   (`#$E_9`). dcc64 and dcc32 37.0, 2026-11-30. Alone it is its byte in every 1-byte target (`TCy := #$E9` is
   silent), in a literal of two characters or more it is read through the
-  compiler code page (`TCy := 'a'#$E9` under 1252: W1058 + W1062). In a
-  **multi-byte** compiler code page (`--codepage:65001`, 932) such a
-  constant that is no text of it - a lone lead byte, `#$E9` - stays 1-byte:
-  `U := #$E9` is `W1057 from 'AnsiChar' to 'string'`, `C := #$E9`
-  `W1063 Widening given AnsiChar constant (#$E9) to WideChar lost
-  information`, a Char array `W1064 Widening given AnsiString constant lost
-  information`; in a single-byte code page neither is ever said. A typed
+  compiler code page (`TCy := 'a'#$E9` under 1252: W1058 + W1062). A typed
   constant (`const K: AnsiString = 'x'`) and a `resourcestring` are
   variables of their type for all of this. dcc64 and dcc32 37.0, 2026-11-28.
+- *A cast of a constant to a 1-byte type is a 1-byte constant.*
+  `AnsiChar(#$81)`, `AnsiString(#$81'x')`, `ShortString(..)` and a true
+  constant naming one (`const KC = AnsiChar(#$81)`) hold the argument's
+  bytes - an argument that is wide, its characters in the compiler code
+  page - and are judged where they go as the next bullet says, named by
+  the cast's type. `AnsiChar(C)` of a character the code page does not
+  hold as one byte narrows it in the cast: `W1061` at the token after the
+  `)`, wherever the cast stands (`AC := AnsiChar(#$0100)`,
+  `PW(AnsiChar(#$0100))`, `if U = AnsiChar(#$0100)`; `AnsiChar(#$00E9)`
+  is silent under 1252 and W1061 under UTF-8), and the constant is then the
+  LAST byte of the character in the code page: under `--codepage:65001`
+  `W := AnsiChar(#$0100)` is W1061 and then `W1063 .. (#$80)`,
+  `AnsiChar(#$00E9)` `(#$A9)`. dcc64 and dcc32 37.0, 2026-12-01.
+- *A `+` of constants.* Two 1-byte constants make a 1-byte one (`#$81 +
+  #$81`, `KH + KH`, `AnsiChar(#$81) + AnsiChar(#$81)` - two AnsiChar
+  constants a ShortString constant: `R := #$81 + #$81` for a
+  RawByteString is silent where the literal `#$81#$81` is W1058). A 1-byte
+  constant beside any other (`'xy' + #$81`, `#$81 + 'xy'`, `'xy' +
+  AnsiChar(#$81)`, a true constant declared so) makes a wide `string`
+  constant, the 1-byte operand read through the compiler code page with no
+  row: `U := 'xy' + #$81` and `A := 'xy' + #$81` for a Char array are
+  silent under every code page, `R := 'xy' + #$81` is `W1058 from 'string'
+  to 'RawByteString'`. dcc64 and dcc32 37.0, 2026-12-01.
+- ⚠️ *A 1-byte constant that is no text of a multi-byte compiler code page
+  stays 1-byte* (`--codepage:65001`, 932, 936, 950; in a single-byte code
+  page nothing of this bullet is ever said). No text: under UTF-8 any
+  sequence that is not UTF-8 (`#$E9`, `#$80#$80`, `#$81'x'`); under a
+  double-byte page a lead byte with no trail byte of the page after it
+  (`#$81` alone under 932; `#$81#$81`, `#$9F#$9F`, `#$A0#$A0` under
+  950, where 932 reads each pair as one character) - a byte that is no lead
+  byte is a character (`#$80`, `#$A0`, `#$FF` under 932). The constant -
+  a literal, a cast of the bullet above, a `+` of two - is then widened
+  where it goes:
+
+  | where | row |
+  |---|---|
+  | a `string` / `WideString` (assigned, passed) | `W1057 Implicit string cast from 'AnsiChar' to 'string'` - `'AnsiString'` for two bytes or more, the cast's type for a cast (`'ShortString'`) |
+  | a `WideChar` - assigned, passed, an element, a `case` label, an operand of a comparison on either side (`W = #$81`, `#$81 = W`, `W < #$81`) | `W1063 Widening given AnsiChar constant (#$81) to WideChar lost information` |
+  | a static array of `Char` (assigned, passed; one byte too: `A := AnsiChar(#$81)`) | `W1064 Widening given AnsiString constant lost information` |
+  | a 1-byte target; compared or joined with a string (`U = #$81`, `U + #$81`, `W + #$81`, `S = #$81#$81`) | none |
+
+  Beside an AnsiChar in a `+` such a string constant keeps the value an
+  AnsiString (`S := AC + #$81#$81` is silent under UTF-8 and `W1058 from
+  'string'` under 1252). A constant read through its NAME says nothing for
+  a WideChar - `const KH = #$81`: `W := KH`, `PW(KH)`, `W = KH` and
+  `case W of KH:` are silent where `W := #$81` is W1063 - and is judged
+  like the literal everywhere else (`U := KH` W1057, `A := KH` W1064).
+  Not settled: `ShortString(#$81'x')` under a double-byte page (W1057 where
+  the pair is a character too), `'' + #$81` (a string of one character),
+  and a lead byte that meets the next operand's first byte across a `+`.
+  dcc64 and dcc32 37.0, 2026-11-28 and 2026-12-01.
 
 ### 7.3.3 Character arrays as strings
 
@@ -622,6 +667,13 @@ end;
   and `A := P` of a `PChar` are E2010 (`'array[0..3] of Char' and 'string'`
   / `'PWideChar'`). An array of another element (`array[0..3] of Byte`)
   takes no string constant either.
+- *The array joined with a 1-byte string constant* - a cast (`A +
+  AnsiString('ab')`), two AnsiChar constants joined (`#$81 + #$81 + A`), a
+  constant that is no text of a multi-byte code page (7.3.2) - is an
+  AnsiString with no row of its own: `S := A + AnsiString('ab')` is silent,
+  `U := A + AnsiString('ab')` the assignment's `W1057 from 'AnsiString' to
+  'string'`. Compared with one (`A = AnsiString('ab')`) it says nothing.
+  dcc64 and dcc32 37.0, 2026-12-01.
 - *From the array.* It is assigned to a string (`S := A`, whatever its low
   bound), concatenated (`S + A`) and compared with a string, a literal or
   another character array (`A = 'abc'`, `A = S`; 8.1.1) - but not with

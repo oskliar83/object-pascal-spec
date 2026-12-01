@@ -266,7 +266,12 @@ the 2009 Unicode migration.
   is W1061 where the code page lacks U+00E9); the other way,
   `W1063 Widening given AnsiChar constant (#$E9) to WideChar lost
   information`, is said only where the compiler code page is multi-byte and
-  the byte no character of it (7.3.2). dcc64 and dcc32 37.0, 2026-11-28.
+  the byte no character of it (7.3.2) - an assignment, an argument, a
+  `case` label, a comparison (`W = #$81`), not for a constant read through
+  its name. A cast `AnsiChar(C)` of a constant narrows it in the cast
+  (`AC := AnsiChar(#$0100)`: W1061 at the token after the `)`) and is an
+  AnsiChar constant of the byte left (7.3.2). dcc64 and dcc32 37.0,
+  2026-11-28 and 2026-12-01.
 - A single-quote 1-char literal is `Char`-compatible (B.6.1) - in
   parentheses too, and an inline `if` whose branches are each such a
   literal or a Char value: `Ch := ('x')`, `Ch := if B then 'a' else 'b'`,
