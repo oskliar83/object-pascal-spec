@@ -601,7 +601,7 @@ dcc32 37.0, 2026-11-29; `Extended` on the other targets in the first note):
   one written like a Currency (no exponent, at most four fractional digits)
   is a `Currency` constant under dcc32 and dcc64 alike (3.2.1) and infers
   `Currency` wherever `Extended` is 8 bytes (3.1.3).
--   *`W1066 Lost Extended floating point precision. Reduced to Double`*
+- ï¿½ *`W1066 Lost Extended floating point precision. Reduced to Double`*
   (`LOST_EXTENDED_PRECISION`, off by default) is the 64-bit compiler's
   message for a real literal whose value an 8-byte `Extended` does not
   hold: the compiler reads the literal as an 80-bit value - its decimal
@@ -1057,7 +1057,10 @@ where said - 2026-11-27)
     the class's line, and once more at the line of the token ending the
     type section (not for an `overload`). Both answer to the state at that
     token - a class under `{$WARN SYMBOL_DEPRECATED OFF}` is reported when
-    the section's end is past the `ON`. A descendant does not repeat its
+    the section's end is past the `ON`. A class nested in a type is bound
+    when the outermost type section is complete - its second row and the
+    state are that section's end; a generic class, and a class inside a
+    generic type, is reported at its own line alone (1.3.6). A descendant does not repeat its
     ancestor's interfaces. The interface's own marked method implemented by
     an unmarked one reports nothing.
   - *A class operator the compiler applies* (9.3.1) is a use of it, named
@@ -1121,8 +1124,10 @@ where said - 2026-11-27)
     descendant that overrides it reports nothing for it.
   dcc64 and dcc32 37.0, 2026-11-30 - the same rows from both.
 - *Where and under which state.* The message stands on the line of the
-  name and answers to the state at the token after the name (1.3.6, which
-  owns the positions - those of the second messages above too). dcc
+  name and answers to the state at the token after the name - a member
+  named after a `.` on a value (`C.M`, `R.F`) to the state at its own
+  name (1.3.6, which owns the positions - those of the second messages
+  above too). dcc
   prints a use in a type position, a member named through its type
   (`TC.OldClassM`), an operator and a conversion twice - the same line and
   text. The
