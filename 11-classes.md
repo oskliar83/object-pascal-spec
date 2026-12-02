@@ -129,7 +129,9 @@ type
   `CH = class helper for TC;` are each `E2029 'END' expected but ';'
   found` at the `;`, where dcc ends the type (`IFoo = interface;` and
   `D = dispinterface;` with no ancestor are forwards, 14.1.1). dcc64 37.0,
-  2026-12-02.
+  2026-12-02. When fields follow - `TR = record;` then `A: Integer;` and
+  `end;` - that one E2029 is all: dcc reads them as the record's body
+  (dcc64 37.0, 2026-12-02).
 - ⚠️ *A heritage clause cannot name a type declared LATER in the same `type`
   section* - like an ordinary type or const reference (`TA = record X: TB;
   end; TB = Integer;` is `E2003` too: there is no free forward reference
