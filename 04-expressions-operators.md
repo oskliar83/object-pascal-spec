@@ -1539,7 +1539,14 @@ Str(Val:0, S);          // width 0: no padding
   argument lists, that is where the callee resolves to `Write`/`Writeln`/`Str`.
 - ⚠️ Don't confuse with other `:` uses (declarations, case labels) - here it
   appears *inside* an actual-parameter list.
-- `:precision` is only meaningful for floating-point values.
+- `:precision` is only meaningful for floating-point values - and only
+  allowed there (dcc64 37.0, 2026-12-02): `Writeln(I:5:2)` of an integer,
+  a string, a Char or a Boolean is `E2054 Illegal type in Write/Writeln
+  statement`, `Str(I:5:2, S)` `E2034 Too many actual parameters`. A
+  `Variant` prints, but takes no width at all (`Writeln(V:5)` is E2054). The
+  width and the precision are integers: `Writeln(S:D)`, `(S:'a')`,
+  `(I:1.5)`, `(D:1:1.5)`, `(D:B)`, `(D:C)` and `Str(I:D, S)` are `E2008
+  Incompatible types`.
 - Additionally, `Write`/`Writeln`/`Read`/`Readln` accept an optional leading file
   variable - their arity/typing is fully compiler-magical.
 - *What prints:* integers, reals (Currency too), Booleans, characters,
