@@ -270,8 +270,14 @@ type
     `const`, `var` or `out` parameter, in an open array's element, in any
     number of places and either direction - implements it, and the class
     is reported `W1008 Integer and HRESULT interchanged` (`HRESULT_COMPAT`,
-    on by default): once for each method bound so, at the class's line and
-    once more at the line of the token ending the type section, both under
+    on by default): once for each place interchanged - each parameter and
+    the result count alone, so `B(X, Y: Integer; const Z: Integer):
+    Integer` against the HRESULT forms is four rows - of each method bound
+    so, at the class's line and once more at the line of the token ending
+    the type section; the end token carries the rows of EVERY class of the
+    section, so two such classes of one section stand twice there (the
+    same row repeated, one per class and place; dcc64 and dcc32 37.0,
+    2026-12-01). Both under
     the state at that token (a class under `{$WARN HRESULT_COMPAT OFF}` is
     reported when the section's end is past the `ON`). The section is the
     OUTERMOST one for a class nested in a class or a record; a generic

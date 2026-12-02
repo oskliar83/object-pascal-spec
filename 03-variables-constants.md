@@ -938,7 +938,10 @@ later day carries its date.
    the interface, enum values of its enumerations (and of nested ones -
    §2.2.4). A program's own name is a declaration of this step: `program
    P; var P: Integer;` is `E2004`, and `P.L` names its variable `L`
-   (dcc64 / dcc32 37.0, 2026-11-29; a unit's: 1.1.2).
+   (dcc64 / dcc32 37.0, 2026-11-29; a unit's: 1.1.2). A LOCAL variable of the
+   same name is no clash and the heading's name is no use of it: `program
+   P; procedure A; var P: PChar; begin end;` is `H2164` for it (dcc64 /
+   dcc32 37.0, 2026-12-01).
 5. **In a method of a NESTED type, the outer types' members**, the
    innermost outer type first (in `TA.TB.TC.M` a bare `N` is `TB.N` over
    `TA.N`), each with its ancestry - its own member or an ancestor's, of
@@ -1401,8 +1404,9 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   set, a pointer, a record or a static array of such - `Initialize(V)`
   after `V := 1` leaves the store with no H2077). The call is deleted
   whole, whatever designator it is given: `Finalize(GI.F)` over a
-  `TG<Integer>`, `Finalize(AA[0])`, `Finalize(S[1])`, `Initialize(Q^)`
-  leave GI, AA, S and Q unused, and nothing in the argument is read -
+  `TG<Integer>`, `Finalize(AA[0])`, `Finalize(S[1])`, `Initialize(Q^)`,
+  `Finalize(PInteger(Q)^)` (a cast and a `^`, a field or an element in
+  between alike) leave GI, AA, S and Q unused, and nothing in the argument is read -
   after `I := 0; Finalize(AB[I, 1])` the store to I is H2077 (dcc64 and
   dcc32 37.0, 2026-11-30). A unit's or program's own variable is the one
   exception: named by such a call in a routine, a method, a nested
@@ -1410,8 +1414,9 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   or an element of it, not what a `^` in the designator points at - it is
   used (`var GP: PChar; procedure T; begin Finalize(GP); end;` is H2244
   and no H2164; `Initialize(GI)`, `Finalize(GR.A)`, `Finalize(GA[0])`
-  alike, while `Initialize(GQ^)` and `Finalize(GC.P^)` leave GQ and GC
-  unused), and named so in the initialization part or the main block it
+  alike, while `Initialize(GQ^)`, `Finalize(PInteger(GE)^)` and
+  `Finalize(GC.P^)` leave GQ, GE and GC unused; a cast with no `^` after
+  it, `Initialize(PInteger(GA))`, is the variable itself), and named so in the initialization part or the main block it
   is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) The target of a `with` whose body reads no
   member through it: `with V do GX := 1`, `with V do ;` - a `with` over
   a variable computes nothing by itself, a variable of a class type
