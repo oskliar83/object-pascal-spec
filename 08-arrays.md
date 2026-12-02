@@ -161,6 +161,11 @@ type
 
 **Semantics & parsing notes**
 
+- The brackets hold one index type at least, and each `,` is followed by
+  one: `array[] of Integer` and `array[0..1, ] of Integer` are `E2029 Type
+  expected but ']' found` at the `]` (with `E2100 Data type too large` on
+  the same line), `array[0..1, , 0..1]` is `E2029 Type expected but ','
+  found` (dcc64 37.0, 2026-12-02).
 - `array[A, B] of T` is **sugar** for `array[A] of array[B] of T`: the two
   spellings are one type.
 - Element access `M[i, j]` is likewise `M[i][j]`.

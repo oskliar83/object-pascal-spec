@@ -191,6 +191,10 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
 > expected`; `const out X` reads `out` as the name (`E2029 ';', ')' or '='
 > expected but identifier 'X' found`), `out const X` is `E2067 Missing
 > parameter type` (`out` is a directive and a legal name, 6.2.4).
+>
+> Each `;` of the list is followed by a parameter: `procedure P(A:
+> Integer;)` is `E2029 Identifier expected but ')' found` at the `)`
+> (dcc64 37.0, 2026-12-02).
 
 > ⚠️ **The order in which actual-parameter expressions are evaluated is
 > unspecified by the language** - code must not rely on any particular order

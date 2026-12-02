@@ -306,6 +306,10 @@ type
 
 **Semantics & parsing notes**
 
+- An enumerated type has one element at least, and each `,` is followed by
+  one: `type E = ();` and `(a, b, )` are `E2029 Identifier expected but
+  ')' found` at the `)`, `(a, , b)` is `E2029 Identifier expected but ','
+  found` (dcc64 37.0, 2026-12-02).
 - ⚠️ *An element may carry attribute groups* (dcc64 37.0, 2026-11-20): `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)` and an
   anonymous `var V: ([Tag] v1, v2)` compile, the groups standing before the
   element's name, any number of them (`[A][B(1)] e2`). They are checked as

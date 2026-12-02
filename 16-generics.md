@@ -291,6 +291,8 @@ P := TPair<string, Integer>.Create('a', 1);
 
 **Semantics & parsing notes**
 
+- Each `,` of a type argument list is followed by a type: `TG<Integer, >`
+  is `E2029 Type expected but '>' found` at the `>` (dcc64 37.0, 2026-12-02).
 - ⚠️ **What `<` after a name means.** It opens a list of type arguments or
   is the less-than operator. The position and what the name DENOTES decide
   - never the tokens that follow the list (dcc64 37.0, 2026-11-29):
