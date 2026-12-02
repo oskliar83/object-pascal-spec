@@ -161,6 +161,19 @@ Obj.Method;
   *reference*; otherwise it is a *call*. The syntax does not tell the two
   apart; the expected type does.
 - *`@Foo`* is never a call: it is the routine's address (4.8).
+- *An expression that is no call is no statement* (dcc64 37.0,
+  2026-12-02): a variable, a field, a constant, a literal, an operator, a
+  dereference or an element written as a statement - `I;`, `C;` of an
+  object reference, `1 + 2;`, `-I;`, `not B;`, `'abc';`, `@P0;`, `nil;`,
+  `PI^;`, `S[1];`, `A[0];` - is `E2014 Statement expected, but expression
+  of type 'Integer' found`, naming the expression's type (`'string'` for a
+  string literal, `'Pointer'` for `@P0` and `nil`, `'Char'` for `S[1]`,
+  `'Variant'` / `'OleVariant'` for a Variant variable), whatever `{$X}`
+  says (a FUNCTION called as a statement is `{$X-}`'s business, 1.3.1).
+  Not so: a Variant's element (`V[0];` is a late-bound call and
+  compiles), a procedural variable (its call), and a relational operator
+  at the top - `I = 1;` is the parser's `E2029 ':=' expected but '='
+  found`, an assignment mistyped.
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
   no arg list) - relevant for the reference-vs-call decision.
@@ -1061,8 +1074,20 @@ end;
     (`label 10, 1_0;` is `E2004 Identifier redeclared: '10'`). dcc64 37.0,
     2026-11-29.
   - A negative or real number is `E2029`; two labels without a comma too.
-  - A label set twice is `E2073 Label already defined`.
-  - A label declared and used but never set is `E2074`.
+  - A label set twice is `E2073 Label already defined: 'A'`, at the
+    second setting - a nested one too (`A: begin A: ; end`).
+  - A label declared and used but never set is `E2074 Label declared and
+    referenced, but not set: 'A'`, at the label's declaration; declared
+    and never used it is nothing. A label set inside an `asm` block of the
+    same routine (`asm L: nop end`, before or after the `goto L`) is set:
+    no E2074; an `asm` block of another routine does not count (dcc32
+    37.0, 2026-12-02).
+  - The table is the ROUTINE's (or the main block's): a `goto` in a nested
+    routine to a label of the routine around it is `E2093 Label 'A' is not
+    declared in current procedure`, at the `goto`; a label of the outer
+    routine set in the nested one is `E2003 Undeclared identifier: 'A'`
+    there, and the outer routine's `goto A` then `E2074`. dcc64 37.0,
+    2026-12-02 (one program per case).
 - *Jump restrictions:* never **out of / into** a procedure or function. Into a
   structured statement dcc is more permissive than standard Pascal, and not
   uniformly (dcc64 37.0, 2026-09-26): a `goto` INTO a compound

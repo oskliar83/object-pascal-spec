@@ -76,6 +76,14 @@ begin Result := A + B; end;
   name is the enclosing scope's or `E2003` (1.3.1's table). Assigning
   the **function name** (`Add := …`) is the classic-Pascal equivalent and still
   legal. `Exit(value)` also sets the result (ch.05 §5.6.3).
+- *Where there is no `Result`* (dcc64 37.0, 2026-12-02): in a procedure,
+  a constructor (a record's too) or a destructor and the main block,
+  `Result` is `E2003 Undeclared identifier: 'Result'` - read, assigned
+  or under `@` alike. A routine
+  nested in a FUNCTION sees that function's `Result` (`function F:
+  Integer; procedure N; begin Result := 1; end;` compiles); an anonymous
+  method written in a function cannot capture it (`E2555 Cannot capture
+  symbol 'Result'`, 17.1).
 - ⚠️ *A function's own name in its body* is its result variable as an
   ASSIGNMENT'S TARGET alone - whole or in part (indexed, selected), from a
   routine nested in it too, a method's by its short name: `HexB[1] := C` in

@@ -513,7 +513,14 @@ the pinned `Acme.Forms` is not reached (dcc64 37.0, 2026-10-10).
 A name no step resolves is fatal: `F2613 Unit 'X' not found.`, from a
 program's `uses` and from a unit's alike. `F1027 Unit not found: 'System' or
 binary equivalents (.dcu)` is said of `System` alone, when the search path
-does not hold it (dcc64 / dcc32 37.0, 2026-11-29).
+does not hold it (dcc64 / dcc32 37.0, 2026-11-29). The fatal error ends
+the compile: nothing after it is reported, not even an error a unit EARLIER
+in the clause would explain - `uses U1, U2;` with `U2` missing and `U1`
+declaring `var Refresh: Integer` prints F2613 alone for a statement
+`Refresh;`, since `U2`, the later unit, would decide what `Refresh` is
+(3.3.2: the last unit of the clause wins). A tool that reads on past a
+missing unit has no verdict that rests on a name's binding (dcc64 37.0,
+2026-12-02).
 
 ⚠️ **A unit may exist only inside a package's `.dcp`, and is then found only
 through a LINKED package.** A `.dcp` holds the compiled units of a package

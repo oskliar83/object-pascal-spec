@@ -204,8 +204,9 @@ var
   `Ord(Succ(True))` is 2. dcc64 37.0, 2026-11-29.
 - Conditions in `if`/`while`/`until` guards require a Boolean type - no
   integer-to-Boolean coercion: `E2012 Type of expression must be BOOLEAN`, which
-  dcc32 37.0 reports for an integer, real, char, enum, set, array, pointer,
-  class, interface or procedural condition. It accepts three things that are
+  dcc32 37.0 reports for an integer, real, char, enum, set, array, pointer
+  (`nil` itself too, dcc64 37.0, 2026-12-02), class, interface or procedural
+  condition. It accepts three things that are
   no Boolean: a `Variant`, a `record` with an `Implicit` operator to `Boolean`
   (the same record with `Implicit` to `Integer` is `E2012`), and a record
   with `class operator True` (9.3.2). See the
@@ -515,7 +516,16 @@ type
   bound exceeds high bound`. One value is a subrange (`5..5`, `'a'..'a'`).
   An integer bound is read as an Int64, so a high bound above High(Int64)
   (`0..18446744073709551615`, `0..$FFFFFFFFFFFFFFFF`) is `W1012` and then
-  `E2011` - no subrange has UInt64 for its host.
+  `E2011` - no subrange has UInt64 for its host. The bound is the Int64 of
+  the same bits: `-5..$FFFFFFFFFFFFFFFF` is `-5..-1`, W1012 alone. 2^63
+  itself (`0..9223372036854775808`, `0..$8000000000000000`) is Low(Int64)
+  and E2011 with no W1012; every value above it, a named constant's too
+  (`const K = 18446744073709551615; T = 0..K`), takes the W1012 (dcc64
+  37.0, 2026-12-02). The low bound is compared with the high one by the
+  same rule wherever the bounds come from - a literal, a constant, an
+  enumeration value, `Ord(IsManagedType(T))` (20.3.1): `array[1..Ord(
+  IsManagedType(Integer))]` is E2011, the test the managed-type probes
+  rest on.
 - *The base type is the bounds' type, whatever spells them* (dcc64 37.0,
   2026-10-12): an enumeration value (`TWork = dMon..dTue`) makes an
   enumeration subrange and a constant (`const N = 5; TNeg = -N..N`) an

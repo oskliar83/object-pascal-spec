@@ -484,6 +484,26 @@ Low-level allocation for pointers - recap of [ch.10 §10.1.3](10-pointers-files.
 - These are by-reference intrinsics (ch.04 §4.11); first argument must be an lvalue
   pointer - except in `New`'s function form, `P := New(PObj, Init)`, whose
   first argument is a pointer TYPE.
+- *The first argument is of a pointer type, the size an integer.* Any
+  pointer is taken - a typed one, `Pointer` itself (`New(Pt)` compiles and
+  allocates nothing typed), `PChar`, `P^` of a pointer to a pointer. Every
+  other type of the first argument is E2008 Incompatible types, in all five:
+  a class instance, a class reference, an interface, a record, a string, a
+  `Variant`, an ordinal, a float, a procedural value, a literal (`New(5)`,
+  `Dispose(5)`, `FreeMem(5)`) - with one exception, `New` of a dynamic array,
+  which is E2255 New not supported for dynamic arrays - use SetLength
+  (`Dispose`, `GetMem`, `FreeMem` and `ReallocMem` of one are E2008). The
+  size of `GetMem`, `FreeMem` and `ReallocMem` that is no integer (`'a'`,
+  `1.5`) is E2008 too; `GetMem(P)` and `ReallocMem(P)` without one are
+  E2035 Not enough actual parameters, a third argument E2029 `')' expected
+  but ',' found`. `nil`: `Dispose(nil)` and `FreeMem(nil)` compile,
+  `New(nil)` and `GetMem(nil, 10)` are E2064 Left side cannot be assigned to
+  and `ReallocMem(nil, 1)` E2197 Constant object cannot be passed as var
+  parameter. A second argument of `New` / `Dispose` for a pointer to no
+  `object` is E2601 (`New(P, I)`: Procedure NEW needs constructor identifier
+  of 'TR', but undeclared identifier 'I' found) and E2019 Object type
+  required (`Dispose(P, P)`). dcc64 37.0, 2026-12-02 (one program per
+  case).
 - ⚠️ *A second argument names a member, not a variable in scope:* for a
   pointer to a legacy `object`, `New(P, Init(1))`, `P := New(PObj,
   Init(2))` and `Dispose(P, Done)` call a constructor or destructor of the

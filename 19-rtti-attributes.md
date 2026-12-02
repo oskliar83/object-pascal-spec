@@ -118,6 +118,13 @@ begin
   real types all have it. dcc64 37.0, 2026-11-29. A set of such an
   enumeration has it too: `TypeInfo(TFS)` for `TFS = set of TFlag`
   compiles (kind `tkSet`, its `CompType` nil; dcc64 37.0, 2026-12-02).
+- *What "assigned" means is the VALUES, not the `=`* (dcc64 37.0,
+  2026-12-02): an enumeration has type information exactly when each
+  value's ordinal is its position - 0, 1, 2, ... Written out to the same
+  values it keeps it (`(a = 0, b = 1, c = 2)`, `(a, b = 1, c)`); any other
+  ordinal loses it - a start above or below 0 (`(a = 1, b = 2)`,
+  `(a = -1, b)`), a gap (`(a, b = 5)`, `(a = 0, b = 2)`), a reversed order
+  (`(a = 1, b = 0)`): each is E2134.
 - Published members need type information for their types; the restrictions
   that follow are owned by 13.2.1.
 
