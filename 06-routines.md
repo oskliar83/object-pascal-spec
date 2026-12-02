@@ -98,12 +98,15 @@ begin Result := A + B; end;
   'F' might be undefined` (its rule is 5.8.5; dcc64 37.0, 2026-11-29). A function declared with
   no result type is `E2023 Function needs result type` (`function F; begin
   end;` with no earlier declaration of `F`; dcc64 37.0, 2026-11-29). A
-  heading with no body completes nothing, so it always names its result: a
-  method's in its class (`function F;` in a class body), an interface
-  section's, a `forward` one, an `external` one and a procedural type's
-  (`TF = function;`) are E2023 too, at the heading's `;`; a method's
-  implementation (`function TA.F;`) and a body completing a `forward` or
-  an interface declaration may drop it (6.1.2). The reverse, `procedure P:
+  heading that declares a routine always names its result: a method's in
+  its class (`function F;` in a class body), an interface section's, a
+  `forward` one and a procedural type's (`TF = function;`) are E2023 too,
+  at the heading's `;`, and so is an `external` one that completes
+  nothing. A method's implementation (`function TA.F;`), a body completing
+  a `forward` or an interface declaration and an `external` heading in an
+  implementation section completing an interface declaration (`function
+  F; external 'k.dll';` under `function F: Integer;`) may drop it (6.1.2).
+  The reverse, `procedure P:
   Integer` - a constructor's, a destructor's and a procedural type's
   `procedure: Integer` alike - is `E2025 Procedure cannot have a result
   type` at the `:`, the type read on. dcc64 37.0, 2026-12-02.
