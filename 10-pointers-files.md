@@ -135,7 +135,8 @@ type
   valid for any pointer/class/interface/procedural type.
 - *`U^` of an untyped `Pointer` is an untyped variable.* It has no type of
   its own: `I := U^` is `E2010 Incompatible types: 'Integer' and
-  'procedure, untyped pointer or untyped parameter'` and `U^ := 1` `E2015
+  'procedure, untyped pointer or untyped parameter'` (so to every typed
+  target, a pointer too, and E2008 to a ShortString; 2.6.1) and `U^ := 1` `E2015
   Operator not applicable to this operand type`. It is used under a cast
   (`Integer(U^)`), as the argument of an untyped `var` / `const` parameter
   (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
