@@ -350,8 +350,9 @@ begin
 **Semantics & parsing notes**
 
 - The qualifier must be the **TYPE**. `A.Create(1, 2)` through a *variable* of
-  that type is `E2671 Record, object, class type, or type helper required`
-  (dcc32 37.0) - the same error a **static** array gets:
+  that type is `E2018 Record, object or class type required` (dcc64 and
+  dcc32 37.0, 2026-12-02, System.SysUtils used or not; not E2671, as an
+  earlier text said) - the same error a **static** array gets:
   `TStat = array[0..1] of Byte; TStat.Create(1, 2)` is rejected.
 - `Create` is no member: the form belongs to the type itself, and its
   result type is the array type, as a constructor's is its class.

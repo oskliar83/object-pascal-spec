@@ -726,5 +726,8 @@ if S.StartsWith('http') then
   and `string.Copy(...)` are `class function ... static` members of the
   helper - not a compiler-made form like a dynamic array's `T.Create(...)`
   (8.2.3). They resolve only while a helper declaring them is active;
-  with none, `string.Create(...)` is `E2671 Record, object, class type, or
-  type helper required` (dcc32 37.0).
+  with none, `string.Create(...)` is `E2029 '(' expected but '.' found` -
+  `string` is a reserved word, read as the `string(...)` typecast - and
+  with System.SysUtils's helper active a member it does not declare
+  (`string.Nope(...)`) is `E2018 Record, object or class type required`
+  (dcc64 and dcc32 37.0, 2026-12-02; not E2671, as an earlier text said).

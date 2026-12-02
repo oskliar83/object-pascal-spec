@@ -62,8 +62,10 @@ type
   (`TCr<T: class> = class of T`), a distinct type (`TD<T> = type Integer`),
   a helper (15.3.1) and a plain alias - `TAl<T> = TList<T>` does not
   exist, so a short name for a family of instances is a derived class
-  (`TMyList<T> = class(TList<T>)`). An `object` type is `E2029 Identifier
-  expected` at its name.
+  (`TMyList<T> = class(TList<T>)`). An `object` type is
+  E2508 too (`TObjT<T> = object end;`); written `TO<T> = object` it is `E2029
+  Identifier expected` at the name only because `TO` is the reserved word
+  `to` (dcc64 37.0, 2026-12-01, g6 probe a16-object-generic).
 - ⚠️ *`<T, U>` is ONE parameter group carrying two names, not two groups* - the
   separator between groups is `;`, and `,` separates names **within** a group
   (`<T; U: class>` is two, `<T, U>` is one). After a `:` the `,` belongs
@@ -946,7 +948,8 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
 
   `Node.GetData<TItem>` (with or without `()`) is the generic one and a
   `TItem`; bare `Node.GetData` is the plain one and a `Pointer`
-  (`Node.GetData.Site` is E2671). Declaration order does not matter either
+  (`Node.GetData.Site` is E2018 - dcc64 and dcc32 37.0, 2026-12-02; not
+  E2671, as an earlier text said). Declaration order does not matter either
   way (dcc64 37.0, 2026-09-25, both orders).
 
   The filter works only WITHIN one overload set. When a derived class

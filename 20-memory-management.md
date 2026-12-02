@@ -410,9 +410,21 @@ type
   class or interface type - `[weak] FI: Integer;` and `[weak] FA:
   TArray<TObject>;` are `E2584 Weak attribute only allowed on fields and
   variables of type class or interface: FI`. It is accepted on a local
-  variable (`var [weak] O: TObject;`) and on a parameter (`const [weak] I:
-  IInterface`). `[unsafe]` has no such check (`[unsafe] FS: string;`
-  compiles). dcc64 37.0, 2026-10-30.
+  variable (`var [weak] O: TObject;`). `[unsafe]` has no such check
+  (`[unsafe] FS: string;` compiles). dcc64 37.0, 2026-10-30. The check
+  judges the declared type's kind: a procedural type other than `reference
+  to` (an interface, which passes), a method pointer, a class reference
+  (`TClass`), an enumeration, a set type, a record, a string, a pointer, a
+  dynamic array, `Variant`, an integer, a real or a Boolean is E2584, a
+  class or an interface passes. It is made for a field (a record's too), a
+  `class var`, a `var`-section variable and a routine's local, but not for
+  an inline variable (`var [weak] O: Integer := 0` compiles) nor a parameter
+  of any type or mode (`const [weak] I: Integer` compiles). Of a
+  declaration of several names (`[weak] FA, FB: Integer;`) only the first
+  name is checked, though the attribute applies to all (`[weak] FA, FB:
+  IInterface` zeroes both); two declarations on one line are each checked
+  (dcc64 37.0, 2026-12-01 and 2026-12-02, cov-g7 w_field_*, w_local_*,
+  w_param_*, w_two_names).
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
     managed (20.3.1).

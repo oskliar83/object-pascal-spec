@@ -393,7 +393,10 @@ a private member nothing uses is 11.2.2.
   all: a section word at the start of its body is `E2210 'public' directive
   not allowed in in interface type` (sic); after a method the word is read
   as that method's directive (`E2070 Unknown directive: 'private'`), and
-  `strict` as a field's name (E2209, 14.1.1). In a record `automated` is
+  so is `strict` (`procedure P; strict: Integer;` is `E2070 Unknown
+  directive: 'strict'`); only at the start of the body or after a property
+  is `strict: Integer;` a field, `E2209` (14.1.1). dcc64 37.0, 2026-12-01
+  (probe g5/c11_vis_interface_strict_name). In a record `automated` is
   `E2169 Field definition not allowed after methods or properties` at the
   word, as a field's name too (`record automated: Integer; end`).
 - *Members before the first section word* are `public` - `published` in a

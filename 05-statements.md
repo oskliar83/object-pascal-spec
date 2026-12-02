@@ -1035,7 +1035,17 @@ end;
   statement, a `while` or `for` body or a `case` branch compiles and runs (into
   a `for` body the counter is undefined - W1036 only); one into or out of a
   `try` statement, a `for-in` whose enumerator has a destructor, or a block
-  that declares an inline variable is E2127; one into either branch of an `if`
+  that declares an inline variable of a MANAGED type (a string, a dynamic
+  array, an interface, a Variant, a record with a managed field - `var X:
+  string;`, `var X := G` for a string `G`; the jump out of the block or into
+  it alike) is E2127; a block whose inline variables are not managed (an
+  Integer, a class instance, a `ShortString`) is no obstacle, and neither is
+  `var X := 'a'`, a Char (a one-character literal infers `Char`; `var X :=
+  'ab'` is a string and E2127). The jump compiles; a read after a jump INTO
+  the block is W1036. `Exit` and `Break` are not jumps of this kind (dcc64
+  37.0, 2026-12-01, cov-g3 probes `g1`..`g7`, `h1`..`h8`, `i1`..`i12`,
+  `j1`..`j8`; rechecked 2026-12-02).
+  One into either branch of an `if`
   - with or without an `else`, the target in a compound or not - does not
   compile (dcc64 37.0 stops with F2084 Internal Error).
 - *A `goto` target is looked up as a label only:* inside `with R do goto Done`
@@ -1238,9 +1248,18 @@ end;
   qualifier included. Four rules belong to the with position:
   1. *Only a record, an `object`, a class, an interface or a class
      reference opens a scope.* A target of any other type is `E2018
-     Record, object or class type required`, and every member named in
-     the body is then `E2003 Undeclared identifier` as well, the scope
-     never having opened: a literal and `nil` (`with 5 do`, `with nil
+     Record, object or class type required`, and the members named in
+     the body are then `E2003 Undeclared identifier` as well, the scope
+     never having opened - each NAME once per routine, at its first use
+     (`with P do` over `P: PRec`, `X := 1; X := 2` is one row; `X := 1; Y
+     := 2` two). E2018 stands at the `do`, and a first use on that line at
+     most 10 columns after it is dropped as a message beside the last one
+     (1.3.6): `with P do X := 1;`, `with P do I := X;` (`I` an Integer)
+     and `with 5 do X := 1;` are E2018 alone, while `with P do
+     Writeln(X);` is two rows, and so is `with P do` followed by `X := 1`
+     moved one column further than 10 (dcc64 37.0, 2026-12-01, cov-g3
+     `wp/w1`..`w7`, `v1`..`v6`; the column rule 2026-12-02).
+     The targets: a literal and `nil` (`with 5 do`, `with nil
      do`), a dynamic or static array (`with V.rgrc do` where `rgrc` is an
      `array of TRect` - indexing it, `V.rgrc[0]`, is what makes the target
      legal), a `Variant`, a procedural type - an anonymous-method type

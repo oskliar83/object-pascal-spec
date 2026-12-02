@@ -614,7 +614,11 @@ type
   that type under each of its names:
   - *The names of one intrinsic type.* A `record helper for Cardinal`
     applies to values declared `Cardinal`, `LongWord` and `UInt32` alike;
-    it is `E2671` on an `Integer`. Same for
+    on an `Integer` it is `E2003` where an `Integer` helper is active
+    (`System.SysUtils`'s) and `E2018 Record, object or class type required`
+    where none is; `Integer.Tw` written on the type name is E2018 either
+    way (dcc64 and dcc32 37.0, 2026-12-01 and 2026-12-02, g6 probe
+    a15-e2671; not `E2671`). Same for
     `Integer`/`LongInt`/`Int32`, `Char`/`WideChar` and
     `string`/`UnicodeString` (all dcc32 37.0), and `PChar`/`PWideChar`:
     of a `record helper for PWideChar` and a later `record helper for

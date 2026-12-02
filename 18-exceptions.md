@@ -16,7 +16,7 @@ ExceptPart  = "except" ( StatementList
                        | HandlerList [ "else" StatementList ]
                        | "else" StatementList ) ;
 HandlerList = ExceptionHandler { ";" ExceptionHandler } [ ";" ] ;
-ExceptionHandler = "on" [ Ident ":" ] TypeRef "do" Statement ;
+ExceptionHandler = "on" [ Ident ":" ] TypeName "do" Statement ;   (* a type NAME, not any TypeRef: 18.1.2 *)
 RaiseStmt   = "raise" [ Expression [ "at" Expression ] ] ;
 ```
 
@@ -69,6 +69,8 @@ end;
   not allowed before 'ELSE'`, also when S is an `if` without `else`, and
   `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
   37.0, 2026-10-10).
+- *A `try` with neither part* - `try S end` - is `E2125 EXCEPT or FINALLY
+  expected` at the `end` (dcc64 37.0, 2026-12-01, cov-g7 t_no_part).
 - ⚠️ *A `try` has exactly one of `except` and `finally`* - to have both,
   nest (`try try … finally … end except … end`). A second part is a block
   word that ends no construct of the statement list it stands in, and the
@@ -124,7 +126,18 @@ end;
   (`on E: IFoo`), a record and a class reference (`on E: TClass`) are each
   `E2021 Class type required`; any class is accepted, `TObject` included, and
   the `TypeRef` may be unit-qualified (`on E: System.SysUtils.Exception`) or a
-  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30. ⚠️ A
+  generic instance (`on E: EGen<Integer>`). dcc64 37.0, 2026-10-30.
+  ⚠️ *The handler type is a type NAME* (`TypeName`, B.11), not any `TypeRef`:
+  a keyword or a structured type spelled there is not read as a type -
+  `on E: string`, `on E: file`, `on E: array of Integer`, `on E: ^Integer`,
+  `on E: set of Byte`, `on E: record end`, `on E: (a, b)`, `on E: 1..2` and `on
+  string do` are each `E2029 Identifier expected but 'STRING' found` (the
+  keyword, `'^'`, `'('`, `number`, ... named at the offending token), a
+  nested name that is no type (`on E: TObject.ClassName`) is `E2005
+  'ClassName' is not a type identifier`, and a name declared as an array type
+  (`TArr = array of Integer`, `on E: TArr`) is the ordinary `E2021`. dcc64
+  37.0, 2026-12-01 (cov-g7 probes os1 - os15, local/cov-tests-2026-12/g7).
+  ⚠️ A
   compiler defect, not part of the rule: a routine with `try except on X:
   EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal Error:
   G16451` (2026-11-21).

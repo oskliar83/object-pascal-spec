@@ -553,7 +553,9 @@ const
     Extended constants (TExtendedHelper), not Double and Single.
   - a typecast to a user SUBRANGE type (`TSub(3)` with `TSub = 1..10`) keeps
     the subrange inside its own unit - no helper applies, `C.MaxValue` is
-    E2671, as for a variable of a subrange type - but read from ANOTHER unit
+    `E2018 Record, object or class type required` (System.SysUtils used or
+    not; dcc64 and dcc32 37.0, 2026-12-02 - not E2671, which no probe
+    produces), as for a variable of a subrange type - but read from ANOTHER unit
     the same constant binds by value (TShortIntHelper).
   - `var X := C` widens: an integer constant narrower than 32 bits gives an
     Integer (a `SizeOf` constant and `2147483647` give an anonymous 32-bit

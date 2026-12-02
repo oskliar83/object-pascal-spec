@@ -26,7 +26,11 @@ vcPublished])}`). Every other shape is `E1030 Invalid compiler directive:
 'RTTI'`: a bare `{$RTTI}`, an unknown clause word, a repeated clause, a mode
 word after a clause (`{$RTTI FIELDS([]) EXPLICIT}`), two mode words
 (`EXPLICIT INHERIT`), a comma between clauses, a clause with no parentheses
-(`FIELDS`) or with unbalanced ones. The argument is an ordinary constant
+(`FIELDS`) or with unbalanced parentheses (`FIELDS(([vcPublic])`). A bracket
+left open before the directive's own closing brace (`FIELDS([vcPublic}`) is
+`E2029 ']' expected but identifier '}' found` instead, and empty parentheses
+(`FIELDS()`) `E2029 Expression expected but ')' found` (dcc64 37.0,
+2026-12-01, cov-g7 d_unbalanced, d_empty_parens). The argument is an ordinary constant
 expression of the set type, resolved like code - a set constructor
 (`[vcPrivate..vcPublished]`, `[]`), a constant
 (`FIELDS(DefaultFieldRttiVisibility)`, one declared above), an expression
@@ -35,8 +39,10 @@ expression of the set type, resolved like code - a set constructor
 (`FIELDS(5)`, `FIELDS('x')`, `FIELDS([1])`), is `E2572 RTTI visibility set
 constant expression of type System.TVisibilityClasses expected` - reported
 beside the E2003 when a second element follows the undeclared one
-(`[NoSuch1, NoSuch2]`). What the directive means is in 19.2.1. dcc64 37.0,
-2026-10-30, 2026-11-21.
+(`[NoSuch1, NoSuch2]`) - and also when the argument is a bare undeclared name
+(`FIELDS(NoSuchConst)`: `E2003 Undeclared identifier: 'NoSuchConst'` and the
+E2572; dcc64 37.0, 2026-12-01, cov-g7 d_undeclared_const). What the directive
+means is in 19.2.1. dcc64 37.0, 2026-10-30, 2026-11-21.
 
 ---
 
@@ -93,13 +99,23 @@ begin
 
 **Semantics & parsing notes**
 
-- The argument is a type name (`E2133` otherwise) and the result is an
-  untyped `Pointer`: ch.04 4.11.
+- The argument is a type name and the result is an untyped `Pointer`: ch.04
+  4.11. One operand is read, and an operand that is no type - a variable, a
+  literal, `nil`, a call, a set constructor (`TypeInfo(I)`, `TypeInfo(1)`,
+  `TypeInfo(nil)`) - is `E2133 TYPEINFO standard function expects a type
+  identifier`; what follows the one operand is a syntax error:
+  `TypeInfo(1 + 2)` is `E2029 ')' expected but '+' found` and
+  `TypeInfo(Integer, Integer)` `E2029 ')' expected but ',' found`, and
+  `TypeInfo` with no parentheses is `E2029 '(' expected but ';' found`.
+  `TypeInfo(string)` compiles (dcc64 37.0, 2026-12-01 and 2026-12-02, cov-g7
+  ti_var_arg, ti_expr_arg, ti_no_arg, ti_two_args).
 - *An enumeration with assigned ordinals has no type information:*
   `TypeInfo(TFlag)` for `TFlag = (fA = 1, fB = 3)` is `E2134 Type 'TFlag'
   has no type info`. Ordinary enumerations, subranges, sets, records, static
   arrays, procedural types, typed pointers and `Pointer`, the integer and
-  real types all have it. dcc64 37.0, 2026-11-29.
+  real types all have it. dcc64 37.0, 2026-11-29. A set of such an
+  enumeration has it too: `TypeInfo(TFS)` for `TFS = set of TFlag`
+  compiles (kind `tkSet`, its `CompType` nil; dcc64 37.0, 2026-12-02).
 - Published members need type information for their types; the restrictions
   that follow are owned by 13.2.1.
 
@@ -424,7 +440,10 @@ type
   a lookup: `[Undeclared.X]`, and `[SysUtils.Undeclared]` under `uses
   System.SysUtils`, are W1074, but a unit qualifier is looked into -
   `[System.Undeclared]`, `[ThisUnit.Undeclared]` are E2003, the one case
-  where an unknown attribute is an error.
+  where an unknown attribute is an error - and the same bracket also draws
+  `W1074 Unknown custom attribute: 'Undeclared'` on the line, the W1074
+  naming the last segment (dcc64 37.0, 2026-12-01, cov-g7
+  r_dotted_system_undeclared, r_dotted_thisunit).
 - ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
   class's declaration and on the parameters of a method's implementation
   header, the class's OWN members are in scope (`[Qux]` for its nested
@@ -564,12 +583,15 @@ type
   | | a variable of another type | `E2033 Types of actual and formal var parameters must be identical` |
   | | a literal, a true constant, a typed constant | `E2197 Constant object cannot be passed as var parameter` |
   | `out` | a variable | E2026 |
-  | untyped `const U` | any | `E2036 Variable required` |
+  | untyped `const U` | a constant | `E2036 Variable required` |
+  | | a variable | E2026 (dcc64 37.0, 2026-12-01, cov-g7 k_untyped_const_var) |
   | a record with `Implicit` operators | a string constant an operator takes (`[TVal('x')]` for a record converting from `string`) | compiles |
   | | any other constant an operator takes (`[TR(1)]` with `class operator Implicit(A: Integer)`; `[TVal(1)]`, `[TVal(TObject)]`) | E2026 |
   | | a constant no operator takes (`[TR('x')]`) | E2010 `'TR' and 'Char'` |
-  | `Variant` | a string constant (`[TVa('x')]`) | compiles |
-  | | any other constant (`[TVa(1)]`) | E2026 |
+  | `Variant` | any scalar constant: a string, an integer, a real, a Boolean, a character, a true constant, an enumeration value, a constant expression (`[TVa('x')]`, `[TVa(1)]`, `[TVa(1.5)]`, `[TVa(True)]`, `[TVa(eA)]`) | compiles |
+  | | a variable (`[TVa(GV)]`) | E2026 |
+  | | `nil`, a class name, a `[...]` set constructor | `E2010 Incompatible types: 'Variant' and 'Pointer'` / `'class of TObject'` / `'Set'` (dcc64 37.0, 2026-12-01, cov-g7 var_1 - var_9; the earlier row, E2026 for an integer, is withdrawn) |
+  | | (what arrives) | a `Variant` argument compiles but its value does not reach the constructor: it receives Null (`'x'`, `1`, `True`, `#65`) or Empty (`1.5`, an enumeration value), or `GetAttributes` raises `EVariantBadVarTypeError` (`MaxInt`, `-1`, a true constant, `K * 2 + 1`) - dcc64 37.0, 2026-12-02 |
   | `PChar` | a string constant (`[TPc('abc')]`) | E2026 |
 
 - The type names in the messages are the assignment's (2.6.1): `1.5` is
@@ -758,6 +780,11 @@ type
   4. *An attribute class:* its arguments (19.3.5), then the token after
      them, which must be `,` or `]` - E2029.
   5. *The attachment* (19.3.6): E2289.
+- ⚠️ *An empty item is dropped as well* (dcc64 37.0, 2026-12-01, cov-g7
+  e_empty, e_trailing_comma, e_comma_only, e_double_comma): `[]`, `[TA,]`, `[,]`
+  and `[TA,,TB]` compile with one `W1074 Unknown custom attribute` per empty
+  item (`[,]` two) - the `TA` and `TB` beside it keep their meaning (RTTI
+  lists them; rechecked 2026-12-02).
 - ⚠️ *Any expression is accepted as an attribute, and dropped* (dcc64
   37.0, 2026-10-02): `['abc']`, `[1 + 2]`, `[-X]`,
   `[nil]`, `[(TA)]`, `[(TA)(1)]`, `[[1]]`, `[1..2]`, `[inherited]` compile with

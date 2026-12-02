@@ -114,7 +114,13 @@ type
   A visibility word is `E2210 'private' directive not allowed in in interface
   type` (sic), a field `E2209 Field declarations not allowed in interface
   type`. dcc64 37.0, 2026-10-30. E2210 holds for a dispinterface too (dcc64
-  37.0, 2026-11-29).
+  37.0, 2026-11-29). The field is E2209 where a member may start - at the
+  start of the body or after a property; after a method's `;` its name is
+  read as one more directive of that method, so `procedure P; F: Integer;`
+  is `E2070 Unknown directive: 'F'` - unless the name is itself a
+  directive: `procedure P; stdcall: Integer;` is `E2029 ';' expected but
+  ':' found` (dcc64 37.0, 2026-12-01, probe
+  g5/c11_vis_interface_strict_name; the directive name 2026-12-02).
 - ⚠️ *The body takes procedures, functions and properties, and nothing else*
   (dcc64 37.0, 2026-11-29): a `class procedure`, a `constructor` or
   `destructor`, a `const` or a `type` section is `E2029 'END' expected but

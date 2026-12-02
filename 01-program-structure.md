@@ -851,9 +851,9 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
             | "{$ELSE}" | "{$ENDIF}" | "{$IFEND}"
             | "{$DEFINE" Ident "}" | "{$UNDEF" Ident "}" ;
 (* Both spellings of B.2.2, names case-insensitive (1.3.1). Before the
-   closing brace each directive but $IFOPT takes text that is not read:
-   after the Ident, after the first complete ConstExpr, after ELSE, ENDIF
-   and IFEND (notes below). In the ConstExpr, Defined "(" Ident ")" tests a
+   closing brace each directive takes text that is not read: after the
+   Ident, after the SwitchLetter's sign, after the first complete ConstExpr,
+   after ELSE, ENDIF and IFEND (notes below). In the ConstExpr, Defined "(" Ident ")" tests a
    conditional symbol (1.3.7) and Declared "(" Designator ")" a declaration
    (1.3.9). *)
 ```
@@ -884,15 +884,19 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   Conditionals nest, 32 deep.
 - `{$IFOPT X+}` / `{$IFOPT X-}` tests the state of a switch (`{$IFOPT R-}`:
   range checking is off) - the option state of 1.3.1 at the directive. It
-  takes one letter and its sign, nothing else: a long name (`{$IFOPT
-  RANGECHECKS+}`), a group (`{$IFOPT R+,Q-}`), a blank before the sign, a
-  digit and a missing sign are each `E1030 Invalid compiler directive:
-  '$IFOPT'` (dcc64 37.0, 2026-11-29).
+  takes one letter and its sign: a long name (`{$IFOPT RANGECHECKS+}`), a
+  blank before the sign, a digit and a missing sign are each `E1030 Invalid
+  compiler directive: '$IFOPT'` (dcc64 37.0, 2026-11-29). What follows the
+  sign is not read, as after the symbol of `{$IFDEF}`: `{$IFOPT R-,Q+}` and
+  `{$IFOPT R-xyz}` test `R-` alone, and `{$IFOPT R+,Q-}` is no error - not
+  a group (dcc64 37.0, 2026-12-01 and 2026-12-02, probes `ifopt-group`,
+  `ifopt-trailing`).
 - *Text that is not read* (dcc 35.0 and 37.0):
   - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}` read the **leading
     identifier** of their argument and nothing after it: `{$ifdef CPU386)}`
     tests `CPU386`, `{$DEFINE FOO BAR}` defines only `FOO`, `{$UNDEF FOO)}`
     undefines `FOO`.
+  - `{$IFOPT}` reads its letter and sign and nothing after them (above).
   - `{$IF}` and `{$ELSEIF}` read the first complete expression (1.3.8).
   - Text after `{$ELSE`, `{$ENDIF` and `{$IFEND` is a comment: `{$ENDIF
     OTHERCPU}`, `{$ELSE !CPUX86}`.
@@ -944,7 +948,13 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     open: `E1030 Invalid compiler directive: '$ELSE'` (`'$ELSEIF'`,
     `'$ENDIF'`, `'$IFEND'`);
   - `{$ELSEIF}` after the `{$ELSE}` of its chain: `E2029 $IFEND expected but
-    $ELSEIF found` - although a second `{$ELSE}` is accepted;
+    $ELSEIF found` for an `{$IFDEF}`, `{$IFNDEF}` or `{$IFOPT}` chain,
+    `E2029 $ENDIF expected but $ELSEIF found` for an `{$IF}` chain - one
+    opened by `{$IF}` or made one by an earlier `{$ELSEIF}` (`{$IFDEF
+    X}{$ELSEIF False}{$ELSE}{$ELSEIF True}` says `$ENDIF`); under
+    `{$LEGACYIFEND ON}` both say `$IFEND`. A second `{$ELSE}` is accepted
+    (dcc64 37.0, 2026-12-01 and 2026-12-02, probes `elseif-after-else-if`,
+    `elseif-after-else-ifdef`);
   - `{$IFDEF}`, `{$DEFINE}` or `{$UNDEF}` with no symbol: `E2173 Missing or
     invalid conditional symbol in '$IFDEF' directive` (`'$DEFINE'`,
     `'$UNDEF'`);
@@ -1576,7 +1586,13 @@ resolve, and two values a declaration does not give.
   0)}` is False, `{$IF Defined(X) any words}` is `Defined(X)`, `{$IF
   SizeOf(Pointer) = 8 SizeOf(Integer) = 2}` is the first comparison. An
   operator left without its right operand is not such text: `{$IF not
-  Defined(X) or}` is E2015 (dcc64 37.0).
+  Defined(X) or}` is E2015 (dcc64 37.0), reported at the next token, after
+  which the directive swallows the first `{$ELSE}` or `{$ENDIF}` that
+  follows, the text up to the next one skipped: with only its own
+  `{$ENDIF}` it stays open - the fatal `E2280 Unterminated conditional
+  directive`; with an `{$ELSE}` branch both branches are skipped and the
+  code after `{$ENDIF}` compiles (dcc64 37.0, 2026-12-01 and 2026-12-02,
+  probe `if-trailing-or`).
 - ⚠️ *A name resolves by position, and only to an untyped constant.* The
   expression is evaluated against the declarations **as of that point in
   the file**, in the scope in effect at the directive (as `Declared` is,
@@ -1639,7 +1655,16 @@ resolve, and two values a declaration does not give.
   "Unresolvable" covers more than a name declared nowhere: a `var` and a
   typed constant are the same to `{$IF}` - `V > 1`, `TC <> 7` and `TC = 7`
   (with `const TC: Integer = 7`) all abort True, while the untyped `UC <> 7`
-  is False; `{$IF V}` bare is E2012 (dcc64 37.0, 2026-10-14).
+  is False; `{$IF V}` bare is E2012 (dcc64 37.0, 2026-10-14) - for an
+  `Integer` `V`. A `Boolean` var (`ByteBool`, `LongBool` and an alias
+  alike) aborts True in every shape, bare included - `V`, `not V`, `V and
+  False` - except where a short circuit skips it (`False and V` is False),
+  and `V > 1` is E2008. A typed `Boolean` constant's `not TB` aborts True;
+  bare `TB` depends on where it is declared, not on its value: False when it
+  is the first typed constant of the program or unit, True after another one
+  (`const A: Integer = 1; TB: Boolean = False;` - an earlier `const`
+  section counts too). dcc64 37.0, 2026-12-01 and 2026-12-02, probes
+  `if-bare-int-var`, `if-bare-boolean-var`, `if-typed-bool-const`.
 
   The True cases are an **abort**, not a value: the verdict goes to the top
   of the directive and the rest of the expression is discarded. All four of
