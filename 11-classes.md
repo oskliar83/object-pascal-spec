@@ -970,4 +970,10 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
   Done)`, `Dispose(P, Init)`, `Dispose(P, Proc)`, `Dispose(P, Nope)`, `P :=
   New(PO, Proc)` over `TO1 = object constructor Init; procedure Proc;
   destructor Done; end`, a descendant's pointer, and `TRec = record`.
+  The second argument is the pointee's member even inside a method whose
+  own type has a constructor of the name: `New(Next, Init)` in an
+  `object`'s method and `New(FP, Init)` in a class's are no call through
+  Self (6.3.3). Which members the pointee has is known only from its whole
+  ancestry: with an ancestor in a unit that cannot be read, dcc stops at
+  that unit (F2613) and judges no second argument.
 - *AST:* `ObjectType { … }` (value-type OOP node).

@@ -437,6 +437,17 @@ type
   class` passes (dcc64 37.0, 2026-12-02, probed as `type T1 = class [weak]
   F: X; end` for X each of the above, a named `reference to procedure`
   type, a `procedure` type, a `procedure of object` type and `TClass`).
+  The rule is one for every type parameter - a type's, a method's (`procedure
+  TC.M<T>; var [weak] L: T;`) and a generic type's as its method body sees
+  it (`procedure TG<T>.M; var [weak] L: T;`): it passes when a constraint
+  makes it a class or an interface - `class` (with `constructor` too), a
+  class type, an interface - and is E2584 when it has none of them: no
+  constraint, `record`, `unmanaged`, or `constructor` alone. A constraint
+  dcc refuses (`T: TObject`, E2510) counts as none (dcc64 37.0, 2026-12-02,
+  probed as `TG1<T: record> = class [weak] F: T; end` through `T:
+  constructor`, `T: class, constructor`, `T: IInterface`, `T: unmanaged`
+  and `T: TObject`, and `TC = class procedure M<T>; end` with each of
+  those constraints on M).
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
     managed (20.3.1).

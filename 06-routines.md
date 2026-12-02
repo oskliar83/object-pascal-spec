@@ -1124,6 +1124,25 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     Create(X: Integer); overload;` beside an ancestor's constructor, called
     as `Create(1)`) is a plain call. Probed as `type TC = class constructor
     Create; procedure M; end` with each body above, and `TR = record`.
+    The name need not be called: its address (`P := @Create`, `@Self.Create`),
+    a method pointer assigned (`F := Create` for `F: function: TC of
+    object`) and `NameOf(Create)` are E2382 too. Under `with` the name goes
+    to the target that has it, the last listed first: `with Self do Create`
+    and `with Self, R do Create` (R a record with no `Create`) are E2382,
+    `with Self do Create` in a constructor's own body or a class method
+    compiles. A record's `static` class method is E2382 alike (`class
+    function Make: TR; static; begin Result := Create(1); end`), and so is a
+    routine nested in any static one. The one place a bare constructor
+    name is no call through Self is the second argument of `New` and
+    `Dispose` (11.5): `New(Next, Init)`, `Next := New(PNode, Init)` and
+    `New(Result, Init(1))` name the constructor of the pointer's `object`
+    type, in an `object`'s own method as in a class's, and compile even when
+    the method's own type has a constructor of the name (dcc64 37.0,
+    2026-12-02, probed as `type TNode = object Next: PNode; constructor
+    Init; procedure Grow; end` with `procedure TNode.Grow; begin New(Next,
+    Init); end`, `TC = class FP: POb; procedure M; end` with `New(FP,
+    Init)` and `New(Self.FP, Init)`, and each `with` and `static` body
+    above).
 
 ### 6.3.4 Viability: every argument must convert
 
