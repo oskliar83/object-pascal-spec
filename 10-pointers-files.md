@@ -135,7 +135,8 @@ type
   valid for any pointer/class/interface/procedural type.
 - *`U^` of an untyped `Pointer` is an untyped variable.* It has no type of
   its own: `I := U^` is `E2010 Incompatible types: 'Integer' and
-  'procedure, untyped pointer or untyped parameter'` and `U^ := 1` `E2015
+  'procedure, untyped pointer or untyped parameter'` (so to every typed
+  target, a pointer too, and E2008 to a ShortString; 2.6.1) and `U^ := 1` `E2015
   Operator not applicable to this operand type`. It is used under a cast
   (`Integer(U^)`), as the argument of an untyped `var` / `const` parameter
   (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
@@ -406,5 +407,22 @@ var
   of another type `E2010 Incompatible types: 'Integer' and 'Double'` (a
   `Byte` too: `'Integer' and 'Byte'`), and a width (`Write(F, I:5)`) `E2029
   ',' or ')' expected but ':' found`. A value with no text form written to
-  a `Text` (a record) is E2054.
+  a `Text` (a record) is E2054; to a typed file of it, it is what goes
+  (`Write(FRec, R)` of a `file of TRec`, `Write(FE, E)` of a `file of TE`
+  compile). Passed as a variable, an unassigned local
+  written to a typed file is no read: `Write(F, I)` gives no `W1036`
+  (5.8), which `Write(T, I)` to a `Text` and `Writeln(I)` do.
+
+  The type is checked BEFORE the variable (dcc64 37.0, 2026-12-02): to a
+  `file of Integer`, `Write(F, I + 1)`, `Write(F, K)` of a true constant
+  and `Write(F, I, 5)` are E2036 while `Write(F, 'a')`, `Write(F, 1.5)`
+  and `Write(F, Integer(D))` are E2010 / E2089 first, and `Write(F, KT)`
+  of a typed constant compiles. `Read(F, 5)` of a typed file is E2008.
+  `Read` / `Readln` of a `Text` (the console too) into what is no variable
+  (`Read(T, 1)`, `Read(T, I + 1)`, `Readln(T, K)`, `Readln(5)`) is `E2064
+  Left side cannot be assigned to` (5.1.1). `BlockWrite(U, 5, 1)` and
+  `BlockWrite(U, I + 1, 1)` are E2036, `BlockRead(U, 5, 1)` E2197. `Str(I,
+  S)`'s second argument is written as by `:=`: `Str(I, P)` of a PChar and
+  `Str(I, S + S)` are E2064 (with W1057), `Str(I, 5)` and `Str(I, D)` of a
+  Double E2008.
 - *AST:* `FileType { elementType? }`.

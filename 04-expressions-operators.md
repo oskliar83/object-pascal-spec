@@ -1200,6 +1200,28 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   `@(TFoo.M)` `E2076`; of a variable, field, element or dereference they
   change nothing (`@(R.F)`, `@(A[1])`, `@(P^)` give the addresses of `@R.F`,
   `@A[1]`, `@P^`).
+- ⚠️ *What `@` takes no address of* - `E2036 Variable required` (dcc64
+  37.0, 2026-12-02): a literal (`@5`, `@'abc'`, `@nil`), an operator's
+  value (`@(I + 1)`, `@-I`), a function's result (`@F()`), `@@I` of a
+  variable that is not procedural, a TRUE constant of any type (`@K` of
+  an integer, string, Char, enumeration, real, nil, Boolean, set
+  constant; `@True`) and an enumeration value - a typed constant (`@KT`)
+  and a resourcestring take one; `@Write` / `@Writeln` / `@Read` /
+  `@Readln` / `@Exit` / `@Halt` (the other intrinsics are E2029 / E2008);
+  `@(PP)` of a procedural variable in parentheses. A METHOD through an
+  instance is a closure, no address: `@O.M`, `@O.CM` of a class method,
+  `@R.M` of a record's, `@CR.CM` through a class reference, and a bare
+  `@M` / `@Self.M` / `@CM` inside an instance method (`PM := @M`,
+  `Take(@M)`, `Addr(O.M)`, `{$T+}` alike) - through the TYPE they compile
+  (`@TC.M`, `@TC.CM`, `@TR.M`), and so does a `static` method through an
+  instance (`@R.CS`). Inside a CLASS method that is no `static` one, whose
+  Self is a class reference, a bare `@CM` of a class method and `@Self.CM`
+  are that `E2036` too, in a routine nested in it as well, while `@SM` of
+  a static one and `@TC.CM` compile; inside a `static` class method (no
+  Self) `@CM` compiles, and so does, in a record's static class method,
+  `@CM` of another (dcc64 37.0, 2026-12-02). Inside a class method `@M`
+  of an instance method and `@CR.M` are `E2124 Instance member 'M'
+  inaccessible here`. `@(I)`, `@(O)`, `@PR^` and `@@PP` compile.
 - *Extent:* `@` reaches over the whole selector chain after it - `@R.F` is
   `@(R.F)`, `@A[1]` is `@(A[1])`, `@P^` is `@(P^)`.
 - ⚠️ *`@` takes an INSTANCE method's address through the CLASS name, no
@@ -1395,12 +1417,18 @@ Btn := TButton(Sender);     // unchecked reference cast
 
   | source -> target | result |
   |---|---|
-  | scalar -> scalar, where a scalar is an integer, a character, a Boolean, an enumeration, a pointer, a class reference, an object, a long string or a dynamic array | accepted whatever the two sizes; the bits are cut or extended: `Byte(I)`, `Int64(I)`, `TE(I)`, `Integer(E)`, `Boolean(I)`, `Char(I)`, `Char(E)`, `TE(Bo)`, `Pointer(I)`, `PInteger(I)`, `Integer(P)` and `Integer(Obj)` (the low 32 bits on Win64), `NativeInt(P)`, `TObject(P)`, `TObject(I)`, `TFoo(Obj)`, `PInteger(Obj)`, `TClass(P)`, `Pointer(Cls)`, `Pointer(S)`, `string(P)`, `Pointer(DynArr)`, `TArray<Integer>(P)`, `NativeInt(S)`, `NativeInt(Cls)` |
+  | scalar -> scalar, where a scalar is an integer, a character, a Boolean, an enumeration, a pointer, a class reference, an object or a dynamic array | accepted whatever the two sizes; the bits are cut or extended: `Byte(I)`, `Int64(I)`, `TE(I)`, `Integer(E)`, `Boolean(I)`, `Char(I)`, `Char(E)`, `TE(Bo)`, `Pointer(I)`, `PInteger(I)`, `Integer(P)` and `Integer(Obj)` (the low 32 bits on Win64), `NativeInt(P)`, `TObject(P)`, `TObject(I)`, `TFoo(Obj)`, `PInteger(Obj)`, `TClass(P)`, `Pointer(Cls)`, `Pointer(DynArr)`, `TArray<Integer>(P)`, `NativeInt(Cls)`, `Byte(DynArr)` |
+  | a long string or an interface <-> an integer, a character, a Boolean or an enumeration | the SAME size only - a pointer's: `NativeInt(S)`, `Int64(S)` and `UInt64(II)` on Win64, `string(I64)`; another size is `E2089`: `Integer(S)`, `Byte(SA)`, `Cardinal(S)`, `Char(S)`, `AnsiChar(S)`, `Boolean(S)`, `LongBool(S)`, `TE(S)`, `Integer(II)`, `string(I)`, `string(B)`, `AnsiString(I)`, `string(Bo)`, `string(E)`, `IInterface(I)`. A CHARACTER to a string converts (`string(C)`, `string(AC)`, `WideString(C)`). To or from a pointer, an object, a class reference or another string kind any size goes: `Pointer(S)`, `string(P)`, `TObject(S)`, `TClass(S)`, `PChar(S)`, `string(II)` |
+  | a long string, an interface, a pointer, an object or a class reference -> a real | the same size only: `Double(S)`, `Currency(S)`, `Extended(S)`, `Double(P)`, `Double(Obj)` on Win64; `Single(S)`, `Single(II)`, `Single(P)`, `Single(Obj)` are `E2089` |
+  | a character, a Boolean or an enumeration -> a real | `E2089`: `Double(C)`, `Double(AC)`, `Single(E)`, `Currency(Bo)`, `Double(BB)`, `Double(LB)` (an integer converts: `Double(W)`) |
+  | ShortString -> anything | `E2089` (`Integer(SS)`, `Word(SS)`, `Char(SS)`, `AnsiChar(SS)`, `Boolean(SS)`, `Double(SS)`, `Currency(SS)`, `Pointer(SS)`, `TObject(SS)`, `TClass(SS)`) but to a string (`string(SS)`, `AnsiString(SS)`), a character pointer (`PChar(SS)`, `PAnsiChar(SS)`, `PWideChar(SS)`) and a record, static array or set of its size (`TA256(SS)` for 256 bytes) |
+  | -> ShortString | `E2089` from an integer, a real or an untyped pointer (`ShortString(I)`, `ShortString(D)`, `ShortString(P)`); a character or a string converts (`ShortString(C)`, `ShortString(S)`) |
+  | a Variant -> | a character, a pointer, an object or a class reference `E2089` (`Char(V)`, `AnsiChar(V)`, `WideChar(V)`, `Pointer(V)`, `PChar(V)`, `PAnsiChar(V)`, `TObject(V)`, `TClass(V)`); a record, static array or set by its size (24 bytes on Win64: `TR24(V)` compiles, `TR8(V)`, `TS8(V)`, `TS64(V)`, `TA8(V)` are E2089); an integer, a Boolean, an enumeration, a real, a string or an interface converts (`Integer(V)`, `Boolean(V)`, `TE(V)`, `Single(V)`, `Currency(V)`, `string(V)`, `IInterface(V)`) |
   | integer -> real | the value converts: `Double(I)`, `Single(I)`, `Extended(I64)`, `Currency(I)` |
   | real -> real | the value converts: `Single(D)`, `Double(Sg)`, `Double(Ex)`, `Currency(D)`, `Double(Cu)` |
   | real -> any ordinal | `E2089 Invalid typecast` (next bullet) |
-  | record, static array or set <-> anything of the SAME size, a real included | accepted, the bits reinterpreted, an expression too: `TRec4(I)`, `Integer(Rec4)`, `TRec4(I + 1)`, `TRec8(I64)`, `Int64(Rec8)`, `Int64(Arr8)`, `TArr4(I)`, `TArr8(Rec8)`, `TRec8(D)`, `Double(Rec8)`, `TRec4(Sg)`, `Byte(S8)` and `TS8(B)` of a `set of 0..7` |
-  | record, static array or set <-> another size | `E2089`: `TRec4(Rec8)`, `TRec4(I64)`, `TArr4(Arr8)`, `Byte(Rec8)`, `TRec8(Arr4).A`, `Byte(St)` and `Integer(St)` of a `set of Byte` |
+  | record, static array or set <-> anything of the SAME size, a real included | accepted, the bits reinterpreted, an expression too: `TRec4(I)`, `Integer(Rec4)`, `TRec4(I + 1)`, `TRec8(I64)`, `Int64(Rec8)`, `Int64(Arr8)`, `TArr4(I)`, `TArr8(Rec8)`, `TRec8(D)`, `Double(Rec8)`, `TRec4(Sg)`, `Byte(S8)` and `TS8(B)` of a `set of 0..7`; a string, an interface, a pointer and an object count by their size (`TRec8(S)`, `TS64(S)`, `Pointer(Rec8)`, `string(Rec8)`, `Currency(S64)` of a `set of 0..63`) |
+  | record, static array or set <-> another size | `E2089`: `TRec4(Rec8)`, `TRec4(I64)`, `TArr4(Arr8)`, `Byte(Rec8)`, `TRec8(Arr4).A`, `Byte(St)` and `Integer(St)` of a `set of Byte`, `Word(S8)`, `TS8(I)`, `TS8(C)`, `TRec8(C)`, `TRec8(Bo)`, `TArr8(I)`, `string(Rec4)`, `Pointer(Rec4)`, `TS8(S)`, `TA256(S)` |
   | `Pointer` -> a procedural type or a `reference to` type | accepted: `TProc0(P)`, `TRef(P)` |
   | a method pointer <-> `Pointer` | `E2089` both ways (`TMeth(P)`, `Pointer(M)`): two pointers wide |
   | an interface | 14.5.1 |
@@ -1416,7 +1444,48 @@ Btn := TButton(Sender);     // unchecked reference cast
   := 1` and `Int64(I) := 1` are `E2064 Left side cannot be assigned to`;
   `Int64(D) := 1` over a Double is `E2089 Invalid typecast`, and `Double(I64)
   := 1.5` `E2064` - an integer to a real type is a conversion, never a
-  variable cast. dcc64 37.0, 2026-10-31; the last 2026-11-29.
+  variable cast. dcc64 37.0, 2026-10-31; the last 2026-11-29. The rule
+  holds over the pointer-sized kinds too, so it follows the platform:
+  `Pointer(NI)` of a NativeInt, `NativeInt(P)`, `TObject(P)`, `Pointer(O)`
+  of an object and `Pointer(S)` of a string compile, `Pointer(I)` of an
+  Integer is E2064 on Win64. A cast of what is no variable is no variable
+  (`Integer(I + 1)`, `Integer(5)`, `Integer((I))`: E2064), and `Inc` /
+  `Dec` take the same casts (`Inc(Cardinal(I))` compiles, `Inc(Byte(I))`
+  is E2064; 6.2.3). dcc64 37.0, 2026-12-02. A real to a real on the left
+  is a variable cast between the SAME type only, whatever the sizes:
+  `Currency(D)`, `Double(Cu)`, `Comp(D)`, `Double(Cm)`, `Comp(Cu)` and
+  `Currency(Cm)` are `E2064`; `Double(D)`, `TD(D)` and `Double(T)` of a
+  `TD = type Double` and `Extended(D)` / `Double(E)` on Win64 (one type
+  there, 2.3.1) compile, the last two `E2064` on Win32. `Real` is `Double`
+  (`Real(D)`, `Double(R)` compile, `Real(R48)` and `Real48(R)` are
+  `E2064`) except under `{$REALCOMPATIBILITY ON}` (next bullet). A record
+  of another size is `E2089` on the left too (`Integer(R) := 1` of a
+  16-byte record). dcc64 and dcc32 37.0, 2026-12-02.
+- ⚠️ *Sizes the declarations do not show.* Every size rule above compares
+  the layout dcc gives, and three inputs of it sit outside the field list
+  (dcc64 and dcc32 37.0, 2026-12-02):
+  - `[Align(N)]` on a RECORD type raises its alignment, and its size rounds
+    up to it: `[Align(16)] TRA = record A: Integer; end` is 16 bytes
+    (`TA16(R)` and `TRA(A16)` compile, `TA4(R)`, `Integer(R)` are
+    `E2089`), `[Align(8)]` over the same is 8 (`Int64(R)`, `TR(I64)`
+    compile); a smaller N changes nothing (`[Align(2)]` leaves it 4), a
+    record holding one - as a field or an array element - grows with it
+    (`record X: TRA end` and `array[0..0] of TRA` are 16), and on a FIELD
+    it aligns that field (`record [Align(8)] A: Integer; end` is 8). On an
+    array type it is ignored: `[Align(8)] TA = array[0..3] of Byte` stays
+    4 bytes (`Integer(A)` compiles, `TA8(A)` is `E2089`).
+  - `{$REALCOMPATIBILITY ON}` where a variable is declared makes its
+    `Real` the 6-byte Real48: `TA6(R)` compiles and `TA8(R)` is `E2089`,
+    `Real(R48) := 1.5` and `Real48(R) := 2.5` compile while `Double(R)`
+    and `Real(D)` are `E2064`; a `Real` declared after `{$REALCOMPATIBILITY
+    OFF}` is `Double` again (`Double(R2) := 1` compiles beside `Double(R)
+    := 1` `E2064`).
+  - `{$A}` / `{$ALIGN}` and `packed` cap the field alignment (9.1.2):
+    `{$A4} TR = record B: Byte; D: Double; end` is 12 bytes. `{$OLDTYPELAYOUT
+    ON}` changes no record size: Byte followed by Double, Extended, Int64,
+    Currency, Pointer, Comp, Real48, a Variant, a set, a nested record, a
+    variant part, an `object` and an array of such records measure the same
+    either way on both targets.
 - *Numeric casts go one way:* an integer to a real type converts (`Double(I)`
   compiles), a real to an integer type is `E2089 Invalid typecast`
   (`Integer(D)` - use `Trunc`/`Round`). An integer cast of an out-of-range

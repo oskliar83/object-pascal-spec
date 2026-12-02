@@ -1232,6 +1232,26 @@ the two warnings of a lossy integer conversion 2.6.3.
     types make a duplicate, not an overload (`E2004`, 2.2.1) - and of an
     implementation heading against its declaration (`E2037`, 3.3.2).
     Every other site asks assignment-compatibility.
+- ⚠️ *Three values go by their own rule, not by a type* - on the right of
+  `:=` (dcc64 37.0, 2026-12-02):
+  - `@X` (of a variable) goes to a pointer, an object, a class reference
+    and a plain procedural type under `{$T-}`, the default; to an ordinal,
+    a real, a long string, a set, a record, a static or dynamic array, an
+    interface, a Variant, a method pointer or a `reference to` type it is
+    `E2010 Incompatible types: 'T' and 'Pointer'` (`I := @J`, `S := @J`,
+    `V := @J`, `M := @J`; NativeInt is named `'Int64'`, a UnicodeString
+    `'string'`). Under `{$T+}` at the `@` the value is a typed pointer
+    (4.8), which an object and a plain procedural type do not take either:
+    `O := @I` is `E2010 'TObject' and 'Pointer'`, `PP := @I` `E2010
+    'TProcP' and 'Pointer'`, while a class reference still does (`C :=
+    @I`, `CC := @I` of a `class of TObject` compile);
+  - `[...]` goes to a set and a dynamic array (8.2.2); to anything else, a
+    pointer, a class and a procedural type included, `E2010 'T' and 'Set'`
+    (`I := [1]`, `P := [1]`, `SA := [1]` of a static array);
+  - `U^` of an untyped Pointer goes nowhere: `E2010 'T' and 'procedure,
+    untyped pointer or untyped parameter'`, a pointer target too (10.1.1).
+
+  To a ShortString each of the three is `E2008 Incompatible types`.
 - ⚠️ *Assignment-compatibility IS the implicit conversion of a lone value
   parameter of a routine that is not overloaded.* `d := v` and `F(v)`
   against `procedure F(A: T)` compile for the same pairs, so 6.3.4's
