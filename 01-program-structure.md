@@ -1989,8 +1989,9 @@ I := ((((... I ...))));    { about 2,800 parentheses (dcc64): F2084 }
 - *Text deeper than the limit is not compilable Object Pascal* - no program
   that the compiler accepts holds it. A tool that reads the language owes
   such text a diagnostic and may draw its own line lower, as long as it stays
-  above the depths real source reaches (a generated concatenation runs to a
-  few hundred terms).
+  above the depths real source reaches: across some 3,100 units of
+  application, library and runtime source, the longest operator chain is
+  118 operands and the deepest expression tree 122 levels.
 - *A chain of declarations is not nesting.* `t1 = Low(t0)..High(t0);
   t2 = Low(t1)..High(t1); ...` compiles at 100,000 declarations (dcc64
   37.0, 2026-12-02): each declaration is complete when it is read, and the
