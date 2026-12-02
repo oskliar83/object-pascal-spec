@@ -1284,12 +1284,21 @@ end;
      The targets: a literal and `nil` (`with 5 do`, `with nil
      do`), a dynamic or static array (`with V.rgrc do` where `rgrc` is an
      `array of TRect` - indexing it, `V.rgrc[0]`, is what makes the target
-     legal), a `Variant`, a procedural type - an anonymous-method type
-     such as `TProc` too - and every simple type, even with a helper for
+     legal), a `Variant`, a procedure type - `procedure`, `procedure of
+     object`, an anonymous-method type such as `TProc` - and every simple
+     type, even with a helper for
      that type in scope: under `System.SysUtils`, `with S do
      Writeln(Length)` (S a string) is `E2018` plus `E2029` on the
      intrinsic `Length`, and `with I do Writeln(ToString)` `E2018` plus
      `E2003` `ToString` - the helper does not open.
+     A value of a FUNCTION type is no such target: it is called, and its
+     result is the target - `with F do Free` over `F: function: TObject`
+     compiles, and so do the `of object` and `reference to` forms, the
+     type named or written in place, and `with FR do I := X` over a
+     function returning a record. A result of a simple type is E2018 as
+     that type is (`function: Integer`), and a function type with
+     parameters is `E2035 Not enough actual parameters` at the target,
+     its body then read in the result's scope (dcc64 37.0, 2026-12-02).
   2. *A bare class TYPE NAME or a class reference opens the CLASS scope* -
      the class variables and class methods (15.2.1). A record type NAME
      is no target (`with TRec do` is a syntax error, `E2029`).
