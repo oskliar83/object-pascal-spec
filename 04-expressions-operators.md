@@ -1032,9 +1032,14 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   `@M` / `@Self.M` / `@CM` inside an instance method (`PM := @M`,
   `Take(@M)`, `Addr(O.M)`, `{$T+}` alike) - through the TYPE they compile
   (`@TC.M`, `@TC.CM`, `@TR.M`), and so does a `static` method through an
-  instance (`@R.CS`). Inside a CLASS method `@M` of an instance method and
-  `@CR.M` are `E2124 Instance member 'M' inaccessible here`. `@(I)`,
-  `@(O)`, `@PR^` and `@@PP` compile.
+  instance (`@R.CS`). Inside a CLASS method that is no `static` one, whose
+  Self is a class reference, a bare `@CM` of a class method and `@Self.CM`
+  are that `E2036` too, in a routine nested in it as well, while `@SM` of
+  a static one and `@TC.CM` compile; inside a `static` class method (no
+  Self) `@CM` compiles, and so does, in a record's static class method,
+  `@CM` of another (dcc64 37.0, 2026-12-02). Inside a class method `@M`
+  of an instance method and `@CR.M` are `E2124 Instance member 'M'
+  inaccessible here`. `@(I)`, `@(O)`, `@PR^` and `@@PP` compile.
 - *Extent:* `@` reaches over the whole selector chain after it - `@R.F` is
   `@(R.F)`, `@A[1]` is `@(A[1])`, `@P^` is `@(P^)`.
 - ⚠️ *`@` takes an INSTANCE method's address through the CLASS name, no
@@ -1264,7 +1269,41 @@ Btn := TButton(Sender);     // unchecked reference cast
   Integer is E2064 on Win64. A cast of what is no variable is no variable
   (`Integer(I + 1)`, `Integer(5)`, `Integer((I))`: E2064), and `Inc` /
   `Dec` take the same casts (`Inc(Cardinal(I))` compiles, `Inc(Byte(I))`
-  is E2064; 6.2.3). dcc64 37.0, 2026-12-02.
+  is E2064; 6.2.3). dcc64 37.0, 2026-12-02. A real to a real on the left
+  is a variable cast between the SAME type only, whatever the sizes:
+  `Currency(D)`, `Double(Cu)`, `Comp(D)`, `Double(Cm)`, `Comp(Cu)` and
+  `Currency(Cm)` are `E2064`; `Double(D)`, `TD(D)` and `Double(T)` of a
+  `TD = type Double` and `Extended(D)` / `Double(E)` on Win64 (one type
+  there, 2.3.1) compile, the last two `E2064` on Win32. `Real` is `Double`
+  (`Real(D)`, `Double(R)` compile, `Real(R48)` and `Real48(R)` are
+  `E2064`) except under `{$REALCOMPATIBILITY ON}` (next bullet). A record
+  of another size is `E2089` on the left too (`Integer(R) := 1` of a
+  16-byte record). dcc64 and dcc32 37.0, 2026-12-02.
+- ⚠️ *Sizes the declarations do not show.* Every size rule above compares
+  the layout dcc gives, and three inputs of it sit outside the field list
+  (dcc64 and dcc32 37.0, 2026-12-02):
+  - `[Align(N)]` on a RECORD type raises its alignment, and its size rounds
+    up to it: `[Align(16)] TRA = record A: Integer; end` is 16 bytes
+    (`TA16(R)` and `TRA(A16)` compile, `TA4(R)`, `Integer(R)` are
+    `E2089`), `[Align(8)]` over the same is 8 (`Int64(R)`, `TR(I64)`
+    compile); a smaller N changes nothing (`[Align(2)]` leaves it 4), a
+    record holding one - as a field or an array element - grows with it
+    (`record X: TRA end` and `array[0..0] of TRA` are 16), and on a FIELD
+    it aligns that field (`record [Align(8)] A: Integer; end` is 8). On an
+    array type it is ignored: `[Align(8)] TA = array[0..3] of Byte` stays
+    4 bytes (`Integer(A)` compiles, `TA8(A)` is `E2089`).
+  - `{$REALCOMPATIBILITY ON}` where a variable is declared makes its
+    `Real` the 6-byte Real48: `TA6(R)` compiles and `TA8(R)` is `E2089`,
+    `Real(R48) := 1.5` and `Real48(R) := 2.5` compile while `Double(R)`
+    and `Real(D)` are `E2064`; a `Real` declared after `{$REALCOMPATIBILITY
+    OFF}` is `Double` again (`Double(R2) := 1` compiles beside `Double(R)
+    := 1` `E2064`).
+  - `{$A}` / `{$ALIGN}` and `packed` cap the field alignment (9.1.2):
+    `{$A4} TR = record B: Byte; D: Double; end` is 12 bytes. `{$OLDTYPELAYOUT
+    ON}` changes no record size: Byte followed by Double, Extended, Int64,
+    Currency, Pointer, Comp, Real48, a Variant, a set, a nested record, a
+    variant part, an `object` and an array of such records measure the same
+    either way on both targets.
 - *Numeric casts go one way:* an integer to a real type converts (`Double(I)`
   compiles), a real to an integer type is `E2089 Invalid typecast`
   (`Integer(D)` - use `Trunc`/`Round`). An integer cast of an out-of-range

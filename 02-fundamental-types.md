@@ -1225,11 +1225,16 @@ the two warnings of a lossy integer conversion 2.6.3.
 - ⚠️ *Three values go by their own rule, not by a type* - on the right of
   `:=` (dcc64 37.0, 2026-12-02):
   - `@X` (of a variable) goes to a pointer, an object, a class reference
-    and a plain procedural type; to an ordinal, a real, a long string, a
-    set, a record, a static or dynamic array, an interface, a Variant, a
-    method pointer or a `reference to` type it is `E2010 Incompatible
-    types: 'T' and 'Pointer'` (`I := @J`, `S := @J`, `V := @J`, `M := @J`;
-    NativeInt is named `'Int64'`);
+    and a plain procedural type under `{$T-}`, the default; to an ordinal,
+    a real, a long string, a set, a record, a static or dynamic array, an
+    interface, a Variant, a method pointer or a `reference to` type it is
+    `E2010 Incompatible types: 'T' and 'Pointer'` (`I := @J`, `S := @J`,
+    `V := @J`, `M := @J`; NativeInt is named `'Int64'`, a UnicodeString
+    `'string'`). Under `{$T+}` at the `@` the value is a typed pointer
+    (4.8), which an object and a plain procedural type do not take either:
+    `O := @I` is `E2010 'TObject' and 'Pointer'`, `PP := @I` `E2010
+    'TProcP' and 'Pointer'`, while a class reference still does (`C :=
+    @I`, `CC := @I` of a `class of TObject` compile);
   - `[...]` goes to a set and a dynamic array (8.2.2); to anything else, a
     pointer, a class and a procedural type included, `E2010 'T' and 'Set'`
     (`I := [1]`, `P := [1]`, `SA := [1]` of a static array);
