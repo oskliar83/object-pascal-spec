@@ -129,6 +129,15 @@ type
   directive is `E2070 Unknown directive: 'virtual'` (`dynamic`, `abstract`,
   `static`, `reintroduce` alike), and `inline` is `E2029 'END' expected but
   'INLINE' found`. A generic method is E2535 (16.2.1).
+  The rest of the list (dcc64 37.0, 2026-12-02): a `destructor`, a `var`,
+  `class var` or `resourcestring` section is the same `E2029 'END'
+  expected but 'X' found` at its word; a method also takes `dispid N` and
+  the hints `experimental` and `library`; `override`, `final`,
+  `message N`, `forward`, `external`, `export`, `assembler`,
+  `varargs` and `far` are E2070 like the binding ones.
+- *One ancestor:* `interface(IA, IB)` is `E2029 ')' expected but ','
+  found` at the comma (several interfaces are a class's, 14.2); `IB =
+  interface(IA);` has no short form (11.1.1). dcc64 37.0, 2026-12-02.
 - *The ancestor is an interface:* `interface(TObject)` is `E2205 Interface
   type required` (dcc64 37.0, 2026-11-29).
 - ⚠️ *What needs the GUID:* `Intf as INoGuid` and `Supports(X, INoGuid)` are

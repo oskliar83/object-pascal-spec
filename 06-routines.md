@@ -98,6 +98,11 @@ begin Result := A + B; end;
   'F' might be undefined` (its rule is 5.8.5; dcc64 37.0, 2026-11-29). A function declared with
   no result type is `E2023 Function needs result type` (`function F; begin
   end;` with no earlier declaration of `F`; dcc64 37.0, 2026-11-29).
+- *A routine of no type takes no method directive:* `procedure P;
+  virtual;` is `E2070 Unknown directive: 'virtual'`, and so are
+  `dynamic`, `override`, `reintroduce`, `abstract`, `final`, `static`,
+  `message N` and `dispid N` there - at unit or program level and nested
+  in a routine; the body after it is read. dcc64 37.0, 2026-12-02.
 - *AST:* `Routine { kind, name, params[], resultType?, directives[], body? }`.
   The name of an implementation header is dotted (`ImplName`) and the header
   may drop both the parameter list and the result type (6.1.2), so `function

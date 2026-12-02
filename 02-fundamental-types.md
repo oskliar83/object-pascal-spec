@@ -864,6 +864,17 @@ HintDirectives = { HintDirective } ;
 HintDirective  = "deprecated" [ StringLiteral ] | "platform" | "library" | "experimental" ;
 ```
 
+After a type declaration and its hints dcc reads on for more hints, so the
+next declaration with this one's `;` missing - `T = Integer` NEWLINE `U =
+Byte;` - is `E1030 Invalid compiler directive: 'U'` at its name; a
+variable's (`X: Integer` NEWLINE `Y: Byte;`, 3.1.1) and a field's (9.1.1)
+alike, a constant's `E2029 ';' expected but identifier 'D' found`. Any
+name is read so, a directive's too (`F: Integer stdcall;`, `X: Integer
+cdecl Y: Byte;` are E1030 at `stdcall`, `cdecl`) - except `absolute`,
+known after a variable only: after a field's or a type's type it is
+`E2029 ';' expected but identifier 'absolute' found`. dcc64 37.0,
+2026-12-02.
+
 **Example**
 
 ```pascal

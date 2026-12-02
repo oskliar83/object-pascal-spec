@@ -1086,6 +1086,20 @@ DeclSection   = LabelDeclSection                       (* 5.6.4 *)
   visibility word (`const public`, `type strict private` compile), while
   before anything else - `end`, `procedure`, `class var` - they are the
   same `E2029 Identifier expected`.
+- *A block has no empty declaration.* A `;` where a declaration may stand -
+  after the program heading (`program M; ;`), between a routine heading and
+  its body (`procedure P; ; begin`), after a routine's `end;` or a
+  declaration's `;` (`end;;`, `var X: Integer;;`, `procedure P;
+  forward;;`), in a unit's sections - is `E2029 Declaration expected but
+  ';' found` at the `;`; in a class, record, interface or object body
+  (`F: Integer;;`, `procedure M;;`, a section word with a `;` after it,
+  `public;`) it is `E2029 'END' expected but ';' found`. dcc reads on as
+  if the `;` were not there - a `uses` clause right after `program M; ;`
+  or after `interface` and a `;` is still the module's - and says a run of
+  them on one line once (`var X: Integer;;;`, `procedure P; ; begin
+  end;;` is one row). A statement list is different: `begin ;; end` holds
+  empty statements and compiles (5.1). dcc64 37.0, dcc32 37.0 and 35.0,
+  2026-12-02.
 - *Inline `var`/`const`* (10.3+) appear **inside** `CompoundStmt` as statements,
   not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in
