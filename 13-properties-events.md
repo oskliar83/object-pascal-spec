@@ -150,8 +150,16 @@ type
   `library` is `E2029 ';' expected but 'LIBRARY' found`. After the
   semicolon, `property P: Integer read FP; deprecated;` reads `deprecated`
   as a field name: `E2169 Field definition not allowed after methods or
-  properties`. The same in a class, a record and an interface. dcc64 37.0,
-  2026-10-31.
+  properties` in a class and a record, `E2599 Field definition not allowed
+  in helper type` in a helper and `E2209 Field declarations not allowed in
+  interface type` in an interface. dcc64 37.0, 2026-10-31 and 2026-12-02.
+  A hint before any specifier is `E2128 READ or WRITE clause expected,
+  but identifier 'deprecated' found` (`property P: Integer deprecated read
+  FP;`) (dcc64 37.0, 2026-12-02).
+- *A specifier word where the type or a value belongs:* `property X: read
+  FX;` is `E2005 'Read' is not a type identifier` (`'Write'` alike), and
+  `property X: Integer index read G;` `E2026 Constant expression expected`
+  at `read` (dcc64 37.0, 2026-12-02).
 - ⚠️ *Redeclaration.* A descendant may redeclare an inherited property **without a
   type**: `property Items;` (visibility only), `property Y read GetX;` (new
   accessor), `property X default 5;` (streaming specifier). All three are the
