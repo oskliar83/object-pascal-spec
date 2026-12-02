@@ -2716,7 +2716,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2100 | [2.1.1](02-fundamental-types.md), [8.1.1](08-arrays.md), [9.1.2](09-records.md) |
 | E2102 | [1.3.8](01-program-structure.md), [3.1.3](03-variables-constants.md), [B.5.1](B-lexical-grammar.md) |
 | E2110 | [15.2.2](15-class-mechanics-helpers.md) |
-| E2123 | [9.3.1](09-records.md), [15.3.1](15-class-mechanics-helpers.md) |
+| E2123 | [9.3.1](09-records.md), [11.2.1](11-classes.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2124 | [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [9.4.2](09-records.md), [11.3.3](11-classes.md), [11.4.1](11-classes.md), [15.1.1](15-class-mechanics-helpers.md), [15.2.1](15-class-mechanics-helpers.md), [15.2.2](15-class-mechanics-helpers.md) |
 | E2125 | [18.1.1](18-exceptions.md) |
 | E2126 | [5.6](05-statements.md), [5.6.3](05-statements.md), [18.2.1](18-exceptions.md) |
@@ -2857,6 +2857,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2533 | [16.2.1](16-generics.md) |
 | E2535 | [14.1.1](14-interfaces.md), [16.2.1](16-generics.md) |
 | E2537 | [4.11](04-expressions-operators.md) |
+| E2540 | [12.2.5](12-inheritance-polymorphism.md) |
 | E2551 | [16.5.1](16-generics.md) |
 | E2552 | [16.4.1](16-generics.md) |
 | E2553 | [16.4.1](16-generics.md) |

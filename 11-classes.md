@@ -378,7 +378,11 @@ a private member nothing uses is 11.2.2.
   continuation `strict` is an ordinary name (`a1, strict: Integer;`
   compiles), and a line break or a comment inside the marker changes
   nothing (`strict` newline `private`, `strict {c} protected`). dcc64 37.0,
-  2026-11-29.
+  2026-11-29. `class` before a word that starts no class member (`class
+  X: Integer;`) is `E2123 PROCEDURE, FUNCTION, PROPERTY, or VAR
+  expected` at that word, and a class body left open where a `begin`
+  follows is `E2029 'END' expected but 'BEGIN' found` at the `begin`
+  (dcc64 37.0, 2026-12-02).
 - *Which sections a type takes* (dcc64 37.0, 2026-11-29):
 
   | | `private`, `strict private`, `public` | `protected`, `strict protected` | `published` | `automated` |

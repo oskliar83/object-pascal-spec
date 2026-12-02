@@ -548,7 +548,10 @@ type
      overloaded version of 'Create' that can be called with these
      arguments` at the `)` (`[Tag(1.5)]` against the same two; `[TA(1,
      2)]` against `Create(A, B, C: Integer); overload;` / `Create(const S:
-     string); overload;`).
+     string); overload;`). Too few for every candidate is the same E2250,
+     not E2035: `[TJoin]` where `TJoin.Create(I: Integer); overload;`
+     joins its ancestor's `Create(const S: string)` (dcc64 37.0,
+     2026-12-02).
   4. *The constant test,* once the call fits: one `E2026 Constant
      expression expected` per attribute, at the `)`. A type error is
      reported instead of it: `[T2(GV, 2)]` with an Integer variable GV is
