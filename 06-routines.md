@@ -359,7 +359,20 @@ procedure Draw(const [Ref] R: TRect);      // guaranteed by-reference
     `const` static or open array (`Inc(A[0])`), a character of a `const`
     string (`Inc(S[1])`), a constant (`Inc(K)`, `Inc(KT)` under `{$J-}`);
     `Include` / `Exclude` alike for a `const` set parameter (`Include(S,
-    e1)`) - of no set (`Include(X, 1)`) E2008 comes first. dcc gives one
+    e1)`) - of no set (`Include(X, 1)`) E2008 comes first. What is no
+    variable on the left of `:=` (5.1.1) is none here (dcc64 37.0,
+    2026-12-02): `Inc(5)`, `Inc(nil)`, `Inc(a)` of an enumeration value,
+    `Inc(I + 1)`, `Inc((I))`, `Inc(F)` / `Inc(F())`, `Inc(Byte(I))`
+    (`Inc(Cardinal(I))` of an Integer compiles), `Inc(CA[0])` and
+    `Inc(CR.X)` of a typed constant, `Include([1], 2)` - and, unlike on
+    the left of `:=`, a PROPERTY, field-backed or not (`Inc(O.X)`,
+    `Dec(O.Y)`, `Inc(R.Idx[1])`, `Include(O.PS, 1)`, `with O do
+    Inc(X)`; 13.1.1). `Inc` / `Dec` of a variable of a real type
+    (Currency and Comp too), of a string of any kind, of a dynamic array
+    or of an interface is `E2064` as well; of a Variant it compiles; of a
+    record or a class `E2015`, of a set, a static array, a file, a
+    procedural type (`reference to` too) or a class reference `E2008`.
+    dcc gives one
     E2064 row per line where two such writes share it (`Inc(X); Dec(C,
     2);`, `X := 1; X := 2;`), though not always (`KS[1] := 'a'; KT[1] :=
     'a';` gives two).

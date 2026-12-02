@@ -111,6 +111,24 @@ PNode^.Value := 1;
   write specifier**. Assigning to a read-only property is a semantic error.
 - *Property dispatch:* if the LHS resolves to a property, the assignment is
   the setter call or the field store its `write` clause names.
+  - *What is no variable at all* - `E2064 Left side cannot be assigned
+    to` on the left of `:=` (dcc64 37.0, 2026-12-02): a literal (`5 :=
+    I`, `'a' := 'b'`), `nil`, an operator's value (`I + 1 := 1`, `-I :=
+    1`, `not I := 1`, `(O as TC) := nil`), ANYTHING IN PARENTHESES (`(I)
+    := 1`, `(@P) := ...`; `(P)^ := 1` is a dereference and compiles), a
+    call (`F() := 1`, a function's call with or without arguments), a
+    routine named - a function outside its own body (`F := 1` in another
+    routine, from a nested routine of another one too), a procedure (`P
+    := 1`, `P := nil`), a method (`R.M := nil`) - an enumeration value
+    (`a := b`), a constant (3.2.2) and a field or element of a typed
+    constant under `{$J-}` (`CR.X := 1`, `CA[0] := 1`, `KA[0].X := 1`),
+    and a cast that is no variable cast (4.10: `Byte(I) := 1`,
+    `Integer(I + 1) := 1`, `Integer(5) := 1`, `Integer((I)) := 1`). A
+    type name is a syntax error first (`Integer := 1`: `E2029 '('
+    expected but ':=' found`). A function's own name in its body, a
+    nested routine's included, is its result (6.1.1). `Inc`, `Dec`,
+    `Include` and `Exclude` write their first argument the same way
+    (6.2.3).
 - ⚠️ *This "assignable" class is NOT the same set that qualifies as a `var`-parameter
   argument*: a property with a `write` specifier is a valid `:=` LHS but is
   `E2197` as a `var` argument. The rule is 6.2.2's.

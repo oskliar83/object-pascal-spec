@@ -1018,6 +1018,23 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   `@(TFoo.M)` `E2076`; of a variable, field, element or dereference they
   change nothing (`@(R.F)`, `@(A[1])`, `@(P^)` give the addresses of `@R.F`,
   `@A[1]`, `@P^`).
+- ⚠️ *What `@` takes no address of* - `E2036 Variable required` (dcc64
+  37.0, 2026-12-02): a literal (`@5`, `@'abc'`, `@nil`), an operator's
+  value (`@(I + 1)`, `@-I`), a function's result (`@F()`), `@@I` of a
+  variable that is not procedural, a TRUE constant of any type (`@K` of
+  an integer, string, Char, enumeration, real, nil, Boolean, set
+  constant; `@True`) and an enumeration value - a typed constant (`@KT`)
+  and a resourcestring take one; `@Write` / `@Writeln` / `@Read` /
+  `@Readln` / `@Exit` / `@Halt` (the other intrinsics are E2029 / E2008);
+  `@(PP)` of a procedural variable in parentheses. A METHOD through an
+  instance is a closure, no address: `@O.M`, `@O.CM` of a class method,
+  `@R.M` of a record's, `@CR.CM` through a class reference, and a bare
+  `@M` / `@Self.M` / `@CM` inside an instance method (`PM := @M`,
+  `Take(@M)`, `Addr(O.M)`, `{$T+}` alike) - through the TYPE they compile
+  (`@TC.M`, `@TC.CM`, `@TR.M`), and so does a `static` method through an
+  instance (`@R.CS`). Inside a CLASS method `@M` of an instance method and
+  `@CR.M` are `E2124 Instance member 'M' inaccessible here`. `@(I)`,
+  `@(O)`, `@PR^` and `@@PP` compile.
 - *Extent:* `@` reaches over the whole selector chain after it - `@R.F` is
   `@(R.F)`, `@A[1]` is `@(A[1])`, `@P^` is `@(P^)`.
 - ⚠️ *`@` takes an INSTANCE method's address through the CLASS name, no
@@ -1234,7 +1251,14 @@ Btn := TButton(Sender);     // unchecked reference cast
   := 1` and `Int64(I) := 1` are `E2064 Left side cannot be assigned to`;
   `Int64(D) := 1` over a Double is `E2089 Invalid typecast`, and `Double(I64)
   := 1.5` `E2064` - an integer to a real type is a conversion, never a
-  variable cast. dcc64 37.0, 2026-10-31; the last 2026-11-29.
+  variable cast. dcc64 37.0, 2026-10-31; the last 2026-11-29. The rule
+  holds over the pointer-sized kinds too, so it follows the platform:
+  `Pointer(NI)` of a NativeInt, `NativeInt(P)`, `TObject(P)`, `Pointer(O)`
+  of an object and `Pointer(S)` of a string compile, `Pointer(I)` of an
+  Integer is E2064 on Win64. A cast of what is no variable is no variable
+  (`Integer(I + 1)`, `Integer(5)`, `Integer((I))`: E2064), and `Inc` /
+  `Dec` take the same casts (`Inc(Cardinal(I))` compiles, `Inc(Byte(I))`
+  is E2064; 6.2.3). dcc64 37.0, 2026-12-02.
 - *Numeric casts go one way:* an integer to a real type converts (`Double(I)`
   compiles), a real to an integer type is `E2089 Invalid typecast`
   (`Integer(D)` - use `Trunc`/`Round`). An integer cast of an out-of-range
