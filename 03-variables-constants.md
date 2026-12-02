@@ -209,6 +209,17 @@ end;
   and an Extended under dcc32. dcc64 / dcc32 37.0, 2026-11-29.
 - *Type inference:* with `:=` and no `: TypeRef`, the type is the static type of the
   initializer expression. `var X := 1` ⇒ `Integer`.
+- ⚠️ *An integer CONSTANT narrower than Integer infers an Integer.* A
+  typecast of a constant, `Low` / `High` of a type, a subrange cast, an
+  operator over them and a true constant typed so (3.2.1) all fix a type of
+  their own for member access, yet `var X := Byte(5)`, `var X := Word(5) +
+  1`, `var X := Low(Byte)`, `var X := TSub(5)` (`TSub = 1..10`) and `var X
+  := KB` over `const KB = Byte(5)` are Integers: `X := 300` compiles, and
+  `High(X)` is 2147483647. `Cardinal(5)` stays a Cardinal (`X := -1` is
+  E1012), `Int64(5)` an Int64, `UInt64(5)` a UInt64; a cast of a variable
+  keeps its type (`var F := Byte(V)` is a Byte, `F := 300` E1012); an
+  enumeration and a Boolean cast keep theirs (`TE(1)`, `ByteBool(1)`).
+  dcc64 37.0, 2026-12-02.
 - ⚠️ *What a LITERAL initializer infers* (dcc32 and dcc64 37.0):
   - an integer literal takes the first type of the integer ladder (2.2.1)
     from `Integer` on - `Integer`, `Cardinal`, `Int64`, `UInt64` - that
