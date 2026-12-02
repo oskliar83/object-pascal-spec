@@ -101,7 +101,9 @@ type
     (`read FP2 write SetP2` with both below is two): `property P: Integer
     read GetP;` followed by `function GetP: Integer;`, `property Q read
     FQ` above a later `private FQ: Integer`, in a descendant too. dcc64
-    37.0, 2026-10-30.
+    37.0, 2026-10-30. A name that is no member - a unit's variable,
+    routine or constant (`read G` of a global `G`) - is the same E2168
+    (dcc64 37.0, 2026-12-02).
   - A name the class declares only BELOW the property binds an ancestor's
     member of that name when one is visible, and compiles: an ancestor's
     virtual method overridden or reintroduced below (a list box descendant

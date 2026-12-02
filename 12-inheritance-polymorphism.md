@@ -536,7 +536,8 @@ procedure DoIt; override; final;
   (`class abstract(TObject) abstract: Integer; end` compiles). A repeat is
   one (`class abstract abstract` compiles to the `.dcu` of `class
   abstract`), both together are `E2383 ABSTRACT and SEALED cannot be used
-  together`. After `record`, `interface` and `dispinterface` the word is a
+  together`, at the second of the two words (`class sealed abstract`
+  adds `E2540 Cannot seal abstract type 'TS'`; dcc64 37.0, 2026-12-02). After `record`, `interface` and `dispinterface` the word is a
   member's name: `record abstract: Integer; sealed: Byte; end` compiles,
   `record sealed end` is E2029 (a field with no type). A helper takes
   neither (`class sealed helper for T` and `class helper sealed for T`:

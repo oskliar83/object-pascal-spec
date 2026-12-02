@@ -45,6 +45,28 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `2`: one E2066). An undeclared identifier ends dcc's reading of its
   statement: `G := Zork G` and `Zork G` are the E2003 alone, while `G := 1
   Zork` is the E2066 alone. dcc64 37.0, 2026-11-20.
+- *An error ends the construct.* dcc reads a statement or a declaration
+  left to right and leaves it at its first error; what the rest would
+  report is not said:
+  - an assignment's `E2010` is decided once its value is read, so another
+    error in the statement is the row alone: `A := (1, 2, 3)` is the
+    E2029, `I := CJ[0]` (CJ a constant too short) the E1012, `B := P + 1`
+    the E2015, `S := TU.Max(1, 'a')` the E2532. An `E2010` of an argument
+    is said only when the other error stands after it;
+  - no name is looked up at the token a syntax error stands at, nor after
+    that error in the same type, constant, variable or routine
+    declaration (`exports ;`, `record helper P;`), nor in a record
+    constant's field position (`const C: R = (X 1)`: `X` is read as a
+    field name and the row is `':' expected`) - no E2003 there. A type's
+    placement rows go with them: `record helper for array of Integer end`
+    is the E2029 alone, no `E2599` (15.3.1);
+  - a class whose method resolution clause did not parse is not checked
+    against its interfaces: no `E2291`.
+  A program's missing `.` is not such an end: after `begin end;` the
+  error is `E2029 '.' expected but ';' found` and dcc reads on - the
+  declarations and the block below it are checked as before (`begin
+  end; begin Zork; end.` adds the E2003 of `Zork`).
+  dcc64 37.0, 2026-12-02.
 
 ---
 
@@ -1805,6 +1827,10 @@ end;
   Q; dcc64 and dcc32 37.0, 2026-12-01), a name in the right side of a
   dead store that is removed (5.8.3), the variable of an in-place store
   nothing reads (`Inc(V);` alone is H2077 only).
+- *An in-place store over an unassigned variable* (`V := V + 1`,
+  `Inc(V)`) is not where the row is said, and it leaves the variable
+  unassigned: `V := V + 1; Writeln(V);` and `Inc(V); Writeln(V);` report
+  the `Writeln` line (dcc64 37.0, 2026-12-02).
 - *`try`.* A handler and a finally part start from what was assigned
   **before the `try`**; after `try .. finally` what both the block and the
   part assigned is assigned; after `try .. except` what the block and every

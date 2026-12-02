@@ -176,6 +176,14 @@ TDerived = class(TBase);               // zero args -> A.TBase, NOT B's
   class;` completed by `TFoo<T: class> = class` and by `TFoo<U> = class`
   (only the parameter's NAME differs). Between the two the forward is
   usable as `TFoo<TObject>`.
+  Two COMPLETE declarations of one generic class or interface follow the
+  same test: with equal parameter lists the second is `E2004 Identifier
+  redeclared: 'TA`1'` (the name with its arity), with different ones
+  `E2037 Declaration of 'TC<T>' differs from previous declaration`,
+  naming the FIRST declaration's list (`TC<T> = class end; TC<T: class>
+  = class end;`). A generic record has no forward, and its second
+  declaration is `E2004 Identifier redeclared: 'TB'` either way. dcc64
+  37.0, 2026-12-02.
 - ⚠️ *A method IMPLEMENTATION is paired by arity as well, at every
   segment of its heading* (16.3.5). `TFoo` and `TFoo<T>` may both declare
   `Clear` in one unit; `procedure TFoo<T>.Clear;` completes the generic

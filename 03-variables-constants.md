@@ -1077,6 +1077,22 @@ reordered, the last one excepted.
   begin L := 1; end; var L: Integer; ...` - dcc64 37.0, 2026-10-15). In a
   nested type's method the answer can also depend on what the unit wrote
   BEFORE (the lookup history above).
+- *An undeclared name is entered as an error symbol.* The name an `E2003`
+  reports is entered into the scope of the routine the use stands in -
+  outside a routine body, of the program or unit (a unit's interface and
+  implementation are one scope here). A later use of it in that scope is
+  no second E2003, and a later declaration of it there is `E2004
+  Identifier redeclared`: a local section's type after a variable that
+  named it, an inline `var` or `for var` anywhere later in the body (a
+  nested block's too), a constant after another that named it, an
+  implementation declaration of a name the interface used. A declaration
+  outside that scope is none: a global after the routine, an outer
+  routine's local after a nested routine that used it. The E2004 stands
+  at the token after the declaration's `=` or `:` - the type or the value
+  - so the rule of errors close together (appendix C) can hide it: `type
+  A = B;    B = Integer;` on one line is the E2003 alone (`Integer` 10
+  columns after the `B` of the E2003), with one space more both.
+  dcc64 37.0, 2026-12-02.
 - *Within one `type` section* the same holds - `TA = record X: TB; end;
   TB = Integer;`, `array[0..K]` above `const K`, `class(TD)` above `TD`
   are each `E2003` - with three exceptions, each completed in that

@@ -75,6 +75,11 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
   - any other mismatched pair - Integer with Boolean or Char, Char with a
     real, Boolean with a real - is `E2008 Incompatible types` under `+` and
     `E2015` under the rest (`I + True` E2008, `I - True` E2015).
+    A one-character literal is a Char here: `'a' + 1`, `'a' + True` and
+    `'a' + 1.5` are E2008, while `'ab' + 1` is the string's E2010. With
+    a `PChar` the literal is no mismatch: `PC + 'a'` and `'a' + PC` are
+    strings (`PC := PC + 'a'` is `E2010 Incompatible types: 'PWideChar'
+    and 'string'`). dcc64 37.0, 2026-12-02.
 - ⚠️ *`div` truncates toward zero and `mod` takes the DIVIDEND's sign*, at run
   time and when folded alike: `-7 div 2` is -3, `-7 mod 2` -1, `7 mod -2` 1
   (`A = (A div B) * B + A mod B`). A constant divisor of zero is `E2098
