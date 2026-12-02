@@ -620,7 +620,15 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   Incompatible types: 'string' and 'Integer'` (`'Double' and 'Integer'` for
   `message 1.5`). Two methods of ONE class with the same id are `E2140
   Duplicate message method index`; a descendant's method with an ancestor's
-  id is the replacement above. dcc64 37.0, 2026-11-29.
+  id is the replacement above. dcc64 37.0, 2026-11-29. The id is a constant
+  expression - `message 2 + 3` is id 5, `message K` a true constant's
+  value (`K = 70000`: E2139) - and both rows stand at its last token
+  (`message` / `0` / `+` / `0` over four lines: the row on the last). Each
+  later method of the class with an id an earlier one has is E2140 - the
+  first stays, a third is a second row - whatever visibility section stands
+  between them. dcc64 37.0, 2026-12-02, probed as `TA = class procedure
+  H1(var M: TMsg); message 0; ... end` with ids 0, $C000, 2 + 3, 5 three
+  times, -1, K, and a descendant's 5.
 - *Other directives:* `message N` stands where a binding word does, by the
   order and the table of 11.1.3 - `reintroduce;` and `overload;` before
   it, a calling convention or a hint directive after it (`message 8;

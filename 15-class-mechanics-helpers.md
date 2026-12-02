@@ -266,6 +266,17 @@ type
   Create(A: Integer)` is `E2360 Class constructors cannot have parameters`
   (`Class destructors` for a destructor) at the first parameter, in the
   declaration; an empty `()` compiles. dcc64 37.0, 2026-12-02.
+- ⚠️ *A class constructor binds nothing:* `class constructor C; virtual;`,
+  `dynamic;` and `override;` are each `E2534 Class constructor must not be
+  virtual, dynamic nor message` at the directive (in a record too), and the
+  `override` looks for no ancestor's method (no E2137). `message N` on it
+  stops dcc64 37.0 with an internal error (F2084). A class destructor takes
+  `virtual` and `dynamic` and compiles. `static` on a constructor - a class
+  one (in a class or a record) or an instance one - is `E2376 STATIC can
+  only be used on non-virtual class methods` at the word; a class
+  destructor takes it. dcc64 37.0, 2026-12-02, probed as `type TA = class
+  class constructor C; virtual; end` with each directive, on a class
+  destructor, and in `TR = record`.
 
 ---
 
