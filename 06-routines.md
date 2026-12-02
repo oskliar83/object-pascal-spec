@@ -2197,6 +2197,27 @@ SITE governs, and it can be toggled between calls in the same file):
   6.5.1). It is a *hint*; the compiler may decline.
 - A method that is `virtual`, `dynamic`, `override` or a `message` method
   cannot be `inline`: E2425 (11.1.3).
+- ⚠️ *What else cannot be `inline`* (dcc64 37.0, 2026-12-02), each its own
+  code:
+  - a virtual, dynamic, overriding or message method: `E2425 Inline
+    methods must not be virtual nor dynamic` - the binding word written
+    BEFORE `inline` (after it, `virtual` is no directive of the method: a
+    field after methods, E2169);
+  - a constructor or a destructor, a class one too: `E2442 Inline
+    directive not allowed in constructor or destructor` (an overriding
+    destructor is E2425 instead);
+  - a routine with an open array parameter, `array of const` included:
+    `E2439 Inline function must not have open array argument` - a unit
+    routine, a nested one, a method, a `forward` heading or the
+    implementation of one;
+  - a method's IMPLEMENTATION heading takes no `inline` at all: `procedure
+    TC.M; inline;` is `E1030 Invalid compiler directive: 'INLINE'`, whether
+    or not the declaration says it (the declaration's `inline` is what
+    counts).
+
+  E2425 and E2442 stand at the routine's name, E2439 and E1030 at the word
+  `inline`. After `abstract` the word is the parser's `E2029 'END' expected
+  but 'INLINE' found`.
 - ⚠️ *The three settings change the code generated,* not just what is accepted
   (dcc32 37.0, a program with the one call `Writeln(Min(3, 5))`): a `Min`
   marked `inline` is expanded in place under `{$INLINE ON}` and called under

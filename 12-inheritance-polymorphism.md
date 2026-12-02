@@ -61,6 +61,17 @@ type
   above the class (11.1.1).
   The list has no empty entry: `class()` and `class(TObject,)` are `E2029
   Identifier expected but ')' found` (dcc64 37.0, 2026-12-02).
+  Each of these rows stands at the item it names, on that item's line when
+  the list runs over several. A later item is an interface or a method
+  reference type - `class(TInterfacedObject, TProc)` compiles and the class
+  implements `TProc` (17.1.1) - but not a dispinterface (14.1.2) and not a
+  type parameter under any constraint: `TG<T: class> = class(T)` is E2021,
+  `TG<T: IFoo> = class(TInterfacedObject, T)` E2205. An alias of an
+  interface is that interface (`IBar = IFoo; class(TInterfacedObject, IFoo,
+  IBar)` is E2208 naming `IFoo`), a `type IFoo` copy another one (it
+  compiles), and so are two instances of one generic interface with
+  different arguments (`IG<Integer>, IG<string>` compile; `IG<Integer>`
+  twice is E2208 naming `'IG<Integer>'`). dcc64 37.0, 2026-12-02.
 - *In a method body an inherited member ranks with the class's own* -
   before the unit's declarations, the used units' and the predefined names
   (3.3.2, step 3): a bare `GetFileNames(X)` in a descendant's method
@@ -545,7 +556,11 @@ procedure DoIt; override; final;
   neither (`class sealed helper for T` and `class helper sealed for T`:
   E2029). `packed` comes before `class`: `packed class sealed` compiles,
   `class sealed packed` does not. Deriving from a sealed class is `E2353
-  Cannot extend sealed class`.
+  Cannot extend sealed class 'TA'`, through an alias of it too, at the
+  token after the heritage list's `)` - the class body's first token, on
+  its own line when the list ends a line. The name is the declared one
+  (`'TOuter.TIn'` for a nested class, ``'TA`1'`` for a generic one). dcc64
+  37.0, 2026-12-02.
 - `final` needs a virtual slot: on a static method (`procedure NF; final;`)
   - and on a `message` one (`message 8; final;`) - it is `E2351
   Final methods must be virtual or dynamic`, at the word; overriding a

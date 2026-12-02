@@ -256,7 +256,16 @@ type
   a class declaring both `class constructor Create` and `class constructor
   Foo` is `E2359 Multiple class constructors in class TTestClass: Create
   and Foo`; the limit holds for class destructors independently (dcc32
-  37.0).
+  37.0). Each later one is reported at its name and names the one just
+  before it, with two blanks after the colon as dcc prints them (`class
+  constructor A; class constructor B; class constructor C;` gives `TC:  A
+  and B` and `TC:  B and C`); a visibility section between them, an
+  `overload` or a record instead of a class change nothing, and a nested
+  class is named through its outer one (`TC.TIn`). A descendant's class
+  constructor is its own. Neither takes a parameter: `class constructor
+  Create(A: Integer)` is `E2360 Class constructors cannot have parameters`
+  (`Class destructors` for a destructor) at the first parameter, in the
+  declaration; an empty `()` compiles. dcc64 37.0, 2026-12-02.
 
 ---
 
@@ -294,6 +303,17 @@ end;
 
 **Semantics & parsing notes**
 
+- ⚠️ *What `class of` takes* (dcc64 37.0, 2026-12-02): a class, named - an
+  alias of one and a forward-declared one included. Any other type is
+  `E2021 Class type required` at it, on its own line when it stands on
+  one: an interface, a record, `Integer`, an `object`, a class reference
+  (`class of TC` with `TC = class of TObject`), a type parameter under any
+  constraint (`TM = class of T` in `TG<T: class>`), and an instance of a
+  generic class, which only an alias can name there (`TGI = TG<Integer>;
+  TM = class of TGI`, `TL = TList<Integer>; class of TL`; written in place,
+  `class of TG<Integer>` is `E2029 ';' expected but '<' found`). A word
+  (`class of string`) is E2029. A class nested in a generic's own body is
+  a class (`class of TIn` in `TG<T>` compiles).
 - ⚠️ *Virtual-constructor pattern:* calling a `virtual` constructor through a
   `class of` reference instantiates the **actual** class - the language's
   polymorphic factory. A constructor may be called on a metaclass value.
@@ -606,7 +626,14 @@ type
     class reference it is `E2021 Class type required`.
 
   So an interface, a class reference, a procedural type, an `object` and a
-  static array have no helper of either kind.
+  static array have no helper of either kind. Neither has a helper: `record
+  helper for H1` is E2474 and `class helper for H1` E2021 over a class
+  helper H1; and a class helper takes no simple type either (`class helper
+  for Integer`: E2021). A file type takes a record helper (`record helper
+  for TextFile` compiles). Each row stands at the token after the target -
+  on the next line when the target ends one (`record helper for TA`
+  NEWLINE `procedure X;` is E2474 at the `procedure` line). dcc64 37.0,
+  2026-12-02.
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
   `S.ToUpper`) resolves through the active helper. Syntactically it is an
   ordinary `Designator` member access on a literal/expression.

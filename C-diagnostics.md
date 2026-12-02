@@ -2662,7 +2662,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2017 | [18.3.1](18-exceptions.md), [B.2](B-lexical-grammar.md), [B.6.2](B-lexical-grammar.md) |
 | E2018 | [1.2.3](01-program-structure.md), [2.3.1](02-fundamental-types.md), [3.2.1](03-variables-constants.md), [3.3.2](03-variables-constants.md), [4.8](04-expressions-operators.md), [4.11.4](04-expressions-operators.md), [5.5.2](05-statements.md), [5.7](05-statements.md), [7.4.1](07-strings.md), [8.1.2](08-arrays.md), [8.2.3](08-arrays.md), [15.3.2](15-class-mechanics-helpers.md), [15.3.4](15-class-mechanics-helpers.md), [16.3.3](16-generics.md), [16.5.1](16-generics.md), [B.4.3](B-lexical-grammar.md), [B.5.2](B-lexical-grammar.md) |
 | E2019 | [B.4.3](B-lexical-grammar.md) |
-| E2021 | [12.1.1](12-inheritance-polymorphism.md), [14.2.1](14-interfaces.md), [15.3.2](15-class-mechanics-helpers.md), [16.3.1](16-generics.md), [18.1.2](18-exceptions.md), [18.3.1](18-exceptions.md), [18.4.1](18-exceptions.md) |
+| E2021 | [12.1.1](12-inheritance-polymorphism.md), [14.2.1](14-interfaces.md), [15.2.1](15-class-mechanics-helpers.md), [15.3.2](15-class-mechanics-helpers.md), [16.3.1](16-generics.md), [18.1.2](18-exceptions.md), [18.3.1](18-exceptions.md), [18.4.1](18-exceptions.md) |
 | E2023 | [6](06-routines.md), [6.1.1](06-routines.md), [9.3.1](09-records.md), [11](11-classes.md), [17.2.1](17-anonymous-methods.md) |
 | E2024 | [6.2.6](06-routines.md), [10.2.1](10-pointers-files.md) |
 | E2025 | [5.6](05-statements.md), [5.6.3](05-statements.md) |
@@ -2764,7 +2764,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2198 | [1.3.8](01-program-structure.md), [4.11.4](04-expressions-operators.md) |
 | E2202 | [1.1.3](01-program-structure.md) |
 | E2204 | [14.1.1](14-interfaces.md) |
-| E2205 | [12.1.1](12-inheritance-polymorphism.md), [14.1.1](14-interfaces.md), [14.1.2](14-interfaces.md) |
+| E2205 | [12.1.1](12-inheritance-polymorphism.md), [14.1.1](14-interfaces.md), [14.1.2](14-interfaces.md), [14.4.1](14-interfaces.md) |
 | E2206 | [14.5.2](14-interfaces.md) |
 | E2207 | [14.5.2](14-interfaces.md) |
 | E2208 | [12.1.1](12-inheritance-polymorphism.md) |
@@ -2809,6 +2809,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2355 | [15.1.2](15-class-mechanics-helpers.md), [15.1.3](15-class-mechanics-helpers.md) |
 | E2356 | [15.1.3](15-class-mechanics-helpers.md) |
 | E2359 | [15.1.5](15-class-mechanics-helpers.md) |
+| E2360 | [15.1.5](15-class-mechanics-helpers.md) |
 | E2361 | [2.2.4](02-fundamental-types.md), [3.3.2](03-variables-constants.md), [11.2.1](11-classes.md) |
 | E2362 | [3.3.2](03-variables-constants.md), [11.2.1](11-classes.md), [12.2.4](12-inheritance-polymorphism.md) |
 | E2363 | C.4.23 |
@@ -2870,6 +2871,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2574 | [2.5.1](02-fundamental-types.md), [8.1.1](08-arrays.md) |
 | E2584 | [14.3.2](14-interfaces.md), [19.3.3](19-rtti-attributes.md), [20.6.1](20-memory-management.md) |
 | E2589 | [15.3.1](15-class-mechanics-helpers.md) |
+| E2594 | [16.1.1](16-generics.md) |
 | E2598 | [15.3.1](15-class-mechanics-helpers.md) |
 | E2599 | [11.1.2](11-classes.md), [11.1.3](11-classes.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2601 | [11.5](11-classes.md), [20.7.1](20-memory-management.md) |
