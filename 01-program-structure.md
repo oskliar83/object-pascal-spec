@@ -1740,14 +1740,20 @@ resolve, and two values a declaration does not give.
   (with `const TC: Integer = 7`) all abort True, while the untyped `UC <> 7`
   is False; `{$IF V}` bare is E2012 (dcc64 37.0, 2026-10-14) - for an
   `Integer` `V`. A `Boolean` var (`ByteBool`, `LongBool` and an alias
-  alike) aborts True in every shape, bare included - `V`, `not V`, `V and
-  False` - except where a short circuit skips it (`False and V` is False),
-  and `V > 1` is E2008. A typed `Boolean` constant's `not TB` aborts True;
-  bare `TB` depends on where it is declared, not on its value: False when it
-  is the first typed constant of the program or unit, True after another one
+  alike) aborts True under every operator - `not V`, `V = True`, `V and
+  False`, `V or False` - except where a short circuit skips it (`False and
+  V` is False), and `V > 1` is E2008. Where it is the value itself it reads
+  True bare (`{$IF V}`) but False in parentheses (`(V)`, `((V))`); `True and
+  V` and `False or V` are `V` itself, so True, while `True and (V)` and
+  `False or (V)` are False, and `not (V)` and `(V) and True` abort True. A
+  typed `Boolean` constant's `not TB`, `TB = False` and `TB or False` abort
+  True too; bare `TB` - and `(TB)`, `False or TB`, `True and TB` alike -
+  depends on where it is declared, not on its value: False when it is the
+  first typed constant of the program or unit, True after another one
   (`const A: Integer = 1; TB: Boolean = False;` - an earlier `const`
   section counts too). dcc64 37.0, 2026-12-01 and 2026-12-02, probes
-  `if-bare-int-var`, `if-bare-boolean-var`, `if-typed-bool-const`.
+  `if-bare-int-var`, `if-bare-boolean-var`, `if-typed-bool-const`,
+  `expr-boolean-var-shapes`, `expr-boolean-typed-const-by-position`.
 
   The True cases are an **abort**, not a value: the verdict goes to the top
   of the directive and the rest of the expression is discarded. All four of
