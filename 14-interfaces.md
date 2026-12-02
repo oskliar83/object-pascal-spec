@@ -276,7 +276,8 @@ type
     so, at the class's line and once more at the line of the token ending
     the type section; the end token carries the rows of EVERY class of the
     section, so two such classes of one section stand twice there (the
-    same row repeated, one per class and place; dcc64 and dcc32 37.0,
+    same row repeated, one per class and place - each copy a message of
+    its own, listed as often as dcc prints it, 1.3.6; dcc64 and dcc32 37.0,
     2026-12-01). Both under
     the state at that token (a class under `{$WARN HRESULT_COMPAT OFF}` is
     reported when the section's end is past the `ON`). The section is the

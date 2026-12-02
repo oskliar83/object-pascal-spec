@@ -1365,10 +1365,13 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   routine that is itself never called.
 - **What is not.** (a) An argument of an intrinsic the compiler answers
   itself: `SizeOf(V)` with any designator (`SizeOf(V.X)`, `SizeOf(V[0])`,
-  `SizeOf(P^)`), `Low(V)` for every type, `High(V)` and `Length(V)` where
-  the answer is a constant - a static array, a `ShortString`'s `High`, an
-  ordinal - but not for a dynamic array or a long string, where they read
-  the variable; `IsManagedType(V)`, `GetTypeKind(V)`, `NameOf(V)`,
+  `SizeOf(P^)`), `Low(V)` for every type - of a field or an element of it
+  too, at any index (`Low(V.F)`, `Low(V[0])`, `Low(V[I])`) -, `High(V)` and
+  `Length(V)` where the answer is a constant - a static array, a
+  `ShortString`'s `High`, an ordinal, and so an element of a static array of
+  static arrays (`High(V[0])`) - but not for a dynamic array or a long
+  string, where they read the variable (dcc64 and dcc32 37.0, the
+  designator forms 2026-12-02); `IsManagedType(V)`, `GetTypeKind(V)`, `NameOf(V)`,
   `{$IF Declared(V)}`. (b) Code a
   constant condition removes: the branch `if False then` / `if True then
   .. else` does not take, a `while False do` body, a `for` over an empty

@@ -1376,6 +1376,16 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read (1.1.1): `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011. A W1078 that restores its includer's snapshot (1.3.4): the state before the restore |
 
   Appendix C gives the position in the items that have one.
+- *A row printed twice is one message unless each copy counts something.*
+  dcc prints some rows - the same file, line, number and text - more than
+  once. Where each copy stands for a thing of its own - another place, or
+  another class, reported at a shared line (W1008 at the end of a type
+  section, once per class and per place interchanged, 14.2.1) - the copies
+  are separate messages, and a checker lists each of them. Where the copies
+  are one finding said again by the compiler's own steps - a wide constant
+  for a short string, narrowed by two conversions that report the same loss
+  (W1062, 7.3.2) - they are one message, listed once. The count of rows a
+  checker lists is the count of messages, not of printed lines.
 - *After an error the compiler says less* (dcc64 / dcc32 37.0, 2026-12-01).
   It counts the errors of the whole compile - the compiler's own (`E2003`,
   `E2010`, ...) and a warning raised to an error (`{$WARN X ERROR}`,
@@ -1441,7 +1451,11 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     that names a unit not compiled yet - not one compiled already, not one
     still being compiled (a circular implementation `uses` goes on), not
     one found as a `.dcu` - is `F2063 Could not compile used unit` at that
-    entry, and nothing of the importer follows. That unit is compiled
+    entry, and nothing of the importer follows. A package's `contains`
+    entries are its `uses` entries here: of `package P; requires rtl;
+    contains U1, U2;` with an `E2003` in U1, U2 is never compiled and
+    F2063 stands at the package's entry, as for a program (dcc64 and dcc32
+    37.0, 2026-12-02). That unit is compiled
     first and its own messages are said, with the three rules above
     applying to it from its first line (no routine-end message, no end
     pass, no message beside the last one); its own first entry of a unit
@@ -1516,7 +1530,7 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   behind the final `end.` (1.1.1) is not read and ends nothing.
 - ⚠️ *A `{$MESSAGE FATAL}` in a used unit ends the whole compilation* (dcc64
   and dcc32 37.0, 2026-12-01). The compiler goes depth first: the program's
-  `uses` entries in turn and, for each unit, its interface `uses`, then the
+  `uses` entries (a package's `contains` entries) in turn and, for each unit, its interface `uses`, then the
   text up to `implementation`, then the implementation's `uses`, then the
   rest - a unit already begun (or done) is not begun again, so a cycle ends
   where it closes. The fatal ends all of it where it is met, and of every
