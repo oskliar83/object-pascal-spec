@@ -41,6 +41,142 @@ four stand the selectors of a designator - `.`, `[ ]`, `( )` and the postfix
 - The inline `if` is a Factor whose `else` branch extends to the end of the
   enclosing expression; it stands outside the four levels (5.4.1).
 
+### 4.1.1 Which operand pairs an operator takes, and the code a refused pair gets
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+An operator whose operands it does not take is one of three errors: `E2015
+Operator not applicable to this operand type`, `E2008 Incompatible types`,
+or `E2010 Incompatible types: 'X' and 'Y'`. Which one depends on the CLASS
+of each operand, not on the two types, and the rule below holds for every
+pair of classes it names. The classes: integer, real, Boolean, character
+(a Char, an AnsiChar, a one-character literal), long string (any string
+type but ShortString, a literal of two characters or more), enumeration,
+set, set constructor `[...]`, pointer (typed or untyped), character pointer
+(`PChar`, `PAnsiChar`), `nil`, object (a class instance), class reference,
+interface, dynamic array, static array, procedure (a parameterless
+procedure or method, or a value of such a procedural type). *Text* is a
+character, a long string or a character pointer.
+
+The binary operators, in this order:
+
+1. **A long string beside an operand that is not text** is `E2010`, naming
+   the string's type first whatever the order, under every operator,
+   `in` included: `S + O`, `O = S` and `St * S` are `E2010 Incompatible
+   types: 'string' and 'TObject'` (`... and 'TS'`). A `[...]` is named
+   `'Set'`, `nil` `'Pointer'`, a procedure `'procedure, untyped pointer or
+   untyped parameter'`. A record beside a long string is the same E2010
+   (`S + R`: `'string' and 'TRec'`) unless the record declares the operator
+   or an `Implicit` (4.12); under `in` it is E2015.
+2. **Else an object on either side** is `E2015` (`O + 1`, `O < O2`, `O and
+   B`), but under `=` / `<>` beside `nil` it compiles, and beside another
+   object or a pointer the answer is the two types' (4.5).
+3. **Else a pointer, a character pointer or `nil`** (pointer arithmetic
+   itself is 4.8):
+   - under `+`: `nil` with an integer is `E2015`; a character pointer with
+     a character compiles (`PC + 'a'`); with any other operand that is not
+     a pointer or an integer `E2008` (`P + True`, `nil + E`);
+   - under `-`: `E2015` with anything but a pointer, or an integer from a
+     pointer (`nil - 1`, `P - D`);
+   - compared: with an integer `E2015` (`P = 0`, `nil < I`); a character
+     pointer with a character compiles; ordered against a class reference,
+     an interface or a dynamic array `E2008`, equal to one the two types'
+     answer (`nil` compiles); with anything else `E2008` (`P = 1.5`, `nil =
+     E`);
+   - under every other operator `E2015` (`P * 2`, `nil and B`).
+4. **Else the pair the operator takes compiles, and any other** is
+   `E2008` under `+` and the six comparisons, `E2015` under the rest. The
+   pairs taken: `+ - * /` two numbers (and `+` two texts, two sets, two
+   dynamic arrays); `div mod shl shr` two integers; `and or xor` two
+   integers or two Booleans; the comparisons two numbers, two Booleans, two
+   characters, two texts, and two values of one type. So `E + 1` and `E =
+   1` are E2008, `E div 1` and `St and 1` E2015, `B = I` and `Ch = 1.5`
+   E2008. Within one class: two static arrays compared are `E2015`, two
+   dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`, two class
+   references or two interfaces ordered `E2008`; a set ordered against a
+   set or a `[...]` with `<` / `>` is `E2008` (4.6).
+5. **`in`** with no set (or `[...]`) on the right is `E2015` whatever the
+   left (`I in I`, `S in S`). With a set on the right, a left operand that
+   is no ordinal (a real, a pointer, an object, an array, ...) is `E2015`;
+   an ordinal of the wrong base is `E2010` naming the element and the base
+   (4.6).
+
+The unary operators: `-` and `+` take a number, `not` an integer or a
+Boolean; any other operand is `E2015` (`-E`, `not P`, `+St`, `not O`).
+
+The pairs this rule does not decide, each its own:
+
+- a **ShortString** beside a number or a Boolean is the E2008 / E2015 of
+  rule 4, not a long string's E2010 (`SS + I` E2008, `I div SS` E2015,
+  `SS = E` E2008); beside a number or Boolean CONSTANT it is `E2008` under
+  every operator (`SS div 1`, `True * SS`);
+- a **procedure compared** - with anything - takes its code from where the
+  value goes: `Z := Q = Q2` is E2015 and `var Z := Q = Q2` E2008; under
+  `in` E2015 in `var Z :=`, `E2010 'procedure, untyped pointer or untyped
+  parameter' and 'Byte'` in `Z :=`. A procedure or a procedural value that
+  takes parameters is read as a call missing them (`A.OnClick = nil` is
+  `E2035 Not enough actual parameters`);
+- a **`reference to`** value behaves as an interface but beside a Variant
+  or a pointer, a **function value** may be called, and a **Variant** has
+  its own table (4.2.1).
+
+Evidence: a matrix of 52 operands (two or more of every class, a literal
+and a constant of each scalar one) under the 18 binary operators and the 3
+unary ones, in `var Z := L op R`, `ZB := L op R` (Boolean) and `ZI := L op
+R` (Integer), one program per left operand and operator (dcc stops at 100
+errors). 42,045 cells agree with the rule above, none disagree; the cells
+it leaves open are the list just given and the two-type answers of 4.5 and
+4.6. dcc64 37.0, 2026-12-02.
+
+### 4.1.2 Which operand a selector takes
+
+| | |
+|---|---|
+| **Introduced** | Pascal (pre-1995) |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A postfix selector over a value of a type it does not select from is an
+error of its own, by the selector:
+
+- **`X^`** takes a pointer of any kind (untyped `Pointer`, a typed one, a
+  character pointer). Over any other value it is `E2017 Pointer type
+  required`: an integer, a real, a Boolean, a character, a string of any
+  kind, an enumeration, a set, an object, a class reference, an interface,
+  a dynamic or static array, a record, a procedure or method value, a
+  `reference to` value, a Variant (`I^`, `S^`, `O^`, `X^` over an
+  interface, `P^^` over a `PInteger`).
+- **`X[I]`** takes a string of any kind, a character pointer, an array,
+  and a pointer to a static array (10.1.1); with `{$POINTERMATH ON}`, or
+  a pointer type declared under it, any typed pointer (10.1.4). Over an
+  integer, a real, a Boolean, a character, an enumeration, a set, the
+  untyped `Pointer`, a typed pointer without pointer math, or a procedure,
+  method or `reference to` value it is `E2016 Array type required`. Over a
+  class, a class reference, an interface or a record it is the default
+  property's (`E2149 Class does not have a default property` where there is
+  none, 13.1.4). `X[I, J]` is `X[I][J]`: over a string or a character
+  pointer the second index is a character's, `E2016` (`S[1, 2]`).
+- **`X.Name`** takes a record, an `object`, a class, an interface, a class
+  reference, a Variant, and a pointer to a record, an `object` or a class
+  (10.1.1). Over any other value it is the member of the ACTIVE HELPER for
+  that type (15.3), and where none is active `E2018 Record, object or
+  class type required`: an integer, a real, a Boolean, a character, a
+  string of any kind (`S.Length` without `System.SysUtils`; `M.Length` on
+  `M: type string` even with it, 15.3), an enumeration, a set, a pointer to
+  anything else, an array, a procedure value (`I.Method`, `'abc'.Length`).
+  With a helper active and no such member it is `E2003`.
+
+A function value is called before its selector applies (`FN.X` is
+the result's member, `E2003` with `System.SysUtils` for a function of an
+integer type). Evidence: 31 operands of every class as parameters of a
+routine, under `X^`, `X[1]`, `X[1, 1]`, `X.F`, `X.Foo` and `X.Length`, with
+and without `System.SysUtils` and `{$POINTERMATH ON}`. dcc64 37.0,
+2026-12-02.
+
 ---
 
 ## 4.2 Arithmetic operators
@@ -75,15 +211,21 @@ Q := A div B;   R := A mod B;   F := A / B;   // F is floating-point
   - any other mismatched pair - Integer with Boolean or Char, Char with a
     real, Boolean with a real - is `E2008 Incompatible types` under `+` and
     `E2015` under the rest (`I + True` E2008, `I - True` E2015).
-    A one-character literal is a Char here: `'a' + 1`, `'a' + True` and
-    `'a' + 1.5` are E2008, while `'ab' + 1` is the string's E2010. With
+    A one-character literal is a Char here, under every operator: `'a' +
+    1`, `'a' + True`, `'a' + 1.5` and `1 = 'a'` are E2008, `1 - 'a'` and
+    `'a' * 2` E2015, while `'ab' + 1` is the string's E2010. A ShortString
+    is no `string` here either (4.1.1: `SS + I` E2008). With
     a `PChar` the literal is no mismatch: `PC + 'a'` and `'a' + PC` are
     strings (`PC := PC + 'a'` is `E2010 Incompatible types: 'PWideChar'
     and 'string'`). dcc64 37.0, 2026-12-02.
 - ⚠️ *`div` truncates toward zero and `mod` takes the DIVIDEND's sign*, at run
   time and when folded alike: `-7 div 2` is -3, `-7 mod 2` -1, `7 mod -2` 1
   (`A = (A div B) * B + A mod B`). A constant divisor of zero is `E2098
-  Division by zero` (`const K = 1 div 0`). dcc64 37.0, 2026-10-30.
+  Division by zero` (`const K = 1 div 0`). dcc64 37.0, 2026-10-30. Only
+  an integer zero is: an enumeration value of ordinal 0 is no divisor of
+  zero (`V div e0` with a Variant `V` compiles; 4.1.1, 2026-12-02). Nor is
+  a zero beside a Variant dividend: `V div 0` and `V mod 0` compile, the
+  Variant's operator divides at run time (dcc64 37.0, 2026-12-02).
 - `+` is overloaded across numeric, string, set, and dynamic-array operands
   (resolved by operand type). For records, `+` may be user-overloaded (ch.09).
 - Result types: 4.2.1.

@@ -655,6 +655,19 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
 
   With an INTERFACE on the right, `X is IFoo` is E2015 for every left
   operand and `X as IFoo` a query - both 14.5.1's.
+
+  Any other left operand is `E2015 Operator not applicable to this operand
+  type` under `is`, `is not` and `as`, whatever the right: a number, a
+  string, an enumeration, a pointer, the literal `nil`, a class-reference
+  value, a record, a Variant, an array, a procedure value (`I is TObject`,
+  `nil is TObject`, `R as TObj`, `V is TObj`). Beside an object or an
+  interface the right operand must be a class, an interface or a class
+  reference: a type of any other kind (`O is Integer`, `O as TRec`, `O is
+  TE`) and a value of no class-reference type (`O is O2` for an object
+  `O2`, `O is 5`) are E2015. A class-reference TYPE on the right stands for
+  its class: `O is TClass` compiles and `D is TCatClass` is the E2010 of
+  sibling classes. dcc64 37.0, 2026-12-02 (15 left operands, one of every
+  kind, against 12 right forms under `is`, `as` and `is not`).
 - ⚠️ *Statically unrelated classes are a COMPILE-time error, not a False:*
   with sibling classes `TDog` and `TCat` and `D: TDog`, `D is TCat` and `D
   as TCat` are E2010 - the target must be a descendant or an ancestor of
