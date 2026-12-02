@@ -45,6 +45,11 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `2`: one E2066). An undeclared identifier ends dcc's reading of its
   statement: `G := Zork G` and `Zork G` are the E2003 alone, while `G := 1
   Zork` is the E2066 alone. dcc64 37.0, 2026-11-20.
+  A statement's keyword after its expression - `then`, `of`, `to`, `do` -
+  is missing by the same rule, a name counting as inside parentheses:
+  `if X = 1 begin end`, `case X 1: ;`, `for X := 1 10 do` and `while X =
+  1 begin end` are E2066, `if X = 1 X := 2` and `while X = 1 X := 2`
+  `E2029 'THEN' expected but identifier 'X' found` ('DO') (dcc64 37.0, 2026-12-02).
 
 ---
 
