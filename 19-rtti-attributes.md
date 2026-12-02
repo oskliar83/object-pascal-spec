@@ -758,6 +758,14 @@ type
   4. *An attribute class:* its arguments (19.3.5), then the token after
      them, which must be `,` or `]` - E2029.
   5. *The attachment* (19.3.6): E2289.
+- ⚠️ *A dropped attribute is not evaluated* (dcc64 and dcc32 37.0,
+  2026-12-01): nothing in it is folded or type-checked, so `[MaxInt + 1]`
+  is no E2099, `[1 div 0]` and `[Zork(5 mod 0)]` no E2098, `['a' + 1]` no
+  E2010, `[Zork(5 shr 1.5)]` no E2015 - one W1074 each and nothing else. An
+  attribute that IS a class takes the same arguments to the usual rules:
+  `[A(1 div 0)]` is E2098, `[A(MaxInt + 1)]` E2099, `[A(Undeclared)]`
+  E2003, `[A('s')]` for an Integer parameter E2010. Probes: `warnbreadth`
+  `t2_a1` - `t2_a6`, `t2_b1`, `t2_b2`.
 - ⚠️ *Any expression is accepted as an attribute, and dropped* (dcc64
   37.0, 2026-10-02): `['abc']`, `[1 + 2]`, `[-X]`,
   `[nil]`, `[(TA)]`, `[(TA)(1)]`, `[[1]]`, `[1..2]`, `[inherited]` compile with

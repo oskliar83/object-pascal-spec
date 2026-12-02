@@ -134,6 +134,23 @@ end.
     program's line 3, warns on line 3 of the program; with a `{$MESSAGE
     'x'}` after the `end.` in `wend.inc` the W1011 is the include's line
     and the program's `foo` gives no second one. One W1011 a module.
+  - *The first token of text ends the reading of the file that holds it,
+    whichever file that is* (dcc64 and dcc32 37.0, 2026-12-01): the rest of
+    that file is not read for directives (an `{$I}` in it opens nothing),
+    and the files above it go on being read as source, in full. With the
+    `end.` in `wend.inc` and its rest blank, `{$I tail.inc}` after it in
+    the program and `{$MESSAGE 'one'}`, `foo`, `{$MESSAGE 'two'}` in
+    `tail.inc`: `one` prints, W1011 stands at `foo`, `two` does not, and
+    the program's `{$MESSAGE}` after the `{$I}` prints; a `foo` in the
+    program itself ends the program's reading (a later `{$I}` is not
+    opened, a later `{$MESSAGE}` not printed). When the include holding the
+    `end.` has an element of its own behind it (a directive counts: W1011
+    stands there), that is where the text is - nothing is cut in the
+    files that follow, `tail.inc` is read to its end. Directives read
+    before the text token in a nested include count as read (`{$I
+    tail2.inc}` before the `foo`: its `{$MESSAGE}` prints, and the file
+    that opened it is cut at its own `foo`). Probes: `warnbreadth`
+    `t2_i1` - `t2_i4`, `t2_j1` - `t2_j3`.
   - *An `end.` that does not end the module* - after a routine's body
     (`E2029 ';' expected but '.' found`), inside a statement, after a
     record type, after a unit's `interface` with no `implementation` - is
@@ -938,7 +955,13 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     nosuch.inc}`, `{$MESSAGE FATAL 'x'}` or `{$DEFINE}` reports nothing.
 - *Errors of the structure* (dcc64 37.0, 2026-11-29):
   - a conditional still open at the end of the unit, or of an include:
-    `E2280 Unterminated conditional directive`, fatal. A conditional never
+    `E2280 Unterminated conditional directive`, fatal, reported at the
+    directive that opened it - one row for each one still open, the inner
+    first (`{$IFNDEF X}` on line 3, `{$IFDEF Y}` on line 4: the rows of line
+    4, then line 3; dcc64 and dcc32 37.0, 2026-12-01) - not at the end of
+    the file, and in the text behind the final `end.` (1.1.1) as anywhere.
+    The compiler stops there: the errors the open conditional would cause
+    after it (`"." expected`) are not printed. A conditional never
     crosses an include's boundary, in either direction (1.3.3);
   - `{$ELSE}`, `{$ELSEIF}`, `{$ENDIF}` or `{$IFEND}` with no conditional
     open: `E1030 Invalid compiler directive: '$ELSE'` (`'$ELSEIF'`,
@@ -1443,6 +1466,28 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   What was reported before it stands - the `{$MESSAGE}`s above it, the
   H2164 of a routine complete before it. One in a branch not taken or
   behind the final `end.` (1.1.1) is not read and ends nothing.
+- ⚠️ *A `{$MESSAGE FATAL}` in a used unit ends the whole compilation* (dcc64
+  and dcc32 37.0, 2026-12-01). The compiler goes depth first: the program's
+  `uses` entries in turn and, for each unit, its interface `uses`, then the
+  text up to `implementation`, then the implementation's `uses`, then the
+  rest - a unit already begun (or done) is not begun again, so a cycle ends
+  where it closes. The fatal ends all of it where it is met, and of every
+  unit:
+  - *not begun yet* says nothing at all - not a `{$MESSAGE}`, not an H2164:
+    with `uses A, B, C` and the fatal in B, C is silent, and so is the
+    program's text behind its `uses`;
+  - *begun and waiting for the unit that held the fatal* says what stands
+    before the `uses` entry that led down and nothing at or after it: with
+    the fatal in B, `A`'s interface `uses B` leaves the whole of A silent
+    after that entry (no `{$MESSAGE}` of its interface, none of its
+    implementation), `A`'s implementation `uses B` leaves A's interface
+    said and its implementation not;
+  - *a unit compiled before* keeps every row, its H2164 included;
+  - *the unit with the fatal* ends where the directive stands, as above.
+  A unit the fatal's unit used first and a unit compiled earlier through
+  another route keep their rows (`uses B, A, C` with the fatal in A, which
+  uses B: B's rows all stand). Of two fatals the first in this order stops
+  it. Probes: `warnbreadth` `t2_f1` - `t2_f8`.
 - ⚠️ *The text ends with its line* (dcc64 and dcc32 37.0, 2026-12-01). A
   literal the directive's first line does not close is `E2052 Unterminated
   string` at the directive, and the message is still said with the text up
