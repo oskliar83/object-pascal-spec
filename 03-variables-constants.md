@@ -209,6 +209,17 @@ end;
   and an Extended under dcc32. dcc64 / dcc32 37.0, 2026-11-29.
 - *Type inference:* with `:=` and no `: TypeRef`, the type is the static type of the
   initializer expression. `var X := 1` ⇒ `Integer`.
+- ⚠️ *An integer CONSTANT narrower than Integer infers an Integer.* A
+  typecast of a constant, `Low` / `High` of a type, a subrange cast, an
+  operator over them and a true constant typed so (3.2.1) all fix a type of
+  their own for member access, yet `var X := Byte(5)`, `var X := Word(5) +
+  1`, `var X := Low(Byte)`, `var X := TSub(5)` (`TSub = 1..10`) and `var X
+  := KB` over `const KB = Byte(5)` are Integers: `X := 300` compiles, and
+  `High(X)` is 2147483647. `Cardinal(5)` stays a Cardinal (`X := -1` is
+  E1012), `Int64(5)` an Int64, `UInt64(5)` a UInt64; a cast of a variable
+  keeps its type (`var F := Byte(V)` is a Byte, `F := 300` E1012); an
+  enumeration and a Boolean cast keep theirs (`TE(1)`, `ByteBool(1)`).
+  dcc64 37.0, 2026-12-02.
 - ⚠️ *What a LITERAL initializer infers* (dcc32 and dcc64 37.0):
   - an integer literal takes the first type of the integer ladder (2.2.1)
     from `Integer` on - `Integer`, `Cardinal`, `Int64`, `UInt64` - that
@@ -1343,7 +1354,9 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   variable, a `threadvar` (3.1.5), a typed constant, a variable declared
   `absolute` (3.1.4 - and its target counts as used by that declaration
   alone: `X: Integer; Y: Integer absolute X;` with no statement is silent
-  for both), an initialized variable of a unit or program (3.1.2:
+  for both; of a list of names only the FIRST is declared so for this
+  hint - `B, C, D: Integer absolute A` is H2164 for C and D - and a target
+  written as a field, `B: Integer absolute V.X`, is no use of V), an initialized variable of a unit or program (3.1.2:
   data), a `for` loop's own inline counter or element, an `on E:`
   handler's variable, a variable of a record type that declares
   `Initialize`, `Finalize` or `Assign` (9.4.1: its storage is set up by
@@ -1420,7 +1433,13 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   alike, while `Initialize(GQ^)`, `Finalize(PInteger(GE)^)` and
   `Finalize(GC.P^)` leave GQ, GE and GC unused; a cast with no `^` after
   it, `Initialize(PInteger(GA))`, is the variable itself), and named so in the initialization part or the main block it
-  is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) The target of a `with` whose body reads no
+  is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) A
+  declaration - the initializer of a variable or a typed constant, a true
+  constant's value, a declared type (`N = Length(A)`, `B: array[0..
+  Length(A) - 1] of Byte` leave A unused) - is data, not code:
+  `var A: Integer; P: PInteger = @A;`, `const Q: PInteger = @V;`, `(@V)`
+  in an array constant and `(P: @W)` in a record constant leave A, V and W
+  unused (dcc64 37.0, 2026-12-02). (e) The target of a `with` whose body reads no
   member through it: `with V do GX := 1`, `with V do ;` - a `with` over
   a variable computes nothing by itself, a variable of a class type
   included. Which target a bare name goes through is 5.7's lookup: the
@@ -1443,7 +1462,7 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   instance - names its variable (no H2164), but with no member read
   through it nothing of it is evaluated: `I := 0; with V[I] do GX := 1`
   is H2077 for the store to I, and an unassigned `P` in `with P^ do GX
-  := 1` is no W1036 (dcc64 and dcc32 37.0, 2026-11-30; 62 shapes). (e)
+  := 1` is no W1036 (dcc64 and dcc32 37.0, 2026-11-30; 62 shapes). (f)
   Text in a branch `{$IFDEF}` drops.
 - **Routines written in assembler** (`procedure P; var V: Integer; asm ..
   end;`, 6.10) report nothing; a Pascal body with an `asm` statement

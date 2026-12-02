@@ -1718,10 +1718,21 @@ end;
   Swap Length Assigned SizeOf High Low`, `Abs` of an integer, `in`, the
   integer and real operators, a call of an `inline` routine whose body
   makes none once it is expanded in place (`V := Inl(W)` for `function
-  Inl(A: Integer): Integer; inline; begin Result := A + 1; end`). A call: a routine, a method, a property's
-  getter, a constructor, `as`, `Sqrt Sin Cos Int Frac`, an inline `if`. By
-  platform: `Trunc`, `Round`, `is` and a 64-bit `* div mod shl shr` are
-  calls for the 32-bit compiler alone.
+  Inl(A: Integer): Integer; inline; begin Result := A + 1; end`), an
+  inline `if` whose condition and branches make none (`V := if B then 1
+  else 2` dead drops the read of an unassigned `B`; `if B then Random(2)
+  else J` keeps the reads of `B` and `J`), and `as` / `is` whose left
+  operand's class already is the class named on the right or descends
+  from it (`O as TObject` and `O is TObject` over a TObject, `S as TCls`
+  over a descendant TSub). A call: a routine, a method, a property's
+  getter, a constructor, `Sqrt Sin Cos Int Frac`, a downcast `as` (`O as
+  TCls` over a TObject) and an `as` over a class reference value (`O as
+  C`). By platform: `Trunc`, `Round`, the downcast `is` and `is` over a
+  class reference value, and a 64-bit `* div mod shl shr` are calls for
+  the 32-bit compiler alone. (dcc64 / dcc32 37.0, 2026-12-02: `procedure
+  Q; var O: TObject; begin O := O as TObject; end` is H2077 alone, `var
+  O: TObject; C: TCls; begin C := O as TCls; end` H2077 and W1036 for
+  `O`.)
 - ⚠️ *Inside a loop the cascade stops at the back edge* (and at a `goto`,
   5.8.2): what is alive around the loop stays alive. `W := 0; while C do begin V := W; W := W +
   1; end;` reports `V := W` alone, two variables that read each other
@@ -1922,6 +1933,13 @@ Writeln(I);        // silent: the body holds a Break
   the read so are a row each, at their own lines.
 - A read inside a later loop, after a body with `Continue`, or of a loop
   inside a `while`, is reported twice.
+- *`Result` as the counter.* Leaving the function reads it: an `Exit`
+  where it is undefined is the read, its row at the `Exit` by the rule
+  above, and the function's end is one too - outside every statement, so
+  at the `for` line (`function F: Integer; begin for Result := 1 to 2 do
+  ; end;` is W1037 at the loop, no W1035). A store after the loop, or
+  `Exit(E)`, defines it; a `Break` in the body leaves it defined (dcc64
+  and dcc32 37.0, 2026-12-02).
 - The element variable of a `for .. in` takes W1036 instead (5.8.4).
 
 ### 5.8.7 Where, and under what settings

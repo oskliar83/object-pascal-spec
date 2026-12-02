@@ -370,7 +370,9 @@ type
   = class(TCustomAttribute)`, `[weak] FI: Integer` compiles with no E2584
   and has no weak semantics (`HasWeakRef` is False), while `[System.Weak]`
   and `[System.WeakAttribute]` on an interface field are the compiler's
-  (`HasWeakRef` True). dcc64 37.0, 2026-11-29.
+  (`HasWeakRef` True). An alias names its class: `type TW =
+  System.WeakAttribute;` then `[TW] F: Integer` is E2584 like `[weak]`.
+  dcc64 37.0, 2026-11-29, 2026-12-02.
 - *Related toolchain attributes:* `[HPPGEN('C++ decl')]` (emit a custom C++Builder
   header declaration) and
   `[Align(N)]` are likewise compiler-consumed. Ordinary attribute syntax; no
@@ -814,7 +816,11 @@ type
 - ⚠️ *An attribute class takes its arguments and nothing more:* `[TA +
   1]`, `[TA(1) + 1]`, `[TA(1).ClassName]`, `[TA[1]]`, `[TA<Integer>]`,
   `[TA = TA]` are E2029 `',' or ']' expected`, and a dotted name past the
-  class is E2029 at the `.` (`[TA.ClassName]`). The name is looked up
+  class is E2029 at the `.` (`[TA.ClassName]`, `[TA.Undeclared]`) - the
+  class is read as the attribute even when a nested attribute class
+  follows: `[TOuter.TInner]` is `E2010 Incompatible types: 'TOuter' and
+  'TCustomAttribute'`, and no E2003 or W1074 is said of the rest
+  (dcc64 / dcc32 37.0, 2026-12-02). The name is looked up
   suffix first as any attribute's (`[Tag + 1]` with only a `TagAttribute`
   is E2029); the arguments are judged before the token after them (`[TA(1)
   + 1]` for a TA with no constructor of its own is E2034). Another type is
