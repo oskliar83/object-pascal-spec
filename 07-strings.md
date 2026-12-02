@@ -620,10 +620,61 @@ the code page changes; the character and pointer types are stricter.
   a WideChar - `const KH = #$81`: `W := KH`, `PW(KH)`, `W = KH` and
   `case W of KH:` are silent where `W := #$81` is W1063 - and is judged
   like the literal everywhere else (`U := KH` W1057, `A := KH` W1064).
-  Not settled: `ShortString(#$81'x')` under a double-byte page (W1057 where
-  the pair is a character too), `'' + #$81` (a string of one character),
-  and a lead byte that meets the next operand's first byte across a `+`.
   dcc64 and dcc32 37.0, 2026-11-28 and 2026-12-01.
+- *A literal that a double-byte code page reads as one character is that
+  character.* A literal of escapes and quoted text of one-byte
+  characters, one of them `#$80`..`#$FF`, that is text of the page
+  (`MultiByteToWideChar` with no invalid character) and reads as ONE
+  character (`#$81#$40`, `#$81'x'`, `#$E9#$E9` under 932; `#$81#$78`,
+  `#$C3#$A9` under 950) is a WideChar constant of that character: `W :=
+  #$81#$40` is silent (no E2010), `AC := #$81#$40` is `W1061 Narrowing
+  given WideChar constant (#$3000) to AnsiChar`, `R := #$81#$78` is
+  `W1058 from 'Char' to 'RawByteString'`, and `case W of #$81#$40:` is a
+  label. Where the pair is no text of the page (`#$81#$81` under 950) the
+  literal stays a 1-byte string, named `'AnsiString'` in the E2010 of a
+  character target (`'Char' and 'AnsiString'`). A literal of three
+  characters or more, or one that is two characters (`#$C3#$A9` under
+  932: two katakana), is a string. dcc64 and dcc32 37.0, 2026-12-01.
+- *A `+` of constants is a string whatever its length.* `'' + #$81`,
+  `#$81 + ''`, `'' + 'x'`, `'x' + ''` are strings of one character, no
+  Char: `W := '' + 'x'` is `E2010 Incompatible types: 'Char' and
+  'string'` (and `AC := '' + #$81` `'AnsiChar' and 'string'`, no W1061),
+  `R := '' + #$81` is `W1058 from 'string' to 'RawByteString'`,
+  `AC = '' + #$81` is silent. A
+  lead byte that meets the first byte of the next operand across a `+`
+  joins nothing: `#$81 + 'xy'`, `#$81 + 'x'`, `'a' + #$81 + 'x'` are
+  the sums the bullet above describes under 932 and 950 alike (a 1440-pair
+  matrix of contexts x constants agrees with PasTree under 932, 950, 1252
+  and 65001). dcc64 and dcc32 37.0, 2026-12-01.
+- *A cast of ONE character to a short string is no constant.*
+  `ShortString('a')`, `ShortString(#65)`, `ShortString(#$4E2D)`,
+  `ShortString(#$81'x')` (one character under 932), `ShortString(#$C3#$A9)`
+  (under 65001 and 950) is a ShortString VALUE, not a folded constant:
+  it says nothing of its own - no W1062 for a character the page lacks
+  (`SS := ShortString(#$4E2D)` under 1252 is silent where `ShortString(
+  #$4E2D'a')` is W1062) - and goes where a ShortString goes: `W1057
+  Implicit string cast from 'ShortString' to 'string'` (or
+  `'WideString'`) to a string, silent to an AnsiString, RawByteString,
+  UTF8String, short string. A character that is an AnsiChar constant
+  (`ShortString(#$A0)`) and any text of two characters or more
+  (`ShortString('ab')`, `ShortString(#$C3#$A9#$C3#$A9)`) fold as the cast
+  bullet above says. The cast of 1-byte bytes that are no text of the
+  page (the table above) to a Char array is `W1064` only where the
+  bytes but the last are no text either (`ShortString(#$81#$81)` under
+  950), silent otherwise (`ShortString(#$E9)`,
+  `ShortString('ab'#$81)`) - a decoding quirk, stated as probed.
+  dcc64 and dcc32 37.0, 2026-12-01.
+- *A named constant narrowed to an AnsiChar says nothing.* `const KW =
+  #$4E2D; AC := KW` is silent where the literal is `W1061`, as a named
+  one says no W1063 for a WideChar. dcc64 37.0, 2026-12-01.
+- *A wide constant for a short string: W1062 twice.* dcc prints the
+  row twice for a short string target - `SS := #$4E2D`, `SS := 'ab' +
+  #$4E2D`, a `string[5]`, a `const S: ShortString` argument - and once
+  for every other target (an AnsiString has `W1058` beside the one, a
+  `PAnsiChar` and an array of `AnsiChar` the one alone). The repeat is
+  dcc's own and is no second message (the two conversion steps it takes
+  report the same loss); a checker lists it once, as it lists every row
+  dcc repeats. dcc64 and dcc32 37.0, 2026-12-01.
 
 ### 7.3.3 Character arrays as strings
 
