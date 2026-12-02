@@ -644,8 +644,8 @@ the code page changes; the character and pointer types are stricter.
   lead byte that meets the first byte of the next operand across a `+`
   joins nothing: `#$81 + 'xy'`, `#$81 + 'x'`, `'a' + #$81 + 'x'` are
   the sums the bullet above describes under 932 and 950 alike (a 1440-pair
-  matrix of contexts x constants agrees with PasTree under 932, 950, 1252
-  and 65001). dcc64 and dcc32 37.0, 2026-12-01.
+  matrix of contexts x constants, probed under 932, 950, 1252 and 65001,
+  holds no exception to these rules). dcc64 and dcc32 37.0, 2026-12-01.
 - *A cast of ONE character to a short string is no constant.*
   `ShortString('a')`, `ShortString(#65)`, `ShortString(#$4E2D)`,
   `ShortString(#$81'x')` (one character under 932), `ShortString(#$C3#$A9)`
@@ -673,8 +673,9 @@ the code page changes; the character and pointer types are stricter.
   for every other target (an AnsiString has `W1058` beside the one, a
   `PAnsiChar` and an array of `AnsiChar` the one alone). The repeat is
   dcc's own and is no second message (the two conversion steps it takes
-  report the same loss); a checker lists it once, as it lists every row
-  dcc repeats. dcc64 and dcc32 37.0, 2026-12-01.
+  report the same loss), so a checker lists it once - unlike a repeat that
+  counts a place or a class (W1008, 14.2.1; the rule is 1.3.6). dcc64 and
+  dcc32 37.0, 2026-12-01.
 
 ### 7.3.3 Character arrays as strings
 

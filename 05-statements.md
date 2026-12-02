@@ -1043,8 +1043,11 @@ end;
   `var X := 'a'`, a Char (a one-character literal infers `Char`; `var X :=
   'ab'` is a string and E2127). The jump compiles; a read after a jump INTO
   the block is W1036. `Exit` and `Break` are not jumps of this kind (dcc64
-  37.0, 2026-12-01, cov-g3 probes `g1`..`g7`, `h1`..`h8`, `i1`..`i12`,
-  `j1`..`j8`; rechecked 2026-12-02).
+  37.0, 2026-12-01, probed as `procedure Q; label L1; begin begin var X:
+  string; goto L1; end; L1: ; end` with the block's variable varied - typed,
+  inferred (`var X := G`, `var X := G + 'a'`), a dynamic array, an Integer,
+  an instance, a `ShortString`, `'a'`, `'ab'` -, the label moved into the
+  block, and `Exit` / `Break` in place of the `goto`; rechecked 2026-12-02).
   One into either branch of an `if`
   - with or without an `else`, the target in a compound or not - does not
   compile (dcc64 37.0 stops with F2084 Internal Error).
@@ -1257,8 +1260,9 @@ end;
      (1.3.6): `with P do X := 1;`, `with P do I := X;` (`I` an Integer)
      and `with 5 do X := 1;` are E2018 alone, while `with P do
      Writeln(X);` is two rows, and so is `with P do` followed by `X := 1`
-     moved one column further than 10 (dcc64 37.0, 2026-12-01, cov-g3
-     `wp/w1`..`w7`, `v1`..`v6`; the column rule 2026-12-02).
+     moved one column further than 10 (dcc64 37.0, 2026-12-01, probed as
+     the shapes quoted here and `with P do begin X := 1; Y := 2; end;`, `P`
+     a `PRec` and the members undeclared; the column rule 2026-12-02).
      The targets: a literal and `nil` (`with 5 do`, `with nil
      do`), a dynamic or static array (`with V.rgrc do` where `rgrc` is an
      `array of TRect` - indexing it, `V.rgrc[0]`, is what makes the target

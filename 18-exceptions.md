@@ -70,7 +70,8 @@ end;
   `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
   37.0, 2026-10-10).
 - *A `try` with neither part* - `try S end` - is `E2125 EXCEPT or FINALLY
-  expected` at the `end` (dcc64 37.0, 2026-12-01, cov-g7 t_no_part).
+  expected` at the `end` (dcc64 37.0, 2026-12-01, probed as `try G := 1;
+  end` in a routine body).
 - ⚠️ *A `try` has exactly one of `except` and `finally`* - to have both,
   nest (`try try … finally … end except … end`). A second part is a block
   word that ends no construct of the statement list it stands in, and the
@@ -136,7 +137,8 @@ end;
   nested name that is no type (`on E: TObject.ClassName`) is `E2005
   'ClassName' is not a type identifier`, and a name declared as an array type
   (`TArr = array of Integer`, `on E: TArr`) is the ordinary `E2021`. dcc64
-  37.0, 2026-12-01 (cov-g7 probes os1 - os15, local/cov-tests-2026-12/g7).
+  37.0, 2026-12-01, each form probed alone as `try except on E: <form> do ;
+  end` in a routine body.
   ⚠️ A
   compiler defect, not part of the rule: a routine with `try except on X:
   EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal Error:

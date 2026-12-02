@@ -30,7 +30,8 @@ word after a clause (`{$RTTI FIELDS([]) EXPLICIT}`), two mode words
 left open before the directive's own closing brace (`FIELDS([vcPublic}`) is
 `E2029 ']' expected but identifier '}' found` instead, and empty parentheses
 (`FIELDS()`) `E2029 Expression expected but ')' found` (dcc64 37.0,
-2026-12-01, cov-g7 d_unbalanced, d_empty_parens). The argument is an ordinary constant
+2026-12-01, probed as `{$RTTI FIELDS([vcPublic}` and `{$RTTI FIELDS()}`
+at a program's head). The argument is an ordinary constant
 expression of the set type, resolved like code - a set constructor
 (`[vcPrivate..vcPublished]`, `[]`), a constant
 (`FIELDS(DefaultFieldRttiVisibility)`, one declared above), an expression
@@ -41,7 +42,8 @@ constant expression of type System.TVisibilityClasses expected` - reported
 beside the E2003 when a second element follows the undeclared one
 (`[NoSuch1, NoSuch2]`) - and also when the argument is a bare undeclared name
 (`FIELDS(NoSuchConst)`: `E2003 Undeclared identifier: 'NoSuchConst'` and the
-E2572; dcc64 37.0, 2026-12-01, cov-g7 d_undeclared_const). What the directive
+E2572; dcc64 37.0, 2026-12-01, probed as `{$RTTI
+FIELDS(NoSuchConst)}`). What the directive
 means is in 19.2.1. dcc64 37.0, 2026-10-30, 2026-11-21.
 
 ---
@@ -107,8 +109,8 @@ begin
   `TypeInfo(1 + 2)` is `E2029 ')' expected but '+' found` and
   `TypeInfo(Integer, Integer)` `E2029 ')' expected but ',' found`, and
   `TypeInfo` with no parentheses is `E2029 '(' expected but ';' found`.
-  `TypeInfo(string)` compiles (dcc64 37.0, 2026-12-01 and 2026-12-02, cov-g7
-  ti_var_arg, ti_expr_arg, ti_no_arg, ti_two_args).
+  `TypeInfo(string)` compiles (dcc64 37.0, 2026-12-01 and 2026-12-02, each
+  probed as `PV := TypeInfo(...)` in a routine, `PV` a `Pointer`).
 - *An enumeration with assigned ordinals has no type information:*
   `TypeInfo(TFlag)` for `TFlag = (fA = 1, fB = 3)` is `E2134 Type 'TFlag'
   has no type info`. Ordinary enumerations, subranges, sets, records, static
@@ -442,8 +444,9 @@ type
   `[System.Undeclared]`, `[ThisUnit.Undeclared]` are E2003, the one case
   where an unknown attribute is an error - and the same bracket also draws
   `W1074 Unknown custom attribute: 'Undeclared'` on the line, the W1074
-  naming the last segment (dcc64 37.0, 2026-12-01, cov-g7
-  r_dotted_system_undeclared, r_dotted_thisunit).
+  naming the last segment (dcc64 37.0, 2026-12-01, probed as
+  `type [System.Undeclared] T1 = class end;`, and `[pg.Undeclared]` in a
+  program `pg`).
 - ⚠️ *Outside a routine body an attribute sees no ancestor's member.* In a
   class's declaration and on the parameters of a method's implementation
   header, the class's OWN members are in scope (`[Qux]` for its nested
@@ -584,13 +587,13 @@ type
   | | a literal, a true constant, a typed constant | `E2197 Constant object cannot be passed as var parameter` |
   | `out` | a variable | E2026 |
   | untyped `const U` | a constant | `E2036 Variable required` |
-  | | a variable | E2026 (dcc64 37.0, 2026-12-01, cov-g7 k_untyped_const_var) |
+  | | a variable | E2026 (dcc64 37.0, 2026-12-01: `[TUn(GV)]` for `constructor Create(const U)`) |
   | a record with `Implicit` operators | a string constant an operator takes (`[TVal('x')]` for a record converting from `string`) | compiles |
   | | any other constant an operator takes (`[TR(1)]` with `class operator Implicit(A: Integer)`; `[TVal(1)]`, `[TVal(TObject)]`) | E2026 |
   | | a constant no operator takes (`[TR('x')]`) | E2010 `'TR' and 'Char'` |
   | `Variant` | any scalar constant: a string, an integer, a real, a Boolean, a character, a true constant, an enumeration value, a constant expression (`[TVa('x')]`, `[TVa(1)]`, `[TVa(1.5)]`, `[TVa(True)]`, `[TVa(eA)]`) | compiles |
   | | a variable (`[TVa(GV)]`) | E2026 |
-  | | `nil`, a class name, a `[...]` set constructor | `E2010 Incompatible types: 'Variant' and 'Pointer'` / `'class of TObject'` / `'Set'` (dcc64 37.0, 2026-12-01, cov-g7 var_1 - var_9; the earlier row, E2026 for an integer, is withdrawn) |
+  | | `nil`, a class name, a `[...]` set constructor | `E2010 Incompatible types: 'Variant' and 'Pointer'` / `'class of TObject'` / `'Set'` (dcc64 37.0, 2026-12-01: `[TVa(nil)]`, `[TVa(TObject)]`, `[TVa([1])]`; the earlier row, E2026 for an integer, is withdrawn) |
   | | (what arrives) | a `Variant` argument compiles but its value does not reach the constructor: it receives Null (`'x'`, `1`, `True`, `#65`) or Empty (`1.5`, an enumeration value), or `GetAttributes` raises `EVariantBadVarTypeError` (`MaxInt`, `-1`, a true constant, `K * 2 + 1`) - dcc64 37.0, 2026-12-02 |
   | `PChar` | a string constant (`[TPc('abc')]`) | E2026 |
 
@@ -780,8 +783,8 @@ type
   4. *An attribute class:* its arguments (19.3.5), then the token after
      them, which must be `,` or `]` - E2029.
   5. *The attachment* (19.3.6): E2289.
-- ⚠️ *An empty item is dropped as well* (dcc64 37.0, 2026-12-01, cov-g7
-  e_empty, e_trailing_comma, e_comma_only, e_double_comma): `[]`, `[TA,]`, `[,]`
+- ⚠️ *An empty item is dropped as well* (dcc64 37.0, 2026-12-01, each shape
+  probed alone as `type [,] T1 = class end;`): `[]`, `[TA,]`, `[,]`
   and `[TA,,TB]` compile with one `W1074 Unknown custom attribute` per empty
   item (`[,]` two) - the `TA` and `TB` beside it keep their meaning (RTTI
   lists them; rechecked 2026-12-02).

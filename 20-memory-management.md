@@ -423,8 +423,12 @@ type
   declaration of several names (`[weak] FA, FB: Integer;`) only the first
   name is checked, though the attribute applies to all (`[weak] FA, FB:
   IInterface` zeroes both); two declarations on one line are each checked
-  (dcc64 37.0, 2026-12-01 and 2026-12-02, cov-g7 w_field_*, w_local_*,
-  w_param_*, w_two_names).
+  (dcc64 37.0, 2026-12-01 and 2026-12-02, probed as `type T1 = class
+  [weak] F: T; end` for T an Integer, a Boolean, a Double, a string, a
+  Variant, a pointer, a record, a dynamic array, a class and an interface,
+  `var [weak] O: T` in a routine (inline too), `procedure PP(const [weak]
+  I: T)` and its value and `var` forms, and `type T1 = class [weak] FA,
+  FB: Integer; end`).
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
     managed (20.3.1).
