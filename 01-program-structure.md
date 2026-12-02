@@ -1344,9 +1344,10 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
 
   Appendix C gives the position in the items that have one.
 - *After an error the compiler says less* (dcc64 / dcc32 37.0, 2026-12-01).
-  It counts the errors of the whole compile, and a warning raised to an
-  error (`{$WARN X ERROR}`, `{$WARNINGS ERROR}`, `-W^X`, `DCC_X` =
-  `error`) is counted like any other. From the first one on:
+  It counts the errors of the whole compile - the compiler's own (`E2003`,
+  `E2010`, ...) and a warning raised to an error (`{$WARN X ERROR}`,
+  `{$WARNINGS ERROR}`, `-W^X`, `DCC_X` = `error`) alike; every rule below
+  holds after an `E2003` as after an `E1000`. From the first one on:
   - *No routine-end message of a body judged later.* The messages of 5.8
     (W1035, W1036, W1037, H2077), H2164, the `while` half of H2135 and
     H2443 / H2445 are said where a body ends, the bodies in the order of
@@ -1379,7 +1380,20 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     says two. A message of another kind between the two brings the second
     back (`E1023`, W1000, `E1023` on one line are three rows). The column
     is the compiler's own for the message - mostly the token its state is
-    read at (the table above). The rows about a variable have none: two
+    read at (the table above): W1000 at the name's first character,
+    W1023 at the `;` after the comparison (`B:=I<C;` + 9 spaces + `Old1;`
+    is W1023 alone, with 10 spaces both rows - the W1000 stands 10, then
+    11 columns past the `;`). Not every message has such a column: W1009
+    and W1010 of one `type` section are one message however far apart
+    their text stands (a W1010 after a W1009 of the same line is dropped
+    at 40 columns), and a W1010 is also dropped after a W1000 at column 8
+    of its line (`var V: OldT; type TB = class(TA) procedure V1; end;`,
+    the class up to 8 spaces further right) yet said after one at column
+    20 (`procedure Z; begin Old1; end; type ...`) - no position of the
+    text accounts for both, so a column cannot be stated for W1010
+    (dcc64 / dcc32 37.0, `type TB = class(TA)
+    property N1: Integer read F; procedure V1; end;` with `TA` declaring
+    `N1` and a virtual `V1`: W1009 alone). The rows about a variable have none: two
     `E1036` of one line are one row however far apart the reads, two
     H2164 of one line after an error are one, while W1035 stands at its
     `end` (`E1036` and `E1035` of a one-line function are both said). A
@@ -1387,15 +1401,39 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     the first, W1036, W1035, H2164. So under `-W^` a case label out of
     range is `E1012` alone - its `E1018` stands at the same place -, and
     under `-W^BOUNDS_ERROR` it is `E1012` and W1018.
-  - *The next unit to compile ends the compile.* A `uses` entry reached
-    after an error that names a unit to be compiled now - not one compiled
-    already, not one found as a `.dcu` - is `F2063 Could not compile used
-    unit` at that entry, and nothing of the importer follows. That unit is
-    compiled first and its own messages are said, without the routine-end
-    ones (the count is the compile's). So with W1006 raised `uses UH1,
-    UH2;` over two deprecated units is `E1006` for UH1 and F2063 at UH2;
-    with UH1 the last entry the unit goes on. A unit that failed is F2063
-    at its importer's entry, as ever.
+  - *The next unit to compile ends the compile.* Units are compiled
+    depth-first, in the order of the `uses` entries as the text gives them
+    (the interface's, then the implementation's), a unit being compiled
+    when its entry is first reached. A `uses` entry reached after an error
+    that names a unit not compiled yet - not one compiled already, not one
+    still being compiled (a circular implementation `uses` goes on), not
+    one found as a `.dcu` - is `F2063 Could not compile used unit` at that
+    entry, and nothing of the importer follows. That unit is compiled
+    first and its own messages are said, with the three rules above
+    applying to it from its first line (no routine-end message, no end
+    pass, no message beside the last one); its own first entry of a unit
+    not compiled yet ends the compile the same way, and so on down. A
+    unit left at such an entry never reaches its end, where H2219 is
+    decided: it says none (`UC` with a private field nothing reads and
+    `uses UD` past the error is silent about it, where it is said when
+    `UC` has no such entry). So
+    with W1006 raised `uses UH1, UH2;` over two deprecated units is
+    `E1006` for UH1 and F2063 at UH2; with UH1 the last entry the unit
+    goes on.
+  - *A unit that failed ends the compile too.* A unit whose compile ended
+    with an error is F2063 at its importer's entry, as ever, and the
+    importer says nothing from that entry on: of `program p; uses UA, UB;`
+    with an `E2003` in UA, UB is never compiled - none of its messages
+    are said, the routine-end ones nor any other - and the program's own
+    are not said. A unit compiled before the error is complete; one
+    compiled after it (a `uses` entry past the error, or the next in
+    order) says what the rules above leave: a unit `UD` reached through
+    `UB` (error) - `UC` - `UD` says its W1000, not its W1035, and `UB`
+    and `UC` nothing after the entry that led down (probes: `UA` with the
+    error in its body, `UB` clean after it; `UB` with the error in its
+    interface and `implementation uses UC`, `UC` with `uses UD`; the same
+    with `UC` already compiled - then `UB` goes on to its end, the
+    routine-end messages left out).
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown
