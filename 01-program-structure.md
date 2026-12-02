@@ -78,6 +78,12 @@ end.
   `;` (`program P begin` is `E2029 ';' expected but 'BEGIN' found`). A
   unit's heading is required: a file that starts at `interface` is `E2029
   'UNIT' expected but 'INTERFACE' found`, and `unit;` is `E1038` (1.1.2).
+- *Text before the heading word is one error, and the heading after it is
+  still read* (dcc64 37.0, 2026-12-02): `X program P; begin end.`,
+  `interface program P; begin end.` and `; program P; begin end.` are each
+  one `E2029 Declaration expected but ... found` at the first token - the
+  identifier, the reserved word, the `;` - and nothing more: the rest is
+  the program `P`, read as if the text before it were not there.
 - ⚠️ The file ends with `end.` - the trailing **`.`** terminates the compilation
   unit; tokens after it are ignored. Not even lexed for errors: a change
   note after `end.` with an apostrophe (`don't`) is no E2052, only `W1011

@@ -556,7 +556,13 @@ Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
   - `1.e1` and `2.E1` the same, and `1._5`, whose fraction does not start
   with a digit (`1.5_` and `1.5_e1` are 1.5 and 15). An exponent needs a
   digit: `1e`, `1.5e` and `1e+` are `E2053 Syntax error in real number`
-  (dcc64 37.0, 2026-11-29).
+  (dcc64 37.0, 2026-11-29). A word the `e` begins is the literal's whole,
+  a keyword included: `begin I := 2end.` leaves the block open (`'END'
+  expected but end of file found`), and `I := 2else` with `I := Zork;` on
+  the next line is E2053 then `E2066 Missing operator or semicolon`. No
+  other syntax error is reported on the rest of that line - `if I = 1 then
+  I := 2else I := Zork;` is the E2053 and `E2003 Undeclared identifier:
+  'Zork'`, `X := 1e Zork;` the E2053 alone (dcc64 37.0, 2026-12-02).
   Nor does the `.` stay with the number before a `)`: `.)` is the legacy
   alternate for `]` (B.7), so `(X * 100.)` lexes as `100` `.)` - E2029 "')'
   expected but ']' found" - where `(X * 100. )` compiles (dcc64 37.0). The same reading makes
@@ -1086,6 +1092,20 @@ DeclSection   = LabelDeclSection                       (* 5.6.4 *)
   visibility word (`const public`, `type strict private` compile), while
   before anything else - `end`, `procedure`, `class var` - they are the
   same `E2029 Identifier expected`.
+- *A block has no empty declaration.* A `;` where a declaration may stand -
+  after the program heading (`program M; ;`), between a routine heading and
+  its body (`procedure P; ; begin`), after a routine's `end;` or a
+  declaration's `;` (`end;;`, `var X: Integer;;`, `procedure P;
+  forward;;`), in a unit's sections - is `E2029 Declaration expected but
+  ';' found` at the `;`; in a class, record, interface or object body
+  (`F: Integer;;`, `procedure M;;`, a section word with a `;` after it,
+  `public;`) it is `E2029 'END' expected but ';' found`. dcc reads on as
+  if the `;` were not there - a `uses` clause right after `program M; ;`
+  or after `interface` and a `;` is still the module's - and says a run of
+  them on one line once (`var X: Integer;;;`, `procedure P; ; begin
+  end;;` is one row). A statement list is different: `begin ;; end` holds
+  empty statements and compiles (5.1). dcc64 37.0, dcc32 37.0 and 35.0,
+  2026-12-02.
 - *Inline `var`/`const`* (10.3+) appear **inside** `CompoundStmt` as statements,
   not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in

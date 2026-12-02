@@ -618,6 +618,15 @@ const
 
 **Semantics & parsing notes**
 
+- In an aggregate an array constant's elements are separated by `,` and a
+  record constant's fields (`Name: Value`) by `;`: `(1; 2)` for an array is
+  `E2029 ')' expected but ';' found`, `(A: 1, B: 2)` for a record `E2029
+  ')' expected but ',' found`. A `,` is followed by an element - `(1, 2,
+  )` is `E2029 Expression expected but ')' found` at the `)` - while a
+  record's last field may keep its `;`: `(A: 1; B: 2;)` compiles. `()`
+  compiles for a record type (no field given) and is `E2029 Expression
+  expected but ')' found` for an array type, an inner array's `()` too
+  (`((1, 2), ())`) (dcc64 37.0, 2026-12-02).
 - ⚠️ *Typed constant ≠ true constant.* It has an address and storage. Under
   `{$J+}` (`{$WRITEABLECONST ON}`; the default is `{$J-}`) it can be assigned to at runtime - a
   directive-dependent semantic, so the directive state at the declaration matters.

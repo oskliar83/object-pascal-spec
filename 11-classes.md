@@ -122,6 +122,16 @@ type
   their own, as `class(TBase);` is - `TMessageBase = class abstract;` may be
   derived from at once, and a later `TD = class abstract ... end` beside
   `TD = class abstract;` is E2004.
+- ⚠️ *The two short forms are a class's only.* A record, an object, a
+  helper and an interface with an ancestor have neither a forward nor an
+  ancestor-only declaration: `TR = record;`, `TO = object;`, `TO2 =
+  object(TO1);`, `IB = interface(IA);`, `H = record helper for TR;`,
+  `CH = class helper for TC;` are each `E2029 'END' expected but ';'
+  found` at the `;`, where dcc ends the type (`IFoo = interface;` and
+  `D = dispinterface;` with no ancestor are forwards, 14.1.1). dcc64 37.0,
+  2026-12-02. When fields follow - `TR = record;` then `A: Integer;` and
+  `end;` - that one E2029 is all: dcc reads them as the record's body
+  (dcc64 37.0, 2026-12-02).
 - ⚠️ *A heritage clause cannot name a type declared LATER in the same `type`
   section* - like an ordinary type or const reference (`TA = record X: TB;
   end; TB = Integer;` is `E2003` too: there is no free forward reference
@@ -185,6 +195,11 @@ initialized on construction.
   found`). In a helper every field list is `E2599` instead (15.3.1), after a
   method too. A method directive out of order starts a field as well
   (11.1.3). dcc64 37.0, 2026-11-21.
+  A body left without its `end` meets the next type's head the same way:
+  after a method or a property, `TB = class` under `TA = class procedure
+  M;` is E2169 at `TB` (read as a field list); at the start of a body or
+  after a field it is `E2029 'END' expected`. After an interface method the
+  name is a directive (14.1.1). dcc64 37.0, 2026-12-02.
 - A property's specifier sees only the fields and methods declared ABOVE
   the property, or inherited (`E2168`; `E2003` for `stored`) - the lookup
   is 13.1.1's.

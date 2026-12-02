@@ -36,6 +36,20 @@ missing - `E2029 Expression expected but ';' found`, and `A[0]` then is
 compiles. No hint directive can follow a property (13.1.1). dcc64 37.0,
 2026-10-31.
 
+The rest of the order (dcc64 37.0, 2026-12-02): an `index` after `read` or
+`write` is the same `E2029 ';' expected but identifier 'index' found` (`read
+G index 1`); where the accessor then fails its check - `read GI write SI
+index 1` with GI and SI indexed - dcc reports `E2008 Incompatible types` at
+that token instead, the E2029 not shown. A second `index` before any `read`
+or `write` is `E2128 READ or WRITE clause expected, but identifier 'index'
+found`. `implements` in the E2128's place (`property A: IA implements IA
+read FA;`) is the E2128, and `E2261 Implements clause only allowed for
+readable property`, with `read` taken after it; after `read FA implements
+IA` a `write` is `E2029 ',' or ';' expected but identifier 'write' found`,
+the interface list read on. In a class `readonly` and `writeonly` are `E2029
+';' expected but identifier 'readonly' found`, `dispid` `E2183 Dispid clause
+only allowed in OLE automation section`.
+
 ---
 
 ## 13.1 Properties
@@ -152,8 +166,16 @@ type
   `library` is `E2029 ';' expected but 'LIBRARY' found`. After the
   semicolon, `property P: Integer read FP; deprecated;` reads `deprecated`
   as a field name: `E2169 Field definition not allowed after methods or
-  properties`. The same in a class, a record and an interface. dcc64 37.0,
-  2026-10-31.
+  properties` in a class and a record, `E2599 Field definition not allowed
+  in helper type` in a helper and `E2209 Field declarations not allowed in
+  interface type` in an interface. dcc64 37.0, 2026-10-31 and 2026-12-02.
+  A hint before any specifier is `E2128 READ or WRITE clause expected,
+  but identifier 'deprecated' found` (`property P: Integer deprecated read
+  FP;`) (dcc64 37.0, 2026-12-02).
+- *A specifier word where the type or a value belongs:* `property X: read
+  FX;` is `E2005 'Read' is not a type identifier` (`'Write'` alike), and
+  `property X: Integer index read G;` `E2026 Constant expression expected`
+  at `read` (dcc64 37.0, 2026-12-02).
 - ⚠️ *Redeclaration.* A descendant may redeclare an inherited property **without a
   type**: `property Items;` (visibility only), `property Y read GetX;` (new
   accessor), `property X default 5;` (streaming specifier). All three are the

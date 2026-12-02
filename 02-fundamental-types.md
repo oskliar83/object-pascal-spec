@@ -306,6 +306,10 @@ type
 
 **Semantics & parsing notes**
 
+- An enumerated type has one element at least, and each `,` is followed by
+  one: `type E = ();` and `(a, b, )` are `E2029 Identifier expected but
+  ')' found` at the `)`, `(a, , b)` is `E2029 Identifier expected but ','
+  found` (dcc64 37.0, 2026-12-02).
 - ⚠️ *An element may carry attribute groups* (dcc64 37.0, 2026-11-20): `TE = ([Tag] e1, [Tag, Tag] e2 = 5, e3)` and an
   anonymous `var V: ([Tag] v1, v2)` compile, the groups standing before the
   element's name, any number of them (`[A][B(1)] e2`). They are checked as
@@ -863,6 +867,30 @@ all of them, is 2.5.3.
 HintDirectives = { HintDirective } ;
 HintDirective  = "deprecated" [ StringLiteral ] | "platform" | "library" | "experimental" ;
 ```
+
+The hints may repeat - `platform platform`, `deprecated platform` - but
+`deprecated` stands once: a second one is `E1030 Invalid compiler directive:
+'DEPRECATED'` at it, after a type, a variable, a constant and a routine
+alike (`procedure P; deprecated; deprecated;`) (dcc64 37.0, 2026-12-02).
+
+A type declaration whose right side ends in a type it names - a pointer's
+target, an array's element, `class of T`, `type T` - takes no hint: `P =
+^Integer deprecated;`, `A = array of Integer deprecated;` and `T = type
+Integer deprecated;` are `E2029 ';' expected but identifier 'deprecated'
+found` at the hint, while `var P: ^Integer deprecated;`, `S = set of Byte
+deprecated;`, `F = file of Byte deprecated;` and `Q = PInteger
+deprecated;` compile (dcc64 37.0, 2026-12-02).
+
+After a type declaration and its hints dcc reads on for more hints, so the
+next declaration with this one's `;` missing - `T = Integer` NEWLINE `U =
+Byte;` - is `E1030 Invalid compiler directive: 'U'` at its name; a
+variable's (`X: Integer` NEWLINE `Y: Byte;`, 3.1.1) and a field's (9.1.1)
+alike, a constant's `E2029 ';' expected but identifier 'D' found`. Any
+name is read so, a directive's too (`F: Integer stdcall;`, `X: Integer
+cdecl Y: Byte;` are E1030 at `stdcall`, `cdecl`) - except `absolute`,
+known after a variable only: after a field's or a type's type it is
+`E2029 ';' expected but identifier 'absolute' found`. dcc64 37.0,
+2026-12-02.
 
 **Example**
 

@@ -45,6 +45,11 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `2`: one E2066). An undeclared identifier ends dcc's reading of its
   statement: `G := Zork G` and `Zork G` are the E2003 alone, while `G := 1
   Zork` is the E2066 alone. dcc64 37.0, 2026-11-20.
+  A statement's keyword after its expression - `then`, `of`, `to`, `do` -
+  is missing by the same rule, a name counting as inside parentheses:
+  `if X = 1 begin end`, `case X 1: ;`, `for X := 1 10 do` and `while X =
+  1 begin end` are E2066, `if X = 1 X := 2` and `while X = 1 X := 2`
+  `E2029 'THEN' expected but identifier 'X' found` ('DO') (dcc64 37.0, 2026-12-02).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
@@ -305,6 +310,9 @@ end;
 
 **Semantics & parsing notes**
 
+- A case statement has one arm at least: `case K of end` is `E2029
+  Expression expected but 'END' found` and `case K of else ... end` `E2029
+  Expression expected but 'ELSE' found`, at the word (dcc64 37.0, 2026-12-02).
 - ⚠️ *Selector type:* must be an **ordinal** type (integer, `Char`, enumerated,
   `Boolean`). **Strings and floats are NOT allowed** - there are no string case
   labels.
@@ -1036,6 +1044,10 @@ end;
 
 **Semantics & parsing notes**
 
+- `label ;` and `label A, ;` are `E2029 Identifier or number expected but
+  ';' found`; two labels with no `,` between them, `label A B;` or `label 1
+  2;`, are `E2029 ',' or ';' expected but identifier found` (`number
+  found`) at the second (dcc64 37.0, 2026-12-02).
 - *`goto` and `label` ARE reserved words* (unlike Break/Continue/Exit).
 - *Label declaration:* every target label must be declared in a `label`
   section of the same block. A label is an identifier or an integer literal

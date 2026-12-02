@@ -59,6 +59,8 @@ type
   through its outer one, of another unit too (`TMemoSettings =
   class(TSettingsInfo.TCustomSettings)`; 11.4.1), and must be declared
   above the class (11.1.1).
+  The list has no empty entry: `class()` and `class(TObject,)` are `E2029
+  Identifier expected but ')' found` (dcc64 37.0, 2026-12-02).
 - *In a method body an inherited member ranks with the class's own* -
   before the unit's declarations, the used units' and the predefined names
   (3.3.2, step 3): a bare `GetFileNames(X)` in a descendant's method

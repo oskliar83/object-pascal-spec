@@ -86,8 +86,17 @@ of the code-page form must resolve to System's `AnsiString`.
   and `var V: AnsiString(1251);` are `E2029 ';' expected but '(' found`, a
   parameter `const S: AnsiString(1251)` `E2029 ';', ')' or '=' expected but
   '(' found`, and `var V: type AnsiString(1251);` `E2029 Type expected but
-  'TYPE' found`. A variable takes the code page through the named type
-  (`StringCodePage(V)` is 1251). dcc64 37.0, 2026-10-31. The declaration
+  'TYPE' found`. A function's and a procedural type's result, a pointer's
+  target (`^AnsiString(1252)`) and an array's element are `E2029 ';'
+  expected but '(' found` as well, a typed constant's type `E2029 '='
+  expected but '(' found` and a property's `E2128 INDEX, READ or WRITE
+  clause expected, but '(' found` (dcc64 37.0, 2026-12-02). A variable
+  takes the code page through the named type (`StringCodePage(V)` is
+  1251). dcc64 37.0, 2026-10-31.
+- The code page is a Word: `type AnsiString(0)` and `type
+  AnsiString(65535)` compile, `type AnsiString(-1)` and `type
+  AnsiString(65536)` are `E1012 Constant expression violates subrange
+  bounds` (dcc64 37.0, 2026-12-02). The declaration
   takes no hint directive: `T = type AnsiString(1251) deprecated;` is `E2029
   ';' expected but identifier 'deprecated' found` (dcc64 37.0, 2026-11-29).
 - The name after `type` is looked up like any type name and must be System's

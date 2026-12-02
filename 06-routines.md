@@ -97,7 +97,24 @@ begin Result := A + B; end;
   types excepted) - a warning, not an error: `W1035 Return value of function
   'F' might be undefined` (its rule is 5.8.5; dcc64 37.0, 2026-11-29). A function declared with
   no result type is `E2023 Function needs result type` (`function F; begin
-  end;` with no earlier declaration of `F`; dcc64 37.0, 2026-11-29).
+  end;` with no earlier declaration of `F`; dcc64 37.0, 2026-11-29). A
+  heading that declares a routine always names its result: a method's in
+  its class (`function F;` in a class body), an interface section's, a
+  `forward` one and a procedural type's (`TF = function;`) are E2023 too,
+  at the heading's `;`, and so is an `external` one that completes
+  nothing. A method's implementation (`function TA.F;`), a body completing
+  a `forward` or an interface declaration and an `external` heading in an
+  implementation section completing an interface declaration (`function
+  F; external 'k.dll';` under `function F: Integer;`) may drop it (6.1.2).
+  The reverse, `procedure P:
+  Integer` - a constructor's, a destructor's and a procedural type's
+  `procedure: Integer` alike - is `E2025 Procedure cannot have a result
+  type` at the `:`, the type read on. dcc64 37.0, 2026-12-02.
+- *A routine of no type takes no method directive:* `procedure P;
+  virtual;` is `E2070 Unknown directive: 'virtual'`, and so are
+  `dynamic`, `override`, `reintroduce`, `abstract`, `final`, `static`,
+  `message N` and `dispid N` there - at unit or program level and nested
+  in a routine; the body after it is read. dcc64 37.0, 2026-12-02.
 - *AST:* `Routine { kind, name, params[], resultType?, directives[], body? }`.
   The name of an implementation header is dotted (`ImplName`) and the header
   may drop both the parameter list and the result type (6.1.2), so `function
@@ -177,6 +194,10 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
 > expected`; `const out X` reads `out` as the name (`E2029 ';', ')' or '='
 > expected but identifier 'X' found`), `out const X` is `E2067 Missing
 > parameter type` (`out` is a directive and a legal name, 6.2.4).
+>
+> Each `;` of the list is followed by a parameter: `procedure P(A:
+> Integer;)` is `E2029 Identifier expected but ')' found` at the `)`
+> (dcc64 37.0, 2026-12-02).
 
 > ⚠️ **The order in which actual-parameter expressions are evaluated is
 > unspecified by the language** - code must not rely on any particular order
@@ -2418,8 +2439,10 @@ CallDirective = CallConv | "far" | "near" | "varargs" | "overload"
   `export`, `assembler`, and `overload` but in an anonymous method (there dcc
   crashes: `F2084 Internal Error: E17608`). A hint there is `E1030 Invalid
   compiler directive` (`procedure P deprecated;`, `function F: Integer
-  inline;` alike), any other directive `E2070 Unknown directive` (`procedure M
-  virtual;`). Several may run together - `function printf(Fmt: PAnsiChar):
+  inline;` alike, and `noreturn` and `unsafe`), `library` `E2029 ';' expected
+  but 'LIBRARY' found`, any other directive `E2070 Unknown directive`
+  (`procedure M virtual;`, `procedure P forward;`, `static`, `final`)
+  (dcc64 37.0, 2026-12-02). Several may run together - `function printf(Fmt: PAnsiChar):
   Integer cdecl varargs; external 'msvcrt.dll';` - and the heading's `;` must
   follow the run (`procedure P stdcall` + `begin` is E2029). After that `;` the
   full directive list applies as usual.
