@@ -1107,6 +1107,23 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `'S1'`). A constructor named bare in a method (`Create;`) is `E2382 Cannot
     call constructors using instance variables` instead; `TC.Create;` with
     `Create(X: Integer)` is E2035.
+  - ⚠️ *Where a constructor named through Self is E2382* (dcc64 37.0,
+    2026-12-02): a constructor of the class, an ancestor's or a record's,
+    named bare (`Create;`, `Create(1);`, `X := Create;`), as `Self.Create`
+    or under `with Self do`, is E2382 in an instance method that is no
+    constructor - a procedure, a function, a destructor - and in a routine
+    nested in a constructor or an anonymous method written in one, since
+    neither is the constructor's own body. In the constructor's own body it
+    is the call that runs the constructor on the object (`Create(1)` in
+    `constructor Create;` compiles), and in a class method it builds a new
+    object (`class procedure CM; begin Create; end` compiles) - but not in a
+    `static` one, which has no class (`class function Make: TC; static;
+    begin Result := Create; end` is E2382). `inherited Create` in a plain
+    method compiles, and so does `O.Create` for another variable `O` of the
+    class. A routine of the name that is no constructor (`procedure
+    Create(X: Integer); overload;` beside an ancestor's constructor, called
+    as `Create(1)`) is a plain call. Probed as `type TC = class constructor
+    Create; procedure M; end` with each body above, and `TR = record`.
 
 ### 6.3.4 Viability: every argument must convert
 

@@ -2699,6 +2699,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2075 | [12.1.2](12-inheritance-polymorphism.md) |
 | E2076 | [4.8](04-expressions-operators.md), [6.3.4](06-routines.md), [11.3.1](11-classes.md), [15.1.1](15-class-mechanics-helpers.md), [15.2.1](15-class-mechanics-helpers.md), [15.3.3](15-class-mechanics-helpers.md), [B.8](B-lexical-grammar.md) |
 | E2078 | [B.4.3](B-lexical-grammar.md) |
+| E2079 | [11.5](11-classes.md) |
 | E2080 | [11.5](11-classes.md), [20.7.1](20-memory-management.md) |
 | E2081 | [5.5.1](05-statements.md), [5.5.2](05-statements.md), [5.7](05-statements.md) |
 | E2083 | [3.2.2](03-variables-constants.md) |
@@ -2876,6 +2877,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2598 | [15.3.1](15-class-mechanics-helpers.md) |
 | E2599 | [11.1.2](11-classes.md), [11.1.3](11-classes.md), [15.3.1](15-class-mechanics-helpers.md) |
 | E2601 | [11.5](11-classes.md), [20.7.1](20-memory-management.md) |
+| E2602 | [11.5](11-classes.md) |
 | E2603 | [16.4.1](16-generics.md) |
 | E2609 | [19.2.1](19-rtti-attributes.md) |
 | F2613 | [1.2.2](01-program-structure.md) |

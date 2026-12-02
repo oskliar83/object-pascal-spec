@@ -395,7 +395,12 @@ uses
   unit 'Unit1' recursively uses itself`; a program file found under the name
   is compiled as a unit and fails (`E2029 'UNIT' expected but 'PROGRAM'
   found`); `System` and `SysInit` are `E2004` (§1.2.4's implicit units) -
-  dcc64 37.0, 2026-10-13.
+  dcc64 37.0, 2026-10-13. The name decides, compared without case: a
+  unit's `uses` naming it in either section (`uses SysUtils, U` in `unit
+  u`, a dotted `a.b` in `unit a.b`), with an `in` path too, and a program
+  naming its own name (`program pg; uses pg;`, `program u; uses u in
+  'u.pas'` although `u.pas` is a unit) are each F2092 at the item, which
+  names the module as its header spells it. dcc64 37.0, 2026-12-02.
 - ⚠️ *The interface section sees its own `uses` only.* A name in the
   interface resolves through the interface clause even when an
   implementation-used unit, listed later, declares it too: with

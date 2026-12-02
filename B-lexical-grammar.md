@@ -516,7 +516,17 @@ const
   `9223372036854775808`, `18446744073709551615` and a binary 2^63 infer
   UInt64 (ch.03 sec. 3.1.3); one more, `18446744073709551616`, is `E2102
   Integer constant too large`. dcc64 37.0 (the decimal ones dcc32 alike),
-  2026-11-05.
+  2026-11-05. The limit is the VALUE's, in every radix, at the literal: a
+  hex `$10000000000000000` and a binary literal of 65 ones are E2102,
+  while leading zeros cost nothing (`$00000000000000000001`,
+  `000000000000000000000000001` compile) and a `_` separator is not a
+  digit (`1_8446744073709551616` is E2102); a minus before the literal
+  changes nothing (`-99999999999999999999` is E2102, then E2099), and a
+  constant declaration or a subrange bound reports it alike (`const C =
+  99999999999999999999 + 1`, `0..99999999999999999999`). A real literal
+  is no integer one (`99999999999999999999.0`, `99999999999999999999e0`
+  compile). dcc64 37.0, 2026-12-02. In a `$IF` expression the literal is
+  a real instead (1.3.2).
 - *Hex above `High(Int64)`:* as a constant `$FFFFFFFFFFFFFFFF` is a `UInt64`
   (`Writeln` prints 18446744073709551615, `SizeOf` is 8), but as a **subrange
   bound** the same literal is the `Int64` of the same bits:
