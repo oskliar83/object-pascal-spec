@@ -161,6 +161,19 @@ Obj.Method;
   *reference*; otherwise it is a *call*. The syntax does not tell the two
   apart; the expected type does.
 - *`@Foo`* is never a call: it is the routine's address (4.8).
+- *An expression that is no call is no statement* (dcc64 37.0,
+  2026-12-02): a variable, a field, a constant, a literal, an operator, a
+  dereference or an element written as a statement - `I;`, `C;` of an
+  object reference, `1 + 2;`, `-I;`, `not B;`, `'abc';`, `@P0;`, `nil;`,
+  `PI^;`, `S[1];`, `A[0];` - is `E2014 Statement expected, but expression
+  of type 'Integer' found`, naming the expression's type (`'string'` for a
+  string literal, `'Pointer'` for `@P0` and `nil`, `'Char'` for `S[1]`,
+  `'Variant'` / `'OleVariant'` for a Variant variable), whatever `{$X}`
+  says (a FUNCTION called as a statement is `{$X-}`'s business, 1.3.1).
+  Not so: a Variant's element (`V[0];` is a late-bound call and
+  compiles), a procedural variable (its call), and a relational operator
+  at the top - `I = 1;` is the parser's `E2029 ':=' expected but '='
+  found`, an assignment mistyped.
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
   no arg list) - relevant for the reference-vs-call decision.

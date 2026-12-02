@@ -669,6 +669,24 @@ end;
   called:* an instance method or a destructor there (`TA.M`, `TA.Destroy`)
   is `E2076 This form of method call only allowed for class methods or
   constructor` (dcc64 37.0, 2026-11-29).
+- *The other instance members through the type's name* (dcc64 37.0,
+  2026-12-02), of a class and of a record alike, and wherever the name
+  stands - in a plain routine, in a method of the type itself, of a
+  descendant or of an unrelated class: an instance FIELD (`TC.F := 1`,
+  `I := Integer(TC.F)`, `SizeOf(TR.X)`, `High(TR.A)`, `Length(TR.S)`,
+  `@TR.X`) is `E2096 Method identifier expected`; an instance PROPERTY
+  (`I := TC.PF`, `SizeOf(TR.PX)`) is `E2233 Property 'PF' inaccessible
+  here`; an instance METHOD is `E2076` wherever its value is read - a
+  statement, a call, an operand (`TC.G + 1`, `if TC.G = 0`), the value
+  assigned to an Integer, a Variant or a Pointer (`Pt := TC.M`) - and
+  in a descendant's method too (`TC.M` in `TD.X` is no inherited call).
+  Its ADDRESS is no call (`@TC.M`, `Addr(TC.M)` compile: 4.8), and a
+  method pointer assigned from it is `E2010 Incompatible types: 'Procedure
+  of object' and 'Procedure'` (6.6). A class var, a class method, a class
+  property, a constructor, a constant and a nested type are the type's
+  own and compile. An old-style `object` differs: there `TAncestor.M` in
+  a descendant's method is the inherited call and compiles (11.5), its
+  instance field through the type still E2096.
 - Fields are zero-filled **before** the constructor body runs. If the constructor
   raises, the **destructor is called automatically** on the partially built object
   (ch.18 interaction).
