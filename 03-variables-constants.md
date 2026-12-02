@@ -1430,8 +1430,10 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   alike, while `Initialize(GQ^)`, `Finalize(PInteger(GE)^)` and
   `Finalize(GC.P^)` leave GQ, GE and GC unused; a cast with no `^` after
   it, `Initialize(PInteger(GA))`, is the variable itself), and named so in the initialization part or the main block it
-  is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) The
-  initializer of a variable or a typed constant: it is data, not code -
+  is not, like a local (dcc64 and dcc32 37.0, 2026-12-01). (d) A
+  declaration - the initializer of a variable or a typed constant, a true
+  constant's value, a declared type (`N = Length(A)`, `B: array[0..
+  Length(A) - 1] of Byte` leave A unused) - is data, not code:
   `var A: Integer; P: PInteger = @A;`, `const Q: PInteger = @V;`, `(@V)`
   in an array constant and `(P: @W)` in a record constant leave A, V and W
   unused (dcc64 37.0, 2026-12-02). (e) The target of a `with` whose body reads no
