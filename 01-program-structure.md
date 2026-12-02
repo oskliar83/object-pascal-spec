@@ -1977,6 +1977,11 @@ I := ((((... I ...))));    { about 2,800 parentheses (dcc64): F2084 }
   | nested calls `F(F( ... I ... ))` | 1,563 | 1,709 |
   | nested `begin ... end` | 2,637 | 2,978 |
   | nested `if I = 0 then if ...` | 2,490 | 2,490 |
+  | nested `with R do with R do ...` | 2,344 | 2,637 |
+  | nested `while I = 0 do while ...` | 2,442 | 2,734 |
+  | nested `try ... finally end`, `try ... except on E: TObject do ... end` | 2,490 | 2,783 |
+  | `case` nested in the `else` of a `case` | 1,270 | 1,270 |
+  | an `else if` chain, `if ... then ... else if ... then ...` (arms) | 18,059 | 14,154 |
 
   The numbers count the operators, links or nesting levels written. They
   are the compiler's resources, not a rule of the language: they differ
@@ -1984,8 +1989,16 @@ I := ((((... I ...))));    { about 2,800 parentheses (dcc64): F2084 }
   over a parenthesis) gives out earlier.
 - *A constant chain folds.* `1 + 1 + ... + 1` of literal operands shows no
   limit at 100,000 terms (dcc64 37.0, 2026-12-02): it is folded as it is
-  read, and the chain never grows. A variable anywhere in the chain
-  (`I + I + ...`) keeps the tree, and the first row applies.
+  read, and the chain never grows. A chain of string literals,
+  `S := 'a' + 'a' + ...` - the shape a long text takes, since one literal
+  holds 255 characters at most - compiles at 53,198 terms on both compilers
+  and stops one step above with `F2046 Out of memory`, not a stack
+  overflow. A variable anywhere in the chain (`I + I + ...`, `S + 'a' +
+  ...`) keeps the tree, and the first row applies.
+- *An `else if` chain is not nesting either, nearly.* Each `if` after an
+  `else` is the else branch of the one before, so the chain is a nest in
+  form; the compiler reads it some seven times deeper than nested `if`
+  statements (the last row).
 - *Text deeper than the limit is not compilable Object Pascal* - no program
   that the compiler accepts holds it. A tool that reads the language owes
   such text a diagnostic and may draw its own line lower, as long as it stays
