@@ -1479,14 +1479,22 @@ Writeln(NameOf(TList<Integer>));     // 'TList'
   - through a TYPE name: an instance method (`NameOf(TFoo.Save)`), a class
     variable (`NameOf(TFoo.CV)`), a nested type; and, bare inside a method
     of the class, a class variable or a class constant (`NameOf(CV)`,
-    `NameOf(KC)`).
+    `NameOf(KC)`);
+  - a `static` class method, of a class or a record, however it is
+    reached - through the type (`NameOf(TC.CF)`, `NameOf(TR.Make)`),
+    through a value (`NameOf(C.CF)`, `NameOf(R.Make)`) or bare in a class
+    method (`NameOf(CF)`) - and a class variable through a value
+    (`NameOf(C.CV)`): neither takes a `Self`, so each names itself like a
+    unit-level routine or variable (dcc64 37.0, 2026-12-02).
 - *Rejected:*
-  - `E2372 Identifier expected` for every instance member reached through a
-    value or bare inside a method - a field or property through a variable
-    (`NameOf(R.F)`, `NameOf(Obj.Name)`, `NameOf(List.Count)`), through
-    `Self.` (`NameOf(Self.F)`), or bare (`NameOf(F)`, `NameOf(Save)`,
-    `NameOf(Name)` in a method of the class); for a CLASS method bare or
-    through the type (`NameOf(CM)`, `NameOf(TFoo.CM)`); for a class constant
+  - `E2372 Identifier expected` for every instance member and every method
+    reached through a value or bare inside a method - a field or property
+    through a variable (`NameOf(R.F)`, `NameOf(Obj.Name)`,
+    `NameOf(List.Count)`), a method through one (`NameOf(C.F)`, a class
+    method's `NameOf(C.CM)` too), through `Self.` (`NameOf(Self.F)`), or
+    bare (`NameOf(F)`, `NameOf(Save)`, `NameOf(Name)` in a method of the
+    class); for a CLASS method that is not `static`, bare or through the
+    type (`NameOf(CM)`, `NameOf(TFoo.CM)`); for a class constant
     and an enumeration value through the type (`NameOf(TFoo.KC)`,
     `NameOf(TE.eA)`); for an index (`NameOf(A[2])`) and a literal
     (`NameOf(5)`);
@@ -1543,7 +1551,8 @@ Str(Val:0, S);          // width 0: no padding
   allowed there (dcc64 37.0, 2026-12-02): `Writeln(I:5:2)` of an integer,
   a string, a Char or a Boolean is `E2054 Illegal type in Write/Writeln
   statement`, `Str(I:5:2, S)` `E2034 Too many actual parameters`. A
-  `Variant` prints, but takes no width at all (`Writeln(V:5)` is E2054). The
+  `Variant` takes a width (`Writeln(V:5)`, `Write(V:8)`, `Str(V:3, S)`
+  compile) and no precision (`Writeln(V:5:2)` is E2054). The
   width and the precision are integers: `Writeln(S:D)`, `(S:'a')`,
   `(I:1.5)`, `(D:1:1.5)`, `(D:B)`, `(D:C)` and `Str(I:D, S)` are `E2008
   Incompatible types`.

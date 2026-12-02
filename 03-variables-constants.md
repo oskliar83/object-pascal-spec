@@ -999,6 +999,9 @@ later day carries its date.
    this step, a used unit's name clashes with nothing the module declares
    and is hidden by it: after `uses U;` a program's `var U: Integer;` or
    `procedure U;` compiles (dcc64 / dcc32 37.0, 2026-11-29).
+   A missing entry is fatal (F2613, 1.2.2), so no binding to an EARLIER
+   entry is ever judged beside it: the missing one, coming later, could
+   hide it (2026-12-02).
 7. **`System`, then `SysInit`** (§1.2.4) - the predefined names and the
    intrinsics are `System`'s, so EVERY step above hides them (B.4: a local
    `Length`, a used unit's `procedure Low;`, a type `Text = Integer` of a

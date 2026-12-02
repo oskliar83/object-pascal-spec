@@ -1078,7 +1078,10 @@ end;
     second setting - a nested one too (`A: begin A: ; end`).
   - A label declared and used but never set is `E2074 Label declared and
     referenced, but not set: 'A'`, at the label's declaration; declared
-    and never used it is nothing.
+    and never used it is nothing. A label set inside an `asm` block of the
+    same routine (`asm L: nop end`, before or after the `goto L`) is set:
+    no E2074; an `asm` block of another routine does not count (dcc32
+    37.0, 2026-12-02).
   - The table is the ROUTINE's (or the main block's): a `goto` in a nested
     routine to a label of the routine around it is `E2093 Label 'A' is not
     declared in current procedure`, at the `goto`; a label of the outer
