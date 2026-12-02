@@ -217,6 +217,17 @@ type
     are `E2205 Interface type required`;
   - a use of its name is `W1002 Symbol 'IDisp' is specific to a platform`.
 
+  Where each stands (dcc64 37.0, 2026-12-02, probed as `IDisp =
+  dispinterface ... end` with each member below): E2229 at the token after
+  the word `dispinterface` - after its `(...)` when one is written - the
+  first member's or the `end`, on whatever line; E2228 at the ancestor list,
+  then E2229 as well when the GUID is missing too. E2230 is one per method,
+  for any directive but `dispid` - `overload`, `safecall`, `virtual`, a
+  hint directive (`deprecated`) - before or after the `dispid`. A property's
+  `read` or `write` is `E2231 'read' directive not allowed in dispinterface
+  type` (`'write'`), one per property, naming the first written (`read GetX
+  write SetX` gives the `'read'` row).
+
   How a call through a dispinterface value is checked is 4.11.3.
 - ⚠️ *Its implicit ancestor is `IDispatch`, and it can name no other:*
   `dispinterface(IDispatch)` is `E2228 A dispinterface type cannot have an

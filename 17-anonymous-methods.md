@@ -363,6 +363,14 @@ end;
   Boolean result even when the enclosing function returns `string`. The
   enclosing routine's
   `Result` is NOT capturable (`E2555 Cannot capture symbol 'Result'`).
+  That row stands at the name: every `Result`
+  of the FIRST procedure literal naming it is one (`procedure begin Result
+  := 1; Result := 2; end` gives two rows on its line, a read `Writeln(` /
+  `Result)` over two lines the row on the second), and a later literal of
+  the same function adds none (dcc64 37.0, 2026-12-02, probed as `function
+  Q: Integer; var X: R; begin X := procedure begin ... end; ... end` with
+  R a `reference to procedure`). A `function: Integer` literal's `Result`
+  is its own and compiles.
   Only the enclosing FUNCTION's implicit Result is hidden that way: inside a
   procedure, `Result` in a literal is whatever the name means there - a field,
   a property (`property Result: TList` of the method's class), a local - and

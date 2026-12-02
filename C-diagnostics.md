@@ -2777,6 +2777,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2228 | [14.1.2](14-interfaces.md) |
 | E2229 | [14.1.2](14-interfaces.md) |
 | E2230 | [14.1.2](14-interfaces.md) |
+| E2231 | [14.1.2](14-interfaces.md) |
 | E2232 | [2.6.1](02-fundamental-types.md), [6.3.4](06-routines.md), [6.3.6](06-routines.md), [14.1.1](14-interfaces.md), [14.5.1](14-interfaces.md), [15.2.2](15-class-mechanics-helpers.md), [17.1.1](17-anonymous-methods.md) |
 | E2233 | [4.11.1](04-expressions-operators.md), [15.2.1](15-class-mechanics-helpers.md) |
 | E2237 | [6.2.5](06-routines.md) |
