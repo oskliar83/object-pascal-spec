@@ -2668,7 +2668,10 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
   raises `External exception C06D007E` (a Win32 program, dcc32 37.0).
 - *An `index` clause is platform-specific:* `procedure F; external 'x.dll'
   index 5;` is `W1002 Symbol 'INDEX' is specific to a platform` at the
-  declaration; a `name` clause says nothing (dcc64 37.0, 2026-11-29).
+  word `index`, once per clause written (a repeated clause too), and
+  `delayed` is `W1002 Symbol 'DELAYED' is specific to a platform` at its
+  word; `{$WARN SYMBOL_PLATFORM OFF}` silences both, and a `name` clause
+  says nothing (dcc64 37.0, 2026-11-29, 2026-12-02).
 - `dependency` (directive) lists additional libraries the import needs at link
   time - used mainly by the mobile/posix toolchains (`external libc name
   'dlopen' dependency 'dl'`).

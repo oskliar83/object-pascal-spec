@@ -1929,6 +1929,13 @@ Writeln(I);        // silent: the body holds a Break
   the read so are a row each, at their own lines.
 - A read inside a later loop, after a body with `Continue`, or of a loop
   inside a `while`, is reported twice.
+- *`Result` as the counter.* Leaving the function reads it: an `Exit`
+  where it is undefined is the read, its row at the `Exit` by the rule
+  above, and the function's end is one too - outside every statement, so
+  at the `for` line (`function F: Integer; begin for Result := 1 to 2 do
+  ; end;` is W1037 at the loop, no W1035). A store after the loop, or
+  `Exit(E)`, defines it; a `Break` in the body leaves it defined (dcc64
+  and dcc32 37.0, 2026-12-02).
 - The element variable of a `for .. in` takes W1036 instead (5.8.4).
 
 ### 5.8.7 Where, and under what settings
