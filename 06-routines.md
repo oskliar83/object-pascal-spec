@@ -509,7 +509,19 @@ procedure Show(Msg: string; Modal: Boolean = True);
     dcc64 37.0, 2026-11-22.
 - ⚠️ *A default takes ONE name:* `procedure P(A, B: Integer = 0)` is `E2237
   Parameter 'B' not allowed here due to default value`, `const A, B` alike
-  (dcc64 37.0). So `(A: T = X)` - one name, a type, a default - and `(A, T:
+  (dcc64 37.0). The row names the LAST name of the group, at it (`(A, B, C:
+  Integer = 0)`: `'C'`), once per group (`(A, B: Integer = 0; D, E:
+  Integer = 1)` gives `'B'` and `'E'`), in a procedural type and a
+  method's declaration alike. The checks of the type and the value come
+  first and replace it: a type that takes no default is E2268 alone (`A, B:
+  Variant = 0`, `A, B: array of Integer = nil`), a value the type does not
+  take is its own error alone (`A, B: TArray<Integer> = [1]` E2026, `A, B:
+  Byte = 300` E1012, `A, B: Integer = 'x'` E2010). E2237 comes before the
+  mode: `var A, B: Integer = 0` and `out A, B: Integer = 0` are E2237, not
+  E2239. A group that got E2237 is no default for E2238 (`(A, B: Integer =
+  0; C: Integer)` is E2237 alone, `(X: Integer = 1; A, B: Integer = 0; C:
+  Integer)` E2237 then E2238 'C'). dcc64 37.0, 2026-12-02, probed as
+  `procedure P(...)` with each list above. So `(A: T = X)` - one name, a type, a default - and `(A, T:
   X)` - two names and a type - are both valid and both three identifiers: a
   tree that keeps them as sibling nodes must mark where the names end (3.1.1).
 - In an overload set a parameter left to its default takes no part in the
@@ -1116,6 +1128,42 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `'S1'`). A constructor named bare in a method (`Create;`) is `E2382 Cannot
     call constructors using instance variables` instead; `TC.Create;` with
     `Create(X: Integer)` is E2035.
+  - ⚠️ *Where a constructor named through Self is E2382* (dcc64 37.0,
+    2026-12-02): a constructor of the class, an ancestor's or a record's,
+    named bare (`Create;`, `Create(1);`, `X := Create;`), as `Self.Create`
+    or under `with Self do`, is E2382 in an instance method that is no
+    constructor - a procedure, a function, a destructor - and in a routine
+    nested in a constructor or an anonymous method written in one, since
+    neither is the constructor's own body. In the constructor's own body it
+    is the call that runs the constructor on the object (`Create(1)` in
+    `constructor Create;` compiles), and in a class method it builds a new
+    object (`class procedure CM; begin Create; end` compiles) - but not in a
+    `static` one, which has no class (`class function Make: TC; static;
+    begin Result := Create; end` is E2382). `inherited Create` in a plain
+    method compiles, and so does `O.Create` for another variable `O` of the
+    class. A routine of the name that is no constructor (`procedure
+    Create(X: Integer); overload;` beside an ancestor's constructor, called
+    as `Create(1)`) is a plain call. Probed as `type TC = class constructor
+    Create; procedure M; end` with each body above, and `TR = record`.
+    The name need not be called: its address (`P := @Create`, `@Self.Create`),
+    a method pointer assigned (`F := Create` for `F: function: TC of
+    object`) and `NameOf(Create)` are E2382 too. Under `with` the name goes
+    to the target that has it, the last listed first: `with Self do Create`
+    and `with Self, R do Create` (R a record with no `Create`) are E2382,
+    `with Self do Create` in a constructor's own body or a class method
+    compiles. A record's `static` class method is E2382 alike (`class
+    function Make: TR; static; begin Result := Create(1); end`), and so is a
+    routine nested in any static one. The one place a bare constructor
+    name is no call through Self is the second argument of `New` and
+    `Dispose` (11.5): `New(Next, Init)`, `Next := New(PNode, Init)` and
+    `New(Result, Init(1))` name the constructor of the pointer's `object`
+    type, in an `object`'s own method as in a class's, and compile even when
+    the method's own type has a constructor of the name (dcc64 37.0,
+    2026-12-02, probed as `type TNode = object Next: PNode; constructor
+    Init; procedure Grow; end` with `procedure TNode.Grow; begin New(Next,
+    Init); end`, `TC = class FP: POb; procedure M; end` with `New(FP,
+    Init)` and `New(Self.FP, Init)`, and each `with` and `static` body
+    above).
 
 ### 6.3.4 Viability: every argument must convert
 
@@ -2218,6 +2266,27 @@ SITE governs, and it can be toggled between calls in the same file):
   6.5.1). It is a *hint*; the compiler may decline.
 - A method that is `virtual`, `dynamic`, `override` or a `message` method
   cannot be `inline`: E2425 (11.1.3).
+- ⚠️ *What else cannot be `inline`* (dcc64 37.0, 2026-12-02), each its own
+  code:
+  - a virtual, dynamic, overriding or message method: `E2425 Inline
+    methods must not be virtual nor dynamic` - the binding word written
+    BEFORE `inline` (after it, `virtual` is no directive of the method: a
+    field after methods, E2169);
+  - a constructor or a destructor, a class one too: `E2442 Inline
+    directive not allowed in constructor or destructor` (an overriding
+    destructor is E2425 instead);
+  - a routine with an open array parameter, `array of const` included:
+    `E2439 Inline function must not have open array argument` - a unit
+    routine, a nested one, a method, a `forward` heading or the
+    implementation of one;
+  - a method's IMPLEMENTATION heading takes no `inline` at all: `procedure
+    TC.M; inline;` is `E1030 Invalid compiler directive: 'INLINE'`, whether
+    or not the declaration says it (the declaration's `inline` is what
+    counts).
+
+  E2425 and E2442 stand at the routine's name, E2439 and E1030 at the word
+  `inline`. After `abstract` the word is the parser's `E2029 'END' expected
+  but 'INLINE' found`.
 - ⚠️ *The three settings change the code generated,* not just what is accepted
   (dcc32 37.0, a program with the one call `Writeln(Min(3, 5))`): a `Min`
   marked `inline` is expanded in place under `{$INLINE ON}` and called under

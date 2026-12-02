@@ -268,7 +268,9 @@ with type arguments. `[TA<Integer>]` is `E2029 ',' or ']' expected` after a
 plain class `TA`; a generic class `TGA<T>` is not found by its bare name
 (`[TGA<Integer>]` and `[TGA]` are W1074, dropped), and an alias of an
 instance (`TGI = TGA<Integer>`, `[TGI]`) is `E2565 Cannot use parameterized
-or instantiated type as custom attribute`. Groups may follow one another
+or instantiated type as custom attribute` at the name - an alias of that
+alias too (`TGJ = TGI; [TGJ]`), and with arguments (`[TGI(1)]`), the
+arguments not read (dcc64 37.0, 2026-12-02). Groups may follow one another
 and all attach to the same declaration (`[A] [B] TX = class end;` and
 `[A][B]` alike). dcc64 37.0, 2026-11-29.
 

@@ -139,7 +139,10 @@ type
   found` at the comma (several interfaces are a class's, 14.2); `IB =
   interface(IA);` has no short form (11.1.1). dcc64 37.0, 2026-12-02.
 - *The ancestor is an interface:* `interface(TObject)` is `E2205 Interface
-  type required` (dcc64 37.0, 2026-11-29).
+  type required` (dcc64 37.0, 2026-11-29) - so are a record, `Integer`, a
+  dispinterface and a type parameter (`IG<T: IFoo> = interface(T)`), each
+  at the ancestor; a method reference type is an interface and may be the
+  ancestor (`IFoo = interface(TRef)` compiles). dcc64 37.0, 2026-12-02.
 - ⚠️ *What needs the GUID:* `Intf as INoGuid` and `Supports(X, INoGuid)` are
   `E2232 Interface 'INoGuid' has no interface identification` - a GUID-less
   interface can be reached only statically (assignment from an implementing
@@ -213,6 +216,17 @@ type
     listing it (`class(TInterfacedObject, IDisp)`) and `interface(IDisp)`
     are `E2205 Interface type required`;
   - a use of its name is `W1002 Symbol 'IDisp' is specific to a platform`.
+
+  Where each stands (dcc64 37.0, 2026-12-02, probed as `IDisp =
+  dispinterface ... end` with each member below): E2229 at the token after
+  the word `dispinterface` - after its `(...)` when one is written - the
+  first member's or the `end`, on whatever line; E2228 at the ancestor list,
+  then E2229 as well when the GUID is missing too. E2230 is one per method,
+  for any directive but `dispid` - `overload`, `safecall`, `virtual`, a
+  hint directive (`deprecated`) - before or after the `dispid`. A property's
+  `read` or `write` is `E2231 'read' directive not allowed in dispinterface
+  type` (`'write'`), one per property, naming the first written (`read GetX
+  write SetX` gives the `'read'` row).
 
   How a call through a dispinterface value is checked is 4.11.3.
 - ⚠️ *Its implicit ancestor is `IDispatch`, and it can name no other:*
@@ -573,6 +587,12 @@ type
   'implements'`, and an interface's own property is `E2258 Implements
   clause only allowed within class types`. `write` beside `read` is
   allowed. dcc64 37.0, 2026-11-29.
+  An item that is no interface - a class (`property I: TObject read FI
+  implements TObject`) - is `E2205 Interface type required` at it, on its
+  own line when the clause runs over several; a method reference type is
+  an interface here too (`property R: TRef read FR implements TRef` with
+  `TRef = reference to procedure` compiles), and on a property of another
+  type the E2259 above comes first. dcc64 37.0, 2026-12-02.
   The E2010 of `property P2: IFoo read FB implements IFoo` with `FB: IBar`
   is the READER's, not the clause's: the field does not fit the `IFoo`
   property (`'IFoo' and 'IBar'`). Which errors still delegate (dcc64 37.0,

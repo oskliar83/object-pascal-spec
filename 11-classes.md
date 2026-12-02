@@ -976,4 +976,25 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
   needs destructor`, and the two-argument form on a pointer to a record is
   `E2601 Procedure NEW needs constructor identifier of 'TRec', but
   undeclared identifier 'Init' found`. dcc64 37.0, 2026-10-31.
+  Precisely, for a pointer to an object type (dcc64 37.0, 2026-12-02): a
+  member that is no constructor - a plain method, a destructor, a field -
+  is `E2079 Procedure NEW needs constructor` in New, the procedure and
+  the function form alike, and one that is no destructor - a constructor,
+  a plain method - is `E2080 Procedure DISPOSE needs destructor` in
+  Dispose; a name that is no member of the object or its ancestors is
+  E2601 in New and `E2602 Procedure DISPOSE needs destructor identifier of
+  'TO1', but undeclared identifier 'Nope' found` in Dispose. All at the
+  second argument. A pointer to a record differs: a plain method is E2079
+  in New, a record constructor compiles there, and Dispose's second
+  argument is `E2019 Object type required`; a pointer to another type is
+  `E2467 Record or object type required`. Probed as `New(P, Proc)`, `New(P,
+  Done)`, `Dispose(P, Init)`, `Dispose(P, Proc)`, `Dispose(P, Nope)`, `P :=
+  New(PO, Proc)` over `TO1 = object constructor Init; procedure Proc;
+  destructor Done; end`, a descendant's pointer, and `TRec = record`.
+  The second argument is the pointee's member even inside a method whose
+  own type has a constructor of the name: `New(Next, Init)` in an
+  `object`'s method and `New(FP, Init)` in a class's are no call through
+  Self (6.3.3). Which members the pointee has is known only from its whole
+  ancestry: with an ancestor in a unit that cannot be read, dcc stops at
+  that unit (F2613) and judges no second argument.
 - *AST:* `ObjectType { … }` (value-type OOP node).

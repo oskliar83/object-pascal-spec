@@ -61,6 +61,17 @@ type
   above the class (11.1.1).
   The list has no empty entry: `class()` and `class(TObject,)` are `E2029
   Identifier expected but ')' found` (dcc64 37.0, 2026-12-02).
+  Each of these rows stands at the item it names, on that item's line when
+  the list runs over several. A later item is an interface or a method
+  reference type - `class(TInterfacedObject, TProc)` compiles and the class
+  implements `TProc` (17.1.1) - but not a dispinterface (14.1.2) and not a
+  type parameter under any constraint: `TG<T: class> = class(T)` is E2021,
+  `TG<T: IFoo> = class(TInterfacedObject, T)` E2205. An alias of an
+  interface is that interface (`IBar = IFoo; class(TInterfacedObject, IFoo,
+  IBar)` is E2208 naming `IFoo`), a `type IFoo` copy another one (it
+  compiles), and so are two instances of one generic interface with
+  different arguments (`IG<Integer>, IG<string>` compile; `IG<Integer>`
+  twice is E2208 naming `'IG<Integer>'`). dcc64 37.0, 2026-12-02.
 - *In a method body an inherited member ranks with the class's own* -
   before the unit's declarations, the used units' and the predefined names
   (3.3.2, step 3): a bare `GetFileNames(X)` in a descendant's method
@@ -545,7 +556,11 @@ procedure DoIt; override; final;
   neither (`class sealed helper for T` and `class helper sealed for T`:
   E2029). `packed` comes before `class`: `packed class sealed` compiles,
   `class sealed packed` does not. Deriving from a sealed class is `E2353
-  Cannot extend sealed class`.
+  Cannot extend sealed class 'TA'`, through an alias of it too, at the
+  token after the heritage list's `)` - the class body's first token, on
+  its own line when the list ends a line. The name is the declared one
+  (`'TOuter.TIn'` for a nested class, ``'TA`1'`` for a generic one). dcc64
+  37.0, 2026-12-02.
 - `final` needs a virtual slot: on a static method (`procedure NF; final;`)
   - and on a `message` one (`message 8; final;`) - it is `E2351
   Final methods must be virtual or dynamic`, at the word; overriding a
@@ -605,7 +620,15 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   Incompatible types: 'string' and 'Integer'` (`'Double' and 'Integer'` for
   `message 1.5`). Two methods of ONE class with the same id are `E2140
   Duplicate message method index`; a descendant's method with an ancestor's
-  id is the replacement above. dcc64 37.0, 2026-11-29.
+  id is the replacement above. dcc64 37.0, 2026-11-29. The id is a constant
+  expression - `message 2 + 3` is id 5, `message K` a true constant's
+  value (`K = 70000`: E2139) - and both rows stand at its last token
+  (`message` / `0` / `+` / `0` over four lines: the row on the last). Each
+  later method of the class with an id an earlier one has is E2140 - the
+  first stays, a third is a second row - whatever visibility section stands
+  between them. dcc64 37.0, 2026-12-02, probed as `TA = class procedure
+  H1(var M: TMsg); message 0; ... end` with ids 0, $C000, 2 + 3, 5 three
+  times, -1, K, and a descendant's 5.
 - *Other directives:* `message N` stands where a binding word does, by the
   order and the table of 11.1.3 - `reintroduce;` and `overload;` before
   it, a calling convention or a hint directive after it (`message 8;

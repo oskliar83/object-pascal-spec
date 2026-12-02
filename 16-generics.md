@@ -65,7 +65,14 @@ type
   (`TMyList<T> = class(TList<T>)`). An `object` type is
   E2508 too (`TObjT<T> = object end;`); written `TO<T> = object` it is `E2029
   Identifier expected` at the name only because `TO` is the reserved word
-  `to` (dcc64 37.0, 2026-12-01, g6 probe a16-object-generic).
+  `to` (dcc64 37.0, 2026-12-01, g6 probe a16-object-generic). The row
+  stands at the definition's first token - `TP` NEWLINE `<T>` NEWLINE `=`
+  NEWLINE `^T;` reports the `^T` line, a subrange its low bound's line - and
+  dcc's recovery then adds `E2029 Declaration expected but ';' found` after
+  the definition for most kinds. A type declared in a routine takes no type
+  parameters at all, of whatever kind: `E2594 Parameterized type can not be
+  declared in procedure local scope` at the type's name (a method's
+  implementation too). dcc64 37.0, 2026-12-02.
 - ⚠️ *`<T, U>` is ONE parameter group carrying two names, not two groups* - the
   separator between groups is `;`, and `,` separates names **within** a group
   (`<T; U: class>` is two, `<T, U>` is one). After a `:` the `,` belongs
@@ -229,6 +236,15 @@ type
     constructor: `E2528 Type parameters not allowed on this method`;
   - an operator: `class operator Implicit<T>(A: T): TR` is `E2529 Type
     parameters not allowed on operator`;
+
+  These rows stand at the `<` (dcc64 37.0, 2026-12-02). Which headings
+  report: a unit-level routine's every heading - an interface or `forward`
+  one and its implementation, an `external` one -; a nested routine's (a
+  method's implementation nests too); a constructor's and destructor's
+  declaration, and a CLASS constructor's or destructor's implementation as
+  well - an instance one's implementation (`constructor TC.Create<T>`)
+  reports nothing more; an operator's declaration, its implementation
+  being `E2393 Invalid operator declaration`.
   - a property, which has no such syntax (`property P<T>: T` is E2147 and
     E2029);
   - a `virtual`, `dynamic` or `message` method, or a method of an

@@ -2015,7 +2015,7 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
 | static array | index type, by the step rule above: `array[2..5]` and `array[Word]` give `Integer`, `array[TEnum]` gives `TEnum`, and so does an enumeration-value range `array[eA..eC]` or a named enumeration subrange `array[TES]` (dcc64, 2026-10-12: `P(High(A))` takes `P(X: TEnum)` beside `P(X: Integer)`), `array['a'..'z']` and `array[TCS]` of a `TCS = 'a'..'z'` give `Char` (2026-10-12), `array[Boolean]` gives `Boolean` | same |
 | dynamic array (value or type) | `Integer` | `NativeInt` (`Int64` on dcc64) |
 | `string`, `AnsiString`, `WideString`, `ShortString` values | `Integer` | `Integer` |
-| the long-string TYPE itself (`High(string)`) | `Integer` | `E2198 High cannot be applied to a long string` |
+| the long-string TYPE itself (`High(string)`) | `Integer` | `E2198 High cannot be applied to a long string` - every long-string type, by any name: `AnsiString`, `WideString`, `UnicodeString`, `RawByteString`, `UTF8String`, `System.string`, an alias `TS = string` and a distinct `type string`, in a constant's value too (`const C = High(string)`); `High(ShortString)` and `High(S)` of a variable compile (dcc64 37.0, 2026-12-02) |
 | a set type or value | `E2008` | `E2008` |
 
 **Argument-dependent**
