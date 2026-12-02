@@ -65,7 +65,15 @@ type
   - an initializer lists exactly as many elements as the array has: `K:
     array[0..2] of Integer = (1, 2)` is `E2072 Number of elements (2)
     differs from declaration (3)`, and `(1, 2, 3)` for `array[0..1]` the
-    reverse (the aggregate form is 3.2.2's);
+    reverse (the aggregate form is 3.2.2's). Each dimension counts on its
+    own (`((1, 2), (3))` for `array[0..1, 0..1]` is `E2072 ... (1) ...
+    (2)`), one value in parentheses is a list of one (`(1)` and `(1 +
+    1)` for `array[0..1]` are E2072 of 1, for `array[0..0]` they
+    compile), and the count is told at the closing parenthesis, after the
+    elements: an element of another type (`('a', 2, 3)`, `('abc')` for an
+    `array[0..2] of Char`) is `E2010` and an element outside its range
+    `E1012` instead, with no E2072 for that list. A record's E2083 inside
+    the list does not stop it. dcc64 37.0, 2026-12-02;
   - an array of characters is also a string in assignment and comparison:
     7.3.3.
 - *An index expression is checked against the index type* (dcc64 37.0): a

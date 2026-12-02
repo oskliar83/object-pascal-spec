@@ -1074,8 +1074,17 @@ end;
     (`label 10, 1_0;` is `E2004 Identifier redeclared: '10'`). dcc64 37.0,
     2026-11-29.
   - A negative or real number is `E2029`; two labels without a comma too.
-  - A label set twice is `E2073 Label already defined`.
-  - A label declared and used but never set is `E2074`.
+  - A label set twice is `E2073 Label already defined: 'A'`, at the
+    second setting - a nested one too (`A: begin A: ; end`).
+  - A label declared and used but never set is `E2074 Label declared and
+    referenced, but not set: 'A'`, at the label's declaration; declared
+    and never used it is nothing.
+  - The table is the ROUTINE's (or the main block's): a `goto` in a nested
+    routine to a label of the routine around it is `E2093 Label 'A' is not
+    declared in current procedure`, at the `goto`; a label of the outer
+    routine set in the nested one is `E2003 Undeclared identifier: 'A'`
+    there, and the outer routine's `goto A` then `E2074`. dcc64 37.0,
+    2026-12-02 (one program per case).
 - *Jump restrictions:* never **out of / into** a procedure or function. Into a
   structured statement dcc is more permissive than standard Pascal, and not
   uniformly (dcc64 37.0, 2026-09-26): a `goto` INTO a compound
