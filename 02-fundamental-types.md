@@ -868,6 +868,19 @@ HintDirectives = { HintDirective } ;
 HintDirective  = "deprecated" [ StringLiteral ] | "platform" | "library" | "experimental" ;
 ```
 
+The hints may repeat - `platform platform`, `deprecated platform` - but
+`deprecated` stands once: a second one is `E1030 Invalid compiler directive:
+'DEPRECATED'` at it, after a type, a variable, a constant and a routine
+alike (`procedure P; deprecated; deprecated;`) (dcc64 37.0, 2026-12-02).
+
+A type declaration whose right side ends in a type it names - a pointer's
+target, an array's element, `class of T`, `type T` - takes no hint: `P =
+^Integer deprecated;`, `A = array of Integer deprecated;` and `T = type
+Integer deprecated;` are `E2029 ';' expected but identifier 'deprecated'
+found` at the hint, while `var P: ^Integer deprecated;`, `S = set of Byte
+deprecated;`, `F = file of Byte deprecated;` and `Q = PInteger
+deprecated;` compile (dcc64 37.0, 2026-12-02).
+
 After a type declaration and its hints dcc reads on for more hints, so the
 next declaration with this one's `;` missing - `T = Integer` NEWLINE `U =
 Byte;` - is `E1030 Invalid compiler directive: 'U'` at its name; a

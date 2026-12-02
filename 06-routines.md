@@ -2439,8 +2439,10 @@ CallDirective = CallConv | "far" | "near" | "varargs" | "overload"
   `export`, `assembler`, and `overload` but in an anonymous method (there dcc
   crashes: `F2084 Internal Error: E17608`). A hint there is `E1030 Invalid
   compiler directive` (`procedure P deprecated;`, `function F: Integer
-  inline;` alike), any other directive `E2070 Unknown directive` (`procedure M
-  virtual;`). Several may run together - `function printf(Fmt: PAnsiChar):
+  inline;` alike, and `noreturn` and `unsafe`), `library` `E2029 ';' expected
+  but 'LIBRARY' found`, any other directive `E2070 Unknown directive`
+  (`procedure M virtual;`, `procedure P forward;`, `static`, `final`)
+  (dcc64 37.0, 2026-12-02). Several may run together - `function printf(Fmt: PAnsiChar):
   Integer cdecl varargs; external 'msvcrt.dll';` - and the heading's `;` must
   follow the run (`procedure P stdcall` + `begin` is E2029). After that `;` the
   full directive list applies as usual.
