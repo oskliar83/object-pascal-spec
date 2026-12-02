@@ -659,8 +659,11 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
   Any other left operand is `E2015 Operator not applicable to this operand
   type` under `is`, `is not` and `as`, whatever the right: a number, a
   string, an enumeration, a pointer, the literal `nil`, a class-reference
-  value, a record, a Variant, an array, a procedure value (`I is TObject`,
-  `nil is TObject`, `R as TObj`, `V is TObj`). Beside an object or an
+  value, a record, a Variant, an array, a procedure value that takes no
+  parameters (`I is TObject`, `nil is TObject`, `R as TObj`, `V is TObj`).
+  A procedure or method value that takes parameters is read as a call
+  missing them: `N is TObject` for a `TNotifyEvent` is `E2035 Not enough
+  actual parameters`. Beside an object or an
   interface the right operand must be a class, an interface or a class
   reference: a type of any other kind (`O is Integer`, `O as TRec`, `O is
   TE`) and a value of no class-reference type (`O is O2` for an object

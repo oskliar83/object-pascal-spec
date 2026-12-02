@@ -161,13 +161,16 @@ error of its own, by the selector:
   none, 13.1.4). `X[I, J]` is `X[I][J]`: over a string or a character
   pointer the second index is a character's, `E2016` (`S[1, 2]`).
 - **`X.Name`** takes a record, an `object`, a class, an interface, a class
-  reference, a Variant, and a pointer to a record, an `object` or a class
-  (10.1.1). Over any other value it is the member of the ACTIVE HELPER for
-  that type (15.3), and where none is active `E2018 Record, object or
-  class type required`: an integer, a real, a Boolean, a character, a
+  reference, a Variant, and a pointer to a record, an `object`, a class, an
+  interface or a class reference (10.1.1: `P._Release` over a
+  `PInterface`, `P.ClassName` over a `^TClass`). Over any other value it
+  is the member of the ACTIVE HELPER for that type (15.3), and where none
+  is active `E2018 Record, object or class type required`: an integer, a
+  real, a Boolean, a character, a
   string of any kind (`S.Length` without `System.SysUtils`; `M.Length` on
   `M: type string` even with it, 15.3), an enumeration, a set, a pointer to
-  anything else, an array, a procedure value (`I.Method`, `'abc'.Length`).
+  anything else (a `PVariant`, a pointer to a pointer), an array, a
+  procedure value (`I.Method`, `'abc'.Length`).
   With a helper active and no such member it is `E2003`.
 
 A function value is called before its selector applies (`FN.X` is
@@ -181,17 +184,25 @@ and without `System.SysUtils` and `{$POINTERMATH ON}`. dcc64 37.0,
 `const` parameter (`W(nil^)`) or cast (`Word(nil^)`). It is not `E2017`.
 
 **Which helpers a selector sees.** The helpers active for `X.Name` are the
-ones in scope where the selector stands (15.3) - and, when `X` is a field or
-a global variable, also the ones in scope in the unit that DECLARES that
-field or variable. A unit `A` that uses `System.SysUtils` and declares
-`TRec = record H: string; end` and a global `G: string` lets a unit `B`
-that does not use it write `R.H.Contains('x')`, `G.Contains('x')`, and
-`with R do H.Contains('x')`. A parameter, a local variable or a function
-result does not carry its declaring unit's helpers: `P.Contains('x')` on a
-`string` parameter in `B` is `E2018`. Helpers are not transitive through
-`uses` in either case. Evidence: six two-unit programs (a field, a global,
-a field reached through `with`, a parameter, a local, a function result),
-dcc64 37.0, 2026-12-02.
+ones in scope where the selector stands (15.3) - and, when `X` is a FIELD
+(however its record or object is reached) or a GLOBAL VARIABLE NAMED
+WITHOUT A UNIT QUALIFIER, in parentheses or cast to its own type too, also
+the ones in scope in the interface of the unit that declares that field or
+variable. With a unit `A` that uses a unit `B` holding a helper for
+`Integer` and declares `TR = record F: Integer; end`, `X: Integer`,
+`R: TR` and `Arr: array[0..1] of TR`, a unit `M` that uses only `A`
+compiles `X.Hex`, `(X).Hex`, `Integer(X).Hex`, `R.F.Hex`, `LR.F.Hex` (a
+local `LR: TR`), `with R do F.Hex`, `Arr[0].F.Hex`, `A.R.F.Hex`,
+`Integer(R.F).Hex` and the field of a function result. It is `E2018` for a
+unit-qualified global (`A.X.Hex`, `Integer(A.X).Hex`), a cast to another
+type (`Byte(X).Hex`), an expression (`(X + 1).Hex`), an array element
+(`Arr[0].Hex`), a dereference (`PX^.Hex`), a typed or untyped constant, a
+property, a function result, and a parameter or a local variable of `M`
+(`Integer(LI).Hex`). The reach is the declaring unit's interface alone: a
+helper `A` sees only through its implementation `uses`, or through a third
+unit, does not apply (helpers are not transitive through `uses`).
+Evidence: three-unit programs over each of these shapes, dcc64 37.0,
+2026-12-02.
 
 **Inside an `asm` block** a selector is BASM's (`Address.vmtSelfPtr` is a
 field offset of an operand, 6.10): none of the rules above judges it.
