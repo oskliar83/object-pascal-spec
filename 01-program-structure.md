@@ -737,7 +737,56 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
     (`{$MINENUMSIZE ON}`, `{$APPTYPE BOGUS}`).
   - *An unknown directive is an error, not a comment*: `{$FOOBAR}` in live
     text is `E1030 Invalid compiler directive: 'FOOBAR'`; in a skipped
-    branch it is not read (1.3.2).
+    branch it is not read (1.3.2). The name is the whole identifier
+    (`{$RANGECHECKSX ON}`: `'RANGECHECKSX'`, `{$IFOPTX}`: `'IFOPTX'`), and
+    a long form's E1030 quotes the name as written (`{$WeakLinkRTTI
+    MAYBE}`: `'WeakLinkRTTI'`). A directive with no name quotes a `$` and
+    the character after it: `{$}` is `'$}'`, `{$ R+}` and `{$ }` `'$ '`,
+    `{$1}` `'$1'`, `{$+}` `'$+'`, `{$_X}` `'$_'`; in a group, `{$R+,,Q+}`
+    is `'$,'`, `{$R+,1}` `'$1'` and `{$R+,Q+,}` `'$}'` (dcc64 37.0,
+    2026-12-02).
+  - *What each long form takes* (dcc64 37.0, 2026-12-02; anything else
+    is E1030 naming the directive, and changes nothing):
+    - `ON` / `OFF` alone, in any case: every name of the letter table
+      below, and `AUTOBOX`, `COMPATIBLELITERALS`, `DYNAMICBASE`,
+      `EXCESSPRECISION`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`,
+      `HIGHCHARUNICODE`, `HIGHENTROPYVA`, `IMPLICITBUILD`,
+      `LARGEADDRESSAWARE`, `LEGACYIFEND`, `NATIVE_CPP_INTERFACES`,
+      `NXCOMPAT`, `OBJEXPORTALL`, `OLDTYPELAYOUT`, `POINTERMATH`,
+      `REALCOMPATIBILITY`, `SCOPEDENUMS`, `STRINGCHECKS`,
+      `STRONGLINKTYPES`, `TSAWARE`, `UNSAFECODE` (W1002 beside it, any
+      form), `ALLOWBIND`, `ALLOWISOLATION`, `WEAKLINKRTTI`,
+      `ZEROBASEDSTRINGS`; `INLINE` takes `AUTO` too, `ALIGN` the numbers
+      1, 2, 4, 8, 16 too, `MINENUMSIZE` the numbers 1, 2, 4 alone. Of a
+      number only its leading digits are read (`{$ALIGN 4X}`, `{$MINENUMSIZE
+      1X}` compile).
+    - one word: `APPTYPE` `CONSOLE` or `GUI`, `TEXTBLOCK` `NATIVE`, `CR`,
+      `LF` or `CRLF` (B.6.3).
+    - the word or nothing: `DENYPACKAGEUNIT`, `DESIGNONLY`, `RUNONLY`,
+      `VARPROPSETTER`, `DUPLICATEENABLE` take `ON`, `OFF`, nothing, or a
+      sign or text that is no word or number (`{$RUNONLY +}`); a word
+      or a number other than `ON` / `OFF` is E1030.
+    - a number: `CODEALIGN`, `IMAGEBASE`, `MAXSTACKSIZE`, `MINSTACKSIZE`,
+      `RESOURCERESERVE`, `OBJPRIORITY`, `MAXPAGESIZE`, `LINE`; a quoted text:
+      `DESCRIPTION`, `SOVERSION`, `SOPREFIX`, `SOSUFFIX`, `LIBVERSION`,
+      `LIBPREFIX`, `LIBSUFFIX`, `HPPEMIT` (the last three quote the word
+      found, `''` for none); an identifier: `EXTERNALSYM`, `NODEFINE`,
+      `NOINCLUDE`, `OBJTYPENAME` (E2003 for one not declared).
+    - anything, never an error: `EXTENSION`, `OLDOBJWARN`, `REGION`,
+      `ENDREGION`, `YD` (what follows `YD` is not read).
+  - *A letter alone or with a blank.* `{$B}`, `{$E}` and `{$Z}` compile;
+    every other letter alone is E1030 (`{$C}`: `'$C'`; `{$A}`, `{$D}`,
+    `{$Y}` quote the closing brace too: `'$A}'`). With a blank after it a
+    letter is accepted and changes nothing (`{$B +}`, `{$C ON}`), but for
+    `A`, `Y` and `Z`, whatever follows the blank (`'$A '`, `'$Y '`, `'$Z '`;
+    a digit is quoted too, `{$A 16}`: `'$A 1'`); for `D`, anything but the
+    quoted text of its description (`{$D 'x'}` compiles; `{$D BOGUS}` is
+    `'$A '` and `{$D +}` `'$Z '`); and for `M`, whose parameter form is two
+    numbers (`{$M 16384,1048576}`, `{$M $4000,$100000}`; `{$M 1}`, `{$M
+    *}`, `{$M +}` and `{$M BOGUS}` are `'$M'`). A group's last item that is
+    a lone letter quotes it: `{$Q+,R}` is `'$R'`. A letter glued to a letter
+    is a name (`{$BX}`: `'BX'`), glued to a digit E1030 unless the letter
+    table gives that digit (`{$C1}`: `'$C1'`) (dcc64 37.0, 2026-12-02).
 - *The letters.* Every letter `A` .. `Z` is a switch: its `+` and `-` forms
   compile and `{$IFOPT}` reads it. Their long forms, and the state a unit starts in
   with no configuration, on every target (dcc64 37.0, 2026-11-29):
