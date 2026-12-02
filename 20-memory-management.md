@@ -428,7 +428,15 @@ type
   Variant, a pointer, a record, a dynamic array, a class and an interface,
   `var [weak] O: T` in a routine (inline too), `procedure PP(const [weak]
   I: T)` and its value and `var` forms, and `type T1 = class [weak] FA,
-  FB: Integer; end`).
+  FB: Integer; end`). A type written in place is judged the same way:
+  `[weak] D: (a1, a2);`, `[weak] E: set of Byte;` and `[weak] G: ^Integer;`
+  are E2584 at the name; a procedural type written in place (`[weak] A:
+  procedure;`) is E2584 too, but its row stands on the line after the
+  declaration. A type parameter is judged by its constraint: an
+  unconstrained `T` (`TG<T> = class [weak] A: T; end`) is E2584, a `T:
+  class` passes (dcc64 37.0, 2026-12-02, probed as `type T1 = class [weak]
+  F: X; end` for X each of the above, a named `reference to procedure`
+  type, a `procedure` type, a `procedure of object` type and `TClass`).
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
     managed (20.3.1).

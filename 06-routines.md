@@ -488,7 +488,19 @@ procedure Show(Msg: string; Modal: Boolean = True);
     dcc64 37.0, 2026-11-22.
 - ⚠️ *A default takes ONE name:* `procedure P(A, B: Integer = 0)` is `E2237
   Parameter 'B' not allowed here due to default value`, `const A, B` alike
-  (dcc64 37.0). So `(A: T = X)` - one name, a type, a default - and `(A, T:
+  (dcc64 37.0). The row names the LAST name of the group, at it (`(A, B, C:
+  Integer = 0)`: `'C'`), once per group (`(A, B: Integer = 0; D, E:
+  Integer = 1)` gives `'B'` and `'E'`), in a procedural type and a
+  method's declaration alike. The checks of the type and the value come
+  first and replace it: a type that takes no default is E2268 alone (`A, B:
+  Variant = 0`, `A, B: array of Integer = nil`), a value the type does not
+  take is its own error alone (`A, B: TArray<Integer> = [1]` E2026, `A, B:
+  Byte = 300` E1012, `A, B: Integer = 'x'` E2010). E2237 comes before the
+  mode: `var A, B: Integer = 0` and `out A, B: Integer = 0` are E2237, not
+  E2239. A group that got E2237 is no default for E2238 (`(A, B: Integer =
+  0; C: Integer)` is E2237 alone, `(X: Integer = 1; A, B: Integer = 0; C:
+  Integer)` E2237 then E2238 'C'). dcc64 37.0, 2026-12-02, probed as
+  `procedure P(...)` with each list above. So `(A: T = X)` - one name, a type, a default - and `(A, T:
   X)` - two names and a type - are both valid and both three identifiers: a
   tree that keeps them as sibling nodes must mark where the names end (3.1.1).
 - In an overload set a parameter left to its default takes no part in the
