@@ -747,8 +747,13 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
     2026-12-02).
   - *What each long form takes* (dcc64 37.0, 2026-12-02; anything else
     is E1030 naming the directive, and changes nothing):
-    - `ON` / `OFF` alone, in any case: every name of the letter table
-      below, and `AUTOBOX`, `COMPATIBLELITERALS`, `DYNAMICBASE`,
+    - `ON` / `OFF`, in any case, standing on the directive's first line
+      (`{$RANGECHECKS` with `ON` on the next line is E1030), whatever text
+      follows it (`{$RANGECHECKS ON junk}`, `{$RANGECHECKS ON,R+}` compile);
+      a number, a quoted `'ON'`, a sign, `AUTO` or nothing is E1030: every
+      name of the letter table below - `DEBUGINFO` takes the numbers 0, 1
+      and 2 too, exactly (`{$DEBUGINFO 3}`, `{$DEBUGINFO 1X}` and
+      `{$DEBUGINFO 01}` are E1030) - and `AUTOBOX`, `COMPATIBLELITERALS`, `DYNAMICBASE`,
       `EXCESSPRECISION`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`,
       `HIGHCHARUNICODE`, `HIGHENTROPYVA`, `IMPLICITBUILD`,
       `LARGEADDRESSAWARE`, `LEGACYIFEND`, `NATIVE_CPP_INTERFACES`,
@@ -757,7 +762,7 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
       `STRONGLINKTYPES`, `TSAWARE`, `UNSAFECODE` (W1002 beside it, any
       form), `ALLOWBIND`, `ALLOWISOLATION`, `WEAKLINKRTTI`,
       `ZEROBASEDSTRINGS`; `INLINE` takes `AUTO` too, `ALIGN` the numbers
-      1, 2, 4, 8, 16 too, `MINENUMSIZE` the numbers 1, 2, 4 alone. Of a
+      1, 2, 4, 8, 16 too, decimal or hexadecimal (`{$ALIGN $10}`), `MINENUMSIZE` the numbers 1, 2, 4 alone. Of a
       number only its leading digits are read (`{$ALIGN 4X}`, `{$MINENUMSIZE
       1X}` compile).
     - one word: `APPTYPE` `CONSOLE` or `GUI`, `TEXTBLOCK` `NATIVE`, `CR`,
@@ -781,9 +786,14 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
     `A`, `Y` and `Z`, whatever follows the blank (`'$A '`, `'$Y '`, `'$Z '`;
     a digit is quoted too, `{$A 16}`: `'$A 1'`); for `D`, anything but the
     quoted text of its description (`{$D 'x'}` compiles; `{$D BOGUS}` is
-    `'$A '` and `{$D +}` `'$Z '`); and for `M`, whose parameter form is two
-    numbers (`{$M 16384,1048576}`, `{$M $4000,$100000}`; `{$M 1}`, `{$M
-    *}`, `{$M +}` and `{$M BOGUS}` are `'$M'`). A group's last item that is
+    `'$A '` and `{$D +}` `'$Z '`); and for `M`, whose parameter form is a
+    number, decimal or hexadecimal, of at least 1024, and after a comma a
+    second one no smaller than the first; what follows is not read
+    (`{$M 16384,1048576}`, `{$M $4000,$100000}`, `{$M 1024}`,
+    `{$M 16384 1048576}`, `{$M 16384,1048576,1}` compile; `{$M 1}`,
+    `{$M 1023}`, `{$M $10,$20}`, `{$M 16384,16383}`, `{$M 65520,0,655360}`,
+    `{$M 16384,}`, `{$M ,1}`, `{$M 16384,X}`, `{$M *}`, `{$M +}` and
+    `{$M BOGUS}` are `'$M'`). A group's last item that is
     a lone letter quotes it: `{$Q+,R}` is `'$R'`. A letter glued to a letter
     is a name (`{$BX}`: `'BX'`), glued to a digit E1030 unless the letter
     table gives that digit (`{$C1}`: `'$C1'`) (dcc64 37.0, 2026-12-02).
@@ -951,12 +961,27 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
 - `{$IFOPT X+}` / `{$IFOPT X-}` tests the state of a switch (`{$IFOPT R-}`:
   range checking is off) - the option state of 1.3.1 at the directive. It
   takes one letter and its sign: a long name (`{$IFOPT RANGECHECKS+}`), a
-  blank before the sign, a digit and a missing sign are each `E1030 Invalid
+  blank before the sign, a digit the letter table does not give (below) and
+  a missing sign are each `E1030 Invalid
   compiler directive: '$IFOPT'` (dcc64 37.0, 2026-11-29). What follows the
   sign is not read, as after the symbol of `{$IFDEF}`: `{$IFOPT R-,Q+}` and
   `{$IFOPT R-xyz}` test `R-` alone, and `{$IFOPT R+,Q-}` is no error - not
   a group (dcc64 37.0, 2026-12-01 and 2026-12-02, probes `ifopt-group`,
-  `ifopt-trailing`).
+  `ifopt-trailing`). The digits of the letter table compile in place of the
+  sign - `A` and any digit (`{$IFOPT A0}`, `{$IFOPT A8}`, `{$IFOPT A16}`),
+  `D` and 0, 1 or 2, `Z` and 1, 2 or 4 (`{$IFOPT D16}` and `{$IFOPT Z16}`
+  read their first digit), and `YD` - with what follows them unread
+  (`{$IFOPT Z4,R+}`, `{$IFOPT A16X}`); another letter and a digit
+  (`{$IFOPT C1}`), another digit (`{$IFOPT Z3}`, `{$IFOPT D4}`) or another
+  letter after `A` (`{$IFOPT AD}`) is `'$IFOPT'`. Which branch such a test
+  takes follows no rule of the option state: under `{$A8}` `{$IFOPT A8}`
+  and `{$IFOPT A0}` are taken and `{$IFOPT A3}` is not; under `{$A4}`
+  `{$IFOPT A4}` is taken and `{$IFOPT A8}` is not, while under `{$A1}`
+  `{$IFOPT A8}` is taken and `{$IFOPT A0}` is not; under `{$Z4}`
+  `{$IFOPT Z1}` and `{$IFOPT Z2}` are taken, under `{$Z1}` `{$IFOPT Z4}` is
+  not; `{$IFOPT D1}` is taken under `{$D-}` and `{$IFOPT D0}` under `{$D+}`;
+  `{$IFOPT YD}` is taken under `{$YD}` and not under `{$Y-}` (dcc64 37.0,
+  2026-12-02, probe `ifopt-digit-forms`).
 - *Text that is not read* (dcc 35.0 and 37.0):
   - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}` read the **leading
     identifier** of their argument and nothing after it: `{$ifdef CPU386)}`
@@ -1800,8 +1825,13 @@ resolve, and two values a declaration does not give.
   depends on where it is declared, not on its value: False when it is the
   first typed constant of the program or unit, True after another one
   (`const A: Integer = 1; TB: Boolean = False;` - an earlier `const`
-  section counts too). dcc64 37.0, 2026-12-01 and 2026-12-02, probes
-  `if-bare-int-var`, `if-bare-boolean-var`, `if-typed-bool-const`,
+  section counts too). That position rule is the directive's own module's:
+  a typed `Boolean` constant of another unit reads True bare and in
+  parentheses, whatever its value or place there (`TB`, `(TB)`, `U.TB` of
+  a `TB: Boolean = True` and `TC`, `(TC)` of a `TC: Boolean = False`, the
+  first typed constant of its unit: all taken), while a variable of another
+  unit reads as a local one, True bare and False in parentheses. dcc64
+  37.0, 2026-12-01 and 2026-12-02, probes `if-bare-int-var`, `if-bare-boolean-var`, `if-typed-bool-const`,
   `expr-boolean-var-shapes`, `expr-boolean-typed-const-by-position`.
 
   The True cases are an **abort**, not a value: the verdict goes to the top
