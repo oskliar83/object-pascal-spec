@@ -442,7 +442,9 @@ const
 **Semantics & parsing notes**
 
 - The RHS must be a constant expression (B.10) - `E2026 Constant expression
-  expected` otherwise. What folds (dcc64 37.0, 2026-11-02, each as
+  expected` otherwise. No address is a true constant: `const A = @V`, `@Proc`
+  and `Addr(V)` are E2026 (dcc64 37.0, 2026-12-02) - a typed constant of
+  a pointer type takes one (table below). What folds (dcc64 37.0, 2026-11-02, each as
   `const X = <expr>;`):
   - a literal, `nil`, `True` / `False`, an enumeration value, a true
     constant; an operator over constants (`N + 1`, `not N`, `N shl 2`, `N =
@@ -650,7 +652,7 @@ const
   |---|---|---|
   | ordinal, real, string, short string | a constant expression of an assignable type (2.6.1) | `E2010`; no constant: `E2026` |
   | set | a constant `[...]` | |
-  | static array | `(v, v, ...)`, one value an element, nested a level per dimension; an array of characters also a string constant (below; 7.3.3) | another count: `E2072 Number of elements (1) differs from declaration (2)` (8.1.1); `[1, 2]`: `E2010 ... and 'Set'` |
+  | static array | `(v, v, ...)`, one value an element, nested a level per dimension; an array of characters also a string constant (below; 7.3.3) | another count: `E2072 Number of elements (1) differs from declaration (2)` (8.1.1); a variable as an element, at any depth (`(1, V)`, `((X: V))`): `E2026` at it; `[1, 2]`: `E2010 ... and 'Set'` |
   | record | `(F: v; G: v)` - fields in declaration order, any of them omitted (zero), a `;` allowed after the last, `()` for none | out of order or twice: `E2083 Order of fields in record constant differs from declaration`, at the label out of place - and so are two fields of two branches of one variant part (`(A: 5; B: 1)` for `case Boolean of True: (A: Integer); False: (B: Byte)`), the tag field included in the order; unnamed `(1, 2)`: `E2029` |
   | dynamic array | `[v, v]` of constants, `[]`, `nil` (8.2.2) | `(1, 2)`: `E2029 ')' expected but ',' found`; an element that is no constant: `E2026` |
   | pointer | `nil`, `@Variable`, a pointer-typed constant expression (`Pointer(0)`); a `PChar` also a string constant | |
