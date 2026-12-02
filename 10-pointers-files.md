@@ -407,7 +407,9 @@ var
   of another type `E2010 Incompatible types: 'Integer' and 'Double'` (a
   `Byte` too: `'Integer' and 'Byte'`), and a width (`Write(F, I:5)`) `E2029
   ',' or ')' expected but ':' found`. A value with no text form written to
-  a `Text` (a record) is E2054. Passed as a variable, an unassigned local
+  a `Text` (a record) is E2054; to a typed file of it, it is what goes
+  (`Write(FRec, R)` of a `file of TRec`, `Write(FE, E)` of a `file of TE`
+  compile). Passed as a variable, an unassigned local
   written to a typed file is no read: `Write(F, I)` gives no `W1036`
   (5.8), which `Write(T, I)` to a `Text` and `Writeln(I)` do.
 
