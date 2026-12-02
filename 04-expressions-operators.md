@@ -177,6 +177,35 @@ routine, under `X^`, `X[1]`, `X[1, 1]`, `X.F`, `X.Foo` and `X.Length`, with
 and without `System.SysUtils` and `{$POINTERMATH ON}`. dcc64 37.0,
 2026-12-02.
 
+**`nil^`** is accepted: an untyped variable, passed to an untyped `var` or
+`const` parameter (`W(nil^)`) or cast (`Word(nil^)`). It is not `E2017`.
+
+**Which helpers a selector sees.** The helpers active for `X.Name` are the
+ones in scope where the selector stands (15.3) - and, when `X` is a field or
+a global variable, also the ones in scope in the unit that DECLARES that
+field or variable. A unit `A` that uses `System.SysUtils` and declares
+`TRec = record H: string; end` and a global `G: string` lets a unit `B`
+that does not use it write `R.H.Contains('x')`, `G.Contains('x')`, and
+`with R do H.Contains('x')`. A parameter, a local variable or a function
+result does not carry its declaring unit's helpers: `P.Contains('x')` on a
+`string` parameter in `B` is `E2018`. Helpers are not transitive through
+`uses` in either case. Evidence: six two-unit programs (a field, a global,
+a field reached through `with`, a parameter, a local, a function result),
+dcc64 37.0, 2026-12-02.
+
+**Inside an `asm` block** a selector is BASM's (`Address.vmtSelfPtr` is a
+field offset of an operand, 6.10): none of the rules above judges it.
+
+**After a refused `X.Name`.** dcc's recovery from `E2018` depends on where
+the selector stands. At the top of an assignment (`I := D.F;`, `D.F := 1;`)
+the next statement is checked as usual. As a call argument (`U(D.F)`,
+`U([D.F])`, `F(D.F + 1)`) nothing more of that routine body is reported;
+the next routine is. In a condition (`if D.F = 1 then`) dcc loses the
+statement structure and reports rows a correct parse would not. Only the
+first refused selector of a statement is therefore a rule; what follows it
+in the same body is dcc's recovery. Evidence: the same selector before an
+`I^` in each of those positions, dcc64 37.0, 2026-12-02.
+
 ---
 
 ## 4.2 Arithmetic operators
