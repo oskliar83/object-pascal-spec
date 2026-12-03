@@ -516,7 +516,9 @@ procedure Show(Msg: string; Modal: Boolean = True);
   first and replace it: a type that takes no default is E2268 alone (`A, B:
   Variant = 0`, `A, B: array of Integer = nil`), a value the type does not
   take is its own error alone (`A, B: TArray<Integer> = [1]` E2026, `A, B:
-  Byte = 300` E1012, `A, B: Integer = 'x'` E2010). E2237 comes before the
+  Byte = 300` E1012, `A, B: Integer = 'x'` E2010), and so is a value that
+  is no constant (`A, B: Integer = V` of a variable: E2026; dcc64 37.0,
+  2026-12-03). E2237 comes before the
   mode: `var A, B: Integer = 0` and `out A, B: Integer = 0` are E2237, not
   E2239. A group that got E2237 is no default for E2238 (`(A, B: Integer =
   0; C: Integer)` is E2237 alone, `(X: Integer = 1; A, B: Integer = 0; C:

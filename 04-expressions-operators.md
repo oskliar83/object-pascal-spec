@@ -1202,7 +1202,9 @@ Inc(P);         // steps by SizeOf(P^) on any typed pointer, no directive needed
   `@A[1]`, `@P^`).
 - ⚠️ *What `@` takes no address of* - `E2036 Variable required` (dcc64
   37.0, 2026-12-02): a literal (`@5`, `@'abc'`, `@nil`), an operator's
-  value (`@(I + 1)`, `@-I`), a function's result (`@F()`), `@@I` of a
+  value (`@(I + 1)`, `@-I`) - unless the operator refuses its operands,
+  which is its own error alone (`@(-S)` and `Addr(-S)` of a string are
+  E2015, `@(S - I)` E2010; dcc64 37.0, 2026-12-03), a function's result (`@F()`), `@@I` of a
   variable that is not procedural, a TRUE constant of any type (`@K` of
   an integer, string, Char, enumeration, real, nil, Boolean, set
   constant; `@True`) and an enumeration value - a typed constant (`@KT`)
