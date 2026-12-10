@@ -523,6 +523,22 @@ Low-level allocation for pointers - recap of [ch.10 §10.1.3](10-pointers-files.
   of 'TR', but undeclared identifier 'I' found) and E2019 Object type
   required (`Dispose(P, P)`). dcc64 37.0, 2026-12-02 (one program per
   case).
+- *The two-argument form, by its first argument* (`New(X, Init)`,
+  `Dispose(X, Done)`; dcc64 37.0, 2026-12-10, one program per case):
+
+  | first argument | `New(X, Init)` | `Dispose(X, Done)` |
+  |---|---|---|
+  | a pointer to an `object` | the constructor (11.5) | the destructor (11.5) |
+  | a pointer to a record | the record's constructor, E2601 for another name | `E2019 Object type required` |
+  | `nil`, the untyped `Pointer`, a pointer to anything else (`PInteger`, `PChar`) | `E2467 Record or object type required` | `E2019 Object type required` |
+  | an ordinal, an instance, a class reference, a literal (`5`) | `E2008 Incompatible types` | `E2008 Incompatible types` |
+
+  The function form takes the same verdict by its type: `New(Pointer,
+  Init)` and `New(PInteger, Init)` are E2467. The E2008 stands whatever the
+  second argument names (`New(I, Nope)` is the E2008 alone); `nil` is
+  E2467 here where the one-argument `New(nil)` is E2064. A second argument
+  that is no name at all (`New(P, 1)`, `Dispose(P, 1)`) is the parser's
+  E2029 alone. A pointer to an object pointer is no object pointer: `Dispose(PP, Done)` over `PP: ^PO1` is E2019. Each is the statement's one row.
 - ⚠️ *A second argument names a member, not a variable in scope:* for a
   pointer to a legacy `object`, `New(P, Init(1))`, `P := New(PObj,
   Init(2))` and `Dispose(P, Done)` call a constructor or destructor of the
