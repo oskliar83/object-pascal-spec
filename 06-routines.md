@@ -488,6 +488,30 @@ procedure Show(Msg: string; Modal: Boolean = True);
     E2268 or E2026 still counts as one for that rule (`(V: Variant = 1; B:
     Integer)` is E2268 then E2238); one that got E2239 does not (`(var A:
     Integer = 0; B: Integer)` is E2239 alone).
+  - *A default that is no constant* (dcc64 37.0, 2026-12-10): a value dcc
+    does not fold to a constant (B.10) - a variable (global, local of the
+    routine around, a class var `TK.CV`, a field `R.F`), a typed constant
+    under `$J-` and `$J+` alike, a resourcestring, a call of a declared
+    function (`= F`, `= F(1)`), `@V`, or an operator over one (`= V + 1`)
+    - is `E2026 Constant expression expected`, at the value, whatever the
+    parameter's type (`A: string = V` of an Integer `V`: E2026, not E2010;
+    `A: TObject = O`, `A: PChar = PC`). It comes after E2268 (`A: Variant =
+    V` is E2268 alone) and BEFORE the mode and E2237: `var A: Integer = V`
+    and `var A, B: Integer = V` are E2026 alone, and so is `A, B: Integer =
+    V`. Such a default counts for E2238 only on one by-value name (`(A:
+    Integer = V; B: Integer)` is E2026 then E2238; `(var A: Integer = V; B:
+    Integer)` and `(A, B: Integer = V; C: Integer)` are E2026 alone). The
+    list's own name is no candidate: `(A: Integer; B: Integer = A)` is
+    `E2003 Undeclared identifier: 'A'`. Every list is judged - a `forward`
+    declaration's, a body header that alone has the default (E2026 and no
+    E2037), a method's in the class and at its body, a procedural type's,
+    a nested routine's, a method of a generic. A literal, a true constant,
+    `nil`, a set or string constant and an intrinsic over constants
+    (`SizeOf(Integer)`, `Ord('a')`, `High(Byte)`, `Length(K)`, `S + [3]`,
+    `K + 'c'`) compile.
+  - *A type parameter takes no default:* in a generic, `procedure M(A: T =
+    1)`, `(A: T = V)` and, with a `class` constraint, `(A: T = nil)` are
+    `E2268` at the name, whatever the value (dcc64 37.0, 2026-12-10).
   - *A default across a declaration and its completion* (a `forward` or
     interface declaration and the body's header; dcc64 37.0, 2026-11-29):
     the completing header may OMIT the default - the declaration's is

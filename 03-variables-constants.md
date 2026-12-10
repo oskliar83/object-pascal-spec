@@ -1318,6 +1318,11 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
 - *A method implementation heading's last segment* is not looked up along
   the order: it names a member of the qualifying type's OWN body, or is
   `E2003` (11.1.3).
+- *A parameter's default value* is looked up by the order from the scope
+  AROUND the routine: the list's own parameters are not in it (`(A:
+  Integer; B: Integer = A)` is `E2003 Undeclared identifier: 'A'`), and
+  a variable it finds is no constant - E2026 (§6.2.5). dcc64 37.0,
+  2026-12-10.
 - *Inside an asm body* (§6.10) an operand's Pascal name is looked up by
   the order from the routine the body belongs to - its locals and
   parameters, Self's members in a method (`CALL InternalHandler`), the
