@@ -96,7 +96,13 @@ type
   through it as the default), one named in a `with` body; E2130 at any read
   - the source of an assignment, an operand (`O.WO = 1`, `O.WO + 1`), a
   value or `const` argument, an element of a write-only array property
-  (`X := O.W[0]`), in a `with` body. dcc64 37.0, 2026-11-20.
+  (`X := O.W[0]`), in a `with` body. dcc64 37.0, 2026-11-20. The verdict
+  is the declaration's whatever unit declares it: a library class's or
+  helper's property is judged as a unit's own - `S.Length := 5` and
+  `S.Chars[1] := 'a'` through System.SysUtils' string helper,
+  `L.Count := 1` of a `TStringList`, `D.RO := 2` through a redeclaration
+  `property RO;` of another unit are each E2129, `I := B.WO` E2130 (dcc64
+  37.0, 2026-12-10).
 - ⚠️ *A property is no variable,* writable or not, field-backed or not:
   `Inc(Obj.Prop)` and `O.RR.A := 1` (a field of a record property) are
   `E2064 Left side cannot be assigned to`, and passing it to a `procedure
