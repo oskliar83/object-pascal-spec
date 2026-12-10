@@ -248,6 +248,15 @@ end.
   records differ (on one line with its statements too; the word's case and
   column do not matter), under `-$D- -$L-` the files are identical
   (dcc64/dcc32 37.0, 2026-09-29).
+- *The `finalization` part is a block of its own for labels.* A `label`
+  section of the implementation reaches the `initialization` part (and the
+  bare `begin`), where its labels are set and jumped to as in a routine; in
+  the `finalization` part they are not declared: `L:` there is `E2003
+  Undeclared identifier: 'L'`, `goto L` `E2093 Label 'L' is not declared in
+  current procedure` - the rows of a label of an outer routine used in a
+  nested one (5.6.4). A label may stand last in the `initialization` part,
+  its statement the empty one before `finalization` (5.6.4). dcc64 37.0,
+  2026-12-10.
 - ⚠️ *The unit's declared name must match its file name* (dotted names too:
   `unit MyProject.Unit1;` must live in `MyProject.Unit1.pas`) -
   dcc32 37.0: a file `Foo.pas` containing `unit Bar;` fails with

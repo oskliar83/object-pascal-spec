@@ -1106,6 +1106,14 @@ end;
     routine set in the nested one is `E2003 Undeclared identifier: 'A'`
     there, and the outer routine's `goto A` then `E2074`. dcc64 37.0,
     2026-12-02 (one program per case).
+- *A label's statement may be the empty one* wherever a statement list or
+  a statement ends: `L:` directly before `end` (of a block, a `case`, an
+  `except` part, the program's `end.`), `until`, `else` (`if C then L:
+  else`, a `case` branch `1: L: else`), `except`, `finally`, another label
+  (`L: M: end`), after `do` (`while C do L: end`, `on E do L:`), and last
+  in a unit's `initialization` part, before `finalization` or `end.` -
+  each compiles with no row (dcc64 37.0, 2026-12-10, one program per
+  shape). The `finalization` part has no label table of the unit's (1.1.2).
 - *Jump restrictions:* never **out of / into** a procedure or function. Into a
   structured statement dcc is more permissive than standard Pascal, and not
   uniformly (dcc64 37.0, 2026-09-26): a `goto` INTO a compound
