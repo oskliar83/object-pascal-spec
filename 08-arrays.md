@@ -115,7 +115,11 @@ type
   Instantiated type can not be used for TYPE'd type declaration`). What
   each converts to in a call is 6.3.6 (*Arrays*). dcc64 37.0, 2026-11-06.
 - *The message:* a mismatch is `E2008 Incompatible types` (no names) when
-  BOTH types are written in place, and `E2010` naming both otherwise. An
+  BOTH types are written in place and dcc names them alike (`S1 := S2`, two
+  `array[0..1] of Integer`), and `E2010` naming both otherwise - two written
+  in place of other shapes included (`array[0..1] of Integer` and
+  `array[0..2] of Integer`, `array of Integer` and `array of Byte`, a static
+  against a dynamic one; dcc64 37.0, 2026-12-11). An
   array type written in place is named by its shape: `array of Integer`,
   `array[0..2] of Integer` for `array[0..N-1]` with `N = 3` - the bounds
   are always the index type's ordinal values (`array[TE]` of a
