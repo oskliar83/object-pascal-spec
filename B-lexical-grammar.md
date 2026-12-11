@@ -996,7 +996,11 @@ SetElement   = Expression [ ".." Expression ] ;
   a cast when the name is a type's, a call otherwise; the symbol's kind
   decides. The casts to `string` and `file` are the Designator head of B.8.
   No other type syntax casts: `^T(X)` and `array[0..3] of Byte(X)` are
-  E2029 (4.10).
+  E2029 (4.10). Because a type name heads a cast, a type that is no class
+  or interface, written as a value, is `E2029 '(' expected` at the token
+  after it, and a cast holds one argument (4.10); an intrinsic that takes
+  an argument cannot stand without its parentheses, and the type-taking
+  ones read a designator (4.11).
 - `InlineIfExpr` enters here, giving `if..then..else` an expression role.
 
 ## B.10 Constant expressions
