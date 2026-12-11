@@ -174,7 +174,10 @@ type
   as a field name: `E2169 Field definition not allowed after methods or
   properties` in a class and a record, `E2599 Field definition not allowed
   in helper type` in a helper and `E2209 Field declarations not allowed in
-  interface type` in an interface. dcc64 37.0, 2026-10-31 and 2026-12-02.
+  interface type` in an interface; the reserved word `library` there starts
+  no field: `E2029 'END' expected but 'LIBRARY' found`, in a class, a
+  record, a helper and an interface alike. dcc64 37.0, 2026-10-31,
+  2026-12-02 and 2026-12-11.
   A hint before any specifier is `E2128 READ or WRITE clause expected,
   but identifier 'deprecated' found` (`property P: Integer deprecated read
   FP;`) (dcc64 37.0, 2026-12-02).

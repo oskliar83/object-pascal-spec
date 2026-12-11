@@ -182,7 +182,12 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   the interface one. Without the directive the same header is `E2254
   Overloaded procedure 'P' must be marked with the 'overload' directive`
   (dcc64 37.0, 2026-10-11). Only a declaration that is not overloaded
-  may be completed by a bare header that drops its parameters.
+  may be completed by a bare header that drops its parameters. The same
+  for a `forward`: after `function P(A: Integer): Integer; overload;
+  forward;` a bare `function P: string; begin ... end;` is the E2254 and a
+  routine of its own - its body does not see `A` - and the forward is
+  completed by a later header with the parameters or is `E2065` (dcc64
+  37.0, 2026-12-11).
 - *A `forward` in the same scope is completed the same way* - in a program, a
   unit's implementation section and a routine's own declarations alike: the
   completion may drop the parameter list (the body sees the forward's
@@ -926,7 +931,11 @@ procedure P(A: Integer; B: Byte); overload;  // another count: an overload
   of the pair is a `forward` still open: the second `forward` is then read as
   its completion with another mode - `E2037 Declaration of 'P' differs from
   previous declaration` and the E2004 at one line - and the second body is
-  E2004 again (dcc64 37.0, 2026-11-29).
+  E2004 again (dcc64 37.0, 2026-11-29). Two `forward`s of one parameter
+  list are E2004 at the second whether or not they say `overload`, and the
+  body after them completes the first (`procedure Q; forward; procedure Q;
+  forward; procedure Q; begin end;` is the one E2004, no E2267; dcc64 37.0,
+  2026-12-11).
 - ⚠️ *Two MEMBERS* of one class, record, object, interface or helper with the
   same parameters are `E2252 Method 'M' with identical parameters already
   exists` at the later - whatever the results (`F(X: Integer): Integer` beside

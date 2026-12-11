@@ -758,6 +758,14 @@ resourcestring
   := Hi(Length(RS))` is a Word, as for a string variable, where `Hi(Length(
   KS))` of a true string constant is an Integer (4.11.4) - dcc64 37.0,
   2026-11-03.
+- ⚠️ *Where a constant is wanted, a resourcestring is none:* a parameter's
+  default (`P(A: string = RS)`), an attribute's argument (`[Tag(RS)]`), a
+  true constant's value (`const C = RS`, `RS + 'x'`, `Length(RS)`) are
+  `E2026 Constant expression expected`. A typed constant or a variable takes
+  one named alone (`const C: string = RS`, `var V: string = RS`, an array
+  constant's element `(RS)` compile), but not an expression over it (`C:
+  string = RS + 'x'`, `V: Integer = Length(RS)`: E2026). dcc64 37.0,
+  2026-12-11.
 - *AST:* `ResourceStringDecl { name, value }`.
 
 ---
@@ -1133,7 +1141,12 @@ reordered, the last one excepted.
   - so the rule of errors close together (appendix C) can hide it: `type
   A = B;    B = Integer;` on one line is the E2003 alone (`Integer` 10
   columns after the `B` of the E2003), with one space more both.
-  dcc64 37.0, 2026-12-02.
+  dcc64 37.0, 2026-12-02. A member name after a dot that is `E2018 Record,
+  object or class type required` - `I.Twice`, `5.Twice`, `S.Foo` over a
+  value of no structured type - is entered the same way: a later bare
+  `Twice` in that routine (or the program's block) is no E2003. A missing
+  member of a record (`R.Foo`, an E2003 after the dot) enters nothing: a
+  bare `Foo` after it is its own E2003. dcc64 37.0, 2026-12-11.
 - *Within one `type` section* the same holds - `TA = record X: TB; end;
   TB = Integer;`, `array[0..K]` above `const K`, `class(TD)` above `TD`
   are each `E2003` - with three exceptions, each completed in that

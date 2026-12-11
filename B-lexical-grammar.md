@@ -1110,12 +1110,19 @@ DeclSection   = LabelDeclSection                       (* 5.6.4 *)
   ';' found` at the `;`; in a class, record, interface or object body
   (`F: Integer;;`, `procedure M;;`, a section word with a `;` after it,
   `public;`) it is `E2029 'END' expected but ';' found`. dcc reads on as
-  if the `;` were not there - a `uses` clause right after `program M; ;`
-  or after `interface` and a `;` is still the module's - and says a run of
+  if the `;` were not there, and says a run of
   them on one line once (`var X: Integer;;;`, `procedure P; ; begin
   end;;` is one row). A statement list is different: `begin ;; end` holds
   empty statements and compiles (5.1). dcc64 37.0, dcc32 37.0 and 35.0,
   2026-12-02.
+  - ⚠️ *Except a `uses` clause.* One right after such a `;` -
+    `program M; ;`, `library L; ;`, `interface ;`, `implementation ;` -
+    is skipped by the recovery, with no row of its own: its units are
+    neither loaded nor reported (`uses SysUtils, Nope;` there gives no
+    F2613 for either), and what they declare is undeclared (`program M; ;
+    uses System.SysUtils; begin Writeln(IntToStr(1)); end.` is the E2029
+    and `E2003 Undeclared identifier: 'IntToStr'`). The declarations after
+    it are read. dcc64 37.0, 2026-12-11.
 - *Inline `var`/`const`* (10.3+) appear **inside** `CompoundStmt` as statements,
   not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in

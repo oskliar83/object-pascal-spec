@@ -1078,7 +1078,12 @@ end;
 - `label ;` and `label A, ;` are `E2029 Identifier or number expected but
   ';' found`; two labels with no `,` between them, `label A B;` or `label 1
   2;`, are `E2029 ',' or ';' expected but identifier found` (`number
-  found`) at the second (dcc64 37.0, 2026-12-02).
+  found`) at the second (dcc64 37.0, 2026-12-02). The second is still
+  declared (`label L1 L2; begin goto L2; end` is the E2029 and `E2074
+  Label declared and referenced, but not set: 'L2'`), but one that repeats
+  a label of the list before it is no second declaration: `label L1 L1;`
+  is the E2029 alone, while `label L1, L1;` is `E2004 Identifier
+  redeclared: 'L1'` (dcc64 37.0, 2026-12-11).
 - *`goto` and `label` ARE reserved words* (unlike Break/Continue/Exit).
 - *Label declaration:* every target label must be declared in a `label`
   section of the same block. A label is an identifier or an integer literal

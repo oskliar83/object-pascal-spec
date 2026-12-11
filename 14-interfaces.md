@@ -293,7 +293,13 @@ type
     Integer` (E2291). The class's methods of the name are its own set: a
     method `A(X: string)` NOT marked `overload` hides an ancestor's
     matching `A(X: Integer)` from the matching (E2291), with `overload` the
-    ancestor's answers (dcc64 / dcc32 37.0, 2026-12-11).
+    ancestor's answers (dcc64 / dcc32 37.0, 2026-12-11). Not for the
+    methods of an interface the ANCESTOR class already implements: with
+    `IB = interface(IA)`, `TA = class(TInterfacedObject, IA)` and `TB =
+    class(TA, IB)`, `TB`'s `S(F: string; X: Integer)` (IB's) leaves `IA.S(X:
+    Integer)` to `TA.S` and compiles, while over a `TC` that does not
+    implement IA the same class is `E2291 Missing implementation of
+    interface method IA.S` (dcc64 37.0, 2026-12-11).
   - � *`Integer` and `HRESULT` stand for each other, with a warning.* A
     class method whose signature is the interface method's but for
     `Integer` where the other has `HRESULT` - in the result, in a value,

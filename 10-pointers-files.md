@@ -384,6 +384,15 @@ var
     compile. A custom managed record
     (9.4.1) has its own code: `E2652 Type 'TM' is managed record - not allowed
     in file type`.
+  - ⚠️ *An instance of a generic type is no element:* `file of
+    TArray<Integer>`, `file of TPair<Integer, Integer>`, `file of
+    TList<Integer>` (a class), `file of TR<Integer>` for a record of no
+    managed field, a type nested in an instance (`file of
+    TG<Integer>.TN`, an enumeration too) and an alias of any of them (`TA =
+    TArray<Integer>; file of TA`) are `E2002 File type not allowed here`,
+    never E2155. A type that only holds one is judged as usual: `file of
+    record L: TList<Integer>; end`, a class derived from `TList<Integer>`
+    and a pointer to `TArray<Integer>` compile. dcc64 37.0, 2026-12-11.
 - *Size.* `file` and `file of T` are the same size whatever `T` is - that
   of System's `TFileRec`, 592 bytes on Win32 and 616 on Win64; `Text` /
   `TextFile` are System's `TTextRec`, 730 / 754. Both records are declared
