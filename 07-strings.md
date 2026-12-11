@@ -341,9 +341,25 @@ C := S[0];      // first char when zero-based
   UTF8String take the AnsiChar one. With no AnsiString overload all of
   them take AnsiChar, and every one of them infers `AnsiChar`. dcc64 37.0,
   2026-11-13.
+- *The index is an integer.* An index of another type - a real, a
+  character, a Boolean, an enumeration, a string, a Variant - is `E2010`
+  naming the type the index converts to and the index's own: `'Integer'` for
+  a long string (`S[1.5]` is `E2010 Incompatible types: 'Integer' and
+  'Double'`, `S['a']` `'Integer' and 'Char'`, `S[True]`, `S[E]` of an
+  enumeration `'Integer' and 'TE'`, `S[V]` of a Variant, read or written),
+  `'Integer'` for a `string[N]` whatever N (`string[255]` included, written
+  in place or named), `'Byte'` for `ShortString` itself, an alias or a
+  distinct `type ShortString` of it and an `OpenString` parameter, and
+  `NativeInt` for a `PChar` / `PAnsiChar` - `'Int64'` under dcc64,
+  `'Integer'` under dcc32 (a dynamic array's index is the same, 8.1). Every
+  integer type is taken, `Int64`, `Cardinal`, `Byte` and a subrange
+  included. dcc64 / dcc32 37.0, 2026-12-11.
 - *A constant index is range-checked at compile time:* on a long string `S[0]`
   is `E2157 Element 0 inaccessible - use 'Length' or 'SetLength'` (under
-  the default 1-based mode); on a `string[5]` `S5[6]` is `E1012 Constant
+  the default 1-based mode); a negative one is `E1012 Constant expression violates
+  subrange bounds` under either mode - `S[-1]`, `S[-1] := 'a'`, `A[-1]` of an
+  AnsiString, `W[-2]` of a WideString, `R[-1]` of a RawByteString (dcc64
+  37.0, 2026-12-11); on a `string[5]` `S5[6]` is `E1012 Constant
   expression violates subrange bounds`, while `S5[0]` is legal - 7.1.3.
   dcc64 37.0, 2026-10-30. The range is 0..N for every short string, read or written:
   `S5[-1]`, `S5[6] := 'a'`, a named `TS5 = string[5]`'s `T5[6]`, a `const
@@ -419,7 +435,12 @@ the code page changes; the character and pointer types are stricter.
     silently - it is a null-terminated constant. The cast `PAnsiChar(S)`
     of a `string` is `W1044 Suspicious typecast of string to PAnsiChar`;
   - a string is no character: `Char := string` and `Char := 'ab'` are
-    `E2010 Incompatible types: 'Char' and 'string'`;
+    `E2010 Incompatible types: 'Char' and 'string'`. Only a constant of
+    ONE character is a Char: the empty literal `''`, a true constant of
+    two characters or none (`K = 'ab'`, `K = ''`) and every `+` -
+    of constants too, whatever its length (`'a' + ''`, `'a' + #65`, `C +
+    C` of two Char variables, `C + 'a'`, `S + S`) - are a string, each
+    the same E2010 for a Char (dcc64 37.0, 2026-12-11);
   - two character VARIABLES never convert: `AnsiChar := Char` and `Char :=
     AnsiChar` are `E2010 Incompatible types: 'AnsiChar' and 'Char'`; a
     one-character constant fits either.
@@ -727,7 +748,13 @@ end;
 - No string VALUE goes to a character array: `A := S` of a string variable
   and `A := P` of a `PChar` are E2010 (`'array[0..3] of Char' and 'string'`
   / `'PWideChar'`). An array of another element (`array[0..3] of Byte`)
-  takes no string constant either.
+  takes no string constant either, and neither does a DYNAMIC array of
+  characters: `D := 'abc'` of a `TD = array of Char` is `E2010 'TD' and
+  'string'` (dcc64 37.0, 2026-12-11).
+- The constant's rule is the same in a typed constant's initializer: `B:
+  array[1..5] of Char = 'ab'` is `E2010 'array[1..5] of Char' and
+  'string'`, `= 'a'` its `... and 'Char'`, `A: array[0..4] of Char = ''`
+  compiles (dcc64 37.0, 2026-12-11).
 - *The array joined with a 1-byte string constant* - a cast (`A +
   AnsiString('ab')`), two AnsiChar constants joined (`#$81 + #$81 + A`), a
   constant that is no text of a multi-byte code page (7.3.2) - is an

@@ -186,6 +186,14 @@ end;
 - These are compiler intrinsics (ch.04 §4.11) taking the pointer **by reference**
   (the argument must be an lvalue). `New`/`Dispose` also init/finalize managed
   fields of the pointed-to type. Detailed memory model → [ch.20](20-memory-management.md).
+- *A cast passed for the pointer is judged as on the left of `:=`* (4.10)
+  by `New` and `GetMem`: a cast of a variable to a type of another size
+  is no variable, `E2064 Left side cannot be assigned to` -
+  `GetMem(Pointer(I), 10)` and `New(PInteger(I))` of an Integer on Win64
+  (`Pointer(NI)` of a NativeInt compiles). `ReallocMem` and a routine of
+  the program's with a `var` parameter say `E2197 Constant object cannot be
+  passed as var parameter` for the same cast; `FreeMem` takes a value.
+  dcc64 37.0, 2026-12-11.
 - For a pointer to a legacy `object` type, `New` and `Dispose` take a second
   argument - a constructor or destructor of the POINTEE, looked up in its
   members and not in the caller's scope - and `New` has a function form
@@ -413,9 +421,29 @@ var
 
   For a typed file the argument is passed as a variable of the element
   type: a constant (`Write(F, 5)`) is `E2036 Variable required`, a variable
-  of another type `E2010 Incompatible types: 'Integer' and 'Double'` (a
-  `Byte` too: `'Integer' and 'Byte'`), and a width (`Write(F, I:5)`) `E2029
-  ',' or ')' expected but ':' found`. A value with no text form written to
+  of another type `E2010 Incompatible types: 'Integer' and 'Double'`, and a
+  width (`Write(F, I:5)`) `E2029 ',' or ')' expected but ':' found`.
+
+  *Of another type* is read by kind for `Write` (dcc64 37.0, 2026-12-11):
+  two integers meet unless exactly one is 8 bytes (`Write(FI, B)`,
+  `Write(FB, I)`, `Write(FCa, I)` and `Write(FU64, I64)` compile;
+  `Write(FI, I64)` is `'Integer' and 'Int64'`, `Write(F64, I)` `'Int64' and
+  'Integer'`), two reals meet (`Single`, `Extended`, `Currency` to a `file
+  of Double`), two characters of one size (`Write(FC, AC)` of an AnsiChar
+  is `'Char' and 'AnsiChar'`), one enumeration, one record (`'TR1' and
+  'TR2'`), a short string to a short string's file (`string[20]` to a
+  `file of ShortString`; a long string or a literal is `'ShortString' and
+  'string'`). Two kinds apart are always the row, a constant's too:
+  `Write(FD, 1)` `'Double' and 'Integer'`, `Write(FI, 'a')` `'Integer' and
+  'Char'`, `Write(FC, 'ab')` `'Char' and 'string'`, `Write(FI, E)`,
+  `Write(FI, Bo)` of a Boolean, `Write(FE, 0)` `'TE' and 'Integer'`. A
+  constant of the element's own kind is E2036 whatever its size
+  (`Write(FB, 300)`, `Write(FC, 'a')`, `Write(FE, ea)`). `Read` wants the
+  element's storage besides: `Read(FI, B)` is `'Integer' and 'Byte'`,
+  `Read(FCa, I)` `'Cardinal' and 'Integer'`, `Read(FD, Sg)` `'Double' and
+  'Single'`; a distinct `type Integer` passes. Every argument is judged,
+  one row each (`Write(FI, I, D)` reports `D`). An untyped `file` takes no
+  value at all: one row a call, at its first value (`Write(U, I, J)`). A value with no text form written to
   a `Text` (a record) is E2054; to a typed file of it, it is what goes
   (`Write(FRec, R)` of a `file of TRec`, `Write(FE, E)` of a `file of TE`
   compile). Passed as a variable, an unassigned local

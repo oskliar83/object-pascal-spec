@@ -86,6 +86,14 @@ type
   array's index type is `NativeInt`: a Char index is `E2010 'Int64' and
   'Char'` on dcc64, `'Integer' and 'Char'` on dcc32, and a negative constant
   (`D[-1]`) is `E1012` too. dcc64 / dcc32 37.0, 2026-10-30.
+  *A constant* there includes `Low`, `High` and `Length` of a static
+  array - a variable's, a field's or a type's, the one indexed or another
+  - which fold to its first dimension's bounds and count, and `SizeOf` of
+  one: `A[High(A) + 1]`, `A[Low(A) - 1]`, `A[(High(A)) + 1]`, `A[1 +
+  High(A)]`, `A[Length(A)]` and `A[SizeOf(A)]` over `array[0..3]`, `A[High(B)
+  + 1]` with `B: array[1..3]`, `M[High(M) + 1, 0]` of a two-dimensional
+  `M` are E1012; `B[Length(B)]` over `array[1..3]` is 3 and compiles. dcc64
+  37.0, 2026-12-11.
 - Static arrays are **value types** (copied on assignment, no reference counting).
 - ⚠️ *Array types are NOMINAL, not structural* (2.6.1). Two array types
   declared separately are distinct whatever their shape:
@@ -289,6 +297,21 @@ B := A + [4, 5];       // concatenation (XE7+)
   typed by that operand, parenthesized or not: `A + [X]` and `(A + [X])`
   concatenate alike. An inline `if` passes no target type to its branches
   either (05 §5.4.1).
+- *Each element converts to the element type as a value assigned* (2.6.1):
+  `D := [1.5]` for an `array of Integer` is `E2010 Incompatible types:
+  'Integer' and 'Double'`, `D := [1, 'a']` `'Integer' and 'Char'`, `S :=
+  [1]` for an `array of string` `'string' and 'Integer'`, `D := [I,
+  True]` `'Integer' and 'Boolean'`, `V := [nil]` for an `array of Variant`
+  `'Variant' and 'Pointer'`. The same for a `[...]` passed for a dynamic
+  array parameter and for an open array one (6.2.6: `P([1.5])` with `P(const
+  A: array of Integer)`), and for an inner `[...]` of an array of arrays
+  (`DD := [[1], ['a']]`). One row a constructor - its first element that
+  does not convert - and it stands at the token after the `]` (`D := [1,
+  'a',` / `2.5];` is reported on the second line). What converts in an
+  assignment is taken: `[1, 2.5, I]` for an `array of Double`, `['a', #65]`
+  for an `array of string`, `[1, 'a', 2.5, True]` for an `array of
+  Variant`, `[nil, TC.Create]` for an `array of TObject`, `[1, 2]` for an
+  array of a record with `Implicit` from Integer. dcc64 37.0, 2026-12-11.
 - *The operands of `+` and of the dynamic-array intrinsics are dynamic
   arrays of ONE type* (dcc64 37.0, 2026-11-21):
   - two dynamic array types are one only through an alias (`D
