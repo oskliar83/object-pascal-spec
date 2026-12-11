@@ -1626,6 +1626,25 @@ Btn := TButton(Sender);     // unchecked reference cast
   a short string either way, the matching width, a pointer, `Pointer(S)`,
   a constant. All three are reported at the token after the cast's `)`,
   where the state is read (1.3.6). dcc64 and dcc32 37.0, 2026-11-28.
+- *A type name is read as a cast's head, and a cast has one argument*
+  (dcc64 37.0, 2026-12-11). The name of a type that is no class and no
+  interface - an ordinal, a real, a string, a record, an array, a set, a
+  pointer, a procedural type, a class-reference type, an `object`, a file,
+  `Variant`, an alias or a distinct type of any of them - written where a
+  value is read is `E2029 '(' expected but X found`, X the token after the
+  name as dcc quotes it: `I := T;` (`';'`), `T := 1` (`':='`), `B := T = T`
+  (`'='`), `T + 1` (`'+'`), `(T)` (`')'`), `@T`, `P(T)` and `Ord(T)`,
+  `Length(T)`, `Succ(T)`, `Assigned(T)` (`')'`), `T;` as a statement, `if T
+  then` (`'THEN'`), `with TRec do` (`'DO'`), `const C = T;`. One row a
+  statement: dcc reads on as a cast, and the rows after it are its recovery
+  (`T + 1 = T`, the next line's `E2066` / `E2036` / `E2014`). Not an error:
+  a class name (a class reference, `E2010` against another type), an
+  interface name (its GUID; `E2232` without one), the right side of `is` /
+  `as` (`E2015` for these types), a type assigned to a `type of` variable
+  (15.2.2), and an argument of the intrinsics that take a type (4.11). The
+  parentheses take one expression: `T()` is `E2029 Expression expected but
+  ')' found`, `T(A, B)` `E2029 ')' expected but ',' found` at the comma -
+  a class's cast too (`TObject(X, Y)`).
 - *AST:* `TypeCastExpr { targetType, expr }`.
 
 ---
@@ -1676,6 +1695,52 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
   | `Default` | yes | no: `E2537 DEFAULT standard function expects a type identifier` |
   | `IsConstValue` | no: `IsConstValue(TRec)` is `E2029 '(' expected but ')' found` | any expression (`IsConstValue(I + 1)`) |
   | `Length` | no: `Length(TRec)` is that E2029 | a string or an array |
+
+  `New` and `Dispose` take a pointer type in the function form (`P :=
+  New(PRec)`). Every other intrinsic reads a type name as a cast's head
+  (4.10): `Succ(Integer)`, `Assigned(TRec)`, `Initialize(TRec)` are `E2029
+  '(' expected but ')' found`.
+- *The designator of the type-taking intrinsics:* `SizeOf`, `TypeInfo`,
+  `TypeHandle`, `Default`, `High`, `Low`, `GetTypeKind`, `IsManagedType`,
+  `HasWeakRef`, `NameOf` and `TypeOf` read a designator (or a type) and
+  then expect `)`: a binary operator after it is `E2029 ')' expected but
+  'op' found` at the operator, whatever the operand (`SizeOf(I + 1)`,
+  `TypeInfo(1 + 2)`, `High(I * 2 + 1)` at the `*`, `SizeOf(B and B)` at
+  `'AND'`, `Default(I < 1)`, `SizeOf(I in [1])`, `SizeOf(Integer + 1)`).
+  A parenthesis or a prefix operator first (`SizeOf((I + 1))`, `SizeOf(-I)`,
+  `SizeOf(not B)`) is an expression: accepted by `SizeOf` and the like,
+  `E2133` / `E2537` / `E2019` / `E2372` for the others. dcc64 37.0,
+  2026-12-11.
+- *An intrinsic is no value:* one that takes an argument cannot be named
+  without its parentheses - `E2029 '(' expected but X found` at the token
+  after it, as a statement (`New;`, `Str;`), a value (`I := SizeOf;`, `if
+  Assigned then`), an argument (`P(Abs)`, `SizeOf(Abs)`) or under `@`
+  (`@Concat`). Every intrinsic of B.4.3 that takes an argument, but
+  `Write` / `Read` (a bare statement compiles) and `Slice` (`E2193`); only
+  `NameOf` takes such a name (`NameOf(Abs)`). Those that take none or an
+  optional one (`Writeln`, `Halt`, `Exit`, `Eof`, `Pi`) are values or
+  statements as they stand. dcc64 37.0, 2026-12-11.
+- *No empty list:* an intrinsic of the list below written with `()` is
+  `E2029 Expression expected but ')' found` at the `)` - one with an
+  optional argument too (`Halt()`, `Length()`, `SizeOf()`, `NameOf()`,
+  `Inc()`, `Copy()`); `Exit()` compiles (dcc64 37.0, 2026-12-11).
+- *The most arguments:* a comma after an intrinsic's last argument is
+  `E2029 ')' expected but ',' found` at that comma (`Halt(1, 2)`,
+  `Length(A, 1)`, `SizeOf(I, I)`, `Swap(A, B)`, `Inc(I, I, I)`). The
+  bound, by intrinsic: one - `Abs`, `Addr`, `Assigned`, `Chr`, `Default`,
+  `GetTypeKind`, `Halt`, `HasWeakRef`, `Hi`, `High`, `IsConstValue`,
+  `IsManagedType`, `Length`, `Lo`, `Low`, `NameOf`, `Odd`, `Ord`, `Pred`,
+  `Round`, `RunError`, `SizeOf`, `Sqr`, `Succ`, `Swap`, `Trunc`,
+  `TypeHandle`, `TypeInfo`, `TypeOf`, `VarClear`, `Exit`; two -
+  `AtomicDecrement`, `AtomicExchange`, `AtomicIncrement`, `Dec`,
+  `Finalize`, `FreeMem`, `GetMem`, `Inc`, `Initialize`, `Ptr`,
+  `ReallocMem`, `Seek`, `Slice`, `VarArrayRedim`, `VarCopy`; three -
+  `Copy`, `Delete`, `FillChar`, `Insert`, `SetString`, `SetTextBuf`,
+  `Val`, `VarCast`; four - `AtomicCmpExchange128`, `BlockRead`,
+  `BlockWrite`, `MulDivInt64`. `SetLength` takes one more than the dynamic
+  dimensions of its array (`SetLength(D, 5, 6)` of an `array of Integer`
+  is that E2029; of an `array of array of Integer` it compiles), a
+  string's two. dcc64 37.0, 2026-12-11, one argument a line.
 - ⚠️ *`var`-mutating intrinsics:* `Inc`/`Dec`/`SetLength`/`New`/`Dispose` take their
   first argument **by reference** - the argument must be an lvalue.
 - These are identifiers in `System`, not keywords; the compiler knows each by

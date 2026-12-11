@@ -50,6 +50,15 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `if X = 1 begin end`, `case X 1: ;`, `for X := 1 10 do` and `while X =
   1 begin end` are E2066, `if X = 1 X := 2` and `while X = 1 X := 2`
   `E2029 'THEN' expected but identifier 'X' found` ('DO') (dcc64 37.0, 2026-12-02).
+  So are an inline if's `then` and `else` (5.4.1): `I := if B 1
+  else 2` and `I := if B then 1 2` are E2066, `I := if B J else 2` is
+  `E2029 'THEN' expected but identifier 'J' found`. So is the `;` after a
+  constant's, resource string's or initialized variable's value, a name
+  counting as inside parentheses: `const A = 1` then `begin`, a number or a
+  string is E2066, then a name, `const`, `var`, `type` or `procedure` is
+  `E2029 ';' expected but ... found`. After a typed constant's `( ... )`
+  aggregate the value is closed and any follower is `';' expected`; so is a
+  variable with no value, where a name is `E1030` (dcc64 37.0, 2026-12-11).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
@@ -344,6 +353,9 @@ end;
 - A case statement has one arm at least: `case K of end` is `E2029
   Expression expected but 'END' found` and `case K of else ... end` `E2029
   Expression expected but 'ELSE' found`, at the word (dcc64 37.0, 2026-12-02).
+- An arm ends with one `;` at most: a second, where the next label or
+  `else` / `end` was due, is `E2029 Expression expected but ';' found`
+  (`1: ;; else`, `1: I := 1;; 2: ;`; dcc64 37.0, 2026-12-11).
 - ⚠️ *Selector type:* must be an **ordinal** type (integer, `Char`, enumerated,
   `Boolean`). **Strings and floats are NOT allowed** - there are no string case
   labels.

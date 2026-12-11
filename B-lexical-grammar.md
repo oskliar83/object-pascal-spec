@@ -923,6 +923,17 @@ ExprList       = Expression { "," Expression } ;
     `42.ToString`, `nil^`, a caret character too (`^A.IsLetter`,
     `^[.IsControl`; dcc64 37.0).
   - `inherited` alone: `inherited.Foo`.
+- *An index list has an index:* `A[]` and `X[0, ]` are `E2029 Expression
+  expected but ']' found`; so is a set constructor's `[1, ]` (B.9),
+  whose `[]` alone is the empty set (dcc64 37.0, 2026-12-11).
+- *A call needs a routine or a procedural value before its `(`.* A
+  variable, constant, parameter, field, property or enumeration value of
+  any other type (an integer, a string, a set, a record, an object, an
+  interface, a Variant, an array) read as a call head is a complete operand
+  followed by `(`: `I(1)`, `O.F()`, `S := S(B)` (S a set variable), `var
+  Length: Integer; Length := Length('abc')` are `E2066 Missing operator or
+  semicolon` at the `(`. A procedure, method or reference type is called
+  (`P(1)`); a type name is a cast (4.10). dcc64 37.0, 2026-12-11.
   - A cast to `string` or `file`. The two are reserved words, so the cast
     is no Ident followed by a call but a head of its own: `string(P)[1]`,
     `string(P).Length`, `AssignFile(file(G), 'x')` compile (dcc64 37.0,
@@ -996,7 +1007,11 @@ SetElement   = Expression [ ".." Expression ] ;
   a cast when the name is a type's, a call otherwise; the symbol's kind
   decides. The casts to `string` and `file` are the Designator head of B.8.
   No other type syntax casts: `^T(X)` and `array[0..3] of Byte(X)` are
-  E2029 (4.10).
+  E2029 (4.10). Because a type name heads a cast, a type that is no class
+  or interface, written as a value, is `E2029 '(' expected` at the token
+  after it, and a cast holds one argument (4.10); an intrinsic that takes
+  an argument cannot stand without its parentheses, and the type-taking
+  ones read a designator (4.11).
 - `InlineIfExpr` enters here, giving `if..then..else` an expression role.
 
 ## B.10 Constant expressions

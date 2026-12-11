@@ -107,8 +107,11 @@ type
 - ⚠️ *`class threadvar`* is the thread-local variant - one copy **per class per
   thread**. Same sub-section behaviour; it can directly follow a visibility
   specifier on one line (`private class threadvar`, `protected class
-  threadvar`). No initializers
-  (same rule as unit-level `threadvar`, ch.03 §3.1.5).
+  threadvar`). No initializers, and in a struct no `=` is read at all:
+  `class threadvar X: Integer = 5` is `E2029 ';' expected but '=' found`
+  (unit-level `threadvar X: Integer = 5` is E2194, ch.03 §3.1.5). So are
+  `class var X: Integer = 5`, a struct's `var X: Integer = 5` and a field's
+  `X: Integer = 5` in a class, record or object (dcc64 37.0, 2026-12-11).
 - ⚠️ `class` is what makes it a member: a BARE `threadvar` in a class, record or
   helper body is `E2029 'END' expected but 'THREADVAR' found` (dcc64 37.0,
   2026-09-30), while a bare `var` opens an ordinary field section. The
@@ -324,7 +327,10 @@ end;
   TM = class of TGI`, `TL = TList<Integer>; class of TL`; written in place,
   `class of TG<Integer>` is `E2029 ';' expected but '<' found`). A word
   (`class of string`) is E2029. A class nested in a generic's own body is
-  a class (`class of TIn` in `TG<T>` compiles).
+  a class (`class of TIn` in `TG<T>` compiles). As in `type of` (15.2.2)
+  the name is unit-qualified only: `class of TOu.TN` is `E2029 ';'
+  expected but '.' found`, `class of System.TObject` compiles (dcc64 37.0,
+  2026-12-11).
 - ⚠️ *Virtual-constructor pattern:* calling a `virtual` constructor through a
   `class of` reference instantiates the **actual** class - the language's
   polymorphic factory. A constructor may be called on a metaclass value.
