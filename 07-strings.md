@@ -356,7 +356,10 @@ C := S[0];      // first char when zero-based
   included. dcc64 / dcc32 37.0, 2026-12-11.
 - *A constant index is range-checked at compile time:* on a long string `S[0]`
   is `E2157 Element 0 inaccessible - use 'Length' or 'SetLength'` (under
-  the default 1-based mode); on a `string[5]` `S5[6]` is `E1012 Constant
+  the default 1-based mode); a negative one is `E1012 Constant expression violates
+  subrange bounds` under either mode - `S[-1]`, `S[-1] := 'a'`, `A[-1]` of an
+  AnsiString, `W[-2]` of a WideString, `R[-1]` of a RawByteString (dcc64
+  37.0, 2026-12-11); on a `string[5]` `S5[6]` is `E1012 Constant
   expression violates subrange bounds`, while `S5[0]` is legal - 7.1.3.
   dcc64 37.0, 2026-10-30. The range is 0..N for every short string, read or written:
   `S5[-1]`, `S5[6] := 'a'`, a named `TS5 = string[5]`'s `T5[6]`, a `const
