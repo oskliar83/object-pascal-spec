@@ -59,6 +59,11 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `E2029 ';' expected but ... found`. After a typed constant's `( ... )`
   aggregate the value is closed and any follower is `';' expected`; so is a
   variable with no value, where a name is `E1030` (dcc64 37.0, 2026-12-11).
+  A value missing altogether is its one row at the follower, with no
+  `;` row after it: `const C =` then `implementation` is `E2029 Expression
+  expected but 'IMPLEMENTATION' found`, `const C: Integer =` then `var`
+  E2026, a routine's `var V: Integer =` then `begin` E2195 (dcc64 37.0,
+  2026-12-11).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
@@ -115,6 +120,10 @@ PNode^.Value := 1;
 
 - *No compound assignment:* Object Pascal has **no** `+=`, `-=`, `++`, etc. `:=`
   is the only assignment operator.
+- ⚠️ *`=` written for `:=`.* A statement that is a comparison whose left
+  side could be assigned (a name, a member, an element, a dereference) is
+  `E2029 ':=' expected but '=' found` at the `=`: `N = 1;` (dcc64 37.0,
+  2026-12-11).
 - *LHS class:* the `Designator` must be assignable - a variable, `var`/`out`
   parameter, field, indexed/array element, dereference, or a **property with a
   write specifier**. Assigning to a read-only property is a semantic error.
@@ -1735,6 +1744,17 @@ end;               // W1036 Variable 'W' might not have been initialized
   W1036, while after `if C then Exit else Exit;` nothing is said.
   For H2077 only a bare `Exit;` reads on so: `V := 1; Exit(2); Use(V);`
   reports the store.
+  ⚠️ *One exception: the FIRST statement of a try block.* An `Exit(E)` or a
+  `Halt` that opens the block of a `try .. finally` or `try .. except` (alone
+  or inside a leading `begin .. end` of it) lets the statements after it in
+  its list read the stores made before the `try`: `B := 1; try Exit(0);
+  Use(B); finally end;` reports nothing for `B`, and so with `except`. The
+  flow does not go on past the statement - `B := 1; try Exit(0); finally
+  end; Use(B);` reports the store. Not when the statement is not the first
+  (`try Use(2); Exit(0); Use(B); finally ... end` reports `B`), nor for a
+  `Halt` before an empty finally part (`try Halt; Use(B); finally end`
+  reports `B`; with a statement in the part it does not), nor for a
+  `raise`. dcc32 37.0, 2026-12-11.
   *Inside a loop the innermost loop decides*, whatever encloses it (120
   probed bodies):
   - a `repeat`, a `for .. to` / `downto`, a `for .. in` over a static

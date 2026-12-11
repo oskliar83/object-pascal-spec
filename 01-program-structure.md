@@ -225,7 +225,12 @@ end.
   interface `var`, a `type` beside a `const`, a routine beside a `type`, a
   `label`, an enumeration value on either side (dcc64 37.0, 2026-09-27).
   Three kinds of pair compile: a routine's implementation or an overload the
-  implementation adds (their mismatches are `E2037`/`E2267`, never `E2004`), a
+  implementation adds (their mismatches are `E2037`/`E2267`) - but a second
+  implementation-section routine with the parameter types of an interface
+  routine already implemented is `E2004` at it, with `overload` or not
+  (`function F(A: Integer)` declared and implemented, then `function F(B:
+  Integer)` again; `F(const S: string)` there is `E2267`; dcc32 37.0,
+  2026-12-11), a
   used unit's name on either side (`implementation uses B` beside an interface
   `var B`; an implementation `var B` hiding an interface `uses B`), and two
   types of different generic arity (`G<T>` beside `G`; two `G<T>` clash). A

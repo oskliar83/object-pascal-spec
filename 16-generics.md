@@ -132,7 +132,13 @@ TDerived = class(TBase);               // zero args -> A.TBase, NOT B's
   `n`. A declaration of another arity is passed over, in every scope the
   search crosses, so "the nearest declaration wins" and "the last `uses`
   entry wins" decide only among the declarations of the matching arity.
-  dcc-verified. Where it shows:
+  dcc-verified. With none of that arity the reference is `E2003
+  Undeclared identifier: 'TBox<,>'` - the name and a comma per argument
+  past the first: `TBox<Integer, Integer>` beside `TBox<T>`,
+  `TPair<Integer>` beside `TPair<A, B>` (`'TPair<>'`), in a variable's
+  type and a type declaration alike, each use its own row: no error
+  symbol is entered for it (3.3.2; dcc64 37.0, 2026-12-11). Where it
+  shows:
   - *Across used units.* A generic declaration in the unit imported later
     does not end the search for a bare name - it goes on to a declaration
     of arity 0 - and the other way round; a unit importing both writes
