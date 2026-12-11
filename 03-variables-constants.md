@@ -216,10 +216,25 @@ end;
   1`, `var X := Low(Byte)`, `var X := TSub(5)` (`TSub = 1..10`) and `var X
   := KB` over `const KB = Byte(5)` are Integers: `X := 300` compiles, and
   `High(X)` is 2147483647. `Cardinal(5)` stays a Cardinal (`X := -1` is
-  E1012), `Int64(5)` an Int64, `UInt64(5)` a UInt64; a cast of a variable
+  E1012), `Int64(5)` an Int64, `UInt64(5)` a UInt64; `Default(T)` of an
+  integer type is such a constant (`var X := Default(Word)` and
+  `Default(ShortInt)` are Integers, `Default(Cardinal)` a Cardinal - dcc32 /
+  dcc64 37.0, 2026-12-11); a cast of a variable
   keeps its type (`var F := Byte(V)` is a Byte, `F := 300` E1012); an
   enumeration and a Boolean cast keep theirs (`TE(1)`, `ByteBool(1)`).
   dcc64 37.0, 2026-12-02.
+- ⚠️ *A REAL value infers an Extended, whatever real type it has.* `var X
+  := D` over a Double, a Single, a Real, a typed constant `KD: Double`, a
+  field, an element `Arr[0]` of an `array of Single`, a function result
+  (`Now`, a TDateTime), `Double(I)`, `(D)`, `Default(Double)`, `Si + Si`
+  and `if C then D else Si` are all Extendeds: `TypeInfo` names Extended,
+  SizeOf is 10 under dcc32. Under dcc64, where Extended is Double-sized
+  (2.3.1), TypeInfo still names Extended - a type of its own there,
+  `TypeInfo(Double) <> TypeInfo(Extended)` - with SizeOf 8; a Currency and
+  a Comp keep their own types there (`var X := Cu`, `Cu * 2`,
+  `Default(Currency)` are Currencies, `var X := Co` a Comp), while dcc32
+  infers an Extended from them too. An inline `const` the same (`const C =
+  D` is an Extended). dcc32 / dcc64 37.0, 2026-12-11.
 - ⚠️ *What a LITERAL initializer infers* (dcc32 and dcc64 37.0):
   - an integer literal takes the first type of the integer ladder (2.2.1)
     from `Integer` on - `Integer`, `Cardinal`, `Int64`, `UInt64` - that

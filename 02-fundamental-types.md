@@ -552,6 +552,12 @@ type
   host; `NativeInt` / `NativeUInt` are Integer / Cardinal on Win32 and
   Int64 / UInt64 on Win64, and every rule that reads a host differs between
   the two compilers there and nowhere else. dcc64 / dcc32 37.0, 2026-11-28.
+- ⚠️ *Storage:* a subrange takes the smallest of 1, 2, 4 or 8 bytes whose
+  signed or unsigned range holds both bounds, and aligns to that size:
+  `0..255` and `-128..127` are 1 byte, `0..65535` 2, `0..4294967295` and
+  `-2147483648..2147483647` 4, and a range past 32 bits - `0..4294967296`,
+  `-1..4294967295`, `-2147483649..0` - 8 (`record B: Byte; S: 0..4294967296;
+  end` is 16 under both compilers). dcc32 / dcc64 37.0, 2026-12-11.
 - *AST:* `Subrange { lo, hi, baseType }`.
 
 ---
