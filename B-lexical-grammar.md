@@ -923,6 +923,9 @@ ExprList       = Expression { "," Expression } ;
     `42.ToString`, `nil^`, a caret character too (`^A.IsLetter`,
     `^[.IsControl`; dcc64 37.0).
   - `inherited` alone: `inherited.Foo`.
+- *An index list has an index:* `A[]` and `X[0, ]` are `E2029 Expression
+  expected but ']' found`; so is a set constructor's `[1, ]` (B.9),
+  whose `[]` alone is the empty set (dcc64 37.0, 2026-12-11).
 - *A call needs a routine or a procedural value before its `(`.* A
   variable, constant, parameter, field, property or enumeration value of
   any other type (an integer, a string, a set, a record, an object, an

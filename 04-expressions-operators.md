@@ -1705,6 +1705,10 @@ TypeInfo(TMyEnum);             // takes a TYPE -> PTypeInfo
   `NameOf` takes such a name (`NameOf(Abs)`). Those that take none or an
   optional one (`Writeln`, `Halt`, `Exit`, `Eof`, `Pi`) are values or
   statements as they stand. dcc64 37.0, 2026-12-11.
+- *No empty list:* an intrinsic of the list below written with `()` is
+  `E2029 Expression expected but ')' found` at the `)` - one with an
+  optional argument too (`Halt()`, `Length()`, `SizeOf()`, `NameOf()`,
+  `Inc()`, `Copy()`); `Exit()` compiles (dcc64 37.0, 2026-12-11).
 - *The most arguments:* a comma after an intrinsic's last argument is
   `E2029 ')' expected but ',' found` at that comma (`Halt(1, 2)`,
   `Length(A, 1)`, `SizeOf(I, I)`, `Swap(A, B)`, `Inc(I, I, I)`). The

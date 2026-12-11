@@ -353,6 +353,9 @@ end;
 - A case statement has one arm at least: `case K of end` is `E2029
   Expression expected but 'END' found` and `case K of else ... end` `E2029
   Expression expected but 'ELSE' found`, at the word (dcc64 37.0, 2026-12-02).
+- An arm ends with one `;` at most: a second, where the next label or
+  `else` / `end` was due, is `E2029 Expression expected but ';' found`
+  (`1: ;; else`, `1: I := 1;; 2: ;`; dcc64 37.0, 2026-12-11).
 - ⚠️ *Selector type:* must be an **ordinal** type (integer, `Char`, enumerated,
   `Boolean`). **Strings and floats are NOT allowed** - there are no string case
   labels.
