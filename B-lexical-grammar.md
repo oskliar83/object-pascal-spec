@@ -923,6 +923,14 @@ ExprList       = Expression { "," Expression } ;
     `42.ToString`, `nil^`, a caret character too (`^A.IsLetter`,
     `^[.IsControl`; dcc64 37.0).
   - `inherited` alone: `inherited.Foo`.
+- *A call needs a routine or a procedural value before its `(`.* A
+  variable, constant, parameter, field, property or enumeration value of
+  any other type (an integer, a string, a set, a record, an object, an
+  interface, a Variant, an array) read as a call head is a complete operand
+  followed by `(`: `I(1)`, `O.F()`, `S := S(B)` (S a set variable), `var
+  Length: Integer; Length := Length('abc')` are `E2066 Missing operator or
+  semicolon` at the `(`. A procedure, method or reference type is called
+  (`P(1)`); a type name is a cast (4.10). dcc64 37.0, 2026-12-11.
   - A cast to `string` or `file`. The two are reserved words, so the cast
     is no Ident followed by a call but a head of its own: `string(P)[1]`,
     `string(P).Length`, `AssignFile(file(G), 'x')` compile (dcc64 37.0,
