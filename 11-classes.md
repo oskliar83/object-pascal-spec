@@ -262,6 +262,9 @@ end;
   (`TOu.TI.IX`, and `TOu.IX` for a member of the nested TI only) alike; a
   `class operator TR.Add` is the same rule against the record's operators
   (9.3.1). dcc64 37.0, 2026-11-23.
+- *An alias qualifies as its target.* `TA = TC; TB = TA;` then
+  `procedure TA.M` and `procedure TB.N` are the bodies of TC's M and N: the
+  declarations are satisfied, no E2065 (6.1.2). dcc64 37.0, 2026-12-11.
 - The qualified body MAY omit the parameter list when it matches the
   declared header exactly - the rule of a forward-declared routine (6.1.2).
 - ⚠️ *The order.* In a class, record, object or helper body the directives
