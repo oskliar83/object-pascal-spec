@@ -1586,7 +1586,9 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     syntax error stands at is skipped up to where the parser resumes, and
     nothing in it is said: `type T = file[0..1] of Byte;` is the two
     `E2029` at the `[` and no `W1074` for a `[0..1]` read as an attribute
-    (dcc64 37.0, 2026-12-11).
+    (dcc64 37.0, 2026-12-11). An error inside the brackets is past the
+    attribute's start: `[type: Zork] procedure PP;` is `W1074` and the
+    `E2029` at `type`, both.
 - *Command line.* `-H-` / `-H+` hints off / on; `-W-` / `-W+` warnings off
   / on, `-W^` all warnings are errors; `-W-ID` / `-W+ID` / `-W^ID` one
   identifier off / on / error, the identifier case-insensitive, an unknown
