@@ -1035,6 +1035,11 @@ Both := S1 * S2;
   for `is` (§4.9): `X in S + [3]` is `X in (S + [3])`, and `X in S and C` /
   `X in [1, 2] and C` are `X in (S and C)` - `E2015` (dcc64 37.0,
   2026-09-26). Write `(X in S) and C`.
+- *The RHS of `in` is a set whose base the left operand converts to.* A
+  set of another enumeration is `E2010 Incompatible types: 'TE' and 'TO2'`;
+  a scalar, a procedure or any other non-set value is `E2015 Operator not
+  applicable to this operand type`. An Integer in a `set of Byte` and an
+  enumeration in a function's set result compile. dcc32 37.0, 2026-12-11.
 - `not in` (13.0) is the negated membership test, parsed as the `not`+`in` pair at
   relational level.
 - *The type of `+`, `-`, `*` over two sets* is the operands' when they are of
