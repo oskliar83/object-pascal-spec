@@ -1000,15 +1000,25 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   read their first digit), and `YD` - with what follows them unread
   (`{$IFOPT Z4,R+}`, `{$IFOPT A16X}`); another letter and a digit
   (`{$IFOPT C1}`), another digit (`{$IFOPT Z3}`, `{$IFOPT D4}`) or another
-  letter after `A` (`{$IFOPT AD}`) is `'$IFOPT'`. Which branch such a test
-  takes follows no rule of the option state: under `{$A8}` `{$IFOPT A8}`
-  and `{$IFOPT A0}` are taken and `{$IFOPT A3}` is not; under `{$A4}`
-  `{$IFOPT A4}` is taken and `{$IFOPT A8}` is not, while under `{$A1}`
-  `{$IFOPT A8}` is taken and `{$IFOPT A0}` is not; under `{$Z4}`
-  `{$IFOPT Z1}` and `{$IFOPT Z2}` are taken, under `{$Z1}` `{$IFOPT Z4}` is
-  not; `{$IFOPT D1}` is taken under `{$D-}` and `{$IFOPT D0}` under `{$D+}`;
-  `{$IFOPT YD}` is taken under `{$YD}` and not under `{$Y-}` (dcc64 37.0,
-  2026-12-02, probe `ifopt-digit-forms`).
+  letter after `A` (`{$IFOPT AD}`) is `'$IFOPT'`. Such a test is taken when
+  the option's value is the one written. `A` reads all its digits and
+  compares them with the alignment (`{$A-}` / `{$ALIGN OFF}` is 1, `{$A+}`
+  8): at the start `{$IFOPT A8}` is taken and `{$IFOPT A0}` is not, under
+  `{$A4}` `{$IFOPT A4}` is taken and `{$IFOPT A8}` is not, under `{$A16}`
+  `{$IFOPT A16}` is taken and `{$IFOPT A1}` is not, under `{$ALIGN OFF}`
+  `{$IFOPT A1}` is taken and `{$IFOPT A8}` is not. `Z` reads one digit and
+  compares it with the minimum enum size: at the start `{$IFOPT Z1}` is
+  taken and `{$IFOPT Z4}` is not, under `{$Z4}` `{$IFOPT Z4}` is taken and
+  `{$IFOPT Z1}` is not, under `{$Z1}` `{$IFOPT Z16}` is taken. `D` reads one
+  digit and compares it with the debug level - 0 under `{$D-}`, 1 under
+  `{$D1}`, 2 under `{$D+}` / `{$D2}` / `{$DEBUGINFO ON}`: at the start
+  `{$IFOPT D2}` is taken and `{$IFOPT D1}` is not, under `{$D1}` the other
+  way round, under `{$D-}` `{$IFOPT D0}` is taken. `YD` is taken when `Y`
+  is on and was not set by `{$Y+}` / `{$REFERENCEINFO ON}`: at the start and
+  under `{$YD}` / `{$DEFINITIONINFO ON}` it is taken, under `{$Y+}` it is
+  not (dcc32 / dcc64 37.0, 2026-12-11, the full matrix of every form under
+  every value; the earlier probe `ifopt-digit-forms` of 2026-12-02 read its
+  own branches wrongly).
 - *Text that is not read* (dcc 35.0 and 37.0):
   - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}` read the **leading
     identifier** of their argument and nothing after it: `{$ifdef CPU386)}`
@@ -1974,6 +1984,68 @@ resolve, and two values a declaration does not give.
     (`-9223372036854775808 = Low(Int64)`, no diagnostic). `shl` wraps with
     no E2099 (`High(Int64) shl 1 = -2`), `Abs(Low(Int64))` is `Low(Int64)`
     with none, and `UInt64(-1) = $FFFFFFFFFFFFFFFF`.
+  - *32-bit integers fold in 32 bits.* A value is typed by its value -
+    Integer, else Cardinal, else Int64, else UInt64 - and an operation over
+    two 32-bit operands computes in 32 bits, with `E2099` and the wrapped
+    value on overflow: `MaxInt + 1 > MaxInt` is E2099 and False,
+    `High(Cardinal) + 1 = 0` E2099 and True. A Cardinal with a negative
+    Integer goes to Int64 (`High(Cardinal) + -1 = 4294967294`, with W1024
+    and no E2099). A cast or an intrinsic fixes its result's type
+    (`Byte(255) + 1 = 256`: a Byte operand still computes in 32 bits,
+    `Integer(MaxInt) + 1` E2099); parentheses retype an operator's result by
+    its value (`(MaxInt + 1)` stays the wrapped Integer). Unary minus of a
+    Cardinal is an Int64 (`-High(Cardinal) = -4294967295`), of an Integer an
+    Integer; `not` works in its operand's type (`not 0 = -1`, `not
+    $FFFFFFFF = 0`). `shl` / `shr` work in the left operand's width with the
+    count masked (`1 shl 32 = 1`, `1 shl 33 = 2`; an Int64 left operand
+    masks with 63). `Succ` / `Pred` past their type's bounds are E2099;
+    `Abs(Low(Integer))` stays `Low(Integer)` with no error, while
+    `Low(Integer) div -1` and `mod -1` are E2099 and fold to 0
+    (`Low(Integer) div -1 = 0` and `Low(Integer) div -1 - 1 = -1` are
+    True), `Low(Int64) div -1` the same. `div` / `mod` by zero is `E2098
+    Division by zero` and folds to 0; a real `/` by zero is an infinity (`1
+    / 0 > 1E300` is True).
+  - *Casts.* A value cast to an enumeration gives that value (`TSmall(2) =
+    smC`); to a character type a character (`Char(65) = 'A'`, `AnsiChar(66)
+    = 'B'`); a one-character string cast to an ordinal type gives its
+    ordinal (`Byte('A') = 65`); the sized aliases (`Int8`, `UInt16`,
+    `FixedInt`, `UInt32`, ...) cast as their types do. A real cast to an
+    integer type is `E2089 Invalid typecast`, and the directive still takes
+    the branch it would without the error.
+  - *More intrinsics.* `Trunc` and `Round` give an Int64 (`Trunc(1.5) = 1`,
+    `Round(2.5) = 2` - banker's rounding, `Round(3.5) = 4`), `Hi` and `Lo` a
+    Byte (`Hi($1234) = $12`, `Lo($1234) = $34`; `Hi` of an Int64 its byte 1),
+    `Swap` a Word (`Swap($1234) = $3412`), `Sqr` of an integer its square in
+    the integer rules above (`Sqr(3) = 9`), `Pi` an Extended (`Pi > 3`;
+    `System.Pi` alike), `Concat` the joined strings. `Sqr` of a real, `Int`,
+    `Frac`, `Sqrt`, `UpCase` and a user function do not fold: they read as an
+    unresolved name - an abort to True against a number (`Int(1.5) = 1`,
+    `Int(1.5) = 7`, `Sqrt(4) = 2` all taken), False against a string. A
+    unit-qualified intrinsic is the intrinsic (`System.SizeOf(Integer) = 4`).
+  - *`SizeOf` of a constant* follows its value: a typed constant or a
+    variable is its declared type's size (`SizeOf(CArr) = 12` for `CArr:
+    array[0..2] of Integer`); a true constant's integer the smallest type
+    holding the value (`SizeOf(5) = 1`, `SizeOf(-300) = 2`, `SizeOf(40000)
+    = 2`, `SizeOf(3000000000) = 4`, `SizeOf(5000000000) = 8`); a string of
+    one character a Char (2), a longer one a pointer (`SizeOf(CStr) = 4` on
+    Win32, 8 on Win64); a true real constant written as a Currency value
+    would be 8, a real literal an Extended (`SizeOf(1.5)` is 10 on Win32 and
+    8 on Win64); `SizeOf(True)` is 1 and `SizeOf(Pi)` an Extended's.
+  - *Sets.* A set constant (`const CSet = [1, 3]`) reads as a set: `3 in
+    CSet` is True, and `=`, `<>`, `<=`, `>=`, `+`, `-` and `*` take set
+    operands (`CSet + [5] = [1, 3, 5]`, `[1] <= CSet`).
+  - *A Boolean constant under `not`* is its value inverted: with `const
+    CFlag = True; CNo = False`, `not CFlag`, `not (CFlag)` and `CNo or not
+    CFlag` are False, `CNo = not CFlag` True.
+  - *An indexed string constant is no value*: `CStr[1] = 'a'` reads False in
+    every shape (`<>`, `not (...)`; against a number it is E2008), where a
+    typed constant array's element aborts like the array.
+  - *`Declared` of a unit name* is True: `Declared(System)`,
+    `Declared(SysInit)`, a unit in the `uses` clause and the module's own
+    name (1.3.9).
+  - (dcc32 / dcc64 37.0, 2026-12-11, probes `expr-bool-const-not` to
+    `expr-real-div-zero`, `expr-div-minus-one-e2099` and
+    `expr-sizeof-int-literals`.)
 
 ### 1.3.9 `Declared()`
 
@@ -2048,7 +2120,9 @@ type UInt64 = QWord;
     `uses System.SysUtils` (a last segment does not qualify),
     `Declared(UC.Missing)`, `Declared(Nope.X)`, `UCD.TE.e9` and `UCD.TR.G`
     are False. A unit's name alone is declared
-    (`Declared(System.SysUtils)`, `Declared(UQ)` in UQ).
+    (`Declared(System.SysUtils)`, `Declared(UQ)` in UQ, and `Declared(System)`
+    and `Declared(SysInit)`, which no `uses` clause names; dcc32 / dcc64
+    37.0, 2026-12-11).
   - *The own unit's name in front* answers by position like a bare name,
     from the unit-level declarations only: `Declared(UQ.Later)` above
     `const Later` is False; in a routine declaring `const Loc`,
