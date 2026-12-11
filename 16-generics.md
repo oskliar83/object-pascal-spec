@@ -893,7 +893,11 @@ type
   | `constructor` alone | none: `V.Create`, `V.ClassName`, `V.ToString` and `T.Create.Free` are `E2003` - the result of `T.Create` is a T | `T.Create`, through the TYPE | `V = nil` (E2015) |
   | `class, constructor` | TObject's - `V.Free`, `T.Create.Free` | `T.Create` and the `class` row | `V.Create` (E2382) |
   | `unmanaged` | none: `V.Free` is `E2003` | what no constraint allows | `V = nil` (E2015) |
-  | `TBase` / `IFoo` | that type's members and its ancestors' | | |
+  | `TBase` / `IFoo` | that type's members and its ancestors' | | `T.Create` with `T: TBase` and no `constructor` (E2568), whatever constructors TBase declares |
+
+  A constructor is reached through T only when the group carries
+  `constructor`: `T.Create` under `T: TBaseItem` and under `T: class` are
+  both E2568 (dcc32 37.0, 2026-12-11).
 
   Under `class` the members are those of System's TObject, not of a
   `TObject` the `uses` clause names (11.1.1): a reference type is a class
