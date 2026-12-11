@@ -1138,6 +1138,10 @@ reordered, the last one excepted.
   expected but ';' found`; as a variable, a routine or a typed constant it
   is `E2007`; in a parameter list any of them is `E2005 'G' is not a type
   identifier` (`P(B: G)`, `Q(B: Limit)`, and so a function's result type).
+  An inline variable's type is a type name alone: a variable, a true
+  or a typed constant is `E2622 Type identifier expected` (`var T2:
+  T;` after `var T := 5;`, `var V: Limit;`, `var V: TC;`), and a routine there is the
+  compiler's internal error (dcc64 37.0, 2026-12-11).
   And an INSTANCE member reached where there is no
   instance (an outer type's, step 5) is `E2124 Instance member 'F'
   inaccessible here`, not passed over.
