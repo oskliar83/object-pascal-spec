@@ -1902,9 +1902,9 @@ end;
   - not a bare name or a constant: `I := A; J := A;` and `I := A + 1; J
     := A + 2;` over an Integer share nothing;
   - not a comparison as a value (`B := I > 0; B := (I > 0) = (I < 5);`
-    share nothing), not `Succ` / `Pred`, which fold into the constant
-    beside them (`I := Pred(Succ(I)) + 1; I := Succ(Succ(I));` share
-    nothing).
+    share nothing; `J := Succ(I) * 2; K := Succ(I) * 3;` do);
+  - not one that reads the store's own target: `I := Sqr(I); L :=
+    Sqr(I);` share nothing (the second reads the new I).
   A later store into 1 or 2 bytes computes its right side in that width
   and shares no part of a 32-bit computation (`I := B shl 8; W := B shl 8;`
   with a Byte `B` and a Word `W`, `I := Ord(C) - 1; C := Chr(Ord(C) + 1);`
