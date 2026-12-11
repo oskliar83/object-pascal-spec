@@ -341,6 +341,19 @@ C := S[0];      // first char when zero-based
   UTF8String take the AnsiChar one. With no AnsiString overload all of
   them take AnsiChar, and every one of them infers `AnsiChar`. dcc64 37.0,
   2026-11-13.
+- *The index is an integer.* An index of another type - a real, a
+  character, a Boolean, an enumeration, a string, a Variant - is `E2010`
+  naming the type the index converts to and the index's own: `'Integer'` for
+  a long string (`S[1.5]` is `E2010 Incompatible types: 'Integer' and
+  'Double'`, `S['a']` `'Integer' and 'Char'`, `S[True]`, `S[E]` of an
+  enumeration `'Integer' and 'TE'`, `S[V]` of a Variant, read or written),
+  `'Integer'` for a `string[N]` whatever N (`string[255]` included, written
+  in place or named), `'Byte'` for `ShortString` itself, an alias or a
+  distinct `type ShortString` of it and an `OpenString` parameter, and
+  `NativeInt` for a `PChar` / `PAnsiChar` - `'Int64'` under dcc64,
+  `'Integer'` under dcc32 (a dynamic array's index is the same, 8.1). Every
+  integer type is taken, `Int64`, `Cardinal`, `Byte` and a subrange
+  included. dcc64 / dcc32 37.0, 2026-12-11.
 - *A constant index is range-checked at compile time:* on a long string `S[0]`
   is `E2157 Element 0 inaccessible - use 'Length' or 'SetLength'` (under
   the default 1-based mode); on a `string[5]` `S5[6]` is `E1012 Constant
