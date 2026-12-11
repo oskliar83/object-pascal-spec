@@ -2663,6 +2663,35 @@ type
   its signature, never the reverse (17.1.1). A `var` parameter wants the
   identical type (E2033). The ranking among them for an overloaded call is
   6.3.6 (*Procedural values*). dcc64 37.0, 2026-11-06.
+  - *Which row a mismatch gives* - the checks run in one order and the
+    first that fails is the row, at the assignment's or the argument's line:
+    1. the RESULT: a function for a procedure type, a procedure for a
+       function type, or two results not identical are `E2010` naming the two
+       results, with `'procedure, untyped pointer or untyped parameter'` for a
+       procedure's none (`FP := P0` is `E2010 Incompatible types: 'Integer'
+       and 'procedure, untyped pointer or untyped parameter'`, `PP := F0` the
+       reverse, `FS := FI` `'string' and 'Integer'`);
+    2. the KIND: `E2009 'method pointer and regular procedure'` for a plain
+       value to `of object`, `'regular procedure and method pointer'` the
+       other way;
+    3. the CONVENTION: `E2009 'Calling conventions differ'`;
+    4. the parameter COUNT and MODES: `E2009 'Parameter lists differ'`;
+    5. the first parameter of another TYPE: `E2010` naming the target's
+       parameter type and the value's (`'Integer' and 'string'`).
+    A result mismatch so wins over a list of another length, and two lists
+    of one length and mode name their first differing pair. A method named
+    through its TYPE (`PM := TC.M` for an instance method) is `E2010
+    'Procedure of object' and 'Procedure'`. A `reference to` side follows
+    17.1.1.
+  - *A target that is not procedural* calls the value (the note below): a
+    procedure named, or a variable of a procedure type, leaves nothing and is
+    `E2010 '<target>' and 'procedure, untyped pointer or untyped
+    parameter'` - `I := P0`, `P := PV` for a `Pointer`, `O := P0` for a
+    `TObject`, `S := C.M` for a string; `P := @P0` takes the address. A
+    procedure needing an argument is `E2035`; a function is called and its
+    result judged (`P := FV` for a function variable returning Integer is
+    `'Pointer' and 'Integer'`). Probes `I := P0; FP := P0; PP := F0; FS :=
+    FI; P2 := P1; PM := P0; P := PV; PM := TC.M`, dcc64 37.0, 2026-12-11.
 - ⚠️ *The NAME of a routine or of a procedural value in a value position CALLS
   it,* when no argument is due - the classic Pascal rule, and the one that
   decides what `.Member` after it means. With `ValueFunc: TFunc<IValue>` (that
