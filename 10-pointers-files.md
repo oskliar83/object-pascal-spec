@@ -186,6 +186,14 @@ end;
 - These are compiler intrinsics (ch.04 §4.11) taking the pointer **by reference**
   (the argument must be an lvalue). `New`/`Dispose` also init/finalize managed
   fields of the pointed-to type. Detailed memory model → [ch.20](20-memory-management.md).
+- *A cast passed for the pointer is judged as on the left of `:=`* (4.10)
+  by `New` and `GetMem`: a cast of a variable to a type of another size
+  is no variable, `E2064 Left side cannot be assigned to` -
+  `GetMem(Pointer(I), 10)` and `New(PInteger(I))` of an Integer on Win64
+  (`Pointer(NI)` of a NativeInt compiles). `ReallocMem` and a routine of
+  the program's with a `var` parameter say `E2197 Constant object cannot be
+  passed as var parameter` for the same cast; `FreeMem` takes a value.
+  dcc64 37.0, 2026-12-11.
 - For a pointer to a legacy `object` type, `New` and `Dispose` take a second
   argument - a constructor or destructor of the POINTEE, looked up in its
   members and not in the caller's scope - and `New` has a function form
