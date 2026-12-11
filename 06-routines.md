@@ -1020,6 +1020,21 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
   a unit - and it grows by the three rules below. A declaration without
   `overload` found first is the whole set: it hides the rest, and an argument
   it does not take is `E2010`, not E2250.
+  - *The rows of such a call.* Each value or `const` argument that does not
+    convert to its parameter as an assignment would (2.6.1) is `E2010
+    Incompatible types: '<parameter type>' and '<argument type>'` on the
+    argument's line - one row an argument: `P2('a',` and `'b')` on two
+    lines are two rows, `P2(1, 'b')` the second argument's; a method, a
+    record method and a routine of another unit alike (`R.SetX('a')`,
+    `AllocMem('a')`: `'Int64' and 'Char'`). The argument is named as a
+    value of an assignment is: `'Char'` for a one-character literal,
+    `'Double'` for a real one (dcc64), `'Pointer'` for `nil`. A `var` /
+    `out` argument's is `E2033` (6.2.2). With FEWER arguments than the
+    routine needs the type rows still come first - `P2('a')` of `P2(X, Y:
+    Integer)` is the E2010 alone, no E2035; with MORE, `E2034 Too many
+    actual parameters` is the only row (`P3(1, 2, 3, 'x')`). A routine
+    that says `overload` is a set even alone: `PO('a')` is `E2250`.
+    dcc64 37.0, 2026-12-11.
 - ⚠️ *An overload declared only in the IMPLEMENTATION section joins the
   interface section's set of the unit.* With a 3-parameter `Conv` in the
   interface and a 4-parameter `Conv` in the implementation, both call shapes

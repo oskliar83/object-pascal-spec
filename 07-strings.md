@@ -419,7 +419,12 @@ the code page changes; the character and pointer types are stricter.
     silently - it is a null-terminated constant. The cast `PAnsiChar(S)`
     of a `string` is `W1044 Suspicious typecast of string to PAnsiChar`;
   - a string is no character: `Char := string` and `Char := 'ab'` are
-    `E2010 Incompatible types: 'Char' and 'string'`;
+    `E2010 Incompatible types: 'Char' and 'string'`. Only a constant of
+    ONE character is a Char: the empty literal `''`, a true constant of
+    two characters or none (`K = 'ab'`, `K = ''`) and every `+` -
+    of constants too, whatever its length (`'a' + ''`, `'a' + #65`, `C +
+    C` of two Char variables, `C + 'a'`, `S + S`) - are a string, each
+    the same E2010 for a Char (dcc64 37.0, 2026-12-11);
   - two character VARIABLES never convert: `AnsiChar := Char` and `Char :=
     AnsiChar` are `E2010 Incompatible types: 'AnsiChar' and 'Char'`; a
     one-character constant fits either.
@@ -727,7 +732,13 @@ end;
 - No string VALUE goes to a character array: `A := S` of a string variable
   and `A := P` of a `PChar` are E2010 (`'array[0..3] of Char' and 'string'`
   / `'PWideChar'`). An array of another element (`array[0..3] of Byte`)
-  takes no string constant either.
+  takes no string constant either, and neither does a DYNAMIC array of
+  characters: `D := 'abc'` of a `TD = array of Char` is `E2010 'TD' and
+  'string'` (dcc64 37.0, 2026-12-11).
+- The constant's rule is the same in a typed constant's initializer: `B:
+  array[1..5] of Char = 'ab'` is `E2010 'array[1..5] of Char' and
+  'string'`, `= 'a'` its `... and 'Char'`, `A: array[0..4] of Char = ''`
+  compiles (dcc64 37.0, 2026-12-11).
 - *The array joined with a 1-byte string constant* - a cast (`A +
   AnsiString('ab')`), two AnsiChar constants joined (`#$81 + #$81 + A`), a
   constant that is no text of a multi-byte code page (7.3.2) - is an
