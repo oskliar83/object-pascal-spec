@@ -289,6 +289,21 @@ B := A + [4, 5];       // concatenation (XE7+)
   typed by that operand, parenthesized or not: `A + [X]` and `(A + [X])`
   concatenate alike. An inline `if` passes no target type to its branches
   either (05 §5.4.1).
+- *Each element converts to the element type as a value assigned* (2.6.1):
+  `D := [1.5]` for an `array of Integer` is `E2010 Incompatible types:
+  'Integer' and 'Double'`, `D := [1, 'a']` `'Integer' and 'Char'`, `S :=
+  [1]` for an `array of string` `'string' and 'Integer'`, `D := [I,
+  True]` `'Integer' and 'Boolean'`, `V := [nil]` for an `array of Variant`
+  `'Variant' and 'Pointer'`. The same for a `[...]` passed for a dynamic
+  array parameter and for an open array one (6.2.6: `P([1.5])` with `P(const
+  A: array of Integer)`), and for an inner `[...]` of an array of arrays
+  (`DD := [[1], ['a']]`). One row a constructor - its first element that
+  does not convert - and it stands at the token after the `]` (`D := [1,
+  'a',` / `2.5];` is reported on the second line). What converts in an
+  assignment is taken: `[1, 2.5, I]` for an `array of Double`, `['a', #65]`
+  for an `array of string`, `[1, 'a', 2.5, True]` for an `array of
+  Variant`, `[nil, TC.Create]` for an `array of TObject`, `[1, 2]` for an
+  array of a record with `Implicit` from Integer. dcc64 37.0, 2026-12-11.
 - *The operands of `+` and of the dynamic-array intrinsics are dynamic
   arrays of ONE type* (dcc64 37.0, 2026-11-21):
   - two dynamic array types are one only through an alias (`D
