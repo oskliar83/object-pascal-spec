@@ -749,6 +749,18 @@ may differ:
 | `V + St` (a set), `V + P` (a pointer); `V in St` | `W1058` and `E2008 Incompatible types`; `E2015` | same |
 | `if C then A else B` | the common type of the branches (5.4.1) | same |
 
+The `W1058` beside an operator error is the failed operator's, by its left
+operand alone: an `E2010` or `E2008` on `+` or on a comparison (`= <> < >
+<= >=`) whose LEFT operand is a `string` / `UnicodeString`, a `Char` /
+`WideChar` (both said as `'string'`), a `WideString` or a `Variant` also
+says `W1058 Implicit string cast with potential data loss from '<that
+type>' to 'ShortString'`, on the same line. Not for `-`, `*` or another
+operator, not beside `E2015`, not for an `AnsiString` / `UTF8String` /
+`RawByteString` / `ShortString` / `AnsiChar` on the left (`Ch + 1`, `S +
+St`, `S = P` with a set `St` and a pointer `P` say it; `1 + Ch`, `Ch * 2`,
+`A + 1` with an AnsiString do not; dcc64 37.0, 2026-12-11, 11 left
+types by 10 shapes). It is a row of the failure path: valid code never has it.
+
 ---
 
 ## 4.3 Logical (Boolean) operators & short-circuit
