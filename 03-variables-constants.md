@@ -1007,6 +1007,10 @@ later day carries its date.
    `Length`, a used unit's `procedure Low;`, a type `Text = Integer` of a
    used unit). The flow intrinsics' limits (5.6) follow the binding: a used
    unit's `Break` is a call, `System.Break` the intrinsic.
+   A type slot is no exception: with a used unit's `text = PAnsiChar`, a
+   parameter or variable written `key: text` is a PAnsiChar - `Q(nil)`,
+   `T := nil` compile - in that unit and in every unit calling it, which
+   need not use the declaring unit (dcc64 37.0, 2026-12-11).
 
 **The scopes each place consults.** The steps are the order's; "so far"
 is the position principle.
