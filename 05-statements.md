@@ -1820,7 +1820,8 @@ end;
   there. A right side with a call stays, and so do its reads (`V :=
   Fn1(W)`). No call: a field, a property read from a field, a dereference,
   an index, a cast between simple types, `Ord Chr Odd Succ Pred Sqr Lo Hi
-  Swap Length Assigned SizeOf High Low`, `Abs` of an integer, `in`, the
+  Swap Assigned SizeOf High Low`, `Length` of a string or an array, `Abs`
+  of an integer, `in`, the
   integer and real operators, a call of an `inline` routine whose body
   makes none once it is expanded in place (`V := Inl(W)` for `function
   Inl(A: Integer): Integer; inline; begin Result := A + 1; end`), an
@@ -1830,9 +1831,13 @@ end;
   operand's class already is the class named on the right or descends
   from it (`O as TObject` and `O is TObject` over a TObject, `S as TCls`
   over a descendant TSub). A call: a routine, a method, a property's
-  getter, a constructor, `Sqrt Sin Cos Int Frac`, a downcast `as` (`O as
+  getter, a constructor, `Sqrt Sin Cos Int Frac`, `Length` of a `PChar` /
+  `PAnsiChar` or of a character (`I := Length(P)` dead keeps the read of
+  an unassigned `P`), a downcast `as` (`O as
   TCls` over a TObject) and an `as` over a class reference value (`O as
-  C`). By platform: `Trunc`, `Round`, the downcast `is` and `is` over a
+  C`). A pointer cast to a dynamic array reads the pointer like
+  any cast (`D := TArray<Integer>(P)`), and `var P := nil` declares a
+  Pointer judged like any other. By platform: `Trunc`, `Round`, the downcast `is` and `is` over a
   class reference value, and a 64-bit `* div mod shl shr` are calls for
   the 32-bit compiler alone. (dcc64 / dcc32 37.0, 2026-12-02: `procedure
   Q; var O: TObject; begin O := O as TObject; end` is H2077 alone, `var
@@ -1843,14 +1848,91 @@ end;
   1; end;` reports `V := W` alone, two variables that read each other
   around a loop are both alive; within one iteration the cascade holds.
 - ⚠️ *A store made in place does not read its own variable* unless the
-  variable is read afterwards: `Inc(V)` / `Dec(V)`, `V := V op X` with `V`
-  the left operand of `+ - * div mod shl shr and or xor` or the right one
-  of `+ * and or xor`, `V := Succ(V)` / `Pred(V)` - for an integer of at
-  most 32 bits, a character, a pointer, `X` not naming `V`. `V := 0; while
-  C do V := V + 1;` reports both lines. Every other self-reading store
-  reads: `V := F(V)`, `N := N.Parent`, `V := 1 - V`, `V := -V`, `V := V +
-  V`, `V := Abs(V) + 1`, an Int64, a real, a Boolean, an enumeration - in a
-  loop none of them is dead. The operand may stand under parentheses, a
+  variable is read afterwards: `Inc(V)` / `Dec(V)` of any ordinal or
+  pointer - an integer of any size (Int64 too), a character, an
+  enumeration, a Boolean, a subrange -; `V := V op X` with `V` the left
+  operand of `+ - * div mod shl shr and or xor` or the right one of `+ *
+  and or xor`, `V := Succ(V)` / `Pred(V)` - for an integer of at most 32
+  bits, a character, a pointer, `X` not naming `V`. `V := 0; while C do V
+  := V + 1;` reports both lines, so does `E := eA; Inc(E);`. Every other
+  self-reading store reads: `V := F(V)`, `N := N.Parent`, `V := 1 - V`, `V
+  := -V`, `V := V + V`, `V := Abs(V) + 1`, `V := V + 1` over an Int64, a
+  real, a Boolean, an enumeration - in a loop none of them is dead.
+  - Under the checking switches, read at the statement's own first token
+    (`{$R+} V := V + 1; {$R-}` is checked): with range checks on
+    (`{$R+}`), `Inc` / `Dec` of an enumeration, a Boolean or a subrange
+    reads its variable, and its own store is not reported either (`{$R+}
+    S := 1; Inc(S);` over a `0..9` says nothing); `Inc` / `Dec` of an
+    integer or a character stays in place. A variable of 1 or 2 bytes - a
+    Byte, a Word, a ShortInt, a SmallInt - is read by `V := V op X` with
+    `+ - * div mod shl shr` and by `V := Succ(V)` / `Pred(V)` under `{$R+}`,
+    and by `+ - *` and `Succ` / `Pred` under overflow checks (`{$Q+}`);
+    `and or xor` stay in place under both, `shl` under `{$Q+}`. A
+    character's `Succ` / `Pred` reads under `{$R+}` alone. A 32-bit or
+    larger integer stays in place under both (dcc64 / dcc32 37.0,
+    2026-12-11).
+- ⚠️ *A store that makes a run-time check is code*, as one with a call is:
+  its right side stays and its names are read (`I := 1; Y := I + 1;` under
+  `{$R+}` reports the second store alone). The checks: under `{$Q+}` an
+  integer `+`, `-`, `*`, a unary `-` and `Succ` / `Pred` anywhere in the
+  right side (`I := 1; J := I * 2;`, `J := -I`, an Int64 alike); under
+  `{$R+}` a value stored into an ordinal variable whose range does not
+  hold the value's type - an Integer into a Byte, a subrange or a
+  Cardinal, `Y + 1` into a Byte (the sum is an Integer), `I and 255` into
+  a Byte -, and `Succ` / `Pred` of any ordinal. No check: a constant (it
+  is checked when compiled), a value of the variable's own type (`Y2 :=
+  Y`), an explicit cast (`E := TE(I)`, `Ch := Char(I)`), a wider target
+  (`I := Y + 1`). Read at the statement, as above (dcc64 37.0,
+  2026-12-11).
+- ⚠️ *A part computed again later keeps the store* (the optimizer's common
+  subexpressions). A dead store whose right side makes no call is removed
+  whole - unless a later statement computes a part of that right side
+  again: then the part is computed where it first stands, the store's
+  right side stays and its names are read there, `W1036` at its line
+  (`I := A + B; J := A + B;` with `A`, `B` unassigned and both stores
+  dead: `W1036` for `A` and `B` at the first line - the same right side
+  with nothing after it says nothing; `I := A + B; Writeln(A + B);` says
+  them at the first line, not at the `Writeln`). A part is
+  - an operation (`A + B`, `A div B`, `-A`, `not C`, `B in S`), an
+    intrinsic (`Abs(A)`, `Ord(Ch)`) or a cast - two casts of one value to
+    types of one size are one part (`Int64(P)` and `UInt64(P)`,
+    `PInteger(P)` and `PIntegerArray(P)`); it is found anywhere in the
+    later expression (`A + B` in `A + B + K`, in `(A + B) * K`), written
+    the same way (`B + A` is another);
+  - the pointer a dereference or a class's member goes through: `Q^` and
+    `Q^ + 1`, `P^.X` and `P.X` and a later `P^.X := 1`, `O.F` twice -
+    not `Q^` and `PIntegerArray(Q)^[1]` (the second is a cast of `Q`);
+  - a variable widened by its operator: a variable of 1 or 2 bytes as an
+    operand of an integer operator (`Y + 1` and `Y + 2` over a Byte), or
+    compared with a value it cannot hold (`Y = 300` and `Y <> 300`; `Y >
+    5` and `Y < 3` share nothing); a 32-bit variable beside a 64-bit
+    operand or a 32-bit one of the other sign (`I < C` and `I = C` with
+    an Integer and a Cardinal, `C + D` and `E + D` with an Int64 `E`).
+    The widening of an assignment is another (`I := Y + 1; J := Y;`
+    share nothing, `I := Y; J := Y;` do);
+  - not a bare name or a constant: `I := A; J := A;` and `I := A + 1; J
+    := A + 2;` over an Integer share nothing;
+  - not a comparison as a value (`B := I > 0; B := (I > 0) = (I < 5);`
+    share nothing; `J := Succ(I) * 2; K := Succ(I) * 3;` do);
+  - not one that reads the store's own target: `I := Sqr(I); L :=
+    Sqr(I);` share nothing (the second reads the new I).
+  A later store into 1 or 2 bytes computes its right side in that width
+  and shares no part of a 32-bit computation (`I := B shl 8; W := B shl 8;`
+  with a Byte `B` and a Word `W`, `I := Ord(C) - 1; C := Chr(Ord(C) + 1);`
+  with a Char `C`) - the pointer it reads through it does share. The
+  pointer a store goes through directly is loaded for the store: `C := P^;
+  P^ := 'a';` shares nothing (W1036 for `P` at the second line alone),
+  where `X := P^.X; P^.X := 1;` shares `P`.
+  Later: in the statements after the store in its own list, in a block or
+  a branch of an `if` among them too, not in a condition (`if A + B > 0`
+  shares nothing); a call between does not matter (`I := A + B; Writeln;
+  J := A + B;`, a program's variables too), a store of one of the part's
+  variables between ends it (`Inc(A)`, `A := 1`). A store inside an `if`
+  branch is not kept by a part after the `if`. Inside a loop, or with the
+  part in a loop after the store, the rows are said at the routine's `end`
+  line (`while C do I := A + B; J := A + B;` - W1036 for `A` and `B` at
+  `end`). With optimization off nothing is removed anyway. (dcc64 37.0,
+  2026-12-11, 60 probed bodies.) The operand may stand under parentheses, a
   unary `+`, and a cast to **its own type or to a whole number type of
   more bytes** (`V := Integer(V) + 1`, `V := Int64(V) + 1` and `V :=
   NativeInt(V) + 1` over an Integer, `Word(V) + 1` over a ShortInt, `PByte(V)

@@ -1429,7 +1429,9 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   for both; of a list of names only the FIRST is declared so for this
   hint - `B, C, D: Integer absolute A` is H2164 for C and D - and a target
   written as a field, `B: Integer absolute V.X`, is no use of V), an initialized variable of a unit or program (3.1.2:
-  data), a `for` loop's own inline counter or element, an `on E:`
+  data; a hint directive after the type is no initializer - a program's
+  `V: Integer deprecated;` is judged: `V := 1;` alone is H2077 beside the
+  W1000, dcc64 37.0, 2026-12-11), a `for` loop's own inline counter or element, an `on E:`
   handler's variable, a variable of a record type that declares
   `Initialize`, `Finalize` or `Assign` (9.4.1: its storage is set up by
   code). An inline `var` is judged only when it has NO initializer

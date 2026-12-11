@@ -722,7 +722,10 @@ end;
   (b) of `X in S` whose LEFT operand is a WideChar value: a `Char` variable,
   `U[1]` of a string, `Char(AC)`, a character literal (`'a' in [C]`) -
   whatever the right operand is (a constructor, a `set of AnsiChar`
-  variable or constant, `['a'..'z'] + ['0'..'9']`), an empty `[]` excepted.
+  variable or constant, `['a'..'z'] + ['0'..'9']`), an empty `[]` excepted,
+  and a right operand that is no set of characters: `C in S` over a
+  string is `E2015` and `C in B` over a `set of Byte` (named or written
+  in place) `E2010`, each with no W1050 (dcc64 37.0, 2026-12-11).
   Silent: an `AnsiChar` on the left (`AC in [C]`, `A[1] in [...]`,
   `AnsiChar(C) in [...]`), `Ord(C) in [1, 2]`, a constructor assigned
   (`S := ['a', C]`), `case C of`. A constant element of the constructor
