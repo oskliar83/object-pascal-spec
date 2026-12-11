@@ -38,6 +38,12 @@ StructuredType = ArrayType | RecordType | FileType    (* ch.08, ch.09, 10.2.1 *)
 >
 > The leading **`type`** in `TypeDef` (`= type T`) creates a *distinct*
 > type - see 2.5.1. The distinction is syntactic and is kept on the node.
+> What follows that `type` is a name: `type 5`, `type 1..5`, `type (A, B)`,
+> `type ^Integer`, `type array of Byte`, `type set of Byte`, `type record
+> end`, `type class end`, `type procedure` and `type 'a'` are `E2029
+> Identifier expected but X found` at the token after `type`; `string`,
+> `file`, `&Integer`, a qualified name and `AnsiString(1252)` compile
+> (`type string[10]` is `';' expected but '[' found`; dcc64 37.0, 2026-12-11).
 
 ---
 

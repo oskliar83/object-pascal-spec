@@ -991,6 +991,14 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
   Done)`, `Dispose(P, Init)`, `Dispose(P, Proc)`, `Dispose(P, Nope)`, `P :=
   New(PO, Proc)` over `TO1 = object constructor Init; procedure Proc;
   destructor Done; end`, a descendant's pointer, and `TRec = record`.
+  The second argument is read as a name - an identifier, then its own
+  argument list: anything else there is a syntax error whatever P points
+  to, `New(P, 1)`, `New(P, nil)`, `New(P, (1))`, `New(P, -1)`, `New(P,
+  @I)` and `P := New(PR, 'a')` are `E2029 Identifier expected but X
+  found`, `Dispose(P, 1)` and `Dispose(P, 'a')` `E2029 ')' expected but X
+  found`, at that argument. Both take two arguments at most: `New(O, Init,
+  1)` and `Dispose(O, Done, 1)` are `')' expected but ',' found`
+  (dcc64 37.0, 2026-12-11).
   The second argument is the pointee's member even inside a method whose
   own type has a constructor of the name: `New(Next, Init)` in an
   `object`'s method and `New(FP, Init)` in a class's are no call through
