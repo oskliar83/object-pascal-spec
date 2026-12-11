@@ -262,6 +262,18 @@ end;
   (`TOu.TI.IX`, and `TOu.IX` for a member of the nested TI only) alike; a
   `class operator TR.Add` is the same rule against the record's operators
   (9.3.1). dcc64 37.0, 2026-11-23.
+- ⚠️ *The qualifier is a type of this unit, named as declared.* The first
+  segment must name a class, record, object or helper type of this module
+  visible where the header stands, at its written arity; otherwise `procedure
+  X` is a plain procedure and the `.` is `E2029 ';' expected but '.'
+  found`: an undeclared X (`procedure Zork.Foo`), another unit's type
+  (`procedure TObject.Foo`), a nested type without its outer one
+  (`procedure TI.IX` for `TOu.TI`), a generic without its parameters
+  (`procedure TG.Foo` for `TG<T>`). That is the word `procedure`: the same
+  header as a `function` is `E2023 Function needs result type`, as `class
+  procedure` or `constructor` `E2003 Undeclared identifier: 'Zork'`, and a
+  first segment naming no type - a variable, the program's own name - is
+  `E2004 Identifier redeclared`. dcc64 37.0, 2026-12-11.
 - The qualified body MAY omit the parameter list when it matches the
   declared header exactly - the rule of a forward-declared routine (6.1.2).
 - ⚠️ *The order.* In a class, record, object or helper body the directives
