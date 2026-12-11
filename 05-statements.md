@@ -59,6 +59,11 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   `E2029 ';' expected but ... found`. After a typed constant's `( ... )`
   aggregate the value is closed and any follower is `';' expected`; so is a
   variable with no value, where a name is `E1030` (dcc64 37.0, 2026-12-11).
+  A value missing altogether is its one row at the follower, with no
+  `;` row after it: `const C =` then `implementation` is `E2029 Expression
+  expected but 'IMPLEMENTATION' found`, `const C: Integer =` then `var`
+  E2026, a routine's `var V: Integer =` then `begin` E2195 (dcc64 37.0,
+  2026-12-11).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
