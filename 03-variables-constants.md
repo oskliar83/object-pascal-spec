@@ -908,6 +908,10 @@ later day carries its date.
   `A` by this same order - a member, a local, a with target's member named
   like a unit hides the unit there - and only then `B` in what `A` is
   (*Qualified names* below).
+- **A `class constructor` or `class destructor` is no name a lookup finds**
+  (§15): in a method of a class with `class destructor Finalize`,
+  `Finalize(S)` is the intrinsic, and `Zap(S)` for `class destructor Zap` is
+  `E2003 Undeclared identifier`. dcc64 37.0, 2026-12-11.
 
 **The order, for a name in a routine body** - from the innermost:
 
