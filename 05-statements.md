@@ -484,6 +484,12 @@ Caption := if Connected then 'Online' else 'Offline';
   | two classes | the ancestor, in either order (`Ob2 else Ob1` and `Ob1 else Ob2` are TO1); of two neither descending from the other their nearest common ancestor (`C1 else C2` of two TB descendants TB, a TB grandchild with a TB child TB, unrelated classes TObject) |
   | a set constructor | the other branch's set type (`St else [e1]` TES) |
   | an integer with a real; an integer with a Char or a string; a Currency with an integer | `E2010`, in either order, constants and variables alike, assigned or inferred (`if C then I else D`, `if C then D else I`, `if C then 1 else 'x'`, `if C then Ch else 1`) |
+  | a Boolean, an enumeration, a Variant or a pointer with an integer; a Boolean or a real with a Char; two enumerations of other types | `E2010` the same (`I else B` 'Integer' and 'Boolean', `E else I` 'TE' and 'Integer', `E else F` 'TE' and 'TF', `B else Ch`, `D else Ch`, `I else V`, `I else P`, `I else nil` 'Integer' and 'Pointer'); a real with a Currency meets |
+
+  The `E2010` names the THEN branch's value first, a literal by dcc's name
+  for it (`1` 'Integer', `1.5` 'Double' under dcc64, `'x'` 'Char'), and
+  stands at the token after the `else` branch - the `;` on the next line
+  when the statement ends there. dcc64 37.0, 2026-12-11.
 - *Evaluation:* short-circuit - only the selected branch is evaluated (contrast
   with the `IfThen` RTL functions, which evaluate both arguments).
 - ⚠️ *Extent and precedence* (dcc64 37.0, 2026-09-26): the inline `if` is
