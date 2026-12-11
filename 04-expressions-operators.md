@@ -756,7 +756,9 @@ operand alone: an `E2010` or `E2008` on `+` or on a comparison (`= <> < >
 says `W1058 Implicit string cast with potential data loss from '<that
 type>' to 'ShortString'`, on the same line. Not for `-`, `*` or another
 operator, not beside `E2015`, not for an `AnsiString` / `UTF8String` /
-`RawByteString` / `ShortString` / `AnsiChar` on the left (`Ch + 1`, `S +
+`RawByteString` / `ShortString` / `AnsiChar` on the left, not for a
+constant on the left - a literal or a true constant converts at compile
+time (`'a' + I`, `'a' + nil` are the E2008 alone) (`Ch + 1`, `S +
 St`, `S = P` with a set `St` and a pointer `P` say it; `1 + Ch`, `Ch * 2`,
 `A + 1` with an AnsiString do not; dcc64 37.0, 2026-12-11, 11 left
 types by 10 shapes). It is a row of the failure path: valid code never has it.
