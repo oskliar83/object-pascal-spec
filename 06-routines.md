@@ -1164,6 +1164,20 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     procedure` takes `G`, `F0 := H` with `F0: function: Integer` takes `H`,
     and so does a procedural parameter (`TakeP(G)` with `TakeP(P: TPI)`; the
     ranking: 6.3.6).
+    A `reference to` target selects the same way (`R := G` with `R:
+    reference to function(const S: string): Integer` takes `G(const S:
+    string)`), a method's set for an `of object` target too (`M := O.M`);
+    for a method's set and a `reference to` target only the first overload
+    is reached (6.3.6, *Procedural values*). ⚠️ *`@` selects nothing:*
+    `P := @G` takes the FIRST declared overload of a unit-level set whatever
+    `P`'s signature - with `G(A: Integer)` declared before `G(const S:
+    string)`, `PS := @G` for a `PS: function(const S: string): Integer`
+    compiles and `PS('x')` runs `G(A: Integer)` (`@G` is an untyped
+    Pointer, 4.8), and a `deprecated` second overload gives no W1000 there
+    where `PS := G` gives it. A set that spans units - the program's own
+    `G(A: Char); overload;` beside a used unit's - makes `@G` `E2607 Cannot
+    take an address of overloaded procedures`, while `P := G` still selects
+    across it. dcc32 37.0, 2026-12-11.
   - A set with nothing callable without arguments makes the bare name an
     error: `E2035` for a routine that is not overloaded (a used unit's plain
     `procedure Foo(X: Integer)`, or the program's own `Own(A, B: Integer)`,

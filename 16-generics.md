@@ -689,6 +689,19 @@ function TFinder.Pick<T>(const AName: string): T;
   `Result.ItemM` (`E2003`). dcc32 / dcc64 37.0, 2026-10-13.
 - A heading is paired with its declaration by name and arity at every
   segment (16.1.2).
+- ⚠️ *The heading repeats the parameter NAMES as declared, list by list.*
+  With `TBox<T> = class procedure Put(const A: T); end`, the heading
+  `procedure TBox<U>.Put(const A: U)` is `E2037 Declaration of 'TBox<T>'
+  differs from previous declaration` (then `E2003` on `U` and `E2065` on
+  the method left unimplemented); every method of the type repeats it, so
+  one heading spelling `TBox<U>` breaks while the others still compile.
+  The same holds for a generic method's own list: `TTools.Same<U>` for a
+  declared `Same<T>` is `E2037 Declaration of 'Same<T>' differs`. dcc32
+  37.0, 2026-12-11. So a type parameter is ONE name across the
+  declaration and every heading that repeats its list, as a value
+  parameter is across a routine's two headers (a repeated list with
+  another name is E2037 there too): renaming it means
+  renaming each of them.
 
 ---
 
