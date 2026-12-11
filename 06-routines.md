@@ -555,6 +555,17 @@ procedure Show(Msg: string; Modal: Boolean = True);
   `procedure P(...)` with each list above. So `(A: T = X)` - one name, a type, a default - and `(A, T:
   X)` - two names and a type - are both valid and both three identifiers: a
   tree that keeps them as sibling nodes must mark where the names end (3.1.1).
+- *The count against one routine.* A call of a routine that is no overload
+  set's - a unit-level routine, a nested one, one named through its unit, a
+  method whose name says no `overload` (its set is its own declaration then,
+  6.3.3) - is `E2034 Too many actual parameters` with more arguments than
+  parameters and `E2035 Not enough actual parameters` with fewer than the
+  parameters that have no default, at the call: `R.SetX(1, 2)` for `procedure
+  SetX(AX: Integer)`, `R.GetX(1)` for a parameterless `function GetX`, `inherited
+  P(A, 2)`, `O.M(1)` for `M(A, B: Integer; C: Integer = 0)`. The arguments the
+  parameters take are typed first: one of another type is `E2010` and no count
+  is given (`O.SetX('a', 2)`, `O.M('a')`, `O.M('a', 'b', 3, 4)`). dcc64
+  37.0, 2026-12-11.
 - In an overload set a parameter left to its default takes no part in the
   ranking, so two overloads may collide at the call alone (`E2251`, 6.3.5).
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*

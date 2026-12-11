@@ -382,7 +382,11 @@ var
   - *A file result* is `E2024 Invalid
     function result type`, in every header alike (`function: Text`).
   - *The element type:* `file of file`, and `file of` a named file type,
-    are E2002. The element must need no finalization: `file of string`,
+    are E2002. So is a generic's instance, written in place or named through an
+    alias, whatever it holds (`file of TArray<Integer>`, `file of TC<Integer>`
+    for a class, `file of TH` for `TH = TG<Byte>`), before any finalization
+    rule; one inside a record or a static array is not (`file of array[0..1]
+    of TG<Byte>` compiles). dcc64 37.0, 2026-12-11. The element must need no finalization: `file of string`,
     `file of Variant` and
     `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
     finalization - not allowed in file type`, the element that needs it

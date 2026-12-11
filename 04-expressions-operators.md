@@ -2043,6 +2043,67 @@ is `Integer`), `Int64` and `UInt64` `Int64`, `NativeInt` / `NativeUInt`
   `var L := Length(A)` on dcc64: `L` is an `Int64`, and comparing it to an
   `Integer` counter is a widening, not an error.
 
+### 4.11.5 Which argument an intrinsic takes, and the count of its arguments
+
+| | |
+|---|---|
+| **Introduced** | Pascal/D1 core; per-name tags as in B.4.3 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+An intrinsic's argument is judged by the CLASS of its type, not by a
+conversion to a parameter type: a value of a class the slot does not take is
+`E2008 Incompatible types` - the one row of the call, at the first argument
+that fails, before the count of the arguments is looked at (`Str(S)` is
+E2008, `Str(I)` E2035). dcc64 37.0, 2026-12-11, a matrix of 43 operands (each
+builtin class, a variable, a literal, `nil`, `@I`, a set constructor, a file
+of each kind) under every slot below.
+
+| slot | takes | E2008 for |
+|---|---|---|
+| `Ord`, `Succ`, `Pred` | an integer, a character, a Boolean, an enumeration (a subrange of one) | a real, a string (`Ord('ab')`; a one-character literal is a Char), a pointer, `nil`, a set, an array, an object, a class reference, an interface, a Variant, a file |
+| `Odd`, `Chr`, `Ptr`, `Halt`, `Hi`, `Lo`, `Swap`; the count of `Inc` / `Dec`; the length of `SetLength`, the index and count of `Copy` / `Delete`, `Insert`'s index, `FillChar`'s count, `Seek`'s position, `BlockRead` / `BlockWrite`'s count, `SetString`'s length, `SetTextBuf`'s size | an integer | every other class - a character, a Boolean and an enumeration too (`Chr('a')`, `Odd(E)`), a real, a Variant |
+| `Abs`, `Sqr` | an integer, a real, a Variant | a character, a Boolean, an enumeration, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a file |
+| `Round`, `Trunc` | a real, a Variant, an integer up to 32 bits (`Round(I)`; an `Int64` is E2008, 4.11.4) | a character, a Boolean, an enumeration, a string, a pointer, `nil`, a set, an array, a class reference, a file; a record, an object or an interface is `E2015` |
+| `Low`, `High` - a value or a type | an ordinal, a string, an array | a real (`High(Double)`), a pointer, `nil`, a set, a record (`High(TRec)`), an object, a class reference, an interface, a file; `High(V)` of a Variant |
+| `Length` | a string, a character, an array, a character pointer (`PChar`), a Variant | an integer, a Boolean, an enumeration, a real, any other pointer, `nil`, a set, a record, an object, a class reference, an interface, a file |
+| `Assigned` | a pointer, an object, a class reference, an interface, a procedural value, a dynamic array, `nil` | a variable of an integer, real, character, Boolean, enumeration, string, set, static array or Variant type, a file, a numeric or string literal (`Assigned(5)`); a named constant is `E2036 Variable required` |
+| `Concat` - its FIRST argument | a string, a character, a dynamic array, a Variant | an integer, a real, a Boolean, an enumeration, a set, a static array (of characters too: `Concat(CA, CA)`; `Concat(S, CA)` compiles), a class reference, an interface, a file (`Concat(1, 2)`); a pointer (`PChar` too), `nil` or an object `E2015`. A later argument is `E2010` against the first |
+| the string of `SetLength` / `Delete`, the source of `Copy` | a string, a dynamic array (`Copy` also a character, a character pointer, a character array, a Variant) | an integer, a real, a Boolean, an enumeration, a pointer other than a character one, `nil`, a set, an object, a class reference, an interface, a file; a record; a static array of no characters (8.2.2); to `SetLength` / `Delete` a character, a character pointer, a character array or a Variant variable is `E2197` |
+| `Str`'s value | an integer, a real, a Variant | a character, a Boolean, an enumeration, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a file |
+| `Str`'s destination | a string, a character array | an integer, a real, a Boolean, an enumeration, a pointer other than a character one, `nil`, a set, an object, a class reference, an interface, a dynamic array, a static array of no characters, a file; a character, a character pointer, a Variant or a string literal is `E2064` |
+| `SetString`'s string | a long string | the classes `Str`'s destination refuses, and a `ShortString`; a character, a character pointer, a character array, a Variant or a literal is `E2197` |
+| `Val`'s source, `AssignFile` / `Assign` / `Rename`'s name | a string, a character, a character pointer, a character array, a Variant | an integer, a real, a Boolean, an enumeration, any other pointer, `nil`, a set, an object, a class reference, an interface, any other array, a file |
+| `Val`'s variable | an integer, a real | a character, a Boolean, an enumeration, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a Variant, a file |
+| `Val`'s code | an `Integer` (a `Byte` or a subrange of one is `E2008` too) | the classes `Val`'s variable refuses, and a real |
+| `SetString`'s buffer | a character pointer, a character array, `nil` | every other class - a string (`SetString(S, 'a', 1)`), a character, an untyped or other typed pointer |
+| `Include` / `Exclude`'s set | a set | an integer, a real, a character, a Boolean, an enumeration, a string, a pointer, `nil`, an array, a class reference, a Variant, a file; a record, an object or an interface `E2015` |
+| `Include` / `Exclude`'s element, `FillChar`'s value | an ordinal (an element of the set's base: another ordinal is `E2010`) | a real, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a Variant, a file |
+| `Inc` / `Dec`'s variable | an ordinal, a typed pointer, a Variant | a set, a class reference, a static array, a procedural variable, a file (`E2008`); a real, a string, an interface, a dynamic array `E2064`; the untyped `Pointer` `E2001`; a record or an object `E2015` |
+| the file of `AssignFile`, `Assign`, `Reset`, `Rewrite`, `Close`, `CloseFile`, `Eof`, `FilePos`, `FileSize`, `Erase`, `Rename` | any file | every other class |
+| the file of `Append`, `Eoln`, `SeekEof`, `SeekEoln`, `SetTextBuf`, and the first argument of `Readln` when it is a file | a Text | a typed or untyped file, every other class |
+| the file of `Seek`, `Truncate`, `BlockRead`, `BlockWrite` | a typed or untyped file | a Text, every other class |
+
+A procedural value is called first where a function's value is read (4.11.2;
+`Ord(Fn)` of a `function: Integer` compiles), so it is judged by its result.
+
+**The count.** Too many arguments to an intrinsic is the parser's
+`E2029 ')' expected but ',' found` for most (`Ord(I, I)`, `SetLength(S, 1, 2)`,
+`Copy(S, 1, 1, 1)`); too few is `E2035 Not enough actual parameters`, once
+the arguments given passed: `SetLength(S)` and `Copy(S)` of a string (of a
+dynamic array `Copy(A)` is the whole array and `SetLength(A)` is `E2246`),
+`Delete(S, 1)`, `Insert(S, S)`, `FillChar(A, 1)`, `Str(I)`, `Val(S, I)`,
+`SetString(S, P)`, `Include(St)`, `Exclude(St)`, `AssignFile(F)`, `Seek(F)`,
+`Rename(F)`, `BlockRead(F, B)`, `BlockWrite(F, B)`, `SetTextBuf(T)`; `Move(A,
+B)` alike, a routine `System` declares. Two shapes are `E2034 Too many actual
+parameters`: a precision on a value of no real type in `Str(I:5:2, S)`
+(4.11.2), and a record size given to `Reset` / `Rewrite` of a Text or a typed
+file (`Reset(T, 1)`; an untyped file takes it).
+
+- ⚠️ *`Str`'s E2034 ends the routine body.* dcc says nothing more in the body
+  after it: `Str(I:5:2, S); Str(S, S);` is the one E2034, where `Str(S, S)`
+  alone is E2008. dcc64 37.0, 2026-12-11.
+
 ---
 
 ## 4.12 Operator overloading (cross-reference)
