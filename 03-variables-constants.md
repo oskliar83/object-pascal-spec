@@ -832,6 +832,22 @@ Where a name is visible and how long its storage lives.
   whose block has ended. Every statement list is such a block: a `repeat`
   body, the `try`, `except` and `finally` parts and a `case` statement's
   `else` part end their inline declarations' scope as `begin ... end` does.
+- ⚠️ *What is read of a redeclared declaration.* After the `E2004` at a
+  name, dcc skips what the declaration would have declared it AS (dcc64
+  37.0, 2026-12-11): a variable's or a field's TYPE (`var A: Integer; A:
+  TNope;`, `var C, C: TNope;`, a class's second `F: TNope`) and a type
+  declaration's whole right side (`type B = Integer; type B = record F:
+  TNope; end;`) give the `E2004` alone - no `E2003` for `TNope`; a typed
+  variable's initializer is still read (`D: TNope = Nope` is `E2004` and
+  `E2003` for `Nope`). A redeclared inline variable reads neither its type
+  nor its value (`E2004`, then `E2622 Type identifier expected`). A
+  routine named like a variable (`var A: Integer; procedure A(X: TNope);
+  begin Nope2; end;`) skips its parameters' types but compiles its body
+  (`E2004`, `E2003` for `Nope2`). Not this order: a constant's value is
+  read BEFORE its name is entered (`var A; const A = Nope + 1` is the
+  `E2003` alone), a method named like a field (`F: Integer; procedure F(X:
+  TNope)`) is `E2003` for `TNope` and `E2065`, and a parameter named twice
+  (`P(A: Integer; A: TNope)`) is the `E2003` alone.
 - *Visible past its WHOLE declaration:* the declaration's own type and
   initializer still see the outer name it hides - `var G: Integer :=
   G.Count;` reads a global `G: TStringList`, `var X: Integer := X.Length;` a

@@ -634,6 +634,17 @@ disambiguate.
   `-NS A` to `A.B.C` takes `B.C.T`, and `A.B.C.T` is E2003 - except under
   `System`, which is a unit itself: with `uses SysUtils`, `System.SysUtils.
   IntToStr` compiles. dcc64 37.0, 2026-11-29.
+- ⚠️ *A unit qualifier is never a value or a type.* A name the order
+  resolves to a unit qualifier - an undotted `uses` entry, a dotted entry
+  written whole (`System.SysUtils` with `uses System.SysUtils`) or its
+  leading segments (`Ns` with `uses Ns.Uu`), `System`, `SysInit`, the
+  module's own name - and not followed by a dot is `E2029 '.' expected but
+  X found` at the token after it, wherever it stands: `X := U;`, `U(1)`,
+  `Writeln(U)`, `SysInit + 1`, `if P then` (the program's name), `with U
+  do`, `NameOf(System)`, `SizeOf(System)`, a variable's type `Y: U`, a
+  parameter default `= System`, a typed constant's value, a `case` label
+  (dcc64 37.0, 2026-12-11). A dotted entry's LAST segment alone is no
+  qualifier: with `uses Ns.Uu`, a bare `Uu` is `E2003`.
 - ⚠️ *What a unit qualifier reaches* (dcc64 37.0, 2026-11-13): the unit's
   interface, and a missing member is
   `E2003 Undeclared identifier` on the MEMBER - `System.Missing`,

@@ -287,6 +287,13 @@ type
     TMyInt): LongInt` with `TMyInt = Integer` implements `A(X: Integer):
     Integer`), a default value (`A(X: Integer = 5)`) and visibility (a
     `strict private` method implements, and runs through the interface).
+  - *The calling convention by its meaning:* an explicit `register` is the
+    default, `winapi` is `stdcall` (both pair), `safecall` against
+    `stdcall` is E2291. A `const [ref] X: Integer` is not `const X:
+    Integer` (E2291). The class's methods of the name are its own set: a
+    method `A(X: string)` NOT marked `overload` hides an ancestor's
+    matching `A(X: Integer)` from the matching (E2291), with `overload` the
+    ancestor's answers (dcc64 / dcc32 37.0, 2026-12-11).
   - � *`Integer` and `HRESULT` stand for each other, with a warning.* A
     class method whose signature is the interface method's but for
     `Integer` where the other has `HRESULT` - in the result, in a value,
@@ -433,7 +440,11 @@ type
     IFoo.A = A2;` binds the one of `IFoo.A`'s signature, and the clause wins
     over a method `A` of the class; with only `A2(X: string)` declared the
     clause is `E2003 Undeclared identifier: 'A2'`, although `A2` is a
-    member;
+    member. That `E2003` - and the one for a target no member of the class
+    is named - stands at the CLASS: the line of its `class` word, not the
+    clause's (the targets are matched when the class is complete; dcc64
+    37.0, 2026-12-11), while an unknown interface or interface method on
+    the left side is reported at the clause;
   - the clause's `procedure` / `function` word is the interface method's:
     `procedure IFoo.A = A2;` for a function `A` is `E2211 Declaration of 'A'
     differs from declaration in interface 'IFoo'`;
