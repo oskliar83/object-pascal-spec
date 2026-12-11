@@ -524,6 +524,12 @@ end;
   is `E2036 Variable required`, exactly as for any other `var`
   parameter binding. `Mic.Number := 10;` fails; `Mic.Number := N;` (`N` a
   variable) succeeds.
+  The same under `{$VARPROPSETTER OFF}`, where the declaration's E2282
+  stands besides: `A.P := 1`, `A.P := N + 1`, `A.P := K` of a true
+  constant, `A.Q[0] := 1` of an array property whose setter ends in `var V`,
+  `with A do P := 2` are each E2036, and so is `A.P := B` of a Byte
+  variable for a `var V: Integer`; a `const` setter takes anything that
+  converts. dcc64 37.0, 2026-12-11.
 - ⚠️ *The assignment may change its own right side:* `Inc(Value)` in the
   setter above changes the caller's `N`, so from `N := 10` the statement
   `Mic.Number := N;` written twice leaves `FNumber = 12`.
