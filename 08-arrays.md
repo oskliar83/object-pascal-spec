@@ -369,6 +369,12 @@ begin
   `TStat = array[0..1] of Byte; TStat.Create(1, 2)` is rejected.
 - `Create` is no member: the form belongs to the type itself, and its
   result type is the array type, as a constructor's is its class.
+- Any OTHER name after the type is `E2412 CREATE expected` - `TD.Foo`,
+  `TD.Bar(1)`, `TArray<Integer>.Foo` - not E2003 or E2018: after a dynamic
+  array TYPE the compiler expects the pseudo-constructor. A record helper
+  for the type comes first: its `class function Make` makes `TD.Make`
+  compile, and a name the helper does not declare is still E2412 (dcc64
+  37.0, 2026-12-11).
 - The parentheses are part of the form: a paren-less `A := TBytes.Create;` is
   `E2029 '(' expected but ';' found` (dcc64 37.0, 2026-10-12), so the
   type belongs to the CALL - `var B := TBytes.Create($EF, $BB)` is a TBytes,

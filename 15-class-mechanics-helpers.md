@@ -938,6 +938,17 @@ end.
   - *A `with` target is judged as the same expression before a dot:* `with
     GV do ... A1` compiles and `A2`, `A3` are `E2003`; `with GetV do ...
     A3` compiles.
+  - *Parentheses and a value cast keep the carry* - in part. With A's
+    interface using B (`record helper for Integer` with `Hex`, one for
+    `Word` with `HexW`) and declaring `X: Integer`, a record `TR` with `F:
+    Integer` and `R: TR`, a program using only A compiles `(X).Hex`,
+    `Integer(X).Hex`, `(Integer(X)).Hex`, `TMyInt(X).Hex` (A's alias),
+    `Integer(Integer(X)).Hex`, `Integer(R.F).Hex` and, for a local `LR: TR`,
+    `Integer(LR.F).Hex`; `Word(X).HexW` there is `E2018`, and so are
+    `I.Hex` for the program's own `I: Integer` and `Integer(5).Hex`. Which
+    helper a cast to ANOTHER type carries is not settled (dcc64 37.0,
+    2026-12-11): PasTree gives no member verdict through parentheses or a
+    cast of a name.
 
   A class helper of the type's own unit is hidden by a used unit's helper
   as a record helper is.
