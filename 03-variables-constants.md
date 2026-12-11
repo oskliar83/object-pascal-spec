@@ -629,6 +629,11 @@ const
   compiles for a record type (no field given) and is `E2029 Expression
   expected but ')' found` for an array type, an inner array's `()` too
   (`((1, 2), ())`) (dcc64 37.0, 2026-12-02).
+  A record's value without its label stops dcc where the label was due:
+  a name alone is `E2029 ':' expected but X found` after the name (`(X)`,
+  `(X, 2)`), anything else `E2029 ')' expected but X found` at its first
+  token (`(1, 2)`, `(1)`, `(X: 1; 2)` at the `2`). A dynamic array's `(1,
+  2)` is told at the first `,` (dcc64 37.0, 2026-12-11).
 - ⚠️ *Typed constant ≠ true constant.* It has an address and storage. Under
   `{$J+}` (`{$WRITEABLECONST ON}`; the default is `{$J-}`) it can be assigned to at runtime - a
   directive-dependent semantic, so the directive state at the declaration matters.
