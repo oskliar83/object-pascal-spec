@@ -761,7 +761,11 @@ constant on the left - a literal or a true constant converts at compile
 time (`'a' + I`, `'a' + nil` are the E2008 alone) (`Ch + 1`, `S +
 St`, `S = P` with a set `St` and a pointer `P` say it; `1 + Ch`, `Ch * 2`,
 `A + 1` with an AnsiString do not; dcc64 37.0, 2026-12-11, 11 left
-types by 10 shapes). It is a row of the failure path: valid code never has it.
+types by 10 shapes). It is the OPERATOR's failure only: where the operator
+applies and the statement around it is what fails - `C := C + C`, `C := S +
+S` for a Char `C`, `E2010 Incompatible types: 'Char' and 'string'` - there
+is no W1058 (dcc64 37.0, 2026-12-11). It is a row of the failure path: valid
+code never has it.
 
 ---
 
