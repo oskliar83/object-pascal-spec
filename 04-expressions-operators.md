@@ -103,7 +103,14 @@ The binary operators, in this order:
    left (`I in I`, `S in S`). With a set on the right, a left operand that
    is no ordinal (a real, a pointer, an object, an array, ...) is `E2015`;
    an ordinal of the wrong base is `E2010` naming the element and the base
-   (4.6).
+   (4.6). Against a `[...]` each element (a range's low bound) must be of
+   the left operand's kind - an integer, a character, a Boolean, the same
+   enumeration: the first that is not is `E2010` at it, naming the left
+   operand's type, then the element's, a character as `'AnsiChar'` (`N in
+   ['a', 'b']` is `'Integer' and 'AnsiChar'`, `N in [C]` for a Char C too),
+   an integer constant as `'Integer'` (`C in [1]`), a one-character literal
+   on the left as `'Char'` (`'a' in [1]`); `E in [e1, f1]` names the two
+   enumerations. dcc64 37.0, 2026-12-11.
 
 The unary operators: `-` and `+` take a number, `not` an integer or a
 Boolean; any other operand is `E2015` (`-E`, `not P`, `+St`, `not O`).

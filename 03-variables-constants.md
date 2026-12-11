@@ -80,6 +80,12 @@ var
 - A `var` section may appear at unit level, in a routine `Block`, and in a class
   (as fields, ch.11). Declaration sections may **interleave** with `const`/`type`
   in any order (B.12).
+- ⚠️ *A statement in a routine's `var` section* - the `begin` forgotten,
+  `procedure Tmp; var A: Integer; A := 1; end;` - is read as a declaration:
+  `A` again is `E2004 Identifier redeclared: 'A'` at it (another name is
+  `E2029 ',' or ':' expected but ':=' found`), and that one row is all the
+  compiler says of the routine; no missing `begin`, no `;` after the `end`.
+  The next routine is read as before (dcc32 37.0, 2026-12-11).
 - *AST:* one `VarDecl { names[], type, init? }` (or split per name). A tree
   that keeps the names, the type and the initializer as bare sibling nodes
   must record where the names end: `P, T: C` and `P: T = C` (3.1.2) are both
@@ -173,7 +179,9 @@ end;
 - ⚠️ *Two different initializer tokens:* a classic section `VarDecl` uses `= ConstExpr`
   (constant, compile-time); an inline `var` statement uses `:= Expression` (runtime,
   any expression). The two are told apart by position: a statement position
-  is the inline form.
+  is the inline form. ⚠️ *Neither type nor value:* `var Q;` is `E2029 ':'
+  expected but ';' found`, `const C;` and a typed `const C: Integer;` with
+  no value `E2029 '=' expected but ';' found` (dcc64 37.0, 2026-12-11).
 - ⚠️ *Only one name may be initialized:* `var X, Y := 5;` is `E2196 Cannot
   initialize multiple variables` (dcc 37.0), and so is the typed
   `var X, Y: Integer := 5;` (dcc64 37.0). A type or an initializer is
@@ -1119,7 +1127,13 @@ reordered, the last one excepted.
   (`var TFoo: Byte; X: TFoo;` is `E2007 Constant or type identifier
   expected`; dcc64 37.0, 2026-11-29) - what looks like a kind filter in a
   structured type's declaration (`Params: Params`) is its fields not
-  being in scope there. And an INSTANCE member reached where there is no
+  being in scope there. By kind (dcc32 37.0, 2026-12-11): a variable's,
+  field's or parameter's type written as a true constant or an enumeration
+  value is read as a subrange's low bound - `V: Limit;` is `E2029 '..'
+  expected but ';' found`; as a variable, a routine or a typed constant it
+  is `E2007`; in a parameter list any of them is `E2005 'G' is not a type
+  identifier` (`P(B: G)`, `Q(B: Limit)`, and so a function's result type).
+  And an INSTANCE member reached where there is no
   instance (an outer type's, step 5) is `E2124 Instance member 'F'
   inaccessible here`, not passed over.
 

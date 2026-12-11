@@ -656,7 +656,9 @@ type
     (`System.SysUtils`'s) and `E2018 Record, object or class type required`
     where none is; `Integer.Tw` written on the type name is E2018 either
     way (dcc64 and dcc32 37.0, 2026-12-01 and 2026-12-02, g6 probe
-    a15-e2671; not `E2671`). Same for
+    a15-e2671; not `E2671`). An interface type named as the qualifier has
+    no class side either: `IDoer.Create`, `IDoer.Foo` and its own
+    `IDoer.DoIt` are E2018 (dcc32 37.0, 2026-12-11). Same for
     `Integer`/`LongInt`/`Int32`, `Char`/`WideChar` and
     `string`/`UnicodeString` (all dcc32 37.0), and `PChar`/`PWideChar`:
     of a `record helper for PWideChar` and a later `record helper for

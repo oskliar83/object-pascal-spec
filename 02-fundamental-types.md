@@ -38,6 +38,11 @@ StructuredType = ArrayType | RecordType | FileType    (* ch.08, ch.09, 10.2.1 *)
 >
 > The leading **`type`** in `TypeDef` (`= type T`) creates a *distinct*
 > type - see 2.5.1. The distinction is syntactic and is kept on the node.
+>
+> A `:` where `TypeDecl` wants its `=` (`type TTmp: Integer;`, a variable's
+> form in a type section) is `E2029 '=' expected but ':' found` at the
+> colon; the compiler skips to the `;` and reads the next declaration as a
+> type again (dcc64 37.0, 2026-12-11).
 
 ---
 

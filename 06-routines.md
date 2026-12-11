@@ -158,6 +158,21 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   'forward'`), and its own `;` may be omitted before the next declaration
   (`procedure A; forward` + `procedure B; ...` compiles). dcc64 37.0,
   2026-11-29.
+  The verdict is by name in the declaring scope (dcc32 37.0, 2026-12-11):
+  - an interface routine is satisfied by any header of its name directly
+    in the implementation section, an interface `forward` too; a `forward`
+    in the implementation or in a routine's declarations by a later header
+    of its name in the same scope;
+  - a method of a class, record, object or helper declared at the unit's
+    level, or nested in such types only, is satisfied by a header
+    qualified with its type's name; an `abstract` or `external` one needs
+    none. The message names the method by its type path, `'TOut.TIn.M'`;
+    with a generic type on the path it gets the unit's name and the type's
+    parameters, `'u.TG<T>.GM'`, and a generic method its own, `'M<X>'`;
+  - after a syntax error in the unit, or with no implementation section,
+    nothing is reported;
+  - an overload is satisfied by the header with its parameter types: one
+    of a set left unimplemented beside an implemented one is E2065 too.
 - The later definition may omit the parameter list (it is taken from the forward
   declaration). `interface`-section routine headers are implicitly forward (ch.01).
 - ⚠️ *Applies equally to a QUALIFIED method implementation* - `procedure
@@ -1253,7 +1268,14 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
   than it has parameters, every parameter left without one has a default
   (6.2.5), and EVERY argument converts to its parameter:
   - to a value or `const` parameter by assignment compatibility (2.6.1), less
-    the four conversions of the next note;
+    the four conversions of the next note. For a routine that is not
+    overloaded the first argument that does not convert is the
+    assignment's own error at it - `Show(N, 2)` for `Show(const S: string;
+    Count: Integer)` is `E2010 Incompatible types: 'string' and 'Integer'`
+    (dcc32 / dcc64 37.0, 2026-12-11); with a set of overloads the call is
+    `E2250`. Where no candidate takes the arguments' COUNT, the count's
+    error stands alone: `Ovl(1, 2)` over two one-parameter overloads is
+    `E2034 Too many actual parameters`, no E2250;
   - to a `var` or `out` parameter as a variable of the identical type (6.2.2),
     to an untyped `var` / `out` one as any variable; an untyped `const`
     parameter takes any argument here (6.2.7);
@@ -2668,6 +2690,20 @@ type
   pointer** (`of object` = code + `Self`, 8/16 bytes), and a **reference** (an
   interface-backed closure that can capture locals). The kind is part of the
   type: assignment compatibility differs across them.
+- ⚠️ *A routine's name where a value is due* (dcc32 37.0, 2026-12-11):
+  - a function named alone is called with no arguments, so one that
+    requires some is `E2035 Not enough actual parameters` - for any target
+    but a procedural one (`N := Tw`, `S := Tw`, a Variant, a Pointer, `Tw +
+    1`, `Tw > 0`); `F := Tw` for a matching procedural `F` takes its
+    address, and a function whose parameters all have defaults is called;
+  - a procedure CALLED where a value is due is `E2010 Incompatible types:
+    'Integer' and 'procedure, untyped pointer or untyped parameter'`,
+    naming the target's type (`N := Pr(1)`; a Variant or a Pointer target
+    too);
+  - parentheses after a variable, a parameter, a field or a constant of a
+    type that is not procedural call nothing: `N(1)`, `N()`, `S(1)`, `K(1)`,
+    `V(1)` for a Variant, a record, a set or a pointer - as a statement or
+    a value - are `E2066 Missing operator or semicolon`.
 - ⚠️ *Compatibility is by signature and kind, not by name.* A routine, a
   method or a procedural value goes to a procedural type whose signature
   matches its own: the same number of parameters, each of the same mode and

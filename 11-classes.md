@@ -251,6 +251,20 @@ end;
 
 - The in-class declaration is a header; the body uses `TClass.Method` qualification
   in `implementation`.
+- ⚠️ *Every directive's `;` is written in a type's body.* Where a unit-level
+  routine may leave out the `;` after its last directive (6.1.2, 2.5.2), a
+  method of a class, record, object, helper or interface may not: `procedure
+  A; virtual` followed by the next member is `E2029 ';' expected but
+  'PROCEDURE' found` - and so after `overload`, `deprecated`, `stdcall`,
+  `inline` or `virtual; abstract`, before a `property`, a section word, a
+  field (`';' expected but identifier 'F' found`, no E2169) or the `end`
+  (dcc32 / dcc64 37.0, 2026-12-11).
+- ⚠️ *A body cut short at `implementation`.* A class whose `end` is missing
+  ends at the section word: `TTmp = class X: Integer;` followed by more
+  types and the `implementation` reads the types as its fields (`',' or ':'
+  expected but '='`) and stops at `'END' expected but 'IMPLEMENTATION'
+  found`; the routine bodies after it are read as written, with nothing
+  reported inside them (dcc64 37.0, 2026-12-11).
 - ⚠️ *The header pairs with a member the type declares ITSELF.* With no
   member of the name in the qualifying type's own body, `procedure TC.M`
   is `E2003 Undeclared identifier: 'M'` at the name - also when an
