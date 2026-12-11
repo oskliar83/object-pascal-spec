@@ -1016,8 +1016,9 @@ where said - 2026-11-27)
   the context rule.
 - *A use is every place the name is bound* (3.3.2), read after overload
   resolution - the routine a call's arguments chose, the one of a
-  procedural target's signature for a name with no call (`P := Ov`, `P :=
-  @Ov`), the one a call with no argument takes for a bare `Ov;`. In a type
+  procedural target's signature for a name with no call (`P := Ov`), the
+  first declared overload for `P := @Ov` (6.3.3), the one a call with no
+  argument takes for a bare `Ov;`. In a type
   position (a variable's, field's, parameter's or result's type, an
   ancestor, `class of`, `^T`, `set of`, `array of`, an alias's right side, a
   generic argument or constraint, an `on` handler's type, an attribute -
