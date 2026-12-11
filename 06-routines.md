@@ -1139,7 +1139,10 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     string)`, `PS := @G` for a `PS: function(const S: string): Integer`
     compiles and `PS('x')` runs `G(A: Integer)` (`@G` is an untyped
     Pointer, 4.8), and a `deprecated` second overload gives no W1000 there
-    where `PS := G` gives it. dcc32 37.0, 2026-12-11.
+    where `PS := G` gives it. A set that spans units - the program's own
+    `G(A: Char); overload;` beside a used unit's - makes `@G` `E2607 Cannot
+    take an address of overloaded procedures`, while `P := G` still selects
+    across it. dcc32 37.0, 2026-12-11.
   - A set with nothing callable without arguments makes the bare name an
     error: `E2035` for a routine that is not overloaded (a used unit's plain
     `procedure Foo(X: Integer)`, or the program's own `Own(A, B: Integer)`,
