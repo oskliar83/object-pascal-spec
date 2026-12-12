@@ -64,6 +64,10 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   expected but 'IMPLEMENTATION' found`, `const C: Integer =` then `var`
   E2026, a routine's `var V: Integer =` then `begin` E2195 (dcc64 37.0,
   2026-12-11).
+  The end of the file with constructs still open - a routine's `begin`
+  and a `case`, a nested block - says `'END' expected but end of file
+  found` once, however many want their `end`, then `';' expected` (dcc64
+  37.0, 2026-12-12).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
@@ -365,6 +369,9 @@ end;
 - An arm ends with one `;` at most: a second, where the next label or
   `else` / `end` was due, is `E2029 Expression expected but ';' found`
   (`1: ;; else`, `1: I := 1;; 2: ;`; dcc64 37.0, 2026-12-11).
+- A selector missing where `of` was due (`case ; end;`) is that one row,
+  `E2029 Expression expected but ';' found`: no `'OF' expected` beside
+  it, and the `;` starts no arm (dcc64 37.0, 2026-12-12).
 - ⚠️ *Selector type:* must be an **ordinal** type (integer, `Char`, enumerated,
   `Boolean`). **Strings and floats are NOT allowed** - there are no string case
   labels.
