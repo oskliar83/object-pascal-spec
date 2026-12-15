@@ -228,6 +228,11 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   its `class operator Add`). dcc64 37.0, 2026-12-15 (one program per shape:
   forward completed with another mode, result, type; a method completed
   with another type).
+- *One body a method.* A second implementation of a method
+  (`procedure TR.P; begin end;` twice) is `E2004 Identifier redeclared:
+  'TR.P'` at the second heading, named with its qualifier; a `class
+  operator` by the compiler's name of it (`'TV.&op_Addition'` for `Add`).
+  dcc64 37.0, 2026-12-15.
 - *AST:* link the forward header to its later body; one logical routine.
 
 ---
@@ -266,6 +271,14 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
 > Bar.From<T>(...): Bar<T>` with a local `bar: TBar` all compile. Only the
 > routine's own generic parameters (`M<U>(...): U`) are in reach there.
 > (dcc64 37.0, 2026-10-08.)
+
+- *A parameter named twice* (`procedure P(X: Integer; X: string)`, letter
+  case aside: `(Abc, ABC: Integer)`) is `E2004 Identifier redeclared: 'X'`
+  at the second name - in every heading that writes the list, a `forward`
+  or a class's declaration and the implementation alike - and once more
+  at the `begin` of a body that follows, the list declared again there
+  (dcc64 37.0, 2026-12-15; one row a line, so not where the `begin`
+  stands on the heading's line).
 
 ### 6.2.1 Value parameters
 

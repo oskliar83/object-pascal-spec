@@ -103,7 +103,9 @@ type
   a later `TE = class(TObject) X: Integer; end` is `E2004 Identifier
   redeclared` - as is a second complete declaration of any type in one scope
   (`TX = Integer; TX = string;`) and a forward completed twice. dcc32 / dcc64
-  37.0, 2026-10-13.
+  37.0, 2026-10-13. A forward repeated (`TA = class; TA = class;`) is E2004
+  at the second, and the first is still the open one: a completion after
+  them leaves `E2086` at it (dcc64 37.0, 2026-12-15).
   The completion must come in the SAME `type` section: a forward left open
   at the end of its section (a class or an interface alike) is `E2086 Type
   'TC' is not yet completely defined` at the forward, and a completion in a
