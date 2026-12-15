@@ -123,7 +123,10 @@ begin Result := A + B; end;
   with a result (`class operator Initialize(out R: TR): Integer;`) is E2025
   at the result type's first token; every other operator is a function, and
   one written with none (`class operator Add(A, B: TR);`) is E2023 at the
-  heading's `;` (9.4.1; dcc64 37.0, 2026-12-15).
+  heading's `;` (9.4.1; dcc64 37.0, 2026-12-15). Either leaves the heading whole: a
+  method without a body is still `E2065 Unsatisfied forward or external
+  declaration` beside it (`class operator Add(A, B: TV);` with no body
+  is E2023 and E2065 at the same line; dcc64 37.0, 2026-12-15).
 - *A routine of no type takes no method directive:* `procedure P;
   virtual;` is `E2070 Unknown directive: 'virtual'`, and so are
   `dynamic`, `override`, `reintroduce`, `abstract`, `final`, `static`,

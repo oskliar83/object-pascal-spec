@@ -1863,14 +1863,26 @@ end;
   of an integer, `in`, the
   integer and real operators, a call of an `inline` routine whose body
   makes none once it is expanded in place (`V := Inl(W)` for `function
-  Inl(A: Integer): Integer; inline; begin Result := A + 1; end`), an
+  Inl(A: Integer): Integer; inline; begin Result := A + 1; end`) - but an
+  argument whose value the expanded body TESTS is read all the same: a
+  test (an `if` or `while` condition, a `case` selector, a `for` bound,
+  an `until`) is not removed with the store, nor what it is computed from,
+  through the body's variables and `Result` (`Result := A; if Result > 5
+  then Dec(Result);`, `case A of`, `for K := 1 to A do`, `while Result > 5
+  do` keep the read of an unassigned `W` in a dead `V := Inl(W)`; `Result
+  := A; if G > 5 then Inc(Result);` and `for K := 1 to 3 do Result :=
+  Result + K;` do not). `System.UpCase` tests its argument (`C :=
+  UpCase(C)` over an unassigned Char or AnsiChar is H2077 and W1036;
+  dcc64 / dcc32 37.0, 2026-12-15) -, an
   inline `if` whose condition and branches make none (`V := if B then 1
   else 2` dead drops the read of an unassigned `B`; `if B then Random(2)
   else J` keeps the reads of `B` and `J`), and `as` / `is` whose left
   operand's class already is the class named on the right or descends
   from it (`O as TObject` and `O is TObject` over a TObject, `S as TCls`
   over a descendant TSub). A call: a routine, a method, a property's
-  getter, a constructor, `Sqrt Sin Cos Int Frac`, `Length` of a `PChar` /
+  getter, a constructor, a cast of an object to an interface (`X :=
+  I(O)` dead keeps the read of an unassigned `O`; dcc64 37.0, 2026-12-15),
+  `Sqrt Sin Cos Int Frac`, `Length` of a `PChar` /
   `PAnsiChar` or of a character (`I := Length(P)` dead keeps the read of
   an unassigned `P`), a downcast `as` (`O as
   TCls` over a TObject) and an `as` over a class reference value (`O as
@@ -1878,7 +1890,11 @@ end;
   any cast (`D := TArray<Integer>(P)`), and `var P := nil` declares a
   Pointer judged like any other. By platform: `Trunc`, `Round`, the downcast `is` and `is` over a
   class reference value, and a 64-bit `* div mod shl shr` are calls for
-  the 32-bit compiler alone. (dcc64 / dcc32 37.0, 2026-12-02: `procedure
+  the 32-bit compiler alone. Not modelled, an oddity of the 64-bit
+  compiler: the difference of a pointer to 1-byte elements and itself
+  keeps its read (`I := PA - PA` over a `PAnsiChar`, `PB - PB` over a
+  `PByte` are W1036 for the pointer; `PC - PC` over a `PChar` and `PA -
+  QA` are not; dcc64 37.0, 2026-12-15). (dcc64 / dcc32 37.0, 2026-12-02: `procedure
   Q; var O: TObject; begin O := O as TObject; end` is H2077 alone, `var
   O: TObject; C: TCls; begin C := O as TCls; end` H2077 and W1036 for
   `O`.)
@@ -1958,7 +1974,12 @@ end;
   A later store into 1 or 2 bytes computes its right side in that width
   and shares no part of a 32-bit computation (`I := B shl 8; W := B shl 8;`
   with a Byte `B` and a Word `W`, `I := Ord(C) - 1; C := Chr(Ord(C) + 1);`
-  with a Char `C`) - the pointer it reads through it does share. The
+  with a Char `C`) - the pointer it reads through it does share. `Abs`
+  and `Sqr` are not narrowed: they are computed in 32 bits for any
+  store and stay shared (`I := Abs(B); W := Abs(B);`, `I := Sqr(B); W :=
+  Sqr(B);`, `I := Abs(I2); W := Abs(I2);`, the `Abs(B)` of `I := Abs(B)
+  + 1; W := Abs(B) + 1;` - W1036 at the first line; `Succ(B)`, `B + 1`,
+  `-B` share nothing; dcc64 37.0, 2026-12-15). The
   pointer a store goes through directly is loaded for the store: `C := P^;
   P^ := 'a';` shares nothing (W1036 for `P` at the second line alone),
   where `X := P^.X; P^.X := 1;` shares `P`.

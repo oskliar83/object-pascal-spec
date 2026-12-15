@@ -1538,7 +1538,11 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   alone (`case 1 of 1: Writeln(A); 2: Writeln(B); end` - W1036 for A,
   H2164 for B). The inline counter of a loop that is removed - `for var J
   := 1 to 0 do`, `if False then for var J := 1 to 2 do Writeln(J)` - is
-  H2164 too, typed or not; the row stands where an inline variable's
+  H2164 too, typed or not; so is every inline variable declared in
+  removed code, with an initializer and of a managed type alike (`if True
+  then Writeln(1) else var X := 1;`, `if False then var S := 'a';`, `if
+  False then var O := TObject.Create;`, `while False do var X := 1.5;`;
+  dcc64 37.0, 2026-12-15); the row stands where an inline variable's
   does. Code after `Exit`
   is NOT removed (`Exit; V := 1` is H2077). (c) `Assert(V = 0)` under
   `{$C-}` - `System.Assert` alike; the state is read at the token after
