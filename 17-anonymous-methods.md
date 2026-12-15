@@ -121,7 +121,16 @@ type
     applied to a parameter. Against `R = reference to procedure(A:
     Integer)`, a routine taking `const A: Integer`, `var A: Integer` or `A:
     Int64`, or declared `stdcall`, is each `E2010 Incompatible types: 'R'
-    and 'Procedure'`.
+    and 'Procedure'`. So is any other difference (dcc64 / dcc32 37.0,
+    2026-12-15): a parameter more or fewer, a function for a procedure, a
+    result of another type, an `out` parameter, `cdecl`; `register` written
+    out is the default and matches. A method, of either kind and named
+    through an instance or a class, is `'Procedure of object'` instead
+    (`Y := O.M`, `Y := TC.CM`: `E2010 Incompatible types: 'RF' and
+    'Procedure of object'`). A function named is the routine even when its
+    result is of the target's type: with `function GetProc: TProc`, `P :=
+    GetProc` is `E2010 Incompatible types: 'System.SysUtils.TProc' and
+    'Procedure'` (`TFunc<Integer>` likewise) - `P := GetProc()` calls it.
   - *In the other direction nothing converts:* a `reference to` value
     assigned to a plain procedural variable is `E2010 Incompatible types:
     'TPlain' and 'R'`, to an `of object` variable E2010 too (`MP := R` is
@@ -220,6 +229,21 @@ P(42);
   The target's signature must match the literal's: parameter count and
   procedure-vs-function, a generic reference type (`TProc<Integer>`) with its
   type arguments applied.
+  - *What a mismatch says* (dcc64 / dcc32 37.0, 2026-12-15): `E2010
+    Incompatible types: '<target>' and 'Procedure'`, for a function literal
+    too - a parameter of another type or mode (`procedure(const A:
+    Integer)`, `procedure(var A: Integer)` for `reference to
+    procedure(A: Integer)`), another count, a result of another type
+    (`function(A: Integer): Int64` for one returning Integer), a convention
+    written on one side only (`register` is none). An ordinal, real or
+    string target is the same (`I := procedure begin end`: `'Integer' and
+    'Procedure'`). A `function` with no result type is `E2023` alone.
+  - ⚠️ *Said only before the first error.* Once the compile has counted an
+    error, no literal's conversion is judged again: `I := 'x'; X :=
+    procedure(A: string) begin end;` is the first E2010 alone, and of two
+    mismatched literals only the first is said - in another routine, in a
+    literal's own body (a nested literal) alike - while other errors after
+    a literal's go on being said (1.3.6).
   - *Overload resolution follows from it (6.3.4):* a candidate whose parameter
     the literal cannot convert to is not a candidate at all, whichever order
     the overloads are declared in. With `Make(AEvent: TNotifyEvent = nil)` and
