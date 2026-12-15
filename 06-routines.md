@@ -178,7 +178,11 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
     parameter count (E2517); a method declared twice with the same
     parameters (`E2252 Method 'M' with identical parameters already
     exists`) is two declarations, a body completes the first, and the
-    second is E2065 whatever bodies the name has. Only a heading refused
+    second is E2065 whatever bodies the name has; so is a method named
+    like a field of its type (`X: Integer; procedure X;` is E2004, a body
+    `procedure T.X` the E2037, and the method E2065) - not a routine
+    declared twice in a declaration list, which is the E2004 alone (6.1).
+    Only a heading refused
     outright - a `class operator` in a class (E2123) - declares nothing
     to complete. dcc64 37.0, 2026-12-15.
 - The later definition may omit the parameter list (it is taken from the forward
