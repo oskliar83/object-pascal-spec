@@ -1292,7 +1292,10 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
     (dcc32 / dcc64 37.0, 2026-12-11); with a set of overloads the call is
     `E2250`. Where no candidate takes the arguments' COUNT, the count's
     error stands alone: `Ovl(1, 2)` over two one-parameter overloads is
-    `E2034 Too many actual parameters`, no E2250;
+    `E2034 Too many actual parameters`, no E2250; too FEW for every
+    candidate is the E2250 all the same (`P;` and `R.M;` over a one- and a
+    two-parameter overload, `S.Replace('a')` of the string helper's
+    two- and three-parameter `Replace`; dcc64 37.0, 2026-12-15);
   - to a `var` or `out` parameter as a variable of the identical type (6.2.2),
     to an untyped `var` / `out` one as any variable; an untyped `const`
     parameter takes any argument here (6.2.7);
