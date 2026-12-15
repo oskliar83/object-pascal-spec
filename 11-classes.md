@@ -103,7 +103,9 @@ type
   a later `TE = class(TObject) X: Integer; end` is `E2004 Identifier
   redeclared` - as is a second complete declaration of any type in one scope
   (`TX = Integer; TX = string;`) and a forward completed twice. dcc32 / dcc64
-  37.0, 2026-10-13.
+  37.0, 2026-10-13. A forward repeated (`TA = class; TA = class;`) is E2004
+  at the second, and the first is still the open one: a completion after
+  them leaves `E2086` at it (dcc64 37.0, 2026-12-15).
   The completion must come in the SAME `type` section: a forward left open
   at the end of its section (a class or an interface alike) is `E2086 Type
   'TC' is not yet completely defined` at the forward, and a completion in a
@@ -831,8 +833,14 @@ Inside an instance method, `Self` is the current instance; inside a class method
   - a unit-level routine: no `Self` - the name is undeclared there (E2003)
     and free to declare (`procedure P(Self: Integer)` compiles); so are
     the main block, a routine nested in a unit-level one, a `class
-    operator` (`Self.X` in a record's `Initialize`: E2003) and, inside
-    `with O do`, a target with no member `Self` (dcc64 37.0, 2026-12-02).
+    operator` with parameters (`Self.X` in a record's `Initialize(out
+    Dest: TM)` or `Assign`: E2003 - a parameterless `class operator
+    Initialize;` / `Finalize;` has the record as its `Self`, 9.4.2), a
+    class constructor and a class destructor, any class method of a record
+    (static by rule: one written without `static` is E2398 and has no
+    `Self` either) and, inside `with O do`, a target with no member `Self`
+    (dcc64 37.0, 2026-12-02; the operators, class constructors and record
+    class methods 2026-12-15).
 - *`Self` cannot be redeclared in a method, and can be assigned:* a local
   `var Self` or a parameter named `Self` in a method is `E2004 Identifier
   redeclared: 'Self'`; `Self := nil` compiles in a class's instance method
@@ -978,7 +986,10 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
 - ⚠️ *No implicit root.* An `object` with no `( Ancestor )` has no ancestor
   at all - not `TObject`, which a `class` gets (11.1.1): with `TO1 = object
   A: Integer; end`, `O.ClassName` and `O.Free` are `E2003 Undeclared
-  identifier` (dcc64 37.0, 2026-10-10).
+  identifier` (dcc64 37.0, 2026-10-10). The ancestor is an object type:
+  a class (`object(TObject)`), an interface, a record or a simple type
+  (`object(Integer)`) is `E2019 Object type required` (dcc64 37.0,
+  2026-12-15).
 - *Except overriding:* a descendant object overrides with `virtual`, and
   `override` is not a directive in an object (12.2.1).
 - *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.1.1;

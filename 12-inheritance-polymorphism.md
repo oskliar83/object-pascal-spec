@@ -243,7 +243,10 @@ virtual method while remaining polymorphic.
      `class procedure C; virtual`), one parameter mode against another, a
      parameter more, a procedure over a function, the calling convention
      (`procedure CC(X: Integer); override; stdcall;` over a `register`
-     virtual). A method that is not virtual, a field, a constant or a
+     virtual). An override that writes NO convention takes the virtual
+     method's: `function QueryInterface(const IID: TGUID; out Obj): HResult;
+     override;` over TComponent's `virtual; stdcall;` compiles (dcc64 37.0,
+     the VCL's own TCustomForm). A method that is not virtual, a field, a constant or a
      nested type of the name: E2170. A property of the name, an overload
      set without the signature, and no declaration at all: `E2137 Method
      'Nope' not found in base class`.
@@ -622,7 +625,9 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   Duplicate message method index`; a descendant's method with an ancestor's
   id is the replacement above. dcc64 37.0, 2026-11-29. The id is a constant
   expression - `message 2 + 3` is id 5, `message K` a true constant's
-  value (`K = 70000`: E2139) - and both rows stand at its last token
+  value (`K = 70000`: E2139), a variable or a typed constant `E2026
+  Constant expression expected` (`message V`, `message TC`: one row a
+  line, 2026-12-15) - and both rows stand at its last token
   (`message` / `0` / `+` / `0` over four lines: the row on the last). Each
   later method of the class with an id an earlier one has is E2140 - the
   first stays, a third is a second row - whatever visibility section stands

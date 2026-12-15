@@ -146,6 +146,9 @@ type TName = string[20];   // ShortString of capacity 20
   `L: string[10]` - it is a `ShortString` like a named `TS =
   string[N]`: `F(L)` takes `F(const S: ShortString)` beside `F(I: Integer)`,
   and `L[1]` is an `AnsiChar` (dcc32 / dcc64 37.0, 2026-10-12).
+- *The capacity is a constant expression:* `string[V]` of a variable and
+  `string[TC]` of a typed constant are `E2026 Constant expression
+  expected` (dcc64 37.0, 2026-12-15).
 - *Capacity and the length byte* (dcc64 37.0): `string[256]` is `E2056
   String literals may have at most 255 elements`; `string[0]` is accepted
   (`SizeOf` 1, `High` 0). Element 0 is the length byte, an `AnsiChar`, read

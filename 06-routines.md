@@ -184,7 +184,19 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   - after a syntax error in the unit, or with no implementation section,
     nothing is reported;
   - an overload is satisfied by the header with its parameter types: one
-    of a set left unimplemented beside an implemented one is E2065 too.
+    of a set left unimplemented beside an implemented one is E2065 too;
+  - an error within the heading keeps the declaration, which still wants
+    its body - a parameter's type undeclared (E2003), an operator's
+    parameter count (E2517); a method declared twice with the same
+    parameters (`E2252 Method 'M' with identical parameters already
+    exists`) is two declarations, a body completes the first, and the
+    second is E2065 whatever bodies the name has; so is a method named
+    like a field of its type (`X: Integer; procedure X;` is E2004, a body
+    `procedure T.X` the E2037, and the method E2065) - not a routine
+    declared twice in a declaration list, which is the E2004 alone (6.1).
+    Only a heading refused
+    outright - a `class operator` in a class (E2123) - declares nothing
+    to complete. dcc64 37.0, 2026-12-15.
 - The later definition may omit the parameter list (it is taken from the forward
   declaration). `interface`-section routine headers are implicitly forward (ch.01).
 - ⚠️ *Applies equally to a QUALIFIED method implementation* - `procedure
@@ -222,6 +234,29 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   forwards (`procedure F(A: Integer); overload; forward;` beside `procedure
   F(A: string); overload; forward;`) are each completed by the header with
   their parameter types, in any order (dcc64 37.0, 2026-10-11).
+- ⚠️ *A completion repeats its declaration.* A header that writes its own
+  list completes the declaration of the same parameter TYPES (6.3.1); what
+  else it writes differently is `E2037 Declaration of 'Q' differs from
+  previous declaration` at its name - a parameter's mode (`Q(var A:
+  Integer)` for `Q(A: Integer); forward;`), the result type (`function Q:
+  string` for `function Q: Integer`), a default (6.2.5). Another parameter
+  type makes an unqualified header a routine of its own: beside `procedure
+  Q(A: Integer); forward;` (no `overload`), `procedure Q(A: string); begin
+  end;` is `E2267 Previous declaration of 'Q' was not marked with the
+  'overload' directive` at it, and the forward stays `E2065` at its name. A
+  method's heading opens no routine of its own: another type or another
+  count of parameters (`procedure TC.P(A: string)` for a declared `P(A:
+  Integer)` that is not overloaded) is the E2037 at the heading, and the
+  declaration is E2065. A `class operator` heading is paired with the
+  operator, never with a method of its name (a record's `Add` method beside
+  its `class operator Add`). dcc64 37.0, 2026-12-15 (one program per shape:
+  forward completed with another mode, result, type; a method completed
+  with another type).
+- *One body a method.* A second implementation of a method
+  (`procedure TR.P; begin end;` twice) is `E2004 Identifier redeclared:
+  'TR.P'` at the second heading, named with its qualifier; a `class
+  operator` by the compiler's name of it (`'TV.&op_Addition'` for `Add`).
+  dcc64 37.0, 2026-12-15.
 - *AST:* link the forward header to its later body; one logical routine.
 
 ---
@@ -260,6 +295,14 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
 > Bar.From<T>(...): Bar<T>` with a local `bar: TBar` all compile. Only the
 > routine's own generic parameters (`M<U>(...): U`) are in reach there.
 > (dcc64 37.0, 2026-10-08.)
+
+- *A parameter named twice* (`procedure P(X: Integer; X: string)`, letter
+  case aside: `(Abc, ABC: Integer)`) is `E2004 Identifier redeclared: 'X'`
+  at the second name - in every heading that writes the list, a `forward`
+  or a class's declaration and the implementation alike - and once more
+  at the `begin` of a body that follows, the list declared again there
+  (dcc64 37.0, 2026-12-15; one row a line, so not where the `begin`
+  stands on the heading's line).
 
 ### 6.2.1 Value parameters
 
@@ -501,7 +544,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
     |---|---|
     | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set) |
     | a pointer, a class, a class reference, an interface | `nil` (`A: IInterface = nil`) - the one constant such a type has |
-    | PChar | `nil` only: `= 'abc'` is `E2026 Constant expression expected` |
+    | PChar | `nil` only: a string or character constant is an address - `= 'abc'`, `= 'a'`, `= KS` of a true constant and a `PAnsiChar`'s `= 'abc'` are `E2026 Constant expression expected` (dcc64 37.0, 2026-12-15) |
     | a dynamic array | `nil` (`A: TArray<Integer> = nil`), or the EMPTY `[]`, which is its `nil`: `A: TArray<Integer> = []`, `A: TDA = []` and an alias of it, `const A: TStringDynArray = []`, `const A: TArray<TR> = []` for a record TR, `A: TG<Integer>.TArr = []`. A `[...]` with elements is E2026 whatever they are (`[1]`, `[1, 2, 3]`, `[X]` and `[XS]` for true constants X, XS), and so is a typed constant of the array type (`= DefArr`); `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` |
     | a `Variant` / `OleVariant`, a record (`TGUID`, `TPoint`; also `R: TPoint2 = Origin` for a typed constant of the record type), a static array (`A: TArr3 = nil`), an `object` type, an open array (`array of Integer = nil`), an untyped parameter (`const A = nil`) | none: `E2268 Parameters of this type cannot have default values` |
   - *The checks, precisely* (dcc64 37.0, 2026-11-20): every parameter list is checked on its own - a
@@ -1031,7 +1074,8 @@ procedure P(A: Integer; B: Byte); overload;  // another count: an overload
   overload of the same arity; with `TMyCard = Cardinal`, `P(A: TMyCard);
   overload;` completes `P(A: Cardinal)`, and with `TMyCard = type Cardinal` it
   is a new overload. A header matching no declaration needs `overload` (E2254
-  without), so a header without the directive is always a completion. The
+  without; E2267 when the declaration lacks it too, 6.1.2), so a header
+  without the directive is no new overload. The
   completion repeats each parameter's mode: `P(const A: string)` completed as
   `P(A: string)` is E2037. A header that drops the parameter list: 6.1.2.
   dcc64 37.0, 2026-10-11.

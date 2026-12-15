@@ -140,6 +140,9 @@ type
 - *One ancestor:* `interface(IA, IB)` is `E2029 ')' expected but ','
   found` at the comma (several interfaces are a class's, 14.2); `IB =
   interface(IA);` has no short form (11.1.1). dcc64 37.0, 2026-12-02.
+- *Not itself:* `IA = interface(IA)` is `E2086 Type 'IA' is not yet
+  completely defined` at the ancestor's name, as a class's own name in its
+  heritage is (12.1.1). dcc64 37.0, probe g5 c14_iface_ancestor_self.
 - *The ancestor is an interface:* `interface(TObject)` is `E2205 Interface
   type required` (dcc64 37.0, 2026-11-29) - so are a record, `Integer`, a
   dispinterface and a type parameter (`IG<T: IFoo> = interface(T)`), each
@@ -623,6 +626,11 @@ type
   interface: `property P: TPlain read FP implements IFoo` with `TPlain =
   class procedure A; end` (no interface list) compiles, and `F.A` runs
   `TPlain.A` - the methods are matched by name in the property's class.
+  A method that neither the outer class nor the property's class has by
+  its name is E2291 at the outer class: `property D: TImpl read FD
+  implements IFoo` with a `TImpl` that has no `A`, and `property I:
+  TObject read FI implements IA, IB` one row per method of each (dcc64
+  37.0, 2026-12-15).
 - ⚠️ *Class-typed and interface-typed delegation differ when the outer class
   has a method of its own* (same date): with IFoo = `A`, `B` and the
   outer class declaring `B`, delegation through a CLASS-typed property
