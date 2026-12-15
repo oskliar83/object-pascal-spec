@@ -353,6 +353,11 @@ type
   follows `2147483647` (`(s0 = 2147483647, s1)`). One row for each such
   element of the list; it stands at the token after the value, as every
   W1012 (2.6.2).
+- *An explicit value is an integer* (dcc64 37.0, 2026-12-15): a constant
+  of any other type is `E2010 Incompatible types: 'Integer' and <its
+  type>` - `(a = 'x')` and `(a = 'a')` name `'Char'`, `(a = 1.5)`
+  `'Double'`, and a value of another enumeration (`T2 = (a = y)` with `y`
+  of `T1`) `'T1'`. A value that is no constant is `E2026` instead.
 - ⚠️ *Scope of element names:* by default enum element identifiers are injected
   into the **enclosing scope** (so `Clubs` is directly visible). With
   `{$SCOPEDENUMS ON}` they must be qualified (`TSuit.Clubs`). The directive
@@ -523,7 +528,11 @@ type
   (dcc64 37.0, 2026-11-29): a bound that is no constant (`0..N` of a
   variable N) is `E2026 Constant expression expected`; bounds of two
   ordinal types (`0..'a'`) are `E2010 Incompatible types: 'Int64' and
-  'Char'`; a real bound (`1.0..2.0`) is `E2029 Type expected but real
+  'Char'` - the low bound is named by its family (an integer `'Int64'`, a
+  character `'Char'`, an enumeration value its type), the high one by its
+  value's own type (`'a'..5` is `'Char'` and `'Integer'`, `a..5` `'TE'`
+  and `'Integer'`, `0..1.5` `'Int64'` and `'Double'`, `'a'..'zz'` `'Char'`
+  and `'string'`; dcc64 37.0, 2026-12-15); a real bound (`1.0..2.0`) is `E2029 Type expected but real
   constant found`; a low bound above the high one (`5..1`) is `E2011 Low
   bound exceeds high bound`. One value is a subrange (`5..5`, `'a'..'a'`).
   An integer bound is read as an Int64, so a high bound above High(Int64)
@@ -780,6 +789,21 @@ end;
   `Implicit`) - no Variant, no array - and a `[...]` converts to no Variant.
   How a set argument and a `[...]` rank among overloads, and the type of a
   set expression, are 6.3.6 (*Sets*) and 6.3.7. dcc64 37.0, 2026-11-06.
+- *What the incompatibility says* (dcc64 37.0, 2026-12-15). A set type
+  written in place (`var S: set of TE`, `const C: set of Byte = 5`) is a
+  type of its own that dcc names `'Set'`: `C` above is `E2010
+  Incompatible types: 'Set' and 'Integer'`, and two in-place sets whose
+  bases do not meet are `E2008 Incompatible types`, naming neither. A
+  `[...]` is read element by element:
+  - all its elements of one family that the target's base misses (`S :=
+    ['a']` for a `set of TE`): `E2008` when the target's set type is
+    written in place, `E2010 Incompatible types: 'TS' and 'Set'` when it
+    is named `TS` - and so for an argument (`P(['a'])`);
+  - an element of another family after an enumeration value (`[a, 'x']`,
+    `[a, y]` with `y` of `T2`): `E2010` naming the first element's type and
+    the offending one's (`'T1'` and `'T2'`);
+  - a `[...]` initializing a static array typed constant is `'Set'` too
+    (8.1.1).
 - *AST:* `SetType { baseType }`.
 
 ---

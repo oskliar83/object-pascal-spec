@@ -352,6 +352,13 @@ end;
   `Reg(TFoo.Create)` - a constructor call, parentheses or not - calls the
   instance one; `Put(TFoo.Create)` beside `Put(A: Integer)` calls `Put(A:
   TFoo)`. dcc64 37.0, 2026-10-12.
+  Assigned, the name is a value of type `class of <name>`: it goes to a
+  class reference whose class is that class or an ancestor of it, and to
+  any other one is `E2010 Incompatible types: '<reference type>' and 'class
+  of <name>'` - with `TBC = class of TB`, `B := TA` (TA the ancestor) is
+  `'TBC' and 'class of TA'`, `A := TObject` for `class of TA` `'TAC' and
+  'class of TObject'`, and a `type of` a class (15.2.2) the same (dcc64
+  37.0, 2026-12-15, g6 s1521_classref_incompatible).
 - ⚠️ *The metaclass value may be any EXPRESSION, not just a variable or a type
   name* - most often a function result, which is how the factory is usually
   written:
