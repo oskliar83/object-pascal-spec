@@ -131,7 +131,8 @@ type TName = string[20];   // ShortString of capacity 20
 - *Where `string[N]` may be written:* as a declared type (`TS = string[10]`),
   as the type of a variable, a field or a typed constant, as an array's or a
   file's element type and as a generic argument in a type position
-  (`TG<string[10]>`). Nowhere else - name the type first: a parameter
+  (`TG<string[10]>`). Nowhere else - name the type first (a cast
+  `string[10](S)` is `E2029 '(' expected but '[' found`, (dcc64 37.0, 2026-12-15)); a parameter
   (`procedure P(S: string[10])`, a procedural type's too) is `E2029 ';', ')'
   or '=' expected but '[' found`, a function result and a pointer's target
   (`^string[10]`, 10.1.1) `E2029 ';' expected but '[' found`, as is a

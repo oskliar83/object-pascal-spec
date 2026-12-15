@@ -123,6 +123,9 @@ begin Result := A + B; end;
   `dynamic`, `override`, `reintroduce`, `abstract`, `final`, `static`,
   `message N` and `dispid N` there - at unit or program level and nested
   in a routine; the body after it is read. dcc64 37.0, 2026-12-02.
+- *A word after a heading's `;` that is no directive* - `procedure P;
+  fastcall;` - is `E2070 Unknown directive: 'fastcall'`, the routine
+  read on (dcc64 37.0, 2026-12-15).
 - *AST:* `Routine { kind, name, params[], resultType?, directives[], body? }`.
   The name of an implementation header is dotted (`ImplName`) and the header
   may drop both the parameter list and the result type (6.1.2), so `function
@@ -2925,6 +2928,9 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
   `delayed` is `W1002 Symbol 'DELAYED' is specific to a platform` at its
   word; `{$WARN SYMBOL_PLATFORM OFF}` silences both, and a `name` clause
   says nothing (dcc64 37.0, 2026-11-29, 2026-12-02).
+- *Each clause once:* a second `name` or `index` (`external 'a.dll' name
+  'Q' name 'R'`) is `E1030 Invalid compiler directive: 'EXTERNAL'`
+  (dcc64 37.0, 2026-12-15).
 - `dependency` (directive) lists additional libraries the import needs at link
   time - used mainly by the mobile/posix toolchains (`external libc name
   'dlopen' dependency 'dl'`).

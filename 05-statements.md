@@ -68,6 +68,13 @@ StructuredStatement = CompoundStmt | IfStmt | CaseStmt
   and a `case`, a nested block - says `'END' expected but end of file
   found` once, however many want their `end`, then `';' expected` (dcc64
   37.0, 2026-12-12).
+  The row stands on the line after the file's last one - the empty line
+  a final line break opens counts as the last - wherever the last token
+  is (dcc64 37.0, 2026-12-15).
+  An `end.` that closes a block other than the program's - a routine's
+  `begin` with the program's `end.` still owed - is `E2018 Record, object
+  or class type required` at the `.`, and the text after it is read on
+  as the block's followers (dcc64 37.0, 2026-12-15).
 - *An error ends the construct.* dcc reads a statement or a declaration
   left to right and leaves it at its first error; what the rest would
   report is not said:
@@ -146,6 +153,8 @@ PNode^.Value := 1;
     constant under `{$J-}` (`CR.X := 1`, `CA[0] := 1`, `KA[0].X := 1`),
     and a cast that is no variable cast (4.10: `Byte(I) := 1`,
     `Integer(I + 1) := 1`, `Integer(5) := 1`, `Integer((I)) := 1`). A
+    A second `:=` in one statement (`I := J := 1`) is `E2064 Left side
+    cannot be assigned to`, the rest of the statement skipped (dcc64 37.0, 2026-12-15).
     type name is a syntax error first (`Integer := 1`: `E2029 '('
     expected but ':=' found`). A function's own name in its body, a
     nested routine's included, is its result (6.1.1). `Inc`, `Dec`,

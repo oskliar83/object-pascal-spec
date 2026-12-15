@@ -524,7 +524,9 @@ type
   variable N) is `E2026 Constant expression expected`; bounds of two
   ordinal types (`0..'a'`) are `E2010 Incompatible types: 'Int64' and
   'Char'`; a real bound (`1.0..2.0`) is `E2029 Type expected but real
-  constant found`; a low bound above the high one (`5..1`) is `E2011 Low
+  constant found`; a type that starts as a constant and has no `..`
+  (`type T = 5;`, `var X: -1;`) is `E2029 '..' expected but ';' found`
+  (dcc64 37.0, 2026-12-15); a low bound above the high one (`5..1`) is `E2011 Low
   bound exceeds high bound`. One value is a subrange (`5..5`, `'a'..'a'`).
   An integer bound is read as an Int64, so a high bound above High(Int64)
   (`0..18446744073709551615`, `0..$FFFFFFFFFFFFFFFF`) is `W1012` and then

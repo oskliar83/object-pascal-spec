@@ -320,6 +320,11 @@ type
   `:` at depth 0 after the tag type's `of` and before any `;` or `end` - the
   lookahead that tells a tag from a field typed below an unfinished `case`
   (`case` NEWLINE `Reserve: array[0..3] of Byte;` reaches its `;` first).
+  The missing branch is `E2029 Expression expected but 'END' found`; a
+  tag type that is a reserved word (`case string of`) is `E2029
+  Identifier expected but 'STRING' found`. A class or an object has no
+  variant part: its `case` is `E2029 'END' expected but 'CASE' found`
+  (dcc64 37.0, 2026-12-15).
 - ⚠️ *The tag type is a full `OrdinalType`, not merely a type NAME:* besides a
   named reference it may be an **inline anonymous enum** - as in the example
   above, `case Kind: (skCircle, skRect) of` - or a **subrange** (`case Tag:

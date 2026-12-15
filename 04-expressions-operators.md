@@ -1905,6 +1905,9 @@ Str(Val:0, S);          // width 0: no padding
   width and the precision are integers: `Writeln(S:D)`, `(S:'a')`,
   `(I:1.5)`, `(D:1:1.5)`, `(D:B)`, `(D:C)` and `Str(I:D, S)` are `E2008
   Incompatible types`.
+- *Outside these calls* the `:` is `E2029 ')' expected but ':' found`
+  (`F(I:5)`). A third part is `Str`'s E2034 too (`Str(D:5:2:1, S)`)
+  (dcc64 37.0, 2026-12-15).
 - Additionally, `Write`/`Writeln`/`Read`/`Readln` accept an optional leading file
   variable - their arity/typing is fully compiler-magical.
 - *What prints:* integers, reals (Currency too), Booleans, characters,

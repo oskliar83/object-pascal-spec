@@ -144,6 +144,12 @@ type
   clause expected, but identifier 'stored' found`) - in a descendant over
   an inherited property too (`property PI: string;`).
   dcc64 37.0, 2026-11-29.
+- *A clause with its operand missing* (dcc64 37.0, 2026-12-15): `stored;` and
+  `default;` are `E2029 Expression expected but ';' found`,
+  `implements;` `E2029 Identifier expected but ';' found`, an index list
+  with no parameter (`property Items[]: ...`) `E2029 Identifier expected
+  but ']' found`. A second `;` after a property (`read FX;;`) is no empty
+  member: `E2029 'END' expected but ';' found`.
 - *What `read` and `write` may name, and its type* (dcc64 37.0,
   2026-11-29):
   - a field, a field of a record field or a constant-indexed element of an
