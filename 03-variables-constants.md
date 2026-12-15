@@ -395,7 +395,13 @@ var
   local variable, a parameter (`var L: Byte absolute A;` over a parameter
   `A`), a record variable's field (`absolute R.F`), a typed constant, and
   several names at once (`var Z1, Z2: Byte absolute G;`). dcc64 and dcc32
-  37.0, 2026-10-30.
+  37.0, 2026-10-30. A name that is no variable is `E2088` too: a routine
+  (`absolute Pr`, nested `absolute Q` in `Q` itself), a true constant
+  (`absolute K` for `const K = 5`), an enumeration value, a `threadvar`,
+  and a name the declaration itself declares (`var B: Integer absolute B;`,
+  `var A, B: Integer absolute A;`). A type name or `Addr` is read as the
+  start of a cast or a call: `E2029 '(' expected but ';' found`. dcc64
+  37.0, 2026-12-15.
 - *AST:* `VarDecl { …, absolute: target }`.
 
 ### 3.1.5 `threadvar`

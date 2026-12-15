@@ -105,6 +105,11 @@ The binary operators, in this order:
    dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`, two class
    references or two interfaces ordered `E2008`; a set ordered against a
    set or a `[...]` with `<` / `>` is `E2008` (4.6).
+   A **file** (typed, untyped, `Text`) takes no pair, two files of one
+   type none either: `FI = FI2`, `FT = FT`, `FI + 1`, `nil = FI` are E2008,
+   `FI - FI2`, `FI and B`, `not FI`, `-FT`, `FI in St` and `I in FI` E2015;
+   beside a long string it is rule 1's `E2010 'string' and 'Text'`.
+   dcc64 37.0, 2026-12-15.
 5. **`in`** with no set (or `[...]`) on the right is `E2015` whatever the
    left (`I in I`, `S in S`). With a set on the right, a left operand that
    is no ordinal (a real, a pointer, an object, an array, ...) is `E2015`;
@@ -179,7 +184,11 @@ error of its own, by the selector:
   class, a class reference, an interface or a record it is the default
   property's (`E2149 Class does not have a default property` where there is
   none, 13.1.4). `X[I, J]` is `X[I][J]`: over a string or a character
-  pointer the second index is a character's, `E2016` (`S[1, 2]`).
+  pointer the second index is a character's, `E2016` (`S[1, 2]`); past an
+  array's dimensions (its element arrays' counted too) the next index is
+  its element's (`A[0, 0]` over an `array of Integer` is E2016, `C[1, 1, 1,
+  1]` over a three-dimensional one). `nil[0]` is E2016 as well. dcc64 37.0,
+  2026-12-15.
 - **`X.Name`** takes a record, an `object`, a class, an interface, a class
   reference, a Variant, and a pointer to a record, an `object`, a class, an
   interface or a class reference (10.1.1: `P._Release` over a
@@ -1925,7 +1934,11 @@ Str(Val:0, S);          // width 0: no padding
   (`Writeln(E)`, `Write(E)`, `Writeln(F, E)` to a file), a set, a record, an
   object, a class reference, a procedural value, `Pointer`, any other typed
   pointer and an untyped `P^` are each `E2054 Illegal type in Write/Writeln
-  statement`. dcc64 37.0, 2026-11-21.
+  statement`. dcc64 37.0, 2026-11-21. So are `nil` (`Write(FT, nil)`) and a
+  static array of no character (`Write(FT, Ar)` of an `array[0..3] of
+  Integer`); and `Writeln` to a typed or an untyped file (`Writeln(FI, 1)`
+  of a `file of Integer`), where `Write` writes the file's element (10.2.1).
+  dcc64 37.0, 2026-12-15.
   - *A procedural value* is called first when it is a function that takes
     no argument, and its RESULT is what prints - a `reference to` one too:
     `Writeln(F)` for `F: reference to function: Integer` and for `G:
