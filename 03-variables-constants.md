@@ -735,7 +735,10 @@ const
   `const IID_IFoo: TGUID = '{00000000-…-000046}';` - an implicit conversion
   that exists *only* in constant-initializer position: in a statement or an
   inline variable the same literal is `E2010` (2.6.1). The syntax is an
-  ordinary string initializer.
+  ordinary string initializer. A field or element of a structured typed
+  constant takes one alike, the empty string included
+  (`(ClassID: '{...}'; EventIID: '')` for a record of `TGUID` fields,
+  `array[0..1] of TGUID = ('{...}', '')`; dcc64 37.0, 2026-12-15).
 - ⚠️ *A string expression initializes an array of `Char`/`AnsiChar` - but
   not in parentheses.* `C: array[0..5] of AnsiChar = 'abc' + 'def';` compiles
   (the string fills the array, a concatenation of literals and string

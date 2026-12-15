@@ -131,6 +131,10 @@ type
     result is of the target's type: with `function GetProc: TProc`, `P :=
     GetProc` is `E2010 Incompatible types: 'System.SysUtils.TProc' and
     'Procedure'` (`TFunc<Integer>` likewise) - `P := GetProc()` calls it.
+    An interface's method is the exception: it is called and its result
+    assigned (`X := Intf.Get` with `function Get: R` compiles; the same
+    through a class instance is E2010 'Procedure of object'; dcc64 37.0,
+    2026-12-15).
   - *In the other direction nothing converts:* a `reference to` value
     assigned to a plain procedural variable is `E2010 Incompatible types:
     'TPlain' and 'R'`, to an `of object` variable E2010 too (`MP := R` is
