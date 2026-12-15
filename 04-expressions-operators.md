@@ -87,7 +87,13 @@ The binary operators, in this order:
      an interface or a dynamic array `E2008`, equal to one the two types'
      answer (`nil` compiles); with anything else `E2008` (`P = 1.5`, `nil =
      E`);
-   - under every other operator `E2015` (`P * 2`, `nil and B`).
+   - under every other operator `E2015` (`P * 2`, `nil and B`);
+   - two of them (`nil` beside `nil`, a pointer or a character pointer):
+     under `+` always `E2015` (`nil + nil`, `nil + PC`, `P + Q`); under
+     `-` and the four orderings `E2015` unless one of the two is a
+     character pointer (`nil - P`, `nil < PI`, `P < Q` are E2015; `nil -
+     PC` and `nil < PC` compile, as do two character pointers - 4.8);
+     `=` and `<>` compile. dcc64 37.0, 2026-12-15.
 4. **Else the pair the operator takes compiles, and any other** is
    `E2008` under `+` and the six comparisons, `E2015` under the rest. The
    pairs taken: `+ - * /` two numbers (and `+` two texts, two sets, two
@@ -121,15 +127,22 @@ The pairs this rule does not decide, each its own:
   rule 4, not a long string's E2010 (`SS + I` E2008, `I div SS` E2015,
   `SS = E` E2008); beside a number or Boolean CONSTANT it is `E2008` under
   every operator (`SS div 1`, `True * SS`);
-- a **procedure compared** - with anything - takes its code from where the
-  value goes: `Z := Q = Q2` is E2015 and `var Z := Q = Q2` E2008; under
-  `in` E2015 in `var Z :=`, `E2010 'procedure, untyped pointer or untyped
-  parameter' and 'Byte'` in `Z :=`. A procedure or a procedural value that
-  takes parameters is read as a call missing them (`A.OnClick = nil` is
-  `E2035 Not enough actual parameters`);
+- a **procedure compared** with `nil` or a number is `E2008` wherever the
+  value goes (`Q = nil`, `Q <> 1`, a `procedure of object` M in `M =
+  nil`); compared with another procedure (a procedural value, a declared
+  parameterless procedure) it takes its code from where the value goes:
+  `Z := Q = Q2` and `if Q = P then` are E2015, `var Z := Q = Q2` E2008,
+  the same under `<>` and the orderings; under `in` E2015 in `var Z :=`,
+  `E2010 'procedure, untyped pointer or untyped parameter' and 'Byte'` in
+  `Z :=`. A procedure or a procedural value that takes parameters is read
+  as a call missing them (`A.OnClick = nil` is `E2035 Not enough actual
+  parameters`);
+- a **function value** with no parameters is called, and its RESULT is
+  the operand: `F = nil` for `F: function: Integer` is the integer-beside-
+  `nil` E2015 of rule 3, `FS = nil` for a string function rule 1's `E2010
+  'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15;
 - a **`reference to`** value behaves as an interface but beside a Variant
-  or a pointer, a **function value** may be called, and a **Variant** has
-  its own table (4.2.1).
+  or a pointer, and a **Variant** has its own table (4.2.1).
 
 Evidence: a matrix of 52 operands (two or more of every class, a literal
 and a constant of each scalar one) under the 18 binary operators and the 3
@@ -2164,7 +2177,7 @@ of each kind) under every slot below.
 | `Length` | a string, a character, an array, a character pointer (`PChar`), a Variant | an integer, a Boolean, an enumeration, a real, any other pointer, `nil`, a set, a record, an object, a class reference, an interface, a file |
 | `Assigned` | a pointer, an object, a class reference, an interface, a procedural value, a dynamic array, `nil` | a variable of an integer, real, character, Boolean, enumeration, string, set, static array or Variant type, a file, a numeric or string literal (`Assigned(5)`); a named constant is `E2036 Variable required` |
 | `Concat` - its FIRST argument | a string, a character, a dynamic array, a Variant | an integer, a real, a Boolean, an enumeration, a set, a static array (of characters too: `Concat(CA, CA)`; `Concat(S, CA)` compiles), a class reference, an interface, a file (`Concat(1, 2)`); a pointer (`PChar` too), `nil` or an object `E2015`. A later argument is `E2010` against the first |
-| the string of `SetLength` / `Delete`, the source of `Copy` | a string, a dynamic array (`Copy` also a character, a character pointer, a character array, a Variant) | an integer, a real, a Boolean, an enumeration, a pointer other than a character one, `nil`, a set, an object, a class reference, an interface, a file; a record; a static array of no characters (8.2.2); to `SetLength` / `Delete` a character, a character pointer, a character array or a Variant variable is `E2197` |
+| the string of `SetLength` / `Delete`, `Insert`'s destination, the source of `Copy` | a string, a dynamic array (`Copy` also a character, a character pointer, a character array, a Variant) | an integer, a real, a Boolean, an enumeration, a pointer other than a character one, `nil`, a set, an object, a class reference, an interface, a file; a record; a static array of no characters (8.2.2); to `SetLength` / `Delete` / `Insert` a character, a character pointer, a character array or a Variant variable is `E2197`, and so is any argument that is no variable: a literal, a true constant, a typed constant under `{$J-}`, an expression, a call (`Delete('abc', 1, 1)`, `Insert(S, S + S, 1)`, `SetLength(C, 1)` for `const C = 'ab'`); a `ShortString` variable is a string here (dcc64 37.0, 2026-12-15) |
 | `Str`'s value | an integer, a real, a Variant | a character, a Boolean, an enumeration, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a file |
 | `Str`'s destination | a string, a character array | an integer, a real, a Boolean, an enumeration, a pointer other than a character one, `nil`, a set, an object, a class reference, an interface, a dynamic array, a static array of no characters, a file; a character, a character pointer, a Variant or a string literal is `E2064` |
 | `SetString`'s string | a long string | the classes `Str`'s destination refuses, and a `ShortString`; a character, a character pointer, a character array, a Variant or a literal is `E2197` |
