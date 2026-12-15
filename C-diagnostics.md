@@ -2705,7 +2705,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2083 | [3.2.2](03-variables-constants.md) |
 | F2084 | [1.4.1](01-program-structure.md), [3.2.1](03-variables-constants.md), [4.2.1](04-expressions-operators.md), [5.5.2](05-statements.md), [5.6.4](05-statements.md), [6.5.1](06-routines.md), [9.1.3](09-records.md), [17.2.1](17-anonymous-methods.md), [18.1.2](18-exceptions.md) |
 | F2085 | [1.2.1](01-program-structure.md) |
-| E2086 | [1.1.2](01-program-structure.md), [2.5.1](02-fundamental-types.md), [8.2.1](08-arrays.md), [9.1.1](09-records.md), [9.3.1](09-records.md), [11.1.1](11-classes.md), [12.1.1](12-inheritance-polymorphism.md) |
+| E2086 | [1.1.2](01-program-structure.md), [2.5.1](02-fundamental-types.md), [8.2.1](08-arrays.md), [9.1.1](09-records.md), [9.3.1](09-records.md), [11.1.1](11-classes.md), [12.1.1](12-inheritance-polymorphism.md), [14.1.1](14-interfaces.md) |
 | E2088 | [3.1.4](03-variables-constants.md) |
 | E2089 | [3.2.1](03-variables-constants.md), [4.10](04-expressions-operators.md), [9.3.3](09-records.md), [16.4.1](16-generics.md) |
 | F2092 | [1.2.1](01-program-structure.md) |
@@ -2794,7 +2794,7 @@ raises, and which of them it prints follows from their columns (dcc64 37.0,
 | E2261 | [14.4.1](14-interfaces.md) |
 | E2264 | [14.2.2](14-interfaces.md), [14.4.1](14-interfaces.md) |
 | E2265 | [14.4.1](14-interfaces.md) |
-| E2267 | [1.1.2](01-program-structure.md), [6.3.1](06-routines.md), [6.3.2](06-routines.md) |
+| E2267 | [1.1.2](01-program-structure.md), [6.1.2](06-routines.md), [6.3.1](06-routines.md), [6.3.2](06-routines.md) |
 | E2268 | [6.2.5](06-routines.md) |
 | E2271 | [13.1.3](13-properties-events.md) |
 | E2276 | [1.1.3](01-program-structure.md) |

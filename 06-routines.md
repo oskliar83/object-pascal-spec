@@ -210,6 +210,24 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   forwards (`procedure F(A: Integer); overload; forward;` beside `procedure
   F(A: string); overload; forward;`) are each completed by the header with
   their parameter types, in any order (dcc64 37.0, 2026-10-11).
+- ⚠️ *A completion repeats its declaration.* A header that writes its own
+  list completes the declaration of the same parameter TYPES (6.3.1); what
+  else it writes differently is `E2037 Declaration of 'Q' differs from
+  previous declaration` at its name - a parameter's mode (`Q(var A:
+  Integer)` for `Q(A: Integer); forward;`), the result type (`function Q:
+  string` for `function Q: Integer`), a default (6.2.5). Another parameter
+  type makes an unqualified header a routine of its own: beside `procedure
+  Q(A: Integer); forward;` (no `overload`), `procedure Q(A: string); begin
+  end;` is `E2267 Previous declaration of 'Q' was not marked with the
+  'overload' directive` at it, and the forward stays `E2065` at its name. A
+  method's heading opens no routine of its own: another type or another
+  count of parameters (`procedure TC.P(A: string)` for a declared `P(A:
+  Integer)` that is not overloaded) is the E2037 at the heading, and the
+  declaration is E2065. A `class operator` heading is paired with the
+  operator, never with a method of its name (a record's `Add` method beside
+  its `class operator Add`). dcc64 37.0, 2026-12-15 (one program per shape:
+  forward completed with another mode, result, type; a method completed
+  with another type).
 - *AST:* link the forward header to its later body; one logical routine.
 
 ---
@@ -1019,7 +1037,8 @@ procedure P(A: Integer; B: Byte); overload;  // another count: an overload
   overload of the same arity; with `TMyCard = Cardinal`, `P(A: TMyCard);
   overload;` completes `P(A: Cardinal)`, and with `TMyCard = type Cardinal` it
   is a new overload. A header matching no declaration needs `overload` (E2254
-  without), so a header without the directive is always a completion. The
+  without; E2267 when the declaration lacks it too, 6.1.2), so a header
+  without the directive is no new overload. The
   completion repeats each parameter's mode: `P(const A: string)` completed as
   `P(A: string)` is E2037. A header that drops the parameter list: 6.1.2.
   dcc64 37.0, 2026-10-11.

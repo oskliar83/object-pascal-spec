@@ -243,7 +243,10 @@ virtual method while remaining polymorphic.
      `class procedure C; virtual`), one parameter mode against another, a
      parameter more, a procedure over a function, the calling convention
      (`procedure CC(X: Integer); override; stdcall;` over a `register`
-     virtual). A method that is not virtual, a field, a constant or a
+     virtual). An override that writes NO convention takes the virtual
+     method's: `function QueryInterface(const IID: TGUID; out Obj): HResult;
+     override;` over TComponent's `virtual; stdcall;` compiles (dcc64 37.0,
+     the VCL's own TCustomForm). A method that is not virtual, a field, a constant or a
      nested type of the name: E2170. A property of the name, an overload
      set without the signature, and no declaration at all: `E2137 Method
      'Nope' not found in base class`.
