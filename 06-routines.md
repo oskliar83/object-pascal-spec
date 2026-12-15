@@ -507,7 +507,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
     |---|---|
     | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set) |
     | a pointer, a class, a class reference, an interface | `nil` (`A: IInterface = nil`) - the one constant such a type has |
-    | PChar | `nil` only: `= 'abc'` is `E2026 Constant expression expected` |
+    | PChar | `nil` only: a string or character constant is an address - `= 'abc'`, `= 'a'`, `= KS` of a true constant and a `PAnsiChar`'s `= 'abc'` are `E2026 Constant expression expected` (dcc64 37.0, 2026-12-15) |
     | a dynamic array | `nil` (`A: TArray<Integer> = nil`), or the EMPTY `[]`, which is its `nil`: `A: TArray<Integer> = []`, `A: TDA = []` and an alias of it, `const A: TStringDynArray = []`, `const A: TArray<TR> = []` for a record TR, `A: TG<Integer>.TArr = []`. A `[...]` with elements is E2026 whatever they are (`[1]`, `[1, 2, 3]`, `[X]` and `[XS]` for true constants X, XS), and so is a typed constant of the array type (`= DefArr`); `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` |
     | a `Variant` / `OleVariant`, a record (`TGUID`, `TPoint`; also `R: TPoint2 = Origin` for a typed constant of the record type), a static array (`A: TArr3 = nil`), an `object` type, an open array (`array of Integer = nil`), an untyped parameter (`const A = nil`) | none: `E2268 Parameters of this type cannot have default values` |
   - *The checks, precisely* (dcc64 37.0, 2026-11-20): every parameter list is checked on its own - a

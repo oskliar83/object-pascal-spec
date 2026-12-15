@@ -510,7 +510,8 @@ const
     ordinal, real, string, pointer, class, class reference, interface, set
     or dynamic-array type - a record, a static array and a Variant are
     E2026.
-  - never: `Copy`, `Assigned` (`Assigned(nil)` too), `TypeInfo`,
+  - never: an element of a string constant (`KS[1]`, `KS[5]` past its
+    end alike; dcc64 37.0, 2026-12-15), `Copy`, `Assigned` (`Assigned(nil)` too), `TypeInfo`,
     `TypeHandle`, `ReturnAddress`, `AddressOfReturnAddress`, and the System
     routines that are no intrinsics - `UpCase`, `Int`, `Frac`, `Sqrt`,
     `Exp`, `Ln`, `Sin`, `Cos`, `ArcTan`, `StringOfChar`, `Pos`.
@@ -684,7 +685,7 @@ const
   | record | `(F: v; G: v)` - fields in declaration order, any of them omitted (zero), a `;` allowed after the last, `()` for none | out of order or twice: `E2083 Order of fields in record constant differs from declaration`, at the label out of place, whose value is then not judged (`(Y: 1; X: V)` is `E2083` alone; a variable before it or at a later label is still `E2026`: `(X: V; Y: 2; X: 3)`, `(Y: 1; X: 2; Z: V)`, and a later list's count `E2072`) - and so are two fields of two branches of one variant part (`(A: 5; B: 1)` for `case Boolean of True: (A: Integer); False: (B: Byte)`), the tag field included in the order; unnamed `(1, 2)`: `E2029` |
   | dynamic array | `[v, v]` of constants, `[]`, `nil` (8.2.2) | `(1, 2)`: `E2029 ')' expected but ',' found`; an element that is no constant: `E2026` |
   | pointer | `nil`, `@Variable`, a pointer-typed constant expression (`Pointer(0)`); a `PChar` also a string constant | |
-  | class, interface | `nil` (`TObject(nil)`) | a class name: `E2010`; a variable: `E2026` |
+  | class, interface | `nil` (`TObject(nil)`) | a class name: `E2010`; a variable, a constructor's call (`O: TObject = TObject.Create`, a variable's initializer too): `E2026` |
   | class reference | a class's name | |
   | procedural | `nil`, a routine's NAME (a static class method's `TFoo.M` too) | `@Name`: `E2026` |
   | method pointer, `reference to` | `nil` | `Obj.Method`: `E2026`; a routine for a `reference to`: `E2010` |

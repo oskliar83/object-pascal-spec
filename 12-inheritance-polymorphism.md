@@ -625,7 +625,9 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   Duplicate message method index`; a descendant's method with an ancestor's
   id is the replacement above. dcc64 37.0, 2026-11-29. The id is a constant
   expression - `message 2 + 3` is id 5, `message K` a true constant's
-  value (`K = 70000`: E2139) - and both rows stand at its last token
+  value (`K = 70000`: E2139), a variable or a typed constant `E2026
+  Constant expression expected` (`message V`, `message TC`: one row a
+  line, 2026-12-15) - and both rows stand at its last token
   (`message` / `0` / `+` / `0` over four lines: the row on the last). Each
   later method of the class with an id an earlier one has is E2140 - the
   first stays, a third is a second row - whatever visibility section stands

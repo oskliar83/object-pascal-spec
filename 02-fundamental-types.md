@@ -330,6 +330,10 @@ type
   attribute` (19.3.7), a class that is no `TCustomAttribute` `E2010`, an
   undeclared argument `E2003`. The ordinals do not change. A group with no element after it,
   `(e1, [Tag] )`, is one `E2029 Identifier expected but ')' found`.
+- *An explicit value is a constant expression* (B.10): another element
+  (`(ea = 1, eb = ea + 2)`) and a true constant are; a variable or a
+  typed constant is `E2026 Constant expression expected` (`(a = V)`, `(b =
+  TC)`; dcc64 37.0, 2026-12-15).
 - *Explicit values* make the enum *non-contiguous* (a "sparse" enum). A sparse enum
   is still an **ordinal type and usable everywhere one is** - as an array index, a
   `set of` base, a `case` selector and a `for` counter. (dcc32 37.0 accepts
