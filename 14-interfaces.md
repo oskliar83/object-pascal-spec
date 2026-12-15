@@ -624,6 +624,11 @@ type
   interface: `property P: TPlain read FP implements IFoo` with `TPlain =
   class procedure A; end` (no interface list) compiles, and `F.A` runs
   `TPlain.A` - the methods are matched by name in the property's class.
+  A method that neither the outer class nor the property's class has by
+  its name is E2291 at the outer class: `property D: TImpl read FD
+  implements IFoo` with a `TImpl` that has no `A`, and `property I:
+  TObject read FI implements IA, IB` one row per method of each (dcc64
+  37.0, 2026-12-15).
 - ⚠️ *Class-typed and interface-typed delegation differ when the outer class
   has a method of its own* (same date): with IFoo = `A`, `B` and the
   outer class declaring `B`, delegation through a CLASS-typed property

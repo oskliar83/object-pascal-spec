@@ -986,7 +986,10 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
 - ⚠️ *No implicit root.* An `object` with no `( Ancestor )` has no ancestor
   at all - not `TObject`, which a `class` gets (11.1.1): with `TO1 = object
   A: Integer; end`, `O.ClassName` and `O.Free` are `E2003 Undeclared
-  identifier` (dcc64 37.0, 2026-10-10).
+  identifier` (dcc64 37.0, 2026-10-10). The ancestor is an object type:
+  a class (`object(TObject)`), an interface, a record or a simple type
+  (`object(Integer)`) is `E2019 Object type required` (dcc64 37.0,
+  2026-12-15).
 - *Except overriding:* a descendant object overrides with `virtual`, and
   `override` is not a directive in an object (12.2.1).
 - *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.1.1;

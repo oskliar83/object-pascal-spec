@@ -172,7 +172,15 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
   - after a syntax error in the unit, or with no implementation section,
     nothing is reported;
   - an overload is satisfied by the header with its parameter types: one
-    of a set left unimplemented beside an implemented one is E2065 too.
+    of a set left unimplemented beside an implemented one is E2065 too;
+  - an error within the heading keeps the declaration, which still wants
+    its body - a parameter's type undeclared (E2003), an operator's
+    parameter count (E2517); a method declared twice with the same
+    parameters (`E2252 Method 'M' with identical parameters already
+    exists`) is two declarations, a body completes the first, and the
+    second is E2065 whatever bodies the name has. Only a heading refused
+    outright - a `class operator` in a class (E2123) - declares nothing
+    to complete. dcc64 37.0, 2026-12-15.
 - The later definition may omit the parameter list (it is taken from the forward
   declaration). `interface`-section routine headers are implicitly forward (ch.01).
 - ⚠️ *Applies equally to a QUALIFIED method implementation* - `procedure
