@@ -877,6 +877,11 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
   and a string (B.3, B.5, B.6). A character nothing begins with - `?`, `!`,
   `\`, a backquote, `~`, `|`, `"`, a `}` outside a comment - is `E2038
   Illegal character in input file: '?' (#$3F)` (dcc64 37.0, 2026-11-29).
+  The character is read as if it were not there, and no other syntax
+  error is reported on the rest of its line (as after an E2053, B.5), a
+  second illegal character included: `N := 1 ? 2;` and `A = "x";` are
+  one E2038 each, and an error on the next line is
+  reported as usual (dcc64 37.0, 2026-12-15).
 
 ---
 

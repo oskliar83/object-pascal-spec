@@ -61,6 +61,8 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ *The GUID is an item of the FIRST bracket* - the bracket right after
+- *An empty first bracket* (`IFoo = interface [] ...`) is `E2029
+  Expression expected but ']' found` (dcc64 37.0, 2026-12-15).
   the head and the optional ancestor. That bracket has an attribute
   group's shape (ch.19): the syntax alone does not tell a GUID item from
   an attribute, and each item is read by what it DENOTES (dcc64 37.0,

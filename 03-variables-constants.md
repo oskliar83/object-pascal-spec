@@ -773,6 +773,9 @@ resourcestring
 - *No type is written:* `resourcestring RS: string = 'a';` is `E2029 '='
   expected but ':' found`. A hint directive is taken before the `;` (`S1 =
   'a' deprecated;`, the chapter umbrella). dcc64 37.0, 2026-11-29.
+- *Not a member:* a `resourcestring` section inside a class or record is
+  `E2029 'END' expected but 'RESOURCESTRING' found`, the type ended there
+  (dcc64 37.0, 2026-12-15).
 - *Always a `string`, whatever the literal:* `SComma = ','` is no Char as a
   true constant of one character would be - `R1.Substring(0)` compiles, `var
   V := R1` infers a string, and `F(R1)` takes F(string) over F(Char). dcc32 /

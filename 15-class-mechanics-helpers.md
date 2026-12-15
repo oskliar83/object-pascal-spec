@@ -395,6 +395,8 @@ end;
 | **Deprecated** | - |
 | **Status** | ⚠️ UNDOCUMENTED - not in the docwiki; dcc64 37.0 |
 
+`packed type of TObject` is `E2006 PACKED not allowed here` (dcc64 37.0, 2026-12-15).
+
 A type whose values reference a TYPE rather than an instance - `class of`'s
 shape, but over any named type and over interfaces, which `class of` refuses
 (`TC = class of IInterface` does not compile). On .NET it carried a
