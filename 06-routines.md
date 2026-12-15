@@ -117,7 +117,13 @@ begin Result := A + B; end;
   The reverse, `procedure P:
   Integer` - a constructor's, a destructor's and a procedural type's
   `procedure: Integer` alike - is `E2025 Procedure cannot have a result
-  type` at the `:`, the type read on. dcc64 37.0, 2026-12-02.
+  type` at the `:`, the type read on. dcc64 37.0, 2026-12-02. A record's
+  operators follow the same split by name: the lifecycle operators
+  `Initialize`, `Finalize` and `Assign` are procedures, and one written
+  with a result (`class operator Initialize(out R: TR): Integer;`) is E2025
+  at the result type's first token; every other operator is a function, and
+  one written with none (`class operator Add(A, B: TR);`) is E2023 at the
+  heading's `;` (9.4.1; dcc64 37.0, 2026-12-15).
 - *A routine of no type takes no method directive:* `procedure P;
   virtual;` is `E2070 Unknown directive: 'virtual'`, and so are
   `dynamic`, `override`, `reintroduce`, `abstract`, `final`, `static`,
