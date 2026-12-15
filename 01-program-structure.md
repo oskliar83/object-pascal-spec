@@ -1533,6 +1533,9 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     W1035 and H2164 of the same function), and every body after it is
     silent: the nested routines after a nested one, the routine around
     it, the unit's variables.
+  - *No anonymous method literal's conversion* (17.2.1): its `E2010
+    Incompatible types: '<target>' and 'Procedure'` is said only while no
+    error is counted (dcc64 / dcc32 37.0, 2026-12-15).
   - *No message of a pass at the end of a section or of the unit*: the
     second W1008 (14.2.1, said where the type section ends) and W1029
     (11.3.1, said at the unit's end) are not said once an error is

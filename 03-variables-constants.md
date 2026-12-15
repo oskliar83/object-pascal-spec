@@ -701,6 +701,18 @@ const
   | procedural | `nil`, a routine's NAME (a static class method's `TFoo.M` too) | `@Name`: `E2026` |
   | method pointer, `reference to` | `nil` | `Obj.Method`: `E2026`; a routine for a `reference to`: `E2010` |
   | `Variant`, `file`, `Text` | none | `E2071 This type cannot be initialized` |
+
+  - *Each element and each field converts as a typed constant's value of
+    its type would* (dcc64 37.0, 2026-12-15): `(1, 'x')` for an `array[0..1]
+    of Integer` and `(X: 'a')` for an Integer field are `E2010 Incompatible
+    types: 'Integer' and 'Char'` - the type test comes first, a range
+    check (`E1012`) only for a value of the right type. A scalar where a
+    nested list is owed - the flat `(1, 2, 3, 4)` for an `array[0..1,
+    0..1] of Integer` - is `E2010` naming the dimensions still open
+    (`'array[0..1] of Integer' and 'Integer'`), once for the line. A
+    string constant too long for an array of characters is `E2010
+    'array[0..1] of Char' and 'string'`: the array type written in place is
+    a type of its own (8.1.1), named by its text.
 - ⚠️ *A record aggregate's `Field` names are NOT ordinary identifier
   references* - resolved structurally against the declared type's own
   fields, not by scope lookup (a field name is generally declared nowhere
@@ -735,7 +747,10 @@ const
   `const IID_IFoo: TGUID = '{00000000-…-000046}';` - an implicit conversion
   that exists *only* in constant-initializer position: in a statement or an
   inline variable the same literal is `E2010` (2.6.1). The syntax is an
-  ordinary string initializer.
+  ordinary string initializer. A field or element of a structured typed
+  constant takes one alike, the empty string included
+  (`(ClassID: '{...}'; EventIID: '')` for a record of `TGUID` fields,
+  `array[0..1] of TGUID = ('{...}', '')`; dcc64 37.0, 2026-12-15).
 - ⚠️ *A string expression initializes an array of `Char`/`AnsiChar` - but
   not in parentheses.* `C: array[0..5] of AnsiChar = 'abc' + 'def';` compiles
   (the string fills the array, a concatenation of literals and string

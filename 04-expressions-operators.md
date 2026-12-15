@@ -1084,6 +1084,14 @@ Both := S1 * S2;
   when neither holds the other or the left operand is a `[...]` - what
   decides an overload call it is passed to (6.3.6, *Sets*; dcc64 37.0,
   2026-11-06).
+  - *Bases that do not meet* (2.4.1) are `E2010` naming both bases: `S1 +
+    S2` over `set of T1` and `set of T2` is `'T1'` and `'T2'`; against a
+    `[...]` the constructor's elements name the other side - `SB +
+    ['a']` with `SB: set of Byte` is `'Byte'` and `'AnsiChar'` (a
+    character in a constructor is an AnsiChar). The same holds for a set
+    variable on the right of `in` (`X in S`: X's type and S's base) and
+    for `Include` / `Exclude` (the set's base and the element's type).
+    dcc64 37.0, 2026-12-15.
 - *The set relations are `=`, `<>`, `<=`, `>=` only:* `S1 < S2` and `S1 > S2`
   are `E2008 Incompatible types` (not E2015).
 - *`in` with a left operand outside the set's range is simply False* - no

@@ -463,7 +463,9 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   of 0..31` compiles); a Variant's `default 0` is `E2026 Constant
   expression expected`; `Int64`, an enumeration, Char, Boolean, Pointer,
   and a class or interface with `default nil` compile. dcc64 37.0,
-  2026-11-20.
+  2026-11-20. A value of another kind is `E2010` naming the property's
+  type and the value's: `default 'a'` for an Integer property is `'Integer'
+  and 'Char'` (dcc64 37.0, 2026-11-29).
 - *`stored`* controls whether the value is persisted. Its operand is a
   Boolean constant expression (`stored True`, `stored 1 = 1`), a Boolean
   field, or a parameterless Boolean function - for a property with an
