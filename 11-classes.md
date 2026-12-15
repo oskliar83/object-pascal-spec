@@ -831,8 +831,14 @@ Inside an instance method, `Self` is the current instance; inside a class method
   - a unit-level routine: no `Self` - the name is undeclared there (E2003)
     and free to declare (`procedure P(Self: Integer)` compiles); so are
     the main block, a routine nested in a unit-level one, a `class
-    operator` (`Self.X` in a record's `Initialize`: E2003) and, inside
-    `with O do`, a target with no member `Self` (dcc64 37.0, 2026-12-02).
+    operator` with parameters (`Self.X` in a record's `Initialize(out
+    Dest: TM)` or `Assign`: E2003 - a parameterless `class operator
+    Initialize;` / `Finalize;` has the record as its `Self`, 9.4.2), a
+    class constructor and a class destructor, any class method of a record
+    (static by rule: one written without `static` is E2398 and has no
+    `Self` either) and, inside `with O do`, a target with no member `Self`
+    (dcc64 37.0, 2026-12-02; the operators, class constructors and record
+    class methods 2026-12-15).
 - *`Self` cannot be redeclared in a method, and can be assigned:* a local
   `var Self` or a parameter named `Self` in a method is `E2004 Identifier
   redeclared: 'Self'`; `Self := nil` compiles in a class's instance method
