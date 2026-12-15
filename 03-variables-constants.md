@@ -122,7 +122,12 @@ var
 - ⚠️ Only one identifier may be initialized - `var A, B: Integer = 0;` is
   `E2196 Cannot initialize multiple variables` (dcc64 37.0). A routine's
   local `var` section takes no initializer at all, for one name as for several:
-  `E2195 Cannot initialize local variables`.
+  `E2195 Cannot initialize local variables`. Both rows stand at the value's
+  first token (`var A, B: Integer = 0;` - E2196 at the `0`; `procedure P; var V:
+  Integer = 5;` - E2195 at the `5`). A value that is no single token runs
+  on: dcc reads the next line's names into it (`E2066`, `E2014` on the
+  next statement), a recovery cascade of the one error. dcc64 37.0,
+  2026-12-15.
 - *A hint directive may sit BETWEEN the type and the initializer*
   (`Default8087CW: Word platform = $033F;`) or after the value - the
   positions are the chapter umbrella's.
@@ -184,7 +189,7 @@ end;
   no value `E2029 '=' expected but ';' found` (dcc64 37.0, 2026-12-11).
 - ⚠️ *Only one name may be initialized:* `var X, Y := 5;` is `E2196 Cannot
   initialize multiple variables` (dcc 37.0), and so is the typed
-  `var X, Y: Integer := 5;` (dcc64 37.0). A type or an initializer is
+  `var X, Y: Integer := 5;` (dcc64 37.0), the row at the `:=`. A type or an initializer is
   required: `var X;` is `E2029 ':' expected but ';' found`. An inline `const`
   declares ONE name: `const A, B = 5;` is `E2029 '=' expected but ',' found`.
 - ⚠️ *The `:` slot takes full structural type syntax, not just named type
@@ -1166,6 +1171,17 @@ reordered, the last one excepted.
   or a typed constant is `E2622 Type identifier expected` (`var T2:
   T;` after `var T := 5;`, `var V: Limit;`, `var V: TC;`), and a routine there is the
   compiler's internal error (dcc64 37.0, 2026-12-11).
+- *A var section's own name is in scope at its type.* `var TFoo: TFoo;`
+  in a unit's, a program's or a routine's `var` (or `threadvar`) section
+  is `E2007 Constant or type identifier expected` at the type, though
+  `TFoo` names a type of the unit or of a used unit (`var TX: uA.TX;`
+  alike, the qualified name too): the variable is declared before its type
+  is read. Not for a field or a `class var` (a structured type's members
+  are not in scope in its declaration), an inline `var` (`var TFoo:
+  TFoo := ...` compiles) or a parameter (`procedure P(TFoo: TFoo)`
+  compiles); a name already declared in the section is `E2004` alone; in
+  a nested type the error is the nested shape's (`var TFoo: ^TFoo;` is
+  `E2005 'TFoo' is not a type identifier`). dcc64 37.0, 2026-12-15.
   And an INSTANCE member reached where there is no
   instance (an outer type's, step 5) is `E2124 Instance member 'F'
   inaccessible here`, not passed over.
@@ -1531,7 +1547,11 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   alone (`case 1 of 1: Writeln(A); 2: Writeln(B); end` - W1036 for A,
   H2164 for B). The inline counter of a loop that is removed - `for var J
   := 1 to 0 do`, `if False then for var J := 1 to 2 do Writeln(J)` - is
-  H2164 too, typed or not; the row stands where an inline variable's
+  H2164 too, typed or not; so is every inline variable declared in
+  removed code, with an initializer and of a managed type alike (`if True
+  then Writeln(1) else var X := 1;`, `if False then var S := 'a';`, `if
+  False then var O := TObject.Create;`, `while False do var X := 1.5;`;
+  dcc64 37.0, 2026-12-15); the row stands where an inline variable's
   does. Code after `Exit`
   is NOT removed (`Exit; V := 1` is H2077). (c) `Assert(V = 0)` under
   `{$C-}` - `System.Assert` alike; the state is read at the token after

@@ -522,6 +522,11 @@ const
   `000000000000000000000000001` compile) and a `_` separator is not a
   digit (`1_8446744073709551616` is E2102); a minus before the literal
   changes nothing (`-99999999999999999999` is E2102, then E2099), and a
+  literal past High(UInt64) is read on as `High(UInt64)` after its
+  E2102 (`GI := 18446744073709551616` is E2102 and W1012 for an Integer,
+  an Int64 or a Cardinal, E2102 and E1012 for a Byte, E2102 alone for a
+  UInt64 - as `18446744073709551615` is judged; dcc64 37.0,
+  2026-12-15), and a
   constant declaration or a subrange bound reports it alike (`const C =
   99999999999999999999 + 1`, `0..99999999999999999999`). A real literal
   is no integer one (`99999999999999999999.0`, `99999999999999999999e0`

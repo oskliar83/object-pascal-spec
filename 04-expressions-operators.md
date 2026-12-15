@@ -174,7 +174,10 @@ error of its own, by the selector:
   kind, an enumeration, a set, an object, a class reference, an interface,
   a dynamic or static array, a record, a procedure or method value, a
   `reference to` value, a Variant (`I^`, `S^`, `O^`, `X^` over an
-  interface, `P^^` over a `PInteger`).
+  interface, `P^^` over a `PInteger`). A procedure variable is not called
+  by `^` - it has no value to call for - so `Q^` of a `Q: procedure` is
+  E2017 too, whether its type is named or written in place (`var Q:
+  procedure;`; dcc64 37.0, 2026-12-15).
 - **`X[I]`** takes a string of any kind, a character pointer, an array,
   and a pointer to a static array (10.1.1); with `{$POINTERMATH ON}`, or
   a pointer type declared under it, any typed pointer (10.1.4). Over an
@@ -2226,7 +2229,19 @@ file (`Reset(T, 1)`; an untyped file takes it).
 
 - ⚠️ *`Str`'s E2034 ends the routine body.* dcc says nothing more in the body
   after it: `Str(I:5:2, S); Str(S, S);` is the one E2034, where `Str(S, S)`
-  alone is E2008. dcc64 37.0, 2026-12-11.
+  alone is E2008. dcc64 37.0, 2026-12-11. The body is the routine's
+  outermost `begin`..`end` (a program's or an initialization section's
+  alike): nothing after the E2034 up to its `end` is said - no E2008 of a
+  later statement, no W1057 of a later `Str`, and no row of the end of the
+  routine (W1035, H2077, W1036). dcc64 37.0, 2026-12-15.
+- *`Str`'s ShortString goes to the destination's type.* `Str` makes a
+  `ShortString` and assigns it: a `string` destination is
+  `W1057 Implicit string cast from 'ShortString' to 'string'` at the
+  token after it, and so is a `Char` or a `PChar` (`PWideChar`)
+  destination - the W1057 first, then that destination's `E2064`; an
+  `AnsiChar` or a `PAnsiChar` one is the E2064 alone, an `AnsiString`
+  or a ShortString silent. A value refused by a precision (`Str(I:5:2, S)`,
+  above) reports no W1057. dcc64 37.0, 2026-12-15.
 
 ---
 

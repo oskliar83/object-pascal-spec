@@ -1009,7 +1009,11 @@ where said - 2026-11-27)
   (13.1.1). On a method the hint directive is one of the tail directives of
   the heading, and its place among the others is 11.1.3's: `virtual;
   deprecated; abstract;` compiles, `deprecated; virtual;` and `virtual;
-  abstract; deprecated;` are E2169.
+  abstract; deprecated;` are E2169. A directive refused where it stands -
+  after a type that takes none (`TP = ^TFoo deprecated;`, an array, a
+  `class of`, a distinct `type T`: `E2029 ';' expected`) - marks
+  nothing: a use of the type reports no W1000 / W1001 / W1002 / W1003.
+  dcc64 37.0, 2026-12-15.
 - *The members of a marked type are marked with it* - for a class, an
   interface, an `object`, a class helper and a record helper: `C.M`, `C.F`,
   `C.Prop`, `TOld.ClassProc`, `TOld.NestedConst`, `Intf.M` report the MEMBER

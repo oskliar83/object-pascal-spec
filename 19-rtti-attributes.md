@@ -697,6 +697,10 @@ type
   not resolve to an attribute class is its own diagnostic alone, never an
   E2289 (`[Result: TObject] procedure P;` the E2010, `[Result: Zork]` the
   W1074).
+- *A constant argument outside its parameter's range* is judged as a
+  call's (2.6.1): `[TI1(300000000000)]` for an Integer parameter is
+  `W1012 Constant expression violates subrange bounds`, `[TB1(300)]` and
+  `[TB1(-1)]` for a Byte `E1012` (dcc64 37.0, 2026-12-15).
 - ⚠️ *The target form* (dcc64 37.0, 2026-11-13): `[Result: Tag] function
   F` is F's result's attribute. The compiler itself reads one such
   attribute: `[Result: unsafe]` makes an interface result uncounted
@@ -707,6 +711,21 @@ type
   - `Result` is the one target word: `[Self: Tag]`, `[Foo: Tag]`, `[1:
     Tag]` are W1074 and the attribute is dropped with nothing in it looked
     up (`[Foo: Tag(Undeclared)]` compiles).
+  - ⚠️ *Unless the word names a type.* The word is looked up as an
+    attribute's name is - the suffixed name first (`[T: X]` finds a
+    `TAttribute`) - and a type it finds is read as that attribute with no
+    arguments, the `:` and what follows it then refused like any token
+    after an attribute's name (`[TA + 1]` above): an attribute class with
+    a parameterless constructor is `E2029 ',' or ']' expected but ':'
+    found` (`[TA: X]`, `[TA: X(Undeclared)]`, System's `[Weak: X]`,
+    `[Unsafe: X]`, `[Volatile: X]`, `[Ref: X]`, `[HPPGen: X]`); one whose
+    constructor takes arguments is `E2035 Not enough actual parameters`
+    (`[TACtor: 5]`), and `[Align: 16]` / `[Align : (16)]` /
+    `[AlignAttribute: X]` are E2035 and `E2573 Illegal value for the
+    ALIGN directive`, as `[Align]` is; another class is the name
+    attribute's `E2010` (`[TObject: X]`). No W1074 then. A variable or
+    any other declaration is the W1074 above (`[GV: X]`). dcc64 37.0,
+    2026-12-15.
   - What may stand before the `:` (dcc64 and dcc32 37.0, 2026-12-01): any
     identifier (`[assembly: Zork]`, `[module: Zork]`, `[&unit: Zork]`),
     the reserved word `unit` and no other (`[unit: Zork]` is the W1074,
