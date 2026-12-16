@@ -146,7 +146,10 @@ class property Instance: TFoo read GetInstance;
   class property. A field written after `class var` in the same list IS a
   class var (`class var FV: Integer; FI: Integer;` - so `class property I
   read FI` compiles, and an instance `property Q read FI` is `E2356
-  Property accessor must be an instance field or method`). `read FV write
+  Property accessor must be an instance field or method`). That E2356 is
+  the same for a record's, a class helper's and a record helper's instance
+  property over their own class var, and for a descendant's over an
+  ancestor's class var (dcc64 37.0, 2026-12-16). `read FV write
   FV` over a `class var FV` and a `class function
   GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21.
 
