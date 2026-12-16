@@ -597,7 +597,15 @@ type
   `T`, declared above (no cycles), not the extended type. The ancestor
   helper's members apply to the extended type as well: a member is looked
   up in the helper, then in the helper's own ancestors, and only then in
-  the `for` target (dcc32 37.0).
+  the `for` target (dcc32 37.0). An ancestor that is no helper - the
+  extended class itself, TObject, a record - is `E2022 Class helper type
+  required`, at the ancestor. A helper ancestor whose type the new
+  helper's class does not descend from is `E2294 A class helper that
+  descends from 'TH1' can only help classes that are descendents 'TFoo'`,
+  at the token after the `for` target: `class helper(TH1) for TObject`
+  with TH1 a helper for TFoo, and over a record helper's record alike
+  (`class helper(TRH) for TFoo`); a helper for a DESCENDANT of TFoo
+  compiles (dcc64 37.0, 2026-12-16).
 - ⚠️ *A helper's methods see the extended type as any other code at that
   place does:* its `strict private` members are unreachable (`E2003`)
   even from a helper in the SAME unit, its `private` members from a helper
