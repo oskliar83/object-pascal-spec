@@ -1560,7 +1560,10 @@ end;
     anonymous function - exactly as H2164 names the routine (3.3.3);
   - an inline `var X := E` and an inline `const` (their declaration is the
     store: `var W := 5;` never read is `H2077 Value assigned to 'W' never
-    used` at the declaration - `var S := 'a'` declares a Char);
+    used` at the declaration - `var S := 'a'` declares a Char; `var X :=
+    P` over a procedure `P`, with parameters or none, holds the
+    procedure and is judged the same way - H2077 when never read, dcc64
+    37.0, 2026-12-16 - where `var X := F` calls the function);
   - a variable, a value parameter and a Result **of a type parameter's
     type** (`procedure TGen<T>.M(A: T); var W: T;`), in the generic's own
     body and whatever the constraint (none, `class`, `record`,
