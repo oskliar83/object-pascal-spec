@@ -2249,7 +2249,9 @@ file (`Reset(T, 1)`; an untyped file takes it).
   destination - the W1057 first, then that destination's `E2064`; an
   `AnsiChar` or a `PAnsiChar` one is the E2064 alone, an `AnsiString`
   or a ShortString silent. A value refused by a precision (`Str(I:5:2, S)`,
-  above) reports no W1057. dcc64 37.0, 2026-12-15.
+  above) or by a third part (`Str(D:5:2:1, S)`, whatever the value's
+  type) reports no W1057; `Str(D:5:2, S)` into a `string` keeps it. dcc64
+  37.0, 2026-12-15 and 2026-12-16.
 
 ---
 

@@ -1263,6 +1263,17 @@ reordered, the last one excepted.
   `TFoo = class;` the section's TFoo is not there yet: `TA = class P:
   TFoo; end; TFoo = class; TFoo = class ... end` takes a used unit's
   TFoo, or is `E2003` with nothing else to find.
+- *A forward counts at a member list that declares its name:* after
+  `I = interface;` a method of a structured type named `I` (an interface
+  of a type library writes `function CalculatedFields(out RHS:
+  CalculatedFields): HResult;`) leaves every parameter and result type
+  `I` of that member list the interface, the member ahead of it or behind
+  it alike - the type's own methods are never in reach there (table
+  below), and the forward makes the section's `I` visible from the
+  forward on, though it is completed further down. `T = class; C1 =
+  class function T(out R: T): Integer; procedure Q(X: T); end; T = class
+  end` compiles, the implementation headings `function C1.T(out R: T)`
+  too (dcc64 37.0, 2026-12-16).
 - ⚠️ *An implementation heading is read at its own position, and must
   still denote its declaration's types:* `E2037 Declaration of 'M'
   differs from previous declaration` at the heading's line (then `E2065

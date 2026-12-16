@@ -1560,7 +1560,10 @@ end;
     anonymous function - exactly as H2164 names the routine (3.3.3);
   - an inline `var X := E` and an inline `const` (their declaration is the
     store: `var W := 5;` never read is `H2077 Value assigned to 'W' never
-    used` at the declaration - `var S := 'a'` declares a Char);
+    used` at the declaration - `var S := 'a'` declares a Char; `var X :=
+    P` over a procedure `P`, with parameters or none, holds the
+    procedure and is judged the same way - H2077 when never read, dcc64
+    37.0, 2026-12-16 - where `var X := F` calls the function);
   - a variable, a value parameter and a Result **of a type parameter's
     type** (`procedure TGen<T>.M(A: T); var W: T;`), in the generic's own
     body and whatever the constraint (none, `class`, `record`,
@@ -1963,6 +1966,11 @@ end;
     `PInteger(P)` and `PIntegerArray(P)`); it is found anywhere in the
     later expression (`A + B` in `A + B + K`, in `(A + B) * K`), written
     the same way (`B + A` is another);
+  - a membership test `B in S` with a set variable `S` - the set itself
+    no judged variable: `B not in S` computes it too (`Z := B in S; Z :=
+    B not in S;`, `Z := not (B in S); Z := B in S;` - W1036 for `B` at
+    the first line), while a constant set (`B in [1, 2]`) shares nothing
+    (dcc64 37.0, 2026-12-16);
   - the pointer a dereference or a class's member goes through: `Q^` and
     `Q^ + 1`, `P^.X` and `P.X` and a later `P^.X := 1`, `O.F` twice -
     not `Q^` and `PIntegerArray(Q)^[1]` (the second is a cast of `Q`);
@@ -2076,6 +2084,13 @@ end;
   Q; dcc64 and dcc32 37.0, 2026-12-01), a name in the right side of a
   dead store that is removed (5.8.3), the variable of an in-place store
   nothing reads (`Inc(V);` alone is H2077 only).
+- *A variable alone for an open array parameter* (`const`, value or
+  `var` - `P(I)` for `P(const A: array of Integer)`) is passed by its
+  address as a one-element array (§8): it is no read and, like `@V`,
+  leaves the variable unjudged - `P(I); Writeln(I)` over an unassigned
+  `I` says nothing, nor does `I := 1; P(I); I := 2` (no H2077). The
+  constructor `P([I])` and `PC([I])` for `array of const` read `I`
+  (W1036). dcc64 37.0, 2026-12-16.
 - *An in-place store over an unassigned variable* (`V := V + 1`,
   `Inc(V)`) is not where the row is said, and it leaves the variable
   unassigned: `V := V + 1; Writeln(V);` and `Inc(V); Writeln(V);` report
