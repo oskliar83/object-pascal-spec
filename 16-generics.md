@@ -84,8 +84,11 @@ type
   `function Me: TFoo<T>` compile; a bare `TFoo` names an arity-0
   declaration or nothing: `function Bare: TFoo;` in the body is `E2003
   Undeclared identifier: 'TFoo'`, and in the implementation heading
-  `function TFoo<T>.Bare: TFoo` it is `E2005 'TFoo' is not a type
-  identifier`. dcc64 37.0, 2026-11-29.
+  `function TFoo<T>.Bare: TFoo` it is the same `E2003` (dcc64 37.0,
+  2026-12-16, in a program and in a unit; an earlier note here had E2005).
+  The rule is the arity-0 reference of 16.1.2 and holds in every type
+  position: a variable `B: TG`, a result, `class of TH` nested in `TH<T>`
+  or outside it. dcc64 37.0, 2026-11-29.
 - ⚠️ *A generic RECORD has a size, and it is the body laid out with the
   parameters bound* - `SizeOf(TPair<Byte, Int64>)` is 16 by the ordinary rules
   of 9.1.2, with `TKey` and `TValue` replaced by the actuals. The parameters
