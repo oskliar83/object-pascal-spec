@@ -371,6 +371,12 @@ end;
   TOP-LEVEL routine holding the literal or the reference (not at the name,
   nor at a nested routine's own `end`), and one per compilation: the next
   appears once the first is gone. dcc64 37.0, 2026-11-29.
+  - *A record's or an object's `Self`:* a field, a property or a method of
+    the type named bare in the literal (`F := 1`, a call `N;`) is the row at
+    the method's `end`; a `Self` written in the literal (`Self.F := 1`) is
+    the row at that `Self` instead, like `Result` below (dcc64 37.0,
+    2026-12-16, probed as `procedure TRec.M; var X: R; begin X := procedure
+    begin ... end; end` for a record and an `object`).
   - *By reference* counts whatever the type and however the parameter is
     used: a `var S: string`, a `var` parameter of which only the address
     `@V` is taken, an untyped `const U`, `const [ref] C`; an open array in
