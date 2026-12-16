@@ -651,8 +651,12 @@ procedure Show(Msg: string; Modal: Boolean = True);
   still due gives `E2029 Expression expected but ')' found` (`G(True, 1,)`
   with two defaults), no default on the last parameter or an overloaded
   callee gives `E2034 Too many actual parameters` (`P(1, 2,)`, `H(1, 2,,)`),
-  an empty slot anywhere else is E2029 (`H(,)`, `H(1,,2)`), and an index list
-  never takes it (`X[0,]` is E2029).
+  an empty slot anywhere else is E2029 (`H(,)`, `H(1,,2)`) while it
+  stands within the parameter list, and E2034 once it stands past the last
+  parameter of the set's longest routine: `K(1,, 2)` and `K(1,,)` for a
+  one-parameter K, `H(1, 2,, 3)` and, over overloads of two parameters at
+  most, `H2(1, 2,,)` are E2034, `H2(1,,)` E2029 (dcc64 37.0, 2026-12-16).
+  An index list never takes it (`X[0,]` is E2029).
 
 ### 6.2.6 Open array & `array of const` parameters
 
@@ -2797,7 +2801,10 @@ type
   identical type (E2033). The ranking among them for an overloaded call is
   6.3.6 (*Procedural values*). dcc64 37.0, 2026-11-06.
   - *Which row a mismatch gives* - the checks run in one order and the
-    first that fails is the row, at the assignment's or the argument's line:
+    first that fails is the row, at the assignment's or the argument's line
+    (a typed constant's value alike: `const C: procedure = Pr` for a
+    `Pr(X: Integer)` is E2009 'Parameter lists differ', dcc64 37.0,
+    2026-12-16):
     1. the RESULT: a function for a procedure type, a procedure for a
        function type, or two results not identical are `E2010` naming the two
        results, with `'procedure, untyped pointer or untyped parameter'` for a
