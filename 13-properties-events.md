@@ -402,7 +402,10 @@ property Items[I: Integer]: TItem read GetItem; default;
   (`M[i, j]` = `M[i][j]`): `S[1][2]` is `E2035 Not enough actual parameters`,
   `S[1, 2, 3]` `E2034 Too many actual parameters`, and the result is indexed
   with a bracket of its own - `N[1, 2][3]` over a `string` property is a
-  `Char` (dcc64 37.0, 2026-09-30).
+  `Char` (dcc64 37.0, 2026-09-30). The property named holds the same
+  (`O.Cells[1]` E2035, `O.Cells[1, 2, 3]` E2034), and so does one index of
+  two wherever the value goes (`I := A[1]` and `Writeln(A[1])` over
+  `Cells[R, C]`: E2035). The row stands at the bracket. dcc64 37.0, 2026-12-16.
 - ⚠️ *The comma list does not cross from an array into a default property:*
   over `A: array[0..3] of TCells`, `A[0, 1]` is `E2016 Array type required` -
   the array's normalisation (8.1.2) runs out at the element, which is not an

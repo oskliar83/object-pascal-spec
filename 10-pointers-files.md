@@ -379,6 +379,19 @@ var
     method's declaration and its implementation, a forward and its body,
     a procedural type's parameter list (`procedure(F: file)`); `out`,
     `var`, `const` and `const [ref]` compile.
+  - *A `var` or `out` parameter* of a file type takes a file of its own
+    kind only, by 6.2.2's identity: a `Text` / `TextFile` variable for a
+    `Text` one (`Flush(FI)` of a `file of Integer` against System's
+    `Flush(var t: Text)`), an untyped `file` for a `file` one, and for a
+    typed one a variable of that very type - a `file of Integer` written
+    in place is no `TFI = file of Integer` (`PI(FI)` is E2033 too). Any
+    other argument is `E2033 Types of actual and formal var parameters
+    must be identical`, a file passed for a `var` parameter of another
+    type alike (`PN(T)` for `var X: Integer`) and a value of another type
+    for a file (`PT(I)`). dcc names a typed file `Text` in the message
+    (`'TFI and Text'` for a `file of Byte`). A `const` file parameter is
+    6.2.3's conversion: `PC(U)` of an untyped file for `const F: Text` is
+    `E2010 Incompatible types: 'Text' and 'file'`. dcc64 37.0, 2026-12-16.
   - *A file result* is `E2024 Invalid
     function result type`, in every header alike (`function: Text`).
   - *The element type:* `file of file`, and `file of` a named file type,

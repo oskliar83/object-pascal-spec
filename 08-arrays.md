@@ -444,7 +444,12 @@ begin
   inside `P` has `Length(Arr) = 3` covering `S[0]..S[2]` (dcc32 37.0). ⚠️ NOT
   of a dynamic
   array: `P(Slice(D, 3))` with `D: TArray<Integer>` is `E2016 Array type
-  required` (dcc64 37.0, 2026-10-30). Where `Slice` may stand at all is 4.11's rule
+  required` (dcc64 37.0, 2026-10-30), and so is every other first argument that
+  is no array - a string, a `ShortString`, a number, a pointer, a record
+  (`Slice(I, 2)`, `Slice(S, 2)`, `Slice(P, 2)`); a static array of characters
+  is an array here. One argument is `E2035 Not enough actual parameters`
+  (`Slice(SA)`), three the parser's `E2029 ')' expected but ',' found`
+  (dcc64 37.0, 2026-12-16). Where `Slice` may stand at all is 4.11's rule
   (`E2193`); `Slice` is an intrinsic, not a declared symbol.
 - What else an open-array parameter accepts - a single variable as a
   one-element array, constants (`E2192`), the rules inside the callee - is

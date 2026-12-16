@@ -635,7 +635,11 @@ procedure Show(Msg: string; Modal: Boolean = True);
   P(A, 2)`, `O.M(1)` for `M(A, B: Integer; C: Integer = 0)`. The arguments the
   parameters take are typed first: one of another type is `E2010` and no count
   is given (`O.SetX('a', 2)`, `O.M('a')`, `O.M('a', 'b', 3, 4)`). dcc64
-  37.0, 2026-12-11.
+  37.0, 2026-12-11. A routine System declares and nothing nearer hides
+  (3.3.2 step 7) is such a set too: `Move(A, B)` against `Move(const
+  Source; var Dest; Count: NativeInt)` is E2035, `Move(A, B, 1, 2)` and
+  `IOResult(1)` E2034, with no `uses` clause or with one (dcc64 37.0,
+  2026-12-16).
 - In an overload set a parameter left to its default takes no part in the
   ranking, so two overloads may collide at the call alone (`E2251`, 6.3.5).
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*
@@ -2835,6 +2839,22 @@ type
     argument for a parameter that is not procedural (`TakeI(H)` with `TakeI(A:
     Integer)`). A PROCEDURAL target takes the routine as a value instead (`P
     := G`, `TakeP(G)`). dcc64 37.0, 2026-11-14.
+  - *A value that needs arguments* there is a call missing them: `E2035
+    Not enough actual parameters`, at the name. So for a variable, a
+    field, a parameter or a property of a procedural type whose first
+    parameter has no default (`N: TNotifyEvent`, `P: procedure(X:
+    Integer)`, `OnQuery: function(Sender: TObject): Boolean of object`):
+    the statement `N;` / `A.OnClick;`, every operand (`N is TObject`, `P
+    = nil`, `A.OnClick = nil`, `A.OnQuery = True`, `not A.OnQuery`), the
+    value of an assignment to anything that is not procedural (`B :=
+    A.OnQuery`, `I := P`, `Ptr := N` for a Pointer, `V := N` for a
+    Variant) and an argument of `Writeln`. Its value is read - no row - by
+    an assignment to a procedural or `reference to` type (`N2 :=
+    A.OnClick`, `R := A.OnClick`), by `Assigned`, `@` and an argument for
+    a procedural or an untyped parameter. A constructor named through its
+    type gives a value as a function does: `R := TR.Create` and `C :=
+    TC.Create` for `Create(A: Integer)` are E2035, as `TR.Create;` is.
+    dcc64 37.0, 2026-12-16.
   - *The value a statement reads* is one too: the condition of an `if`, a
     `while`, a `repeat` and an if-expression, the selector of a `case`, both
     bounds of a `for`, an index (and a parenthesized operand, a set element,
