@@ -101,7 +101,9 @@ The binary operators, in this order:
    integers or two Booleans; the comparisons two numbers, two Booleans, two
    characters, two texts, and two values of one type. So `E + 1` and `E =
    1` are E2008, `E div 1` and `St and 1` E2015, `B = I` and `Ch = 1.5`
-   E2008. Within one class: two static arrays compared are `E2015`, two
+   E2008. Within one class: two static arrays compared are `E2015` (a row
+   of a static array of arrays too: `A[0] = A[1]`, `A[0] = AB[1]` for
+   `array[0..1, 0..2]` and `array[0..1] of array[0..2]`), two
    dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`, two class
    references or two interfaces ordered `E2008`; a set ordered against a
    set or a `[...]` with `<` / `>` is `E2008` (4.6).
@@ -146,6 +148,11 @@ The pairs this rule does not decide, each its own:
   the operand: `F = nil` for `F: function: Integer` is the integer-beside-
   `nil` E2015 of rule 3, `FS = nil` for a string function rule 1's `E2010
   'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15;
+- a **record written in place** (`R: record X: Integer end`) declares no
+  operator: every operator over it is `E2015`, `nil = R`, `R = R2`, `R =
+  1`, `R + 1`, `not R`, `R in [1]` and `Inc(R)` alike; beside a long
+  string it is rule 1's E2010 (`S + R`: `'string' and ':1'`). dcc64 37.0,
+  2026-12-16;
 - a **`reference to`** value behaves as an interface but beside a Variant
   or a pointer, and a **Variant** has its own table (4.2.1).
 
@@ -1076,6 +1083,16 @@ Both := S1 * S2;
   a scalar, a procedure or any other non-set value is `E2015 Operator not
   applicable to this operand type`. An Integer in a `set of Byte` and an
   enumeration in a function's set result compile. dcc32 37.0, 2026-12-11.
+- *A product of two constructors right of `+`, `-` or `in`* is `E2015`
+  when neither holds a range and it stands unparenthesized: `S + [1] *
+  [2]`, `[3] + [1] * [2]` and `I in [1] * [2]` are E2015 at the outer
+  operator, `S + [1..2] * [2]` and `S + ([1] * [2])` compile. dcc64 37.0,
+  2026-12-16.
+- *A record on the left of `in [...]`* is `E2015` at `in` unless its type
+  declares an `Implicit` or an `In` operator whose right operand is no
+  record: the constructor makes no set of records, so `V in [V2]` beside
+  `class operator In(const A, B: TV)` is E2015 while `V in V2` compiles
+  (9.3.3). dcc64 37.0, 2026-12-16.
 - `not in` (13.0) is the negated membership test, parsed as the `not`+`in` pair at
   relational level.
 - *The type of `+`, `-`, `*` over two sets* is the operands' when they are of
@@ -1418,6 +1435,8 @@ if Obj is not TButton then Exit;
 - Parsed as the `is`+`not` token pair at relational level (no new token, §B.4.1).
 - ⚠️ §4.9's type-name rule holds here too: `O is not TFoo and C` is `(O is not
   TFoo) and C` (dcc64 37.0, 2026-09-26).
+- A second `not` is a unary `not` over the type name: `O is not not
+  TObject` is `E2015` at `is`. dcc64 37.0, 2026-12-16.
 - *AST:* `BinaryOp { op: isNot, left, right }` - one node for the compound
   relational operator of B.9 (`not in` alike: `op: notIn`), not a `UnaryOp`
   over an `is`.
@@ -2214,7 +2233,7 @@ of each kind) under every slot below.
 | `SetString`'s buffer | a character pointer, a character array, `nil` | every other class - a string (`SetString(S, 'a', 1)`), a character, an untyped or other typed pointer |
 | `Include` / `Exclude`'s set | a set | an integer, a real, a character, a Boolean, an enumeration, a string, a pointer, `nil`, an array, a class reference, a Variant, a file; a record, an object or an interface `E2015` |
 | `Include` / `Exclude`'s element, `FillChar`'s value | an ordinal (an element of the set's base: another ordinal is `E2010`) | a real, a string, a pointer, `nil`, a set, an array, an object, a class reference, an interface, a Variant, a file |
-| `Inc` / `Dec`'s variable | an ordinal, a typed pointer, a Variant | a set, a class reference, a static array, a procedural variable, a file (`E2008`); a real, a string, an interface, a dynamic array `E2064`; the untyped `Pointer` `E2001`; a record or an object `E2015` |
+| `Inc` / `Dec`'s variable | an ordinal, a typed pointer, a Variant | a set, a class reference, a static array, a procedural variable, a file (`E2008`); a real, a string, an interface, a dynamic array `E2064`; the untyped `Pointer` `E2001`; a record or an object `E2015`, unless its type declares the `Inc` / `Dec` operator, or `Add` / `Subtract` that takes an integer on the right (an integer parameter, or any beside an `Implicit`: `Dec(V)` over `Subtract(TV, TV)` and `Implicit(Integer)` compiles, `Inc(V)` over `Add(TV, TV)` alone is E2015); a record written in place always (dcc64 37.0, 2026-12-16) |
 | the file of `AssignFile`, `Assign`, `Reset`, `Rewrite`, `Close`, `CloseFile`, `Eof`, `FilePos`, `FileSize`, `Erase`, `Rename` | any file | every other class |
 | the file of `Append`, `Eoln`, `SeekEof`, `SeekEoln`, `SetTextBuf`, and the first argument of `Readln` when it is a file | a Text | a typed or untyped file, every other class |
 | the file of `Seek`, `Truncate`, `BlockRead`, `BlockWrite` | a typed or untyped file | a Text, every other class |
