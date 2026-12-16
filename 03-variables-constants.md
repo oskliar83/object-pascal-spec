@@ -1200,7 +1200,9 @@ reordered, the last one excepted.
   `E2005 'TFoo' is not a type identifier`). dcc64 37.0, 2026-12-15.
   And an INSTANCE member reached where there is no
   instance (an outer type's, step 5) is `E2124 Instance member 'F'
-  inaccessible here`, not passed over.
+  inaccessible here`, not passed over - in an instance method of a nested
+  type too (`FX` of TOuter in `TOuter.TIn.M`; a nested class cannot
+  descend from its outer one, E2086). dcc64 37.0, 2026-12-16.
 
 **Position in detail**
 

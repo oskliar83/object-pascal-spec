@@ -85,7 +85,10 @@ type
        `IFoo = interface [SID_IFoo]`), a qualified one `[U.SID]`, a
        concatenation `['{...-' + '...}']`, `[SID + '']`, a parenthesized
        `[(SID)]` and `[(TBox.K)]` (a record's constant). A string not in
-       GUID format is `E2204 Improper GUID syntax`;
+       GUID format is `E2204 Improper GUID syntax` - the form is
+       8-4-4-4-12 hexadecimal digits, the braces optional
+       (`['00000000-0000-0000-0000-000000000001']` compiles,
+       `['{1234}']` is E2204; dcc64 37.0, 2026-12-16);
      - a true constant of another type - `E2010 Incompatible types:
        'Integer' and 'AnsiString'`;
      - a TYPED constant or a variable, whatever its type - `W1074 Unknown
@@ -216,6 +219,8 @@ type
     types cannot specify directives`;
   - a parameter or result type must be an automation type: a record or a
     class is `E2176 Illegal type in OLE automation section: 'TRec'`
+    (at the type as written - a parameter's, a result's, a property's;
+    dcc64 37.0, 2026-12-16)
     (`'TObject'`);
   - it is no interface for a class or an interface to build on: a class
     listing it (`class(TInterfacedObject, IDisp)`) and `interface(IDisp)`
@@ -381,6 +386,12 @@ type
     list must be a class (`class(IA)` is `E2021 Class type required`).
     How these conversions rank against a class ancestor, Pointer, Variant
     and each other is 6.3.6. dcc64 37.0, 2026-11-06.
+- *An HRESULT place is matched by Integer alone:* an interface method's
+  `HRESULT` result or parameter is implemented by a class method with
+  `Integer` (`LongInt`) there - `W1008`, it compiles - but a
+  `Cardinal`, a `LongWord` or an `Int64` there implements nothing:
+  `E2291 Missing implementation of interface method` at the class.
+  dcc64 37.0, 2026-12-16.
 - *AST:* `interfaces[]` on the `ClassType`.
 
 ### 14.2.2 Method resolution clauses
@@ -463,7 +474,13 @@ type
     A2<Integer>` is `E2029 ';' expected but '<' found`;
   - an interface the class delegates by `implements` (14.4.1) takes no
     clause: `E2264 Cannot have method resolutions for interface 'IFoo'`,
-    reported at the clause and at the property.
+    reported twice - at the class's `end` and at the line of its `class`
+    word - not at the clause (dcc64 37.0, 2026-12-16);
+  - one interface method named by two clauses (`procedure IFoo.A = A1;`
+    and `procedure IFoo.A = A2;`) is `E2004 Identifier redeclared` at the
+    second; a clause in a RECORD (`procedure IFoo.A = B;`) is `E2003
+    Undeclared identifier` at the interface name - a record implements no
+    interface (dcc64 37.0, 2026-12-16);
 - ⚠️ *The class-method name is NOT always checked* (dcc32 37.0,
   2026-09-16; undocumented): when an inherited member already satisfies the
   interface method AND that member is declared in an ancestor class which
@@ -615,6 +632,9 @@ type
   an interface here too (`property R: TRef read FR implements TRef` with
   `TRef = reference to procedure` compiles), and on a property of another
   type the E2259 above comes first. dcc64 37.0, 2026-12-02.
+  E2259 and E2258 stand at the `implements` word, and a refused clause
+  delegates nothing: the interface's methods are then the class's own to
+  implement (E2291 for one missing). dcc64 37.0, 2026-12-16.
   The E2010 of `property P2: IFoo read FB implements IFoo` with `FB: IBar`
   is the READER's, not the clause's: the field does not fit the `IFoo`
   property (`'IFoo' and 'IBar'`). Which errors still delegate (dcc64 37.0,
