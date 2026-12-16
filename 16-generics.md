@@ -84,8 +84,11 @@ type
   `function Me: TFoo<T>` compile; a bare `TFoo` names an arity-0
   declaration or nothing: `function Bare: TFoo;` in the body is `E2003
   Undeclared identifier: 'TFoo'`, and in the implementation heading
-  `function TFoo<T>.Bare: TFoo` it is `E2005 'TFoo' is not a type
-  identifier`. dcc64 37.0, 2026-11-29.
+  `function TFoo<T>.Bare: TFoo` it is the same `E2003` (dcc64 37.0,
+  2026-12-16, in a program and in a unit; an earlier note here had E2005).
+  The rule is the arity-0 reference of 16.1.2 and holds in every type
+  position: a variable `B: TG`, a result, `class of TH` nested in `TH<T>`
+  or outside it. dcc64 37.0, 2026-11-29.
 - ⚠️ *A generic RECORD has a size, and it is the body laid out with the
   parameters bound* - `SizeOf(TPair<Byte, Int64>)` is 16 by the ordinary rules
   of 9.1.2, with `TKey` and `TValue` replaced by the actuals. The parameters
@@ -250,7 +253,23 @@ type
   declaration, and a CLASS constructor's or destructor's implementation as
   well - an instance one's implementation (`constructor TC.Create<T>`)
   reports nothing more; an operator's declaration, its implementation
-  being `E2393 Invalid operator declaration`.
+  being `E2393 Invalid operator declaration`. What the refused list's
+  names then read as is dcc's recovery, by the heading's shape (dcc64
+  37.0, 2026-12-16): `procedure PP<T>(A: T)` reports nothing more,
+  `function QQ<T>(const A, B: T): Integer` and a result `: T` are `E2005
+  'T' is not a type identifier`, `function Max<T>(const A, B: T): T; begin
+  Result := A; end` is `E2003 Undeclared identifier: 'T'` - not a rule.
+  - *A method implementation's qualifier* names the type with its
+    declaration's arity and parameter names (16.1.1). A count no type of
+    the name has (`procedure TFoo<T, U>.Clear` for `TFoo<T>`, `procedure
+    TK<K>.Put(const A: K)` for `TK<K, V>`) reads as a unit-level routine
+    with type parameters: E2530 at the qualifier's `<` (its names then
+    read as above - `TK<K>.Put(const A: K)` adds E2003 `'K'`). Other names of the right count
+    (`function TL<X>.Get: X` for `TL<T>`) are `E2037 Declaration of
+    'TL<T>' differs from previous declaration`, the type named with its
+    declaration's parameters (`'TK<K,V>'`); dcc's recovery then leaves the
+    routine unentered (E2003 for `Result` and `X` in its body). dcc64 37.0,
+    2026-12-16.
   - a property, which has no such syntax (`property P<T>: T` is E2147 and
     E2029);
   - a `virtual`, `dynamic` or `message` method, or a method of an
@@ -827,12 +846,15 @@ type
   | `class` | `E2511 Type parameter 'T' must be a class type`: an interface, a record | a class |
   | `record` | `E2512 Type parameter 'T' must be a non-nullable value type`: `string`, a class | a record, `Integer` |
   | `constructor` | `E2513 Type parameter 'T' must have one public parameterless constructor named Create`: a record, an `object` (with a constructor of its own or not), an interface, a dispinterface, an anonymous-method type (`reference to procedure`, itself an interface) | everything else: a class - whatever constructors it declares, below - a class reference, `Integer`, `Double`, `string`, `Variant`, an enumeration, a set, a dynamic array, a typed pointer, `Pointer`, a plain procedural type |
-  | a class type | `E2515 Type parameter 'T' is not compatible with type 'TBase'` | the class and its descendants |
+  | a class type | `E2515 Type parameter 'T' is not compatible with type 'TBase'`: a class that does not descend from it (TObject), an interface, a record, an `object`, a number, a Boolean, a character, an enumeration, a set, any string (ShortString too), Variant, a static or dynamic array, a typed pointer (PChar), a plain or `reference to` procedural type, `TClass` | the class and its descendants |
   | an interface type | `E2514 Type parameter 'T' must support interface 'IFoo'` | what implements it - below |
   | `unmanaged` | `E2668 Type parameter 'T' must be a unmanaged type` (dcc's grammar) | below |
 
   A class reference is the only kind `constructor` is written for; that
-  the non-class types of its row pass is a compiler gap, not a rule.
+  the non-class types of its row pass is a compiler gap, not a rule. For
+  a class type `T: TBase`, dcc64 37.0 also accepts the untyped `Pointer`
+  and a class reference to TBase (`TCR = class of TBase`), while `TClass`
+  is E2515 - read as compiler gaps, not rules (dcc64 37.0, 2026-12-16).
 - ⚠️ *`constructor` asks nothing of the class's own constructors.* Every
   class meets it, since `TObject.Create` is always inherited, and
   `T.Create` in the generic's body is bound to a parameterless `Create`,
@@ -899,11 +921,31 @@ type
   | `constructor` alone | none: `V.Create`, `V.ClassName`, `V.ToString` and `T.Create.Free` are `E2003` - the result of `T.Create` is a T | `T.Create`, through the TYPE | `V = nil` (E2015) |
   | `class, constructor` | TObject's - `V.Free`, `T.Create.Free` | `T.Create` and the `class` row | `V.Create` (E2382) |
   | `unmanaged` | none: `V.Free` is `E2003` | what no constraint allows | `V = nil` (E2015) |
-  | `TBase` / `IFoo` | that type's members and its ancestors' | | `T.Create` with `T: TBase` and no `constructor` (E2568), whatever constructors TBase declares |
+  | `TBase` / `IFoo` | that type's members and its ancestors' | a VIRTUAL constructor of TBase through T (`T.Create(1)`) | `T.Create` with `T: TBase` and no `constructor` (E2568) for a constructor that is not virtual |
 
-  A constructor is reached through T only when the group carries
+  A static constructor is reached through T only when the group carries
   `constructor`: `T.Create` under `T: TBaseItem` and under `T: class` are
-  both E2568 (dcc32 37.0, 2026-12-11).
+  both E2568 (dcc32 37.0, 2026-12-11). A virtual one of the class-type
+  constraint is called through T without it - `T.Create(1)` under `T: TB`
+  for `constructor Create(A: Integer); virtual;` compiles, `T.Plain(1)` of
+  a static constructor of TB beside it is E2568 (dcc64 37.0, 2026-12-16):
+  the class reference T dispatches the virtual constructor as a `class of
+  TB` value would.
+
+  The operator and cast rows hold for every T that no `class`, class type
+  or interface makes a reference - none, `record`, `unmanaged`, a lone
+  `constructor` (dcc64 37.0, 2026-12-16): every binary operator but `=`
+  and `<>` is E2015 at it, whatever the other operand (`A < B`, `A * B`,
+  `A > I` and `I <= A` of an Integer, `A div 2`, `A in [1]`), and so are
+  unary `not`, `-` and `+` and `A = nil` / `nil <> A`. A cast to or from T
+  is E2089 under none and a lone `constructor` (`T(O)`, `T(I)`,
+  `Integer(A)`, `TObject(V)`); under `record` and `unmanaged` dcc takes
+  `T(O)` and `TObject(A)` - read as a compiler gap, not a rule. A value of
+  another type assigned to a T is `E2010 Incompatible types: 'T' and
+  'TObject'` under none, `class` and a class type alike (`V := B` of a
+  TBase under `T: TBase`, `V := I` of an Integer, `V := nil` under none:
+  `'T' and 'Pointer'`); under `class` `V := nil` compiles, and under
+  `record` dcc takes `V := I` - a compiler gap again.
 
   Under `class` the members are those of System's TObject, not of a
   `TObject` the `uses` clause names (11.1.1): a reference type is a class
@@ -1032,6 +1074,20 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
     `Max(1, 3000000000)`, `Max(1, I64)` and `Max(1.5, D)` of a real
     literal and a Double; `Max(C, 'a')` of a Char and `'a'`, `Max(1.5,
     2.5)` compile. `Max(nil, nil)` infers `Pointer`.
+  - *The type a literal gives `T`* is fixed by its value (dcc32 and dcc64
+    37.0, 2026-12-16): an integer literal in -128..-1 is a ShortInt, in
+    128..255 a Byte, in -32768..-129 a SmallInt, in 32768..65535 a Word,
+    below -32768 an Integer, in 2^31..2^32-1 a Cardinal, past that an Int64
+    - and one in 0..127, in 256..32767 or in 65536..2^31-1 is a type of its
+    own that no variable has. So `Max(B, 200)`, `Max(B, 255)`, `Max(SI,
+    -1)`, `Max(SM, -200)`, `Max(W, 40000)`, `Max(I, -100000)`, `Max(C,
+    3000000000)`, `Max(I64, 5000000000)` compile, and `Max(B, 1)`, `Max(SI,
+    1)`, `Max(W, 300)`, `Max(SM, 300)`, `Max(I, 100000)` are E2532; two
+    literals infer only within one class (`Max(200, 128)`, `Max(-200,
+    -300)`, `Max(300, 400)` compile, `Max(200, 300)` and `Max(-1, 5)` are
+    E2532). A real literal is an Extended: `Max(1.5, E)` of an Extended
+    compiles, against a Double it is E2532 - on Win64 too, where Extended
+    has Double's size. A true constant is typed like its literal.
   - *Inference sees `T` directly or as an open array's element, and does
     NOT look inside an instance of another generic:* `First([1, 2])`
     against `First<T>(const A: array of T)` infers Integer; `FirstD(A)`
