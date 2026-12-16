@@ -2076,6 +2076,13 @@ end;
   Q; dcc64 and dcc32 37.0, 2026-12-01), a name in the right side of a
   dead store that is removed (5.8.3), the variable of an in-place store
   nothing reads (`Inc(V);` alone is H2077 only).
+- *A variable alone for an open array parameter* (`const`, value or
+  `var` - `P(I)` for `P(const A: array of Integer)`) is passed by its
+  address as a one-element array (§8): it is no read and, like `@V`,
+  leaves the variable unjudged - `P(I); Writeln(I)` over an unassigned
+  `I` says nothing, nor does `I := 1; P(I); I := 2` (no H2077). The
+  constructor `P([I])` and `PC([I])` for `array of const` read `I`
+  (W1036). dcc64 37.0, 2026-12-16.
 - *An in-place store over an unassigned variable* (`V := V + 1`,
   `Inc(V)`) is not where the row is said, and it leaves the variable
   unassigned: `V := V + 1; Writeln(V);` and `Inc(V); Writeln(V);` report
