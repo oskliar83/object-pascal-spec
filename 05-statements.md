@@ -1963,6 +1963,11 @@ end;
     `PInteger(P)` and `PIntegerArray(P)`); it is found anywhere in the
     later expression (`A + B` in `A + B + K`, in `(A + B) * K`), written
     the same way (`B + A` is another);
+  - a membership test `B in S` with a set variable `S` - the set itself
+    no judged variable: `B not in S` computes it too (`Z := B in S; Z :=
+    B not in S;`, `Z := not (B in S); Z := B in S;` - W1036 for `B` at
+    the first line), while a constant set (`B in [1, 2]`) shares nothing
+    (dcc64 37.0, 2026-12-16);
   - the pointer a dereference or a class's member goes through: `Q^` and
     `Q^ + 1`, `P^.X` and `P.X` and a later `P^.X := 1`, `O.F` twice -
     not `Q^` and `PIntegerArray(Q)^[1]` (the second is a cast of `Q`);
