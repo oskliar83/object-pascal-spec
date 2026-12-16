@@ -359,6 +359,11 @@ end;
   word (the table; `reintroduce` is accepted and means nothing, 9.2.1), a
   helper's by the table of 15.3.1, an `object`'s `virtual` and no
   `override` (12.2.1); a class constructor and a class destructor: 15.1.5.
+- *A heading names the type as declared or by a plain alias:* `TA = TC;`
+  then `procedure TA.X;` is TC's method X - `E2003 Undeclared identifier:
+  'X'` when TC declares none. A method body of an INTERFACE (`procedure
+  IFoo.P; begin end;`) is `E2004 Identifier redeclared: 'IFoo'` at the
+  dot. dcc64 37.0, 2026-12-16.
 - *AST:* `MethodDecl` header + linked body `Routine`.
 
 ---
@@ -566,7 +571,10 @@ a private member nothing uses is 11.2.2.
   takes methods (a class method too), not fields - a field is `E2175 Field
   definition not allowed in OLE automation section` - and only a class has
   it (the table above); `strict automated` is E2375. dcc64 37.0, 2026-11-29
-  (the warning and the access: dcc32 too).
+  (the warning and the access: dcc32 too). In a RECORD the word
+  `automated` is read as a field name after methods: `E2169 Field
+  definition not allowed after methods or properties` at the word.
+  dcc64 37.0, 2026-12-16.
 - *AST:* tag each member with `{ visibility, strict }`.
 
 ### 11.2.2 The unused private member hint (H2219)

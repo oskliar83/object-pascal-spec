@@ -1701,6 +1701,12 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   'abc}` and `(*$MESSAGE 'abc*)` print `abc`, `{$MESSAGE 'ab}c'}` prints
   `ab` and leaves `c'}` as source text.
 - *W1074 switched off is W1025* - C.2.26.
+- *E2065 is said when the unit's text ends:* an unsatisfied forward or
+  external declaration is reported at its declaration but found only at
+  the end, so it is not the first error the rows after it are cut by
+  (the hints, warnings and E1xxx rows a compile stops printing after its
+  first error): a W/H or E1xxx row past an E2065's line still shows when
+  no other error precedes it. dcc64 37.0, 2026-12-16.
 
 ### 1.3.7 Conditional symbols
 

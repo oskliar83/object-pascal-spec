@@ -148,7 +148,10 @@ class property Instance: TFoo read GetInstance;
   read FI` compiles, and an instance `property Q read FI` is `E2356
   Property accessor must be an instance field or method`). `read FV write
   FV` over a `class var FV` and a `class function
-  GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21.
+  GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21. The other way
+  round, an INSTANCE property reading a `class var` or a `static` class
+  method is E2356 too, at the accessor; a plain (non-static) class method
+  is accepted there. dcc64 37.0, 2026-12-16.
 
 ### 15.1.4 `static` class methods
 

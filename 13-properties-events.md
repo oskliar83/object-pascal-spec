@@ -206,6 +206,12 @@ type
   FI;` (an inherited read-only property becomes writable), `property PI
   index 3;`, `property PI nodefault;`, `property PRO stored False;` all
   compile. dcc64 37.0, 2026-11-29.
+  Where an ancestor declares the name as something else - a method, a
+  field - it is `E2174 'M' not previously declared as a PROPERTY`; in an
+  interface, over an ancestor interface's property, `E2206 Property
+  overrides not allowed in interface type` (dcc64 37.0, 2026-12-16).
+  `read;` / `write;` with no name takes the `;` for one: `E2168
+  Field or method identifier expected` at the token after it.
 - ⚠️ *`W1009 Redeclaration of 'M' hides a member in the base class`*
   (`HIDING_MEMBER`): a property declared WITH a type - a class property,
   an array or indexed one too - whose name finds in the ancestors, by the
@@ -430,7 +436,14 @@ property Items[I: Integer]: TItem read GetItem; default;
   array property does serve `R[0]`.
 - *A class default property is reached through the class name:* `class
   property Items[I: Integer]: TReg read G; default;` with a static `G` makes
-  `TReg[0].Foo` compile. dcc64 37.0, 2026-10-31.
+  `TReg[0].Foo` compile. dcc64 37.0, 2026-10-31. An INSTANCE default
+  property through the class name (`TA[1]`) is `E2233 Property 'Items'
+  inaccessible here`, and an instance of a class with no default property
+  indexed (`A[3]`) is `E2149 Class does not have a default property`.
+  A second `default;` array property under another name is E2131 at its
+  `default` word, in a record too. `default FX` naming a field of the
+  type is `E2003 Undeclared identifier: 'FX'` (a constant member is
+  fine). dcc64 37.0, 2026-12-16.
 - *AST:* `isDefaultArrayProp: true`.
 
 ### 13.1.5 Streaming specifiers: `default`, `nodefault`, `stored`
@@ -526,7 +539,8 @@ end;
 **Semantics & parsing notes**
 
 - ⚠️ *Without `{$VARPROPSETTER ON}`, a `var` setter parameter is a hard error* -
-  `E2282 Property setters cannot take var parameters` (dcc32 37.0).
+  `E2282 Property setters cannot take var parameters` (dcc32 37.0), at the
+  `write` accessor's name (dcc64 37.0, 2026-12-16).
   With the directive on, the same declaration compiles. An `out` parameter
   is the same E2282; a `const` one is an ordinary setter (`procedure
   SetC(const V: Integer)` compiles; dcc64 37.0, 2026-11-29).

@@ -120,7 +120,7 @@ end;
   `inherited M;` and `Z := inherited P;` compile, while a field (`inherited
   F := 1`), a class var, a nested type (`SizeOf(inherited TN)`) or a class
   constant (`inherited K`) is `E2096 Method identifier expected` (dcc64 37.0,
-  2026-10-15).
+  2026-10-15), at the name.
 - ⚠️ *Bare `inherited`* (no name) calls the ancestor method of the **same name**,
   forwarding the **same arguments**. `inherited Foo(x)` names an explicit ancestor method.
 - ⚠️ *Bare `inherited` takes selectors directly:* `inherited.AsExtended` -
@@ -321,7 +321,10 @@ virtual method while remaining polymorphic.
   `TO1.M; virtual` is late-bound through a `^TO1` (prints TO2's), and
   `procedure M; override;` there is not a directive - `override` reads as
   a field after a method: `E2037 Declaration of 'M' differs from previous
-  declaration`, `E2169`.
+  declaration`, `E2169`. An `object`'s method over an ancestor's
+  virtual one must say `virtual` (or `dynamic`) again with the same
+  signature: a plain redeclaration, or a `virtual` one with other
+  parameters, is E2037 at the method (dcc64 37.0, 2026-12-16).
 - *AST:* method `binding ∈ { static, virtual, dynamic }`, `isOverride`.
 
 ### 12.2.2 `dynamic`
@@ -568,7 +571,8 @@ procedure DoIt; override; final;
   - and on a `message` one (`message 8; final;`) - it is `E2351
   Final methods must be virtual or dynamic`, at the word; overriding a
   `final` one is `E2352 Cannot override a final method`. Its place among
-  the directives - last, and never beside `abstract` (E2371): 11.1.3.
+  the directives - last, and never beside `abstract` (E2371, at the
+  `final` word): 11.1.3.
   dcc64 37.0, 2026-10-30.
 - *AST:* `isSealed` on class, `isFinal` on method.
 
