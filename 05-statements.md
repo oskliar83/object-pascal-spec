@@ -216,7 +216,8 @@ Obj.Method;
   object reference, `1 + 2;`, `-I;`, `not B;`, `'abc';`, `@P0;`, `nil;`,
   `PI^;`, `S[1];`, `A[0];` - is `E2014 Statement expected, but expression
   of type 'Integer' found`, naming the expression's type (`'string'` for a
-  string literal, `'Pointer'` for `@P0` and `nil`, `'Char'` for `S[1]`,
+  string literal, `'Char'` for a one-character one - `'a';`, `#65;`,
+  `^A;` -, `'Pointer'` for `@P0` and `nil`, `'Char'` for `S[1]`,
   `'Variant'` / `'OleVariant'` for a Variant variable), whatever `{$X}`
   says (a FUNCTION called as a statement is `{$X-}`'s business, 1.3.1).
   Not so: a Variant's element (`V[0];` is a late-bound call and

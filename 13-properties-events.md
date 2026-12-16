@@ -344,6 +344,12 @@ property Items[I: Integer]: TItem read GetItem; default;
 
 **Semantics & parsing notes**
 
+- *An `object` has no default array property in use:* `O[1]` over an
+  `object` that declares `property Items[I: Integer] ... default;` is
+  `E2016 Array type required` like any other `object` indexed (`O.Items[1]`
+  compiles); a class, an interface and a record take theirs. dcc64 37.0,
+  2026-12-16.
+
 - ⚠️ *Trailing `default`* (after the specifiers) marks the **default array
   property** - distinct from the `default ConstExpr` *value* specifier (13.1.5).
   They are told apart by position/operand: bare `default;` = default array property;

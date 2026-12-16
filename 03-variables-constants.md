@@ -1187,6 +1187,11 @@ reordered, the last one excepted.
   or a typed constant is `E2622 Type identifier expected` (`var T2:
   T;` after `var T := 5;`, `var V: Limit;`, `var V: TC;`), and a routine there is the
   compiler's internal error (dcc64 37.0, 2026-12-11).
+  In a method's `var` section the class's members come first: a field or
+  a property of the class - its own, or an inherited one it sees - hides
+  the type of that name, `F: Text` beside an inherited `property Text`
+  and `G: Byte` beside a field `Byte` are `E2007` as `H: Real` beside a
+  method `Real` is (dcc64 37.0, 2026-12-16).
 - *A var section's own name is in scope at its type.* `var TFoo: TFoo;`
   in a unit's, a program's or a routine's `var` (or `threadvar`) section
   is `E2007 Constant or type identifier expected` at the type, though

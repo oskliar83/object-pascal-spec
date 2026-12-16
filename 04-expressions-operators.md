@@ -1089,8 +1089,10 @@ Both := S1 * S2;
   operator, `S + [1..2] * [2]` and `S + ([1] * [2])` compile. dcc64 37.0,
   2026-12-16.
 - *A record on the left of `in [...]`* is `E2015` at `in` unless its type
-  declares an `Implicit` or an `In` operator whose right operand is no
-  record: the constructor makes no set of records, so `V in [V2]` beside
+  declares an `Implicit` FROM the record (then the elements are `E2001
+  Ordinal type required`) or an `In` operator whose right operand is no
+  record - an `Implicit` into it (`Implicit(A: Integer): TV`) changes
+  nothing: the constructor makes no set of records, so `V in [V2]` beside
   `class operator In(const A, B: TV)` is E2015 while `V in V2` compiles
   (9.3.3). dcc64 37.0, 2026-12-16.
 - `not in` (13.0) is the negated membership test, parsed as the `not`+`in` pair at
@@ -1435,6 +1437,9 @@ if Obj is not TButton then Exit;
 - Parsed as the `is`+`not` token pair at relational level (no new token, §B.4.1).
 - ⚠️ §4.9's type-name rule holds here too: `O is not TFoo and C` is `(O is not
   TFoo) and C` (dcc64 37.0, 2026-09-26).
+- *A left operand `as` does not take* is the row before the value is
+  assigned: `B := P as TObject` for an untyped Pointer P and a Boolean B is
+  `E2015`, not an E2010 for the assignment (dcc64 37.0, 2026-12-16).
 - A second `not` is a unary `not` over the type name: `O is not not
   TObject` is `E2015` at `is`. dcc64 37.0, 2026-12-16.
 - *AST:* `BinaryOp { op: isNot, left, right }` - one node for the compound

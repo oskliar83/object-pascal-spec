@@ -317,6 +317,11 @@ end;
   anonymous `^Integer` there, 4.8). A `var` parameter still needs the
   identical type (`E2033 Types of actual and formal var parameters must be
   identical: PInteger and PInt2`). dcc64 37.0, 2026-11-20.
+- *A variable of a pointer type written in place* is of a type of its own
+  against a `var` parameter: `Q5(PB)` with `PB: ^Byte` for `var X:
+  Pointer` is `E2033 ... Pointer and Pointer` (the anonymous type named
+  `Pointer`), `Q6(PB)` for `var X: PInteger` `PInteger and Pointer`.
+  dcc64 37.0, 2026-12-16.
 - ⚠️ *The `{$T}` state that decides is the one where the value is PASSED.*
   A procedure `F(A: PI2)` declared under `{$T+}` still refuses a `PI`
   under `{$T-}` at the call, and one declared under `{$T-}` takes it from a
@@ -392,6 +397,10 @@ var
     (`'TFI and Text'` for a `file of Byte`). A `const` file parameter is
     6.2.3's conversion: `PC(U)` of an untyped file for `const F: Text` is
     `E2010 Incompatible types: 'Text' and 'file'`. dcc64 37.0, 2026-12-16.
+  - *A file has no members:* `FI.Foo`, `FI.Mode`, `FU.X` and `FT.Y` -
+    a typed file written in place or named, an untyped one, a Text - are
+    `E2018 Record, object or class type required` at the name. dcc64 37.0,
+    2026-12-16.
   - *A file result* is `E2024 Invalid
     function result type`, in every header alike (`function: Text`).
   - *The element type:* `file of file`, and `file of` a named file type,
@@ -468,7 +477,9 @@ var
   `file of Integer`, `Write(F, I + 1)`, `Write(F, K)` of a true constant
   and `Write(F, I, 5)` are E2036 while `Write(F, 'a')`, `Write(F, 1.5)`
   and `Write(F, Integer(D))` are E2010 / E2089 first, and `Write(F, KT)`
-  of a typed constant compiles. `Read(F, 5)` of a typed file is E2008.
+  of a typed constant compiles. `Read(F, 5)` of a typed file is E2008, as are
+  `Read(F, K)` of a true constant and `Read(F, I + 1)` (dcc64 37.0,
+  2026-12-16).
   `Read` / `Readln` of a `Text` (the console too) into what is no variable
   (`Read(T, 1)`, `Read(T, I + 1)`, `Readln(T, K)`, `Readln(5)`) is `E2064
   Left side cannot be assigned to` (5.1.1). `BlockWrite(U, 5, 1)` and

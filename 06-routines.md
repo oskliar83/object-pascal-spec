@@ -640,6 +640,13 @@ procedure Show(Msg: string; Modal: Boolean = True);
   Source; var Dest; Count: NativeInt)` is E2035, `Move(A, B, 1, 2)` and
   `IOResult(1)` E2034, with no `uses` clause or with one (dcc64 37.0,
   2026-12-16).
+  A call through a VALUE of a procedural type - a variable, a field, a
+  parameter, an element of an array of them - counts the same against the
+  type's parameters: `V(1, 2)` and `A[1](1, 2)` for `procedure(X:
+  Integer)` are E2034, `V()` and `A[1]()` E2035 (dcc64 37.0, 2026-12-16).
+  A `cdecl varargs` procedural type takes extra arguments like a varargs
+  routine: `G(1, 2, 'x')` for `function(A: Integer): Integer; cdecl
+  varargs` compiles.
 - In an overload set a parameter left to its default takes no part in the
   ranking, so two overloads may collide at the call alone (`E2251`, 6.3.5).
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*
