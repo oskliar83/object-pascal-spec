@@ -253,7 +253,21 @@ type
   declaration, and a CLASS constructor's or destructor's implementation as
   well - an instance one's implementation (`constructor TC.Create<T>`)
   reports nothing more; an operator's declaration, its implementation
-  being `E2393 Invalid operator declaration`.
+  being `E2393 Invalid operator declaration`. A refused list declares
+  nothing: each use of its names in the heading is `E2003 Undeclared
+  identifier: 'T'` (`function Max<T>(const A, B: T): T` gives E2530 and
+  E2003 on its line; dcc64 37.0, 2026-12-16).
+  - *A method implementation's qualifier* names the type with its
+    declaration's arity and parameter names (16.1.1). A count no type of
+    the name has (`procedure TFoo<T, U>.Clear` for `TFoo<T>`, `procedure
+    TK<K>.Put(const A: K)` for `TK<K, V>`) reads as a unit-level routine
+    with type parameters: E2530 at the qualifier's `<`, and its names
+    undeclared in the heading (E2003 `'K'`). Other names of the right count
+    (`function TL<X>.Get: X` for `TL<T>`) are `E2037 Declaration of
+    'TL<T>' differs from previous declaration`, the type named with its
+    declaration's parameters (`'TK<K,V>'`); dcc's recovery then leaves the
+    routine unentered (E2003 for `Result` and `X` in its body). dcc64 37.0,
+    2026-12-16.
   - a property, which has no such syntax (`property P<T>: T` is E2147 and
     E2029);
   - a `virtual`, `dynamic` or `message` method, or a method of an
