@@ -819,6 +819,15 @@ for var Item in MyList do Process(Item);
   `UnicodeString` and `WideString`, `AnsiChar` over `AnsiString`,
   `ShortString`, `string[N]` (named or inline), `RawByteString`, `UTF8String`
   and any `type AnsiString(cp)` (dcc32 / dcc64 37.0, 2026-10-12).
+- *An array of arrays walks its elements by level kind.* A DYNAMIC array
+  walks its elements, rows included: `for E in J` over `J: array of array
+  of Integer` gives the row (`I` as the variable is `E2010 Incompatible
+  types: 'Integer' and 'array of Integer'`). A STATIC array descends
+  through every static level, named or in place, and stops at a dynamic
+  one: over `array[0..1] of array[0..2] of Integer`, over a two-dimensional
+  `TM` and over `array[0..1] of TRow` with `TRow = array[0..2] of Integer`
+  the element is `Integer`; over `array[0..1] of TDRow` with `TDRow = array
+  of Integer` it is `TDRow` (dcc64 37.0, 2026-12-16).
 - *Element type of an untyped `for var E in` over a collection with no named
   type* (dcc64 37.0, 2026-10-07):
   - `[a, b]` with no range is an **open array constructor**: `['.pas', '.inc']`

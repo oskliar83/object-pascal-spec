@@ -147,7 +147,14 @@ The pairs this rule does not decide, each its own:
   `nil` E2015 of rule 3, `FS = nil` for a string function rule 1's `E2010
   'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15;
 - a **`reference to`** value behaves as an interface but beside a Variant
-  or a pointer, and a **Variant** has its own table (4.2.1).
+  or a pointer, and a **Variant** has its own table (4.2.1);
+- two **enumerations of different types** are `E2010 Incompatible types:
+  'T1' and 'T2'` under all six comparisons, not rule 4's E2008 (a `type
+  T3 = type T1` copy and a subrange of T1 compare with T1); two **objects**
+  of unrelated classes, or two **interfaces** neither of which descends
+  from the other, are `E2010` naming the two types under `=` and `<>`
+  (`O = L` for a TObject descendant pair in no line: `'TList' and
+  'TComponent'`). The row is at the operator. dcc64 37.0, 2026-12-16.
 
 Evidence: a matrix of 52 operands (two or more of every class, a literal
 and a constant of each scalar one) under the 18 binary operators and the 3
