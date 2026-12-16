@@ -542,7 +542,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
 
     | parameter type | default |
     |---|---|
-    | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set) |
+    | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set), converted as an assignment's value: one of another kind is `E2010` at the value (`A: TE = 1` is `'TE' and 'Integer'`, `A: Integer = 'x'` `'Integer' and 'Char'`, `A: TE = f1` `'TE' and 'TF'`, `A: Byte = e1` `'Byte' and 'TE'`), one out of range `E1012` (dcc64 37.0, 2026-12-16) |
     | a pointer, a class, a class reference, an interface | `nil` (`A: IInterface = nil`) - the one constant such a type has |
     | PChar | `nil` only: a string or character constant is an address - `= 'abc'`, `= 'a'`, `= KS` of a true constant and a `PAnsiChar`'s `= 'abc'` are `E2026 Constant expression expected` (dcc64 37.0, 2026-12-15) |
     | a dynamic array | `nil` (`A: TArray<Integer> = nil`), or the EMPTY `[]`, which is its `nil`: `A: TArray<Integer> = []`, `A: TDA = []` and an alias of it, `const A: TStringDynArray = []`, `const A: TArray<TR> = []` for a record TR, `A: TG<Integer>.TArr = []`. A `[...]` with elements is E2026 whatever they are (`[1]`, `[1, 2, 3]`, `[X]` and `[XS]` for true constants X, XS), and so is a typed constant of the array type (`= DefArr`); `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` |

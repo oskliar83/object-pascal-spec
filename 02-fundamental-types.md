@@ -264,6 +264,10 @@ the 2009 Unicode migration.
   `UCS4Char = Cardinal;` is an INTEGER type (7.1.7). With `D: UCS2Char` and
   `C: UCS4Char`, `D := 'a'` compiles and `C := 'a'` is `E2010 Incompatible
   types: 'Cardinal' and 'Char'`. dcc64 37.0, 2026-10-31.
+- *`WideChar` is named `'Char'` in a message,* whatever the declaration
+  says: `W := AC` over `W: WideChar` (or `UCS2Char`) is `E2010 Incompatible
+  types: 'Char' and 'AnsiChar'`, `I := W` `'Integer' and 'Char'` (dcc64
+  37.0, 2026-12-16).
 
 - ⚠️ *Version-sensitive aliasing:* before Delphi 2009 `Char = AnsiChar` (1 byte);
   from 2009 `Char = WideChar` (2 bytes): `Char` is resolved per compiler
