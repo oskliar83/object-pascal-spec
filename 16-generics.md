@@ -1067,6 +1067,20 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
     `Max(1, 3000000000)`, `Max(1, I64)` and `Max(1.5, D)` of a real
     literal and a Double; `Max(C, 'a')` of a Char and `'a'`, `Max(1.5,
     2.5)` compile. `Max(nil, nil)` infers `Pointer`.
+  - *The type a literal gives `T`* is fixed by its value (dcc32 and dcc64
+    37.0, 2026-12-16): an integer literal in -128..-1 is a ShortInt, in
+    128..255 a Byte, in -32768..-129 a SmallInt, in 32768..65535 a Word,
+    below -32768 an Integer, in 2^31..2^32-1 a Cardinal, past that an Int64
+    - and one in 0..127, in 256..32767 or in 65536..2^31-1 is a type of its
+    own that no variable has. So `Max(B, 200)`, `Max(B, 255)`, `Max(SI,
+    -1)`, `Max(SM, -200)`, `Max(W, 40000)`, `Max(I, -100000)`, `Max(C,
+    3000000000)`, `Max(I64, 5000000000)` compile, and `Max(B, 1)`, `Max(SI,
+    1)`, `Max(W, 300)`, `Max(SM, 300)`, `Max(I, 100000)` are E2532; two
+    literals infer only within one class (`Max(200, 128)`, `Max(-200,
+    -300)`, `Max(300, 400)` compile, `Max(200, 300)` and `Max(-1, 5)` are
+    E2532). A real literal is an Extended: `Max(1.5, E)` of an Extended
+    compiles, against a Double it is E2532 - on Win64 too, where Extended
+    has Double's size. A true constant is typed like its literal.
   - *Inference sees `T` directly or as an open array's element, and does
     NOT look inside an instance of another generic:* `First([1, 2])`
     against `First<T>(const A: array of T)` infers Integer; `FirstD(A)`
