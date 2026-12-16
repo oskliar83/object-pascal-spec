@@ -635,7 +635,18 @@ procedure Show(Msg: string; Modal: Boolean = True);
   P(A, 2)`, `O.M(1)` for `M(A, B: Integer; C: Integer = 0)`. The arguments the
   parameters take are typed first: one of another type is `E2010` and no count
   is given (`O.SetX('a', 2)`, `O.M('a')`, `O.M('a', 'b', 3, 4)`). dcc64
-  37.0, 2026-12-11.
+  37.0, 2026-12-11. A routine System declares and nothing nearer hides
+  (3.3.2 step 7) is such a set too: `Move(A, B)` against `Move(const
+  Source; var Dest; Count: NativeInt)` is E2035, `Move(A, B, 1, 2)` and
+  `IOResult(1)` E2034, with no `uses` clause or with one (dcc64 37.0,
+  2026-12-16).
+  A call through a VALUE of a procedural type - a variable, a field, a
+  parameter, an element of an array of them - counts the same against the
+  type's parameters: `V(1, 2)` and `A[1](1, 2)` for `procedure(X:
+  Integer)` are E2034, `V()` and `A[1]()` E2035 (dcc64 37.0, 2026-12-16).
+  A `cdecl varargs` procedural type takes extra arguments like a varargs
+  routine: `G(1, 2, 'x')` for `function(A: Integer): Integer; cdecl
+  varargs` compiles.
 - In an overload set a parameter left to its default takes no part in the
   ranking, so two overloads may collide at the call alone (`E2251`, 6.3.5).
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*
@@ -647,8 +658,12 @@ procedure Show(Msg: string; Modal: Boolean = True);
   still due gives `E2029 Expression expected but ')' found` (`G(True, 1,)`
   with two defaults), no default on the last parameter or an overloaded
   callee gives `E2034 Too many actual parameters` (`P(1, 2,)`, `H(1, 2,,)`),
-  an empty slot anywhere else is E2029 (`H(,)`, `H(1,,2)`), and an index list
-  never takes it (`X[0,]` is E2029).
+  an empty slot anywhere else is E2029 (`H(,)`, `H(1,,2)`) while it
+  stands within the parameter list, and E2034 once it stands past the last
+  parameter of the set's longest routine: `K(1,, 2)` and `K(1,,)` for a
+  one-parameter K, `H(1, 2,, 3)` and, over overloads of two parameters at
+  most, `H2(1, 2,,)` are E2034, `H2(1,,)` E2029 (dcc64 37.0, 2026-12-16).
+  An index list never takes it (`X[0,]` is E2029).
 
 ### 6.2.6 Open array & `array of const` parameters
 
@@ -2793,7 +2808,10 @@ type
   identical type (E2033). The ranking among them for an overloaded call is
   6.3.6 (*Procedural values*). dcc64 37.0, 2026-11-06.
   - *Which row a mismatch gives* - the checks run in one order and the
-    first that fails is the row, at the assignment's or the argument's line:
+    first that fails is the row, at the assignment's or the argument's line
+    (a typed constant's value alike: `const C: procedure = Pr` for a
+    `Pr(X: Integer)` is E2009 'Parameter lists differ', dcc64 37.0,
+    2026-12-16):
     1. the RESULT: a function for a procedure type, a procedure for a
        function type, or two results not identical are `E2010` naming the two
        results, with `'procedure, untyped pointer or untyped parameter'` for a
@@ -2852,6 +2870,22 @@ type
     argument for a parameter that is not procedural (`TakeI(H)` with `TakeI(A:
     Integer)`). A PROCEDURAL target takes the routine as a value instead (`P
     := G`, `TakeP(G)`). dcc64 37.0, 2026-11-14.
+  - *A value that needs arguments* there is a call missing them: `E2035
+    Not enough actual parameters`, at the name. So for a variable, a
+    field, a parameter or a property of a procedural type whose first
+    parameter has no default (`N: TNotifyEvent`, `P: procedure(X:
+    Integer)`, `OnQuery: function(Sender: TObject): Boolean of object`):
+    the statement `N;` / `A.OnClick;`, every operand (`N is TObject`, `P
+    = nil`, `A.OnClick = nil`, `A.OnQuery = True`, `not A.OnQuery`), the
+    value of an assignment to anything that is not procedural (`B :=
+    A.OnQuery`, `I := P`, `Ptr := N` for a Pointer, `V := N` for a
+    Variant) and an argument of `Writeln`. Its value is read - no row - by
+    an assignment to a procedural or `reference to` type (`N2 :=
+    A.OnClick`, `R := A.OnClick`), by `Assigned`, `@` and an argument for
+    a procedural or an untyped parameter. A constructor named through its
+    type gives a value as a function does: `R := TR.Create` and `C :=
+    TC.Create` for `Create(A: Integer)` are E2035, as `TR.Create;` is.
+    dcc64 37.0, 2026-12-16.
   - *The value a statement reads* is one too: the condition of an `if`, a
     `while`, a `repeat` and an if-expression, the selector of a `case`, both
     bounds of a `for`, an index (and a parenthesized operand, a set element,

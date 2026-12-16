@@ -350,6 +350,12 @@ property Items[I: Integer]: TItem read GetItem; default;
 
 **Semantics & parsing notes**
 
+- *An `object` has no default array property in use:* `O[1]` over an
+  `object` that declares `property Items[I: Integer] ... default;` is
+  `E2016 Array type required` like any other `object` indexed (`O.Items[1]`
+  compiles); a class, an interface and a record take theirs. dcc64 37.0,
+  2026-12-16.
+
 - ⚠️ *Trailing `default`* (after the specifiers) marks the **default array
   property** - distinct from the `default ConstExpr` *value* specifier (13.1.5).
   They are told apart by position/operand: bare `default;` = default array property;
@@ -408,7 +414,10 @@ property Items[I: Integer]: TItem read GetItem; default;
   (`M[i, j]` = `M[i][j]`): `S[1][2]` is `E2035 Not enough actual parameters`,
   `S[1, 2, 3]` `E2034 Too many actual parameters`, and the result is indexed
   with a bracket of its own - `N[1, 2][3]` over a `string` property is a
-  `Char` (dcc64 37.0, 2026-09-30).
+  `Char` (dcc64 37.0, 2026-09-30). The property named holds the same
+  (`O.Cells[1]` E2035, `O.Cells[1, 2, 3]` E2034), and so does one index of
+  two wherever the value goes (`I := A[1]` and `Writeln(A[1])` over
+  `Cells[R, C]`: E2035). The row stands at the bracket. dcc64 37.0, 2026-12-16.
 - ⚠️ *The comma list does not cross from an array into a default property:*
   over `A: array[0..3] of TCells`, `A[0, 1]` is `E2016 Array type required` -
   the array's normalisation (8.1.2) runs out at the element, which is not an

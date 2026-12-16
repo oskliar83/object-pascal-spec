@@ -677,6 +677,11 @@ type
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
   `S.ToUpper`) resolves through the active helper. Syntactically it is an
   ordinary `Designator` member access on a literal/expression.
+  An integer LITERAL takes the helper of its own type, the narrowest of
+  ShortInt, Byte, SmallInt, Word, Integer, Cardinal, Int64 that holds it -
+  not Integer's: beside a helper for Integer alone `5.Twice` and `(5).Twice`
+  are `E2018`, `40000.A4` too (a Word); beside one for ShortInt `5.A1`
+  compiles and `5.A4` is `E2003` (dcc64 37.0, 2026-12-16).
 - ⚠️ *The target is a TYPE, not a name*, and a helper applies to exactly
   that type under each of its names:
   - *The names of one intrinsic type.* A `record helper for Cardinal`
