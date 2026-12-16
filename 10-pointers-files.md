@@ -142,16 +142,30 @@ type
   (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
   2026-11-29.
 - ⚠️ *The literal 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
-  An integer constant written with literals alone that folds to 0 (`0`,
-  `(0)`, `0 + 0`, `1 - 1`, `300 - 300`) goes to the untyped Pointer, to
+  An integer constant EXPRESSION that folds to 0 (`0`, `(0)`, `0 + 0`,
+  `1 - 1`, `300 - 300`, `K0 + 0`, `Integer(0)`) goes to the untyped Pointer, to
   every typed pointer and to PChar, at every place a value goes to a
   target - `P := 0`, `PI := 0`, `PC := 0`, an argument (`PP(0, 0)`
   reports each), a result, an initializer - and each is W1013, at the token
-  after the constant. A named `K0 = 0`, `Integer(0)` and any other
-  integer are `E2010`; `Pointer(0)` and `nil` say nothing; a class, an
+  after the constant. A BARE constant name (`K0` over `K0 = 0`) and every
+  integer that folds to another value (`5`, `-1`, `Integer(5)`, `Ord('a')`,
+  `SizeOf(I)`, `High(Byte)`) are `E2010 Incompatible types: 'Pointer' and
+  'Integer'` (`NativeInt(5)` names `'Int64'` on Win64; dcc64 37.0,
+  2026-12-16, which corrected an earlier `Integer(0)` here); `Pointer(0)` and `nil` say nothing; a class, an
   interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0,
   2026-11-28. A comparison takes no such 0: `P = 0` is `E2015` (dcc64 37.0,
   2026-11-29).
+- *An in-place pointer type is named 'Pointer'.* `PD: ^Double` is
+  reported as `'Pointer'` (never as a character pointer), and like a named
+  typed pointer it takes no Integer, Double, record, class, string, Boolean,
+  Variant, Char, PChar or other typed pointer: `PD := D` is `E2010
+  Incompatible types: 'Pointer' and 'Double'`, `D := PD` `'Double' and
+  'Pointer'`. Its comparisons follow 4.5's table: `PD = D` E2008, `PD = I`
+  E2015, `PD = O` `E2010 'Pointer' and 'TObject'`, `PD = S` `E2010 'string'
+  and 'Pointer'` (dcc64 37.0, 2026-12-16).
+- `nil^` is `U^`: an untyped variable, `I := nil^` `E2010 Incompatible
+  types: 'Integer' and 'procedure, untyped pointer or untyped parameter'`
+  for every target (dcc64 37.0, 2026-12-16).
 - An untyped `Pointer` has no `Inc` / `Dec` and no pointer arithmetic
   (10.1.4). When two TYPED pointers are one type, assign and compare is
   10.1.5.
@@ -374,6 +388,13 @@ var
     the assignment's own rule would say E2010; a record or a static array
     holding a file copies as a whole (`R1 := R2` compiles), and `T = T2` is
     E2008.
+  - *Assignment FROM a file* to anything else is `E2010`, and a file type
+    written in place is named by its kind, not its text: `'Text'` for
+    `file of T` (and `Text`), `'file'` for an untyped `file` - `S := F`
+    over `F: file of Integer` is `E2010 Incompatible types: 'string' and
+    'Text'`, `O := U` over `U: file` `'TObject' and 'file'`; a named file
+    type keeps its name (`I := FN` over `FN: TFI` is `'Integer' and
+    'TFI'`), and a ShortString target is `E2008` (dcc64 37.0, 2026-12-16).
   - *A value parameter* of a file type (`procedure P(F:
     TextFile)`) is `E2002 File type not allowed here` in every header: a
     method's declaration and its implementation, a forward and its body,

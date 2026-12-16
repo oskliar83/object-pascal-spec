@@ -201,6 +201,18 @@ type
   dereferenced before `[` as at the root (10.1.1): `AO[1][0]` and `AO[1, 0]`
   over `AO: array[0..3] of PObjs`, `PObjs = ^TObjs`, are `TObjs`' element
   (dcc32 / dcc64 37.0, 2026-10-12).
+- ⚠️ *A row is its declaration's own unnamed type.* The inner array of
+  `array of array of T` or `array[A] of array[B] of T` is declared once, in
+  that declaration: two rows of ONE declaration are compatible
+  (`J[0] := J[1]`), a row of another declaration with the same text is not -
+  `J[0] := K[0]` is `E2008 Incompatible types`, and a row against a NAMED
+  array type of the same text is `E2010 Incompatible types: 'TD' and 'array
+  of Integer'` either way round. "One type" above is the spelling, not the
+  identity: two named two-dimensional types of one text are two types (`A
+  := C` over `T2 = array[0..1, 0..2] of Integer; T2c = array[0..1, 0..2] of
+  Integer` is `E2010 Incompatible types: 'T2' and 'T2c'`), and a row of the
+  comma form against a row of another declaration is E2008 (dcc64 37.0,
+  2026-12-16).
 
 ---
 
@@ -409,6 +421,12 @@ begin
 - An alias of a dynamic array type has the form too: `TBytes` is
   `TArray<Byte>` is `array of T` (`TBytes.Create($EF, $BB, $BF)`,
   `TArray<TGUID>.Create(...)`).
+- Each argument is converted to the ELEMENT type as by an assignment
+  (5.2.1): `TD.Create(1, 'a')` over `TD = array of Integer` is `E2010
+  Incompatible types: 'Integer' and 'Char'` at the `'a'`, `TDD.Create(D)`
+  over `TDD = array of array of Integer` and `D: TD` is `E2010 Incompatible
+  types: 'array of Integer' and 'TD'` (the element is the declaration's
+  unnamed row, 8.1.2). dcc64 37.0, 2026-12-16.
 
 ---
 

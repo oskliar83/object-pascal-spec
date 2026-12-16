@@ -519,7 +519,7 @@ Caption := if Connected then 'Online' else 'Offline';
   | text | `string` when a side is a string, a Char or a literal (`'a' else 'bc'`, `A else 'x'`, `'x' else A` - the literal does NOT take the AnsiString's type here, unlike `+`); a Char value with a one-character literal stays Char (`Ch else 'x'`; `Ch else 'xy'` is string); WideString beside a WideString (`A else WS`) |
   | `nil` | the other branch's type (`nil else Ob2` TO2, `Ob1 else nil` TO1); `nil else nil` Pointer |
   | two classes | the ancestor, in either order (`Ob2 else Ob1` and `Ob1 else Ob2` are TO1); of two neither descending from the other their nearest common ancestor (`C1 else C2` of two TB descendants TB, a TB grandchild with a TB child TB, unrelated classes TObject) |
-  | a set constructor | the other branch's set type (`St else [e1]` TES) |
+  | a set constructor | the other branch's set type (`St else [e1]` TES); two set constructors a set, which no target type makes an array (`D := if C then [1] else [2]` and `D := if C then [] else []` are `E2010 'TD' and 'Set'`), and beside a dynamic array no common type (`D else [1]` 'TD' and 'Set', `[1] else D` 'Set' and 'TD'; dcc64 37.0, 2026-12-16) |
   | an integer with a real; an integer with a Char or a string; a Currency with an integer | `E2010`, in either order, constants and variables alike, assigned or inferred (`if C then I else D`, `if C then D else I`, `if C then 1 else 'x'`, `if C then Ch else 1`) |
   | a Boolean, an enumeration, a Variant or a pointer with an integer; a Boolean or a real with a Char; two enumerations of other types | `E2010` the same (`I else B` 'Integer' and 'Boolean', `E else I` 'TE' and 'Integer', `E else F` 'TE' and 'TF', `B else Ch`, `D else Ch`, `I else V`, `I else P`, `I else nil` 'Integer' and 'Pointer'); a real with a Currency meets |
 
@@ -819,6 +819,15 @@ for var Item in MyList do Process(Item);
   `UnicodeString` and `WideString`, `AnsiChar` over `AnsiString`,
   `ShortString`, `string[N]` (named or inline), `RawByteString`, `UTF8String`
   and any `type AnsiString(cp)` (dcc32 / dcc64 37.0, 2026-10-12).
+- *An array of arrays walks its elements by level kind.* A DYNAMIC array
+  walks its elements, rows included: `for E in J` over `J: array of array
+  of Integer` gives the row (`I` as the variable is `E2010 Incompatible
+  types: 'Integer' and 'array of Integer'`). A STATIC array descends
+  through every static level, named or in place, and stops at a dynamic
+  one: over `array[0..1] of array[0..2] of Integer`, over a two-dimensional
+  `TM` and over `array[0..1] of TRow` with `TRow = array[0..2] of Integer`
+  the element is `Integer`; over `array[0..1] of TDRow` with `TDRow = array
+  of Integer` it is `TDRow` (dcc64 37.0, 2026-12-16).
 - *Element type of an untyped `for var E in` over a collection with no named
   type* (dcc64 37.0, 2026-10-07):
   - `[a, b]` with no range is an **open array constructor**: `['.pas', '.inc']`

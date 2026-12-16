@@ -327,7 +327,9 @@ C := S[0];      // first char when zero-based
   `Char` (WideChar) only for `string` / `UnicodeString` and `WideString`: an
   `AnsiString`, a `ShortString`, a `string[N]`, a code-page string
   (`RawByteString`, `UTF8String` - `type AnsiString(cp)`) and a distinct
-  `type AnsiString` all index to **`AnsiChar`**. It decides overloads: with
+  `type AnsiString` all index to **`AnsiChar`**, which no `Char` takes: `C
+  := A[1]` and `C := Sh[1]` over a Char `C` are `E2010 Incompatible types:
+  'Char' and 'AnsiChar'`, like `C := AC` (dcc64 37.0, 2026-12-16). It decides overloads: with
   `F(C: WideChar)` declared before `F(C: AnsiChar)`, `F(A[1])` of an
   AnsiString calls the AnsiChar one, `F(U[1])` of a string the WideChar one
   (dcc64 37.0, 2026-10-12); a PAnsiChar's

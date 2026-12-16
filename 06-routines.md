@@ -542,7 +542,7 @@ procedure Show(Msg: string; Modal: Boolean = True);
 
     | parameter type | default |
     |---|---|
-    | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set) |
+    | an ordinal, an enumeration, Char, a real, a string, a set | a constant expression of the type (`['a'..'z']`, `[e1]` for a set), converted as an assignment's value: one of another kind is `E2010` at the value (`A: TE = 1` is `'TE' and 'Integer'`, `A: Integer = 'x'` `'Integer' and 'Char'`, `A: TE = f1` `'TE' and 'TF'`, `A: Byte = e1` `'Byte' and 'TE'`), one out of range `E1012` (dcc64 37.0, 2026-12-16) |
     | a pointer, a class, a class reference, an interface | `nil` (`A: IInterface = nil`) - the one constant such a type has |
     | PChar | `nil` only: a string or character constant is an address - `= 'abc'`, `= 'a'`, `= KS` of a true constant and a `PAnsiChar`'s `= 'abc'` are `E2026 Constant expression expected` (dcc64 37.0, 2026-12-15) |
     | a dynamic array | `nil` (`A: TArray<Integer> = nil`), or the EMPTY `[]`, which is its `nil`: `A: TArray<Integer> = []`, `A: TDA = []` and an alias of it, `const A: TStringDynArray = []`, `const A: TArray<TR> = []` for a record TR, `A: TG<Integer>.TArr = []`. A `[...]` with elements is E2026 whatever they are (`[1]`, `[1, 2, 3]`, `[X]` and `[XS]` for true constants X, XS), and so is a typed constant of the array type (`= DefArr`); `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` |
@@ -2808,10 +2808,27 @@ type
     5. the first parameter of another TYPE: `E2010` naming the target's
        parameter type and the value's (`'Integer' and 'string'`).
     A result mismatch so wins over a list of another length, and two lists
-    of one length and mode name their first differing pair. A method named
-    through its TYPE (`PM := TC.M` for an instance method) is `E2010
-    'Procedure of object' and 'Procedure'`. A `reference to` side follows
-    17.1.1.
+    of one length and mode name their first differing pair. An INSTANCE
+    method named through its TYPE is a plain routine without its `Self`:
+    to an `of object` or a `reference to` target of its own parameter
+    list it is `E2010 '<target>' and 'Procedure'` (`PM := TC.M` is
+    `'Procedure of object' and 'Procedure'` for an in-place target, `FM :=
+    TC.F` `'TFM' and 'Procedure'`, `Rf := TC.M` `'TRef' and 'Procedure'`),
+    to one of another list the E2009 above; a CLASS or a static method so
+    named compiles. An in-place procedural type is named `'Procedure'`
+    (procedure or function alike) or `'Procedure of object'` in these rows
+    (`P := [1]` over `P: procedure` is `E2010 Incompatible types:
+    'Procedure' and 'Set'`, `P := 3` `'Procedure' and 'Integer'`). dcc64
+    37.0, 2026-12-16. A `reference to` side follows 17.1.1.
+  - *`@` of a routine or of a procedural variable* is the untyped
+    `Pointer` of `@X` (10.1.5), not the routine: under `{$T-}` it goes to
+    a Pointer, a class, a class reference and a PLAIN procedural type, and
+    to an `of object` or `reference to` type, a scalar, a string, a record
+    or a Variant it is `E2010 '<target>' and 'Pointer'` (`PM := @P0`, `Rf
+    := @P0`, `I := @P0`); under `{$T+}` the object and the plain
+    procedural type join them (`P := @P0` is `E2010 'Procedure' and
+    'Pointer'`) and a Pointer and a class reference still take it. `Addr(P0)`
+    is untyped under both. dcc64 37.0, 2026-12-16.
   - *A target that is not procedural* calls the value (the note below): a
     procedure named, or a variable of a procedure type, leaves nothing and is
     `E2010 '<target>' and 'procedure, untyped pointer or untyped

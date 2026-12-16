@@ -693,6 +693,9 @@ Lbl := Sender as TLabel;              // checked: raises EInvalidCast on mismatc
   string, an enumeration, a pointer, the literal `nil`, a class-reference
   value, a record, a Variant, an array, a procedure value that takes no
   parameters (`I is TObject`, `nil is TObject`, `R as TObj`, `V is TObj`).
+  The E2015 is the expression's only row: `O := P as TObject` for a
+  Pointer, an Integer, a class reference or a Variant `P` says no
+  assignment E2010 besides (dcc64 37.0, 2026-12-16).
   A procedure or method value that takes parameters is read as a call
   missing them: `N is TObject` for a `TNotifyEvent` is `E2035 Not enough
   actual parameters`. Beside an object or an
