@@ -827,12 +827,15 @@ type
   | `class` | `E2511 Type parameter 'T' must be a class type`: an interface, a record | a class |
   | `record` | `E2512 Type parameter 'T' must be a non-nullable value type`: `string`, a class | a record, `Integer` |
   | `constructor` | `E2513 Type parameter 'T' must have one public parameterless constructor named Create`: a record, an `object` (with a constructor of its own or not), an interface, a dispinterface, an anonymous-method type (`reference to procedure`, itself an interface) | everything else: a class - whatever constructors it declares, below - a class reference, `Integer`, `Double`, `string`, `Variant`, an enumeration, a set, a dynamic array, a typed pointer, `Pointer`, a plain procedural type |
-  | a class type | `E2515 Type parameter 'T' is not compatible with type 'TBase'` | the class and its descendants |
+  | a class type | `E2515 Type parameter 'T' is not compatible with type 'TBase'`: a class that does not descend from it (TObject), an interface, a record, an `object`, a number, a Boolean, a character, an enumeration, a set, any string (ShortString too), Variant, a static or dynamic array, a typed pointer (PChar), a plain or `reference to` procedural type, `TClass` | the class and its descendants |
   | an interface type | `E2514 Type parameter 'T' must support interface 'IFoo'` | what implements it - below |
   | `unmanaged` | `E2668 Type parameter 'T' must be a unmanaged type` (dcc's grammar) | below |
 
   A class reference is the only kind `constructor` is written for; that
-  the non-class types of its row pass is a compiler gap, not a rule.
+  the non-class types of its row pass is a compiler gap, not a rule. For
+  a class type `T: TBase`, dcc64 37.0 also accepts the untyped `Pointer`
+  and a class reference to TBase (`TCR = class of TBase`), while `TClass`
+  is E2515 - read as compiler gaps, not rules (dcc64 37.0, 2026-12-16).
 - ⚠️ *`constructor` asks nothing of the class's own constructors.* Every
   class meets it, since `TObject.Create` is always inherited, and
   `T.Create` in the generic's body is bound to a parameterless `Create`,
