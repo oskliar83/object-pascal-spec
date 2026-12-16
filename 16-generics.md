@@ -908,6 +908,21 @@ type
   `constructor`: `T.Create` under `T: TBaseItem` and under `T: class` are
   both E2568 (dcc32 37.0, 2026-12-11).
 
+  The operator and cast rows hold for every T that no `class`, class type
+  or interface makes a reference - none, `record`, `unmanaged`, a lone
+  `constructor` (dcc64 37.0, 2026-12-16): every binary operator but `=`
+  and `<>` is E2015 at it, whatever the other operand (`A < B`, `A * B`,
+  `A > I` and `I <= A` of an Integer, `A div 2`, `A in [1]`), and so are
+  unary `not`, `-` and `+` and `A = nil` / `nil <> A`. A cast to or from T
+  is E2089 under none and a lone `constructor` (`T(O)`, `T(I)`,
+  `Integer(A)`, `TObject(V)`); under `record` and `unmanaged` dcc takes
+  `T(O)` and `TObject(A)` - read as a compiler gap, not a rule. A value of
+  another type assigned to a T is `E2010 Incompatible types: 'T' and
+  'TObject'` under none, `class` and a class type alike (`V := B` of a
+  TBase under `T: TBase`, `V := I` of an Integer, `V := nil` under none:
+  `'T' and 'Pointer'`); under `class` `V := nil` compiles, and under
+  `record` dcc takes `V := I` - a compiler gap again.
+
   Under `class` the members are those of System's TObject, not of a
   `TObject` the `uses` clause names (11.1.1): a reference type is a class
   and every class descends from it.
