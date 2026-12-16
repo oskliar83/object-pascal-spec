@@ -388,6 +388,13 @@ var
     the assignment's own rule would say E2010; a record or a static array
     holding a file copies as a whole (`R1 := R2` compiles), and `T = T2` is
     E2008.
+  - *Assignment FROM a file* to anything else is `E2010`, and a file type
+    written in place is named by its kind, not its text: `'Text'` for
+    `file of T` (and `Text`), `'file'` for an untyped `file` - `S := F`
+    over `F: file of Integer` is `E2010 Incompatible types: 'string' and
+    'Text'`, `O := U` over `U: file` `'TObject' and 'file'`; a named file
+    type keeps its name (`I := FN` over `FN: TFI` is `'Integer' and
+    'TFI'`), and a ShortString target is `E2008` (dcc64 37.0, 2026-12-16).
   - *A value parameter* of a file type (`procedure P(F:
     TextFile)`) is `E2002 File type not allowed here` in every header: a
     method's declaration and its implementation, a forward and its body,
