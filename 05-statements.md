@@ -607,7 +607,13 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     routine;
   - `E2064 Left side cannot be assigned to` for a `const` parameter;
   - `E2032 For loop control variable must have ordinal type` for a real
-    counter;
+    counter, and for an untyped inline counter (`for var Z := 1 to 2.5`)
+    whose type would come from a bound that is no ordinal - a real, a
+    string, a pointer, a Variant, a procedure's value - on EITHER side
+    (dcc64 37.0, 2026-12-17);
+  - `E1019` for a constant of any kind as the counter - a true constant
+    (`const C = 1`, a real's or a string's as well) and an enumeration's
+    value (the latter with `E2064` too), in `for C in ...` the same;
   - a unit/program-level variable is only `W1019` (same text) inside a
     routine, and silent as the counter of a loop in the main program block -
     the whole rule is *W1019* below.
@@ -794,7 +800,8 @@ for var Item in MyList do Process(Item);
   record that has none, does not compile (dcc64 37.0: `F2084 Internal
   Error`). A collection that is no candidate at all - an `Integer`, `nil`
   (typed `Pointer`) - is `E2430 for-in statement cannot operate on
-  collection type 'Integer'`; a TYPE written as the collection (`for X in
+  collection type 'Integer'` (a variable of a pointer type written in
+  place, `P: ^Integer`, names 'Pointer' - dcc64 37.0, 2026-12-17); a TYPE written as the collection (`for X in
   TArray<Integer> do`) is `E2029 '(' expected but 'DO' found`. Every scalar
   and pointer is such a non-candidate, named by its type: Char, Boolean,
   Variant, Double, an enumeration, `PChar` ('PWideChar'), `PInteger`,
