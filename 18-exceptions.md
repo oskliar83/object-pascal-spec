@@ -139,6 +139,11 @@ end;
   (`TArr = array of Integer`, `on E: TArr`) is the ordinary `E2021`. dcc64
   37.0, 2026-12-01, each form probed alone as `try except on E: <form> do ;
   end` in a routine body.
+  A handler without its `do` (`on E: Exception Zork1;`) is `E2029 'DO'
+  expected but identifier 'Zork1' found`, and dcc reads nothing more of the
+  `try` statement: no error inside the rest of its except part is reported
+  (`Zork1` is not E2003), while the statements after its `end` are checked
+  as usual (`Zork2;` after it is E2003). dcc64 37.0, 2026-12-17.
   ⚠️ A
   compiler defect, not part of the rule: a routine with `try except on X:
   EGen<Integer> do ; end` stops dcc64 37.0 with `F2084 Internal Error:
