@@ -150,7 +150,11 @@ The pairs this rule does not decide, each its own:
 - a **function value** with no parameters is called, and its RESULT is
   the operand: `F = nil` for `F: function: Integer` is the integer-beside-
   `nil` E2015 of rule 3, `FS = nil` for a string function rule 1's `E2010
-  'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15;
+  'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15. A
+  `function: Integer of object` and a `reference to function: Integer` are
+  called alike: `F = nil`, `nil = F`, `F <> nil` are E2015, `F = 1` and `F +
+  1` compile; one returning a Pointer or a class compares with `nil`. dcc32
+  37.0, 2026-12-17;
 - a **record written in place** (`R: record X: Integer end`) declares no
   operator: every operator over it is `E2015`, `nil = R`, `R = R2`, `R =
   1`, `R + 1`, `not R`, `R in [1]` and `Inc(R)` alike; beside a long

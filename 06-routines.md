@@ -959,6 +959,17 @@ function Area(C: TCircle): Double; overload;
   is no overloaded version of 'F' that can be called with these arguments`;
   with no single best one `E2251 Ambiguous overloaded call to 'S'` (`S(1, 1)`
   against `S(X: Single; Y: Integer)` and `S(X: Integer; Y: Single)`).
+  - ⚠️ *Fewer arguments than every candidate requires* is E2250 whatever
+    the parameters and the arguments are: `TK.F([1])` over `F(const A:
+    string; const B: array of const)` and `F(const A: string; const B:
+    array of const; const C: TFormatSettings)`, `S.Join(1)`. A lone routine
+    saying `overload` is such a set too: `S.Format([1])` and `S.Format(1)`
+    (TStringHelper declares one `Format`, with `overload`) are E2250, not
+    E2035. Named with no arguments where a VALUE is due (`S := S.Substring`,
+    `I := K.M` over `M(X: Integer)` and `M(X, Y: Integer)`, `I :=
+    S.IndexOf`), a method set with no parameterless member is E2250 too; one
+    with one (`I := K.N`, `S := S.Trim`) is its call. dcc32 37.0,
+    2026-12-17.
 - The result type is no part of an overload's identity (6.3.2) and none of the
   choice; a parameter left to its default takes no part in the ranking
   (6.3.5); a distinct type (`type Integer`, 2.5.1) is another type - a
@@ -1292,6 +1303,17 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `'S1'`). A constructor named bare in a method (`Create;`) is `E2382 Cannot
     call constructors using instance variables` instead; `TC.Create;` with
     `Create(X: Integer)` is E2035.
+  - *A constructor named through its class with no arguments* takes the
+    set of THAT class, walked up as above: with `TN = class constructor
+    Create(AValue: Integer); end`, `TN.Create;`, `N := TN.Create`, and through
+    a class reference `C: TAC` (`TAC = class of TA`, `TA.Create(X:
+    Integer); virtual`) `C.Create;` and `O := C.Create` are all `E2035 Not
+    enough actual parameters` - TN's `Create` hides TObject's parameterless
+    one. A level declaring only a `class constructor Create` hides nothing
+    (15.1.5): `TA.Create;` then calls TObject's. An overloaded set with no
+    parameterless member is E2250, one with one compiles (`TG = class(TB)
+    constructor Create(S: string); overload; end`, TB with `Create;
+    overload; virtual;`: `TG.Create` compiles). dcc32 37.0, 2026-12-17.
   - ⚠️ *Where a constructor named through Self is E2382* (dcc64 37.0,
     2026-12-02): a constructor of the class, an ancestor's or a record's,
     named bare (`Create;`, `Create(1);`, `X := Create;`), as `Self.Create`
