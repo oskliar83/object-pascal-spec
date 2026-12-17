@@ -264,7 +264,12 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   compiles), but `[const I: Integer]` over `GetA(I: Integer)` and `[I:
   Integer]` over `GetC(const I: Integer)` are `E2008 Incompatible types`;
   `[I: Integer = 0]` is E2008 over `GetA(I: Integer)` and compiles over
-  `GetD(I: Integer = 0)`. dcc64 37.0, 2026-11-29.
+  `GetD(I: Integer = 0)`. dcc64 37.0, 2026-11-29. The default value goes
+  one way only: an accessor's default the property does not write is no
+  mismatch (`ThemeForDPI[Element: TThemedElement; DPI: Integer]` over
+  `GetThemeForDPI(Element: TThemedElement; DPI: Integer = 0)`, Vcl.Themes,
+  compiles), and the two defaults need not be the same value (`[I: Integer
+  = 1]` over `GetD(I: Integer = 0)` compiles). dcc64 37.0, 2026-12-17.
 - *Of the streaming specifiers* (13.1.5) an array property takes `stored`
   and `nodefault` (`read GetA stored False;` compiles); a value `default`
   is refused - `read GetA default 5;` is `E2010 Incompatible types:
