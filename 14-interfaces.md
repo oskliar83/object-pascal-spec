@@ -155,7 +155,9 @@ type
   `E2232 Interface 'INoGuid' has no interface identification` - a GUID-less
   interface can be reached only statically (assignment from an implementing
   class or a descendant interface) or by a hard cast `INoGuid(I)`, which
-  compiles. dcc64 37.0, 2026-10-30.
+  compiles. dcc64 37.0, 2026-10-30. An interface with an empty body (`INoGuid = interface
+  end`) has no GUID of its own either - its ancestor IInterface's is not
+  inherited: `Supports(O, INoGuid)` is E2232 (dcc64 37.0, 2026-12-17).
 - ⚠️ *An interface TYPE NAME as a value is its GUID:* `Supports(X, IFoo)`
   passes IFoo to `const IID: TGUID`. It converts to TGUID and, through it,
   to a record whose `Implicit` takes a TGUID - to nothing else, not to the
