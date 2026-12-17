@@ -854,7 +854,10 @@ type
   (dcc64 / dcc32 37.0, 2026-12-02). The name is looked up
   suffix first as any attribute's (`[Tag + 1]` with only a `TagAttribute`
   is E2029); the arguments are judged before the token after them (`[TA(1)
-  + 1]` for a TA with no constructor of its own is E2034). Another type is
+  + 1]` for a TA with no constructor of its own is E2034), and an argument
+  error is the line's one error: with `constructor Create(A: Integer)`,
+  `[TA('a') + 1]` is the E2010 alone and `[TA(Zork) + 1]` the E2003 alone
+  (dcc64 37.0, 2026-12-17). Another type is
   the E2010 whatever follows it (`[TObject + 1]`, `[Integer + 1]`). dcc64
   37.0, 2026-11-14.
 - ⚠️ *The warning's text names what the name found, only when it found a

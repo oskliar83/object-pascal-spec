@@ -263,6 +263,14 @@ first refused selector of a statement is therefore a rule; what follows it
 in the same body is dcc's recovery. Evidence: the same selector before an
 `I^` in each of those positions, dcc64 37.0, 2026-12-02.
 
+**A reserved word where an operand is due.** `E2029 Expression expected but
+'ARRAY' found` is given at the word, and dcc reads on after it: an `array`
+followed by `[` reads the bracket as an operand, so `I := array[1..2];` is
+that E2029 and then `E2010 Incompatible types: 'Integer' and 'Set'` for the
+set constructor `[1..2]`, and a type argument `TG<array[1..2] of Char>` in
+an expression has its next error at the `of`, not at the bracket (dcc64
+37.0, 2026-12-17).
+
 ---
 
 ## 4.2 Arithmetic operators

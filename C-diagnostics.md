@@ -2631,7 +2631,13 @@ undeclared is one E2003, at `X`; `X1 := Y1 +       Z1;` prints the errors of
 `P` alone. An error on the next line is printed however close its column.
 So the errors a section lists for one line are the ones the compiler
 raises, and which of them it prints follows from their columns (dcc64 37.0,
-2026-11-25).
+2026-11-25). A syntax error is one of them: `I := Zb;I:=1   1;` prints the
+E2003 of `Zb` alone (the `E2066 Missing operator or semicolon` at the
+second `1` is 10 columns after it), `I := Zd;I:=1    1;` prints both (11
+columns). In a declaration the names are checked after the declaration is
+read (5, "An error ends the construct"), so there a name's error does not
+hide a syntax error the declaration's text puts after it (dcc64 37.0,
+2026-12-17).
 
 | Code | Sections |
 |---|---|
