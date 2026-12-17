@@ -301,7 +301,11 @@ P(42);
     is declared - `var M: TProc := L; M;`, `var N: TProc; N := L; N;`, the
     inferred `var Q := L; Q;` - and so is a FIELD (`O.F;` with `F:
     TProc`); both need `()` (`M2();`, `O.F();` compile). dcc64 37.0,
-    2026-10-31.
+    2026-10-31. The inline variable is E2014 of a plain `procedure` type
+    too (`var N: TP0; N;`). The field is E2014 only named through a
+    qualifier and only of a `reference to` type: inside a method the bare
+    `R;` is called, `with Obj do R;` too, and `Obj.F;` / `Obj.M;` of a plain
+    or an `of object` type compile. dcc32 37.0, 2026-12-17.
 
 ---
 

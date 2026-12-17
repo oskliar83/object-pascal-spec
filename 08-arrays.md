@@ -216,7 +216,14 @@ type
   := C` over `T2 = array[0..1, 0..2] of Integer; T2c = array[0..1, 0..2] of
   Integer` is `E2010 Incompatible types: 'T2' and 'T2c'`), and a row of the
   comma form against a row of another declaration is E2008 (dcc64 37.0,
-  2026-12-16).
+  2026-12-16). The identity is the declaration AND the depth: the comma
+  form's row against the nested form's of the same text (`A[0] := B[1]`
+  over `T2b = array[0..1] of array[0..2] of Integer`), against a variable
+  of an array written in place (`X := A[1]`, `A[1] := X` over `X:
+  array[0..2] of Integer`), and a row of a three-dimensional type (`C[0,
+  1]`, `C[0][1]`) against a row of a two-dimensional one are each E2008;
+  `A[0] := A2[1]` of two variables of one type compiles (dcc64 37.0,
+  2026-12-17).
 
 ---
 

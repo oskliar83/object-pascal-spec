@@ -768,8 +768,10 @@ end;
   `U := A + AnsiString('ab')` the assignment's `W1057 from 'AnsiString' to
   'string'`. Compared with one (`A = AnsiString('ab')`) it says nothing.
   dcc64 and dcc32 37.0, 2026-12-01.
-- *From the array.* It is assigned to a string (`S := A`, whatever its low
-  bound), concatenated (`S + A`) and compared with a string, a literal or
+- *From the array.* It is assigned to a long string (`S := A`, whatever its
+  low bound) - not to a short one: `SS := A` of a ShortString and `S10 :=
+  A1` of a `string[10]` are `E2008 Incompatible types` for a Char array,
+  while an AnsiChar array goes (dcc64 37.0, 2026-12-17) - concatenated (`S + A`) and compared with a string, a literal or
   another character array (`A = 'abc'`, `A = S`; 8.1.1) - but not with
   everything a string meets: two `Char` arrays do not concatenate, and a
   `Char` array meets no character, short string or one-character constant

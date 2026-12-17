@@ -104,7 +104,10 @@ The binary operators, in this order:
    E2008. Within one class: two static arrays compared are `E2015` (a row
    of a static array of arrays too: `A[0] = A[1]`, `A[0] = AB[1]` for
    `array[0..1, 0..2]` and `array[0..1] of array[0..2]`), two
-   dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`, two class
+   dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`; a dynamic array
+   beside a static one (not of characters) is E2008 under all six
+   comparisons (`D = SA`, `SB <> DB`, `SA >= D`, a two-dimensional one
+   too; dcc64 37.0, 2026-12-17); two class
    references or two interfaces ordered `E2008`; a set ordered against a
    set or a `[...]` with `<` / `>` is `E2008` (4.6).
    A **file** (typed, untyped, `Text`) takes no pair, two files of one
@@ -147,7 +150,11 @@ The pairs this rule does not decide, each its own:
 - a **function value** with no parameters is called, and its RESULT is
   the operand: `F = nil` for `F: function: Integer` is the integer-beside-
   `nil` E2015 of rule 3, `FS = nil` for a string function rule 1's `E2010
-  'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15;
+  'string' and 'Pointer'`, in every context. dcc64 37.0, 2026-12-15. A
+  `function: Integer of object` and a `reference to function: Integer` are
+  called alike: `F = nil`, `nil = F`, `F <> nil` are E2015, `F = 1` and `F +
+  1` compile; one returning a Pointer or a class compares with `nil`. dcc32
+  37.0, 2026-12-17;
 - a **record written in place** (`R: record X: Integer end`) declares no
   operator: every operator over it is `E2015`, `nil = R`, `R = R2`, `R =
   1`, `R + 1`, `not R`, `R in [1]` and `Inc(R)` alike; beside a long
@@ -1216,7 +1223,13 @@ Both := S1 * S2;
   `+` between a zero-based array and a `PChar` / `PAnsiChar` - compared,
   the two are addresses, no text. An AnsiChar array with another low
   bound is no pointer and takes `+` with one (`A1 + PC` is a ShortString,
-  `A1 + PA` an AnsiString). Two arrays compared: 8.1.1. dcc64 and dcc32
+  `A1 + PA` an AnsiString). Two arrays compared: 8.1.1 (two Char arrays of
+  one type compare, `A = A2`; joined they are E2008, `A + A2`; dcc64 37.0,
+  2026-12-17). Two character CONSTANTS joined are a string constant, which
+  a Char array takes (`A = AnsiChar(#$81) + AnsiChar(#$81)`, `A = 'a' +
+  'b'` compile), two AnsiChar variables joined are not (`A = C + C` is
+  E2008), two WideChar variables are (`A = W + W` compiles); dcc32 37.0,
+  2026-12-17. dcc64 and dcc32
   37.0, 2026-11-30 (a matrix of 1,808 accepted statements, 1,101 rejected).
   **Position:** every row of an operator stands at the token after its RIGHT
   operand, where the state is read too (1.3.6): `U := A {OFF} + {ON} U2;`

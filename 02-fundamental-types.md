@@ -240,7 +240,16 @@ var
   overloads for `Boolean`, `ByteBool`, `WordBool` and `LongBool`,
   `P(Bo and Bo2)`, `P(I > 0)`, `P(True)` are `E2251 Ambiguous overloaded call
   to 'P'`; only a VARIABLE (`P(Bo)`, `P(BB)`) picks its own overload.
-  dcc64 37.0, 2026-10-30.
+  dcc64 37.0, 2026-10-30. Two overloads suffice (`P(B: Boolean)` and
+  `P(B: ByteBool)`), and so does a true constant (`const CB = True`,
+  `P(CB)`); a typed constant (`CT: Boolean = True`), a function's result
+  (`P(G)`), a cast (`P(Boolean(I))`) and a parenthesised variable (`P((Bo))`)
+  are exact. Another parameter that differs decides (`S(True, 1)` over
+  `S(B: Boolean; X: Integer)` and `S(B: LongBool; X: string)` compiles);
+  one that is the same does not (`R(True, 1)` over `R(B: Boolean; X:
+  Integer)` and `R(B: LongBool; X: Integer)` is E2251). A Boolean overload
+  beside an Integer one takes the expression (`Q(True)`). dcc32 37.0,
+  2026-12-17.
 
 ### 2.2.3 Character types
 
