@@ -1217,7 +1217,11 @@ Both := S1 * S2;
   bound is no pointer and takes `+` with one (`A1 + PC` is a ShortString,
   `A1 + PA` an AnsiString). Two arrays compared: 8.1.1 (two Char arrays of
   one type compare, `A = A2`; joined they are E2008, `A + A2`; dcc64 37.0,
-  2026-12-17). dcc64 and dcc32
+  2026-12-17). Two character CONSTANTS joined are a string constant, which
+  a Char array takes (`A = AnsiChar(#$81) + AnsiChar(#$81)`, `A = 'a' +
+  'b'` compile), two AnsiChar variables joined are not (`A = C + C` is
+  E2008), two WideChar variables are (`A = W + W` compiles); dcc32 37.0,
+  2026-12-17. dcc64 and dcc32
   37.0, 2026-11-30 (a matrix of 1,808 accepted statements, 1,101 rejected).
   **Position:** every row of an operator stands at the token after its RIGHT
   operand, where the state is read too (1.3.6): `U := A {OFF} + {ON} U2;`
