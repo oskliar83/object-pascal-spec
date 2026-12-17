@@ -431,8 +431,10 @@ type
   FB: Integer; end`). A type written in place is judged the same way:
   `[weak] D: (a1, a2);`, `[weak] E: set of Byte;` and `[weak] G: ^Integer;`
   are E2584 at the name; a procedural type written in place (`[weak] A:
-  procedure;`) is E2584 too, but its row stands on the line after the
-  declaration. A type parameter is judged by its constraint: an
+  procedure;`) is E2584 too, but its row stands at the token after the
+  first `;` that follows the type - the next declaration's line, or the
+  calling convention's (`[weak] A: procedure; stdcall;`) - dcc64 37.0,
+  2026-12-17. A type parameter is judged by its constraint: an
   unconstrained `T` (`TG<T> = class [weak] A: T; end`) is E2584, a `T:
   class` passes (dcc64 37.0, 2026-12-02, probed as `type T1 = class [weak]
   F: X; end` for X each of the above, a named `reference to procedure`

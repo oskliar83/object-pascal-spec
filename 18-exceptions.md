@@ -223,7 +223,9 @@ end;
   end` ends the program without running S (5.6.5).
 - ⚠️ *No `Exit`, `Break` or `Continue` may leave a `finally` part:* each is
   `E2126 Cannot BREAK, CONTINUE or EXIT out of a FINALLY clause`, also when
-  conditional (`finally if C then Exit; end`) and also from a `try` nested
+  conditional (`finally if C then Exit; end`), also under a `with` whose
+  target has no member of that name (`finally with TObject.Create do Exit;
+  end`, dcc64 37.0, 2026-12-17) and also from a `try` nested
   inside the `finally` part (`finally try Exit; finally end; end`, `finally
   try Exit; except end; end`). Allowed: a `Break` of a loop that lies wholly
   inside the `finally` part, an `Exit` in an anonymous method written there

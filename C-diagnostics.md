@@ -2895,6 +2895,7 @@ hide a syntax error the declaration's text puts after it (dcc64 37.0,
 | E2618 | [9.4.1](09-records.md) |
 | E2623 | [3.1.3](03-variables-constants.md), [8.2.2](08-arrays.md) |
 | E2624 | [3.1.3](03-variables-constants.md), [5.5.2](05-statements.md), [8.2.2](08-arrays.md) |
+| E2639 | [3.1.3](03-variables-constants.md) |
 | E2640 | [9.3.1](09-records.md), [9.4.1](09-records.md), [9.4.2](09-records.md) |
 | E2641 | [9.3.1](09-records.md), [9.4.1](09-records.md), [9.4.2](09-records.md) |
 | E2644 | [9.4.1](09-records.md) |

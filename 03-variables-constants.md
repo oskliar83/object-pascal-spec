@@ -303,6 +303,18 @@ end;
     string); elements of two kinds (`[1, 'a']`, `[1.5, 2]`) are `E2624
     Couldn't infer dynamic array element type from different element
     types`, and `[]` is `E2623 Couldn't infer dynamic array element type`.
+    Both errors belong to an INFERRED element type only (dcc64 37.0,
+    2026-12-17): `var X := [..]`, an inline `const K = [..]` and `for var
+    E in [..]` (5.5.2); `for R in [1.5, 2]` over a declared `R: Double`
+    compiles. The kinds that never meet in one constructor: the integers,
+    the reals (Currency and Comp each a kind of their own), the characters
+    and strings together (`['a', 'bc']` is fine), Boolean, an enumeration,
+    Variant, a class, an interface, a pointer with `nil`; two different
+    enumerations are E2010 instead. An initializer that names a PROCEDURE
+    called - `var Y := P0()`, `var Y := Q(1)` where overload resolution
+    picks a procedure, a bare `Writeln` - is `E2639 Couldn't infer variable
+    type from procedure result`; a procedure's bare name (`var Y := P0`), a
+    method's (`O.M`, `TC.CM`) gives a procedural variable and compiles.
     The type is the variable's own: `X := [5]` compiles, a `TArray<Integer>`
     does not take X (`E2010 Incompatible types: 'TArray<Integer>' and
     'array of Integer'`). A constructor with a RANGE element is a set:
@@ -702,6 +714,12 @@ const
   | method pointer, `reference to` | `nil` | `Obj.Method`: `E2026`; a routine for a `reference to`: `E2010` |
   | `Variant`, `file`, `Text` | none | `E2071 This type cannot be initialized` |
 
+  - *E2071 looks through static arrays* (dcc64 37.0, 2026-12-17): a typed
+    constant or an initialized global of `Variant`, `OleVariant`, `Text`,
+    a `file` type or an `array[..] of Variant` is E2071 at the value; a
+    record with a Variant field compiles when the field is left out of
+    the list, and an inline `var V: Variant := 1` compiles.
+
   - *Each element and each field converts as a typed constant's value of
     its type would* (dcc64 37.0, 2026-12-15): `(1, 'x')` for an `array[0..1]
     of Integer` and `(X: 'a')` for an Integer field are `E2010 Incompatible
@@ -982,7 +1000,12 @@ later day carries its date.
   written below the reference is not there yet and hides nothing: the
   search goes on outward. The one thing position never limits is a
   structured type's members - a method body sees all of them, wherever
-  they are declared (*Position in detail* below).
+  they are declared (*Position in detail* below). A TRUE constant exists
+  only past its whole declaration: `const A = A + 1` is `E2003 Undeclared
+  identifier: 'A'` (a local `const B = B + 1` binds the outer B), while a
+  typed constant and an initialized variable are there from their name on
+  (`const T: Integer = T` is `E2026`, `var V: Integer = SizeOf(V)`
+  compiles) - dcc64 37.0, 2026-12-17.
 - **A routine's heading is looked up outside the routine** (§6.2): the
   parameter types, defaults and result type see neither the routine's
   parameters nor its locals - only its own generic parameters.
