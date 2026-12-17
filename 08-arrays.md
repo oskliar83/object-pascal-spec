@@ -93,7 +93,11 @@ type
   High(A)]`, `A[Length(A)]` and `A[SizeOf(A)]` over `array[0..3]`, `A[High(B)
   + 1]` with `B: array[1..3]`, `M[High(M) + 1, 0]` of a two-dimensional
   `M` are E1012; `B[Length(B)]` over `array[1..3]` is 3 and compiles. dcc64
-  37.0, 2026-12-11.
+  37.0, 2026-12-11. `SizeOf` of any variable, field or type folds the same
+  way (`A[SizeOf(A)]` over `array[0..9] of Integer` is 40, E1012). A typed
+  POINTER to a static array indexes the array it points to, with the same
+  check: `A[4] := 1` for `A: PA`, `PA = ^array[0..3] of Byte`, is E1012 -
+  under `{$POINTERMATH ON}` and `{$X-}` too. dcc64 37.0, 2026-12-17.
 - Static arrays are **value types** (copied on assignment, no reference counting).
 - ⚠️ *Array types are NOMINAL, not structural* (2.6.1). Two array types
   declared separately are distinct whatever their shape:

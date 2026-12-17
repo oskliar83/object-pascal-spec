@@ -1577,6 +1577,15 @@ Btn := TButton(Sender);     // unchecked reference cast
     and `Real(D)` are `E2064`; a `Real` declared after `{$REALCOMPATIBILITY
     OFF}` is `Double` again (`Double(R2) := 1` compiles beside `Double(R)
     := 1` `E2064`).
+  - A variable of a type written in place counts by its size as one of a
+    named type: `Byte(T)` of a `T: set of 0..15` (2 bytes) and `Word(U)`
+    of a `U: set of Byte` are `E2089`, `Byte(S)` of a `set of 0..7`
+    compiles; so does an in-place record or array. A static array of
+    characters converts to a string (`string(A)`, `ShortString(A)`), and
+    to anything else it is a block by its size: `PChar(A)` of an
+    `array[0..9] of Char` (20 bytes) is `E2089` on Win64, of an
+    `array[0..3] of Char` (8 bytes) it compiles; the other way `TC20(S)`
+    of a string is `E2089`. dcc64 37.0, 2026-12-17.
   - `{$A}` / `{$ALIGN}` and `packed` cap the field alignment (9.1.2):
     `{$A4} TR = record B: Byte; D: Double; end` is 12 bytes. `{$OLDTYPELAYOUT
     ON}` changes no record size: Byte followed by Double, Extended, Int64,
@@ -1599,6 +1608,19 @@ Btn := TButton(Sender);     // unchecked reference cast
   by its value: `F(Integer(5))` takes `F(X: Integer)` beside `F(X:
   ShortInt)`, `[Integer(5)]` takes `TArray<Integer>` over `array of const`
   (3.2.1; dcc64 37.0, 2026-11-02).
+- ⚠️ *A literal cast to a string or a record.* An integer or real literal
+  cast to a string type is `E2089` (`string(5)`, `TS(5)` of a `TS = type
+  string`, `SS(5)` of a ShortString alias, `ShortString(1.5)`); a
+  character or string literal converts. ANY literal cast to a record is
+  `E2089`, of the record's size too (`TR4(5)` and `TR4(-5)` for a 4-byte
+  record, `TR1('a')`, `TR4(#65)`), unless the record declares an
+  `Implicit` or `Explicit` operator taking the literal's kind: `TV(5)`
+  with `Implicit(A: Integer): TV` compiles while `TV('a')` beside it is
+  `E2089`, `TD(5)` with `Implicit(A: Double)` and `TW('a')` with
+  `Explicit(A: string)` compile. `AnsiString(65001)` in a type
+  declaration is the code-page string type (7.3), no cast; in a
+  variable's type (`var S: AnsiString(437)`) it is `E2029 ';' expected but
+  '(' found`, no cast either. dcc64 37.0, 2026-12-17.
 - *Casts between pointers and whole numbers, and their warnings* - all three
   off by default (dcc64 and dcc32 37.0, 2026-11-29):
   - `W1076 Typecasting between pointer and narrower integer types: from
