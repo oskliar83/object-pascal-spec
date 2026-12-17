@@ -104,7 +104,10 @@ The binary operators, in this order:
    E2008. Within one class: two static arrays compared are `E2015` (a row
    of a static array of arrays too: `A[0] = A[1]`, `A[0] = AB[1]` for
    `array[0..1, 0..2]` and `array[0..1] of array[0..2]`), two
-   dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`, two class
+   dynamic arrays ordered (`<` `>` `<=` `>=`) `E2015`; a dynamic array
+   beside a static one (not of characters) is E2008 under all six
+   comparisons (`D = SA`, `SB <> DB`, `SA >= D`, a two-dimensional one
+   too; dcc64 37.0, 2026-12-17); two class
    references or two interfaces ordered `E2008`; a set ordered against a
    set or a `[...]` with `<` / `>` is `E2008` (4.6).
    A **file** (typed, untyped, `Text`) takes no pair, two files of one
@@ -1208,7 +1211,9 @@ Both := S1 * S2;
   `+` between a zero-based array and a `PChar` / `PAnsiChar` - compared,
   the two are addresses, no text. An AnsiChar array with another low
   bound is no pointer and takes `+` with one (`A1 + PC` is a ShortString,
-  `A1 + PA` an AnsiString). Two arrays compared: 8.1.1. dcc64 and dcc32
+  `A1 + PA` an AnsiString). Two arrays compared: 8.1.1 (two Char arrays of
+  one type compare, `A = A2`; joined they are E2008, `A + A2`; dcc64 37.0,
+  2026-12-17). dcc64 and dcc32
   37.0, 2026-11-30 (a matrix of 1,808 accepted statements, 1,101 rejected).
   **Position:** every row of an operator stands at the token after its RIGHT
   operand, where the state is read too (1.3.6): `U := A {OFF} + {ON} U2;`

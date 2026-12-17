@@ -1171,7 +1171,9 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
   - *A class or record HELPER is a level of its own*, searched before the type
     it helps: its set marked `overload` merges with the type's own set and the
     walk goes on as above; at an ancestor level both the helper's and the
-    type's set join and only the type's own directive ends the walk (15.3.3).
+    type's set join and only the type's own directive ends the walk - the
+    helper active where the type directly below that level is declared, not
+    the one active at the call (15.3.3).
 - ⚠️ *Across UNITS, `overload` makes the bare name search on.* A bare name
   that finds a routine marked `overload` does not stop there: the search goes
   on through the rest of the search order (1.2.3) and the routines of that
@@ -1281,7 +1283,8 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     overloads is E2250, a plain `P(X: Integer)` hides the ancestor's `P;`
     (E2035), and a routine of the name in a class helper active for the class
     or an ancestor joins the set (`HO;` beside the helper's `HO; overload;`
-    compiles). A NESTED routine's set is its own scope's: an overloaded nested
+    compiles) - an ancestor's helper only when it is declared above the type
+    directly below that ancestor (15.3.3). A NESTED routine's set is its own scope's: an overloaded nested
     `NO(X: Integer)` does not reach the program's `NO; overload;` nor the
     enclosing routine's `NO` (E2250), and a method's overloaded set does not
     reach a unit-level routine of the name either (`G0;` beside a unit-level

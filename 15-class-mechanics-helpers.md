@@ -795,6 +795,22 @@ Which helpers are in scope at a point, and whose point counts, is 15.3.4.
     `D.M(1)`, `D.M(True)` call TBH's, TB's and TA's; TB's `M` without
     `overload` makes `D.M(True)` `E2250`; a level whose helper alone has an
     `M` does not end the walk.
+  - ⚠️ *An ancestor level's helper is the one active where the type
+    directly below that level is DECLARED*, not the one active at the call
+    (dcc64 37.0, 2026-12-17). The example above holds with TBH declared
+    above `TD = class(TB)`; declared below it, TBH joins nothing and
+    `D.M('x')` is `E2250`, though TBH is active at the call. The type
+    directly below counts, not the nearest one declaring the name: with
+    TA's `M(Boolean)`, `TB = class(TA)` declaring no `M`, a helper for TA
+    with `M(string); overload;` declared between TB and `TC = class(TB)`
+    (`M(Double); overload;`), `C.M('x')` is `E2250`; declared above TB it
+    joins. So does a bare `HO;` in a method of TC over TC's `HO(X:
+    Integer); overload;` and a helper for TC's ancestor with `HO;
+    overload;`: `E2250` with the helper below TC. The head itself is found
+    at the call (3.3.2), so there the helper active at the call answers: a
+    class declaring no `M` (`TE = class(TB)`) takes `E.M('x')` from a
+    helper for TB declared anywhere above the call, then TB's and TA's
+    sets as above.
   - *One ranking over the merged set*, no preference for the helper: a Byte
     takes TC's `M(Integer)` over the helper's `M(Int64)` and the helper's
     `N(Integer)` over TC's `N(Int64)`. Two candidates of the same signature
