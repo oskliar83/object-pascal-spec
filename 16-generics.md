@@ -513,6 +513,17 @@ end;
   too (dcc32 37.0: a program using a generic class over two arguments has
   more code than the same program using it over one). Code size follows
   the number of distinct instances used.
+- ⚠️ *An instance is made where it is first written.* Written first in a
+  bound of a type declaration - an array's index, a subrange's end -
+  inside a constant expression (`SizeOf(TG<Integer>)`,
+  `IsManagedType(TG<string>)`), it is not complete yet: `type TChk =
+  array[1..SizeOf(TGenDyn<Integer>)] of Byte;` is `E2086 Type
+  'TGenDyn<T>' is not yet completely defined`, the generic named with its
+  parameters, at the name. Written before - an alias `TDI =
+  TGenDyn<Integer>`, an element type `array[0..1] of TGR<Word>`, even
+  such a bound that failed - the instance is complete and the bound
+  compiles; so does a bound in a `const` or `var` section. dcc64 37.0,
+  2026-12-18.
 
 ### 16.3.3 Type arguments written in place
 

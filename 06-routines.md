@@ -181,8 +181,16 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
     none. The message names the method by its type path, `'TOut.TIn.M'`;
     with a generic type on the path it gets the unit's name and the type's
     parameters, `'u.TG<T>.GM'`, and a generic method its own, `'M<X>'`;
-  - after a syntax error in the unit, or with no implementation section,
-    nothing is reported;
+  - with no implementation section nothing is reported. A syntax error
+    does not stop the check: it runs at the unit's end over what the
+    parser read after recovering, so a statement left open may swallow the
+    headings after it (`if then;` in one body makes the next bodies'
+    methods E2065), and a declaration may be read as something else
+    (`R = record X: Integer end` with no `;` makes the next
+    `T2 = class procedure B2; end;` no type - E2029 `';' expected but '='
+    found` - and B2 is not reported). A declaration whose name is written
+    nowhere after it is E2065 whatever the recovery: `procedure V;
+    private;` in a class is E2029 and E2065 for V. dcc64 37.0, 2026-12-18;
   - an overload is satisfied by the header with its parameter types: one
     of a set left unimplemented beside an implemented one is E2065 too;
   - an error within the heading keeps the declaration, which still wants
@@ -3083,7 +3091,8 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
   undeclared identifier, E2003. `dependency` is accepted by the non-Windows
   compilers only (Win64: `external 'a.dll' dependency 'b.dll'` is
   `E2070 Unknown directive: 'dependency'` and `E2029 Declaration expected
-  but string constant found` at the value, dcc64 37.0, 2026-12-18) and
+  but string constant found` at the value, the rest of the heading skipped - dcc64 37.0,
+  2026-12-18) and
   `delayed` by the Windows
   ones only (the Android and macOS compilers: E2070); a list of values follows
   `dependency`, comma-separated, before or after `name`. dcc64 37.0 and the
