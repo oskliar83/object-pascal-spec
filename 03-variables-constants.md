@@ -1061,7 +1061,14 @@ later day carries its date.
    routines (`L := 5` is `E2029 ':' expected but ':=' found`) and clashes
    with a local or an inline variable of the body (`E2004`); `Self` in a
    method and a generic method's own type parameters (a local of either
-   name is `E2004`, 3.3.1). An anonymous method's block is a routine
+   name is `E2004`, 3.3.1). ⚠️ So a MEMBER named `Self` does not hide
+   it: beside a class's `property Self[I: Integer]: TItem read GetItem;
+   default;` (the type's own or an ancestor's, of another unit too), a bare
+   `Self` in the class's method - and in a routine nested in it - is the
+   instance: `TH.Create(Self, Self[0])` for `constructor Create(AOwner:
+   TColl; AItem: TItem)` compiles, `I := Self` for an `I: TItem` is `E2010
+   Incompatible types: 'TItem' and 'TColl'` (dcc64 37.0, 2026-12-18).
+   An anonymous method's block is a routine
    block of its own: its parameters and inline variables may hide the
    enclosing routine's names. An `on E: T do` handler declares `E` for its
    statement only, and it may hide a local of the same routine (18.1.2); a
