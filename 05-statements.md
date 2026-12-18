@@ -1614,7 +1614,19 @@ end;
     H2077);
   - the variable of an `on E: T do` handler: assigned where its handler
     starts, a class reference like any other after that (`on E: Exception
-    do E := nil;` is H2077, `E := nil; Use(E.Message);` is not).
+    do E := nil;` is H2077, `E := nil; Use(E.Message);` is not);
+  - the `Self` of a method of a class or a class helper - a `procedure`
+    or a `function`, a `class` one too - a value parameter like any
+    other: `procedure C.M; begin Self := nil; end;` is `H2077 Value
+    assigned to 'Self' never used`, and `Self := nil; Self := nil;` is
+    a row each. Not the Self of a constructor or a destructor, nor of a
+    method of a record, an object or a record helper (dcc64 37.0,
+    2026-12-18). A method reads its Self wherever it names it, names a
+    member bare (`F`, `M1`, `Free`), calls `inherited`, opens `with
+    Self`, or calls a nested routine that does any of those: `Self :=
+    nil; Writeln(F);` and `Self := nil; N;` with `N` naming `F` are
+    silent, `Self := nil; N;` with an `N` that names nothing of the
+    class is H2077.
 - *Never judged*: a set, a record, a static array, a string of any kind, an
   interface, a `Variant`, a dynamic array, a method reference, a file; a
   `var`, `out` or `const` parameter; a variable declared `absolute` and its
@@ -1855,6 +1867,35 @@ end;               // W1036 Variable 'W' might not have been initialized
   - ⚠️ A label that only a jump BACK reaches (`goto M; L: Use(V); Exit; M:
     if C then V := 1; goto L;`) is read in the first reading with what the
     jump brings: the row stands at the read.
+  - ⚠️ *A label nothing runs into, after a jump* (dcc64 37.0, 2026-12-18,
+    30 bodies). Where the flow before a label ended at a jump - a `goto`,
+    a `Break`, a `Continue`, a `while True` no `Break` leaves, an `if`
+    whose every branch ends so - the first reading takes the label with
+    what the jumps to it bring, and counts as assigned what was stored
+    where the flow ended and in the statements after it that nothing
+    reaches. A read there is reported at its own line when that leaves
+    the variable unassigned: `if C then goto L; goto M; L: Use(B); M:`,
+    `while True do begin if C then goto L; end; L: Use(B);`, `if C then
+    goto L; goto L; Use(1); L: Use(B);`, `while C do begin if C then goto
+    L; Break; L: Use(B); end` (`Continue` alike), `if C then goto L; if C
+    then begin B := True; goto M; end else goto M; L: Use(B);` (stored on
+    one branch only). Where the stores do assign it, the first reading is
+    silent and the second reports at the `end` line: `if C then goto L;
+    B := True; goto M; L: Use(B);` (with H2077 for the store), `goto L;
+    B := False; L: Use(B);`, `if C then goto L; B := True; while True do
+    ; L: Use(B);`. A `raise`, `Halt` and `Exit` are no such jump: `if C
+    then goto L; raise E; L: Use(B);` and the same with `Halt(1)` report
+    at the `end` line. A jump into a loop's body is read by the loop's
+    test after the body (5.8.4): `goto L; while B do begin L: Use(1);
+    end;` is W1036 at the `while` line, `goto L; repeat L: Use(1); until
+    B;` at the `until` line, and `goto L; while B do begin L: B := False;
+    end;` is silent.
+  - Not determined: a label after another label the jumps skip. `if C
+    then begin B := True; goto L; end; goto M; L: Use(1); M: Use(B);` is
+    W1036 at the read after `M:`, while with a statement between `goto M`
+    and `L:` and a read of `B` after `L:` too, dcc reports it at that
+    earlier read (`L: Use(B); M: Use(B);` - the row at `L:`'s line, none at
+    `M:`'s). PasTree reports these at the `end` line.
   - A `goto` out of a `for` loop is no `Break` for W1037 (5.8.6).
   - An `Exit` right before a label: after a bare `Exit;` the label is
     read on with what the Exit left (`if C then begin V := 1; goto L; end;
@@ -2010,7 +2051,13 @@ end;
     them changes nothing (`S := [1]`, `Include(S, 3)`, `P := @S; P^ :=
     [1]` first; `S := [1]` last); one between them is: `Z := B in S; S :=
     [2]; Z := B not in S;` and `Include(S, 2)` between share nothing
-    (dcc64 37.0, 2026-12-18);
+    (dcc64 37.0, 2026-12-18). Once the body takes the set's address
+    (`P := @S`, before the tests or between them), a store through ANY
+    pointer between them shares nothing - `P^ := [2]`, `Q^ := 1` through
+    a pointer to another variable - and so does any call: `Foo`, `Mod1(P^)`,
+    `Writeln(P^ = [])`. A store of a plain variable between them (`G :=
+    2`) still shares, and so does a body that takes only another set's
+    address (`P := @T`) (dcc64 37.0, 2026-12-18, 11 bodies);
   - the pointer a dereference or a class's member goes through: `Q^` and
     `Q^ + 1`, `P^.X` and `P.X` and a later `P^.X := 1`, `O.F` twice -
     not `Q^` and `PIntegerArray(Q)^[1]` (the second is a cast of `Q`);
@@ -2116,6 +2163,11 @@ end;
   statement begins on (a `case` at its selector's line, `Exit(V)` at the
   argument's, `until` at the condition's); at the line of the routine's
   final `end` in the cases 5.8.2 names.
+- *A `while` test is read again after the body* - the back edge. What the
+  body leaves unassigned on a way back to the test is a read at the
+  `while` line, in either reading of 5.8.2: `goto L; while B do begin L:
+  Use(1); end;` and `goto L; while B do begin B := False; L: Use(1);
+  end;` are W1036 there (dcc64 37.0, 2026-12-18).
 - *Not a read*: a name inside `SizeOf`, `TypeInfo`, `Low`, `High` (the
   list of 3.3.3) at any depth (`SizeOf(P^)`), a name in the argument of an
   `Initialize` / `Finalize` the compiler deletes (3.3.3 (c): `Initialize(Q^)`,
