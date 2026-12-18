@@ -982,6 +982,21 @@ function Area(C: TCircle): Double; overload;
   choice; a parameter left to its default takes no part in the ranking
   (6.3.5); a distinct type (`type Integer`, 2.5.1) is another type - a
   parameter list of its own and a conversion away from its base.
+- ⚠️ *The call's value is the chosen overload's result,* judged where it goes
+  as any value is (2.6.1): with `G(A: Integer): Integer` and `G(A: string):
+  Integer`, `S := G(1)` for a string `S` is `E2010 Incompatible types:
+  'string' and 'Integer'`; `I := UpCase('a')` is `'Integer' and 'Char'` (the
+  WideChar overload of System's two, named Char); `E := FB(1)` over `FB(A:
+  Byte): Byte` and `FB(A: Integer): Integer` names `'Byte'` and `E :=
+  FB(300)` `'Integer'` - an integer literal takes the smallest parameter type
+  that holds it (6.3.6). A method of a set named without arguments is its
+  parameterless member's call (6.3.3): `Z := K.Two` over `Two: string` and
+  `Two(A: Integer): Integer` is `'Integer' and 'string'`, `S := S.ToInteger`
+  of the string helper `'string' and 'Integer'`; with type arguments written
+  the generic member of that arity (16.5.1). A character literal past ASCII
+  goes by the code page: over `FA(A: AnsiChar): AnsiChar` and `FA(A:
+  WideChar): WideChar`, `FA('a')` takes the WideChar overload and `FA(#200)`
+  the AnsiChar one. dcc64 37.0, 2026-12-18.
 - *Generic methods in a set:* a generic method's overloads are filtered by
   their constraints before the ranking (16.4.1), and a plain and a generic
   overload that both accept the arguments are settled by 16.5.1.
@@ -2872,7 +2887,18 @@ type
     `'Procedure of object' and 'Procedure'` for an in-place target, `FM :=
     TC.F` `'TFM' and 'Procedure'`, `Rf := TC.M` `'TRef' and 'Procedure'`),
     to one of another list the E2009 above; a CLASS or a static method so
-    named compiles. An in-place procedural type is named `'Procedure'`
+    named compiles. ⚠️ A CONSTRUCTOR named through its class with no
+    arguments, facing a `reference to` target, is the routine too, and no
+    `reference to` type takes it, whatever its parameters and the target's
+    signature: `P := TA.Create` for `P: TProc` (`TFunc<TObject>` alike) is
+    `E2010 '<target>' and '<constructor>'`, the constructor named
+    `'Procedure'` when the compiled unit declares it and by its qualified
+    name otherwise, `System.` left out: `'System.Classes.TStringList.Create'`,
+    `'System.Classes.TComponent.Create'`, and `'TObject.Create'` for a class
+    that declares none (`TList.Create`, a `TInterfacedObject` descendant
+    listing `TProc` itself). With parentheses it is the call (`P :=
+    TMy.Create()` for such a descendant compiles). dcc64 37.0, 2026-12-18,
+    in a program and in a unit. An in-place procedural type is named `'Procedure'`
     (procedure or function alike) or `'Procedure of object'` in these rows
     (`P := [1]` over `P: procedure` is `E2010 Incompatible types:
     'Procedure' and 'Set'`, `P := 3` `'Procedure' and 'Integer'`). dcc64
