@@ -1391,7 +1391,13 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
     two- and three-parameter `Replace`; dcc64 37.0, 2026-12-15);
   - to a `var` or `out` parameter as a variable of the identical type (6.2.2),
     to an untyped `var` / `out` one as any variable; an untyped `const`
-    parameter takes any argument here (6.2.7);
+    parameter takes any argument here (6.2.7). A variable of another type
+    leaves the candidate out, the type's category as well as its name: over
+    `P(var S: string)` / `P(var D: Double)`, `P(I)` with an Integer and
+    `P(C)` with a Char are E2250, and so is `Q(I, 1)` over `Q(var S:
+    string; I: Integer)` / `Q(const S: string)`; System's `UniqueString`,
+    a set of `var` string parameters, is E2250 for an Integer (dcc64 37.0,
+    2026-12-18);
   - to an open-array parameter as 6.2.6 lists - an array of its element, an
     open-array constructor (6.3.7), a single value of the element type.
 
