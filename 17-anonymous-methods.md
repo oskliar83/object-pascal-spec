@@ -204,6 +204,18 @@ P(42);
   Declaration expected but 'ASM' found`; a function with no result type -
   `function begin Result := 1; end` is `E2023 Function needs result type`;
   `inline` - `E1030 Invalid compiler directive: 'INLINE'`.
+- *A statement where the declarations stand* (dcc64 37.0, 2026-12-18): a
+  token in the literal's declaration part that starts no declaration -
+  the `;` of `Q := procedure; N := 1;`, the `N` after `procedure(P);` - is
+  one `E2029 Declaration expected but ... found` (the rule of errors close
+  together, C.5, may hide it: after `procedure(P)`'s `E2067` the `;` is one
+  column on), and dcc reads on silently to the next section word (`var`,
+  `const`, `type`, `label`, a routine's head) or `begin`, where it resumes:
+  the statements between say nothing. An `end` met first is a second
+  `E2029 Declaration expected but 'END' found` and `E2226 Compilation
+  terminated; too many errors` - the compile stops there. So `Q :=
+  procedure(P); N := NativeInt(Q);` NEWLINE `end.` is the `E2067`, the
+  `E2029` at `end` and the `E2226`.
 - *AST:* `AnonMethod { kind, params[], resultType?, directives[], body,
   captured[] }`.
 - ⚠️ *Directives may stand before the body* - `function(ErrorCode: HResult;

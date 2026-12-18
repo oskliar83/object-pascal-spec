@@ -166,7 +166,16 @@ InlineConstStmt = "const" { AttributeGroup } Ident [ ":" TypeRef ] "=" Expressio
    2026-10-30 - and so does `const [A] K = 1;` (dcc64 37.0, 2026-11-29).
    Multiple names are legal: `var V, S: string;`.
    TypeRef is the FULL B.11 production, structural forms included - see the
-   notes below. *)
+   notes below.
+   dcc also reads one as an OPERAND with no value, wherever an expression
+   starts: `(var X := 1);` alone compiles (H2077 for X), and X is declared
+   from there on; `I := (var X := 1);`, `I := var X := 1;` and `I := (const
+   X = 1);` are `E2010 Incompatible types: 'Integer' and 'procedure, untyped
+   pointer or untyped parameter'`, `1 + (var X := 1)` is E2008, `P(var X :=
+   1)` to a value parameter is E2010, to an untyped const parameter E2036,
+   and `if (var X := 1) then` is E2012 (dcc64 37.0, 2026-12-18). A
+   declaration of no value is the only thing it can be: no program uses it
+   to compute. *)
 ```
 
 **Example**

@@ -772,9 +772,12 @@ type
     with that body: E2289 at the token after the routine's final `;` (the
     next declaration, or the program's `begin`; a function after it does
     not take it).
-  - A `var` section's end ends it, where a plain group would go on to the
-    routine: `var [Result: Tag] V: Integer;` NEWLINE `function F:
-    Integer;` is E2289 at `function`.
+  - On a variable of a declaration list (a unit's, a program's, a
+    routine's `var` section) it ends at once, at the variable's type:
+    `var [Result: Tag] V:` NEWLINE `Integer;` is E2289 on the type's
+    line, `[Result: Tag] A,` NEWLINE `B: Integer` on B's, whatever follows
+    the section (dcc64 37.0, 2026-12-18), where a plain group would go on
+    to the routine.
 - *AST:* the target is a field of the attribute node (19.3.2); the node is
   attached to the declaration the group lands on.
 

@@ -3075,7 +3075,10 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
   "unsatisfied forward or external declaration"), while `external index 3` and
   `external delayed` read `index` / `delayed` as the library's EXPRESSION - an
   undeclared identifier, E2003. `dependency` is accepted by the non-Windows
-  compilers only (Win64: E2070 unknown directive) and `delayed` by the Windows
+  compilers only (Win64: `external 'a.dll' dependency 'b.dll'` is
+  `E2070 Unknown directive: 'dependency'` and `E2029 Declaration expected
+  but string constant found` at the value, dcc64 37.0, 2026-12-18) and
+  `delayed` by the Windows
   ones only (the Android and macOS compilers: E2070); a list of values follows
   `dependency`, comma-separated, before or after `name`. dcc64 37.0 and the
   Android / macOS compilers.

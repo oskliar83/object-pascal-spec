@@ -271,7 +271,11 @@ type
     routine unentered (E2003 for `Result` and `X` in its body). dcc64 37.0,
     2026-12-16.
   - a property, which has no such syntax (`property P<T>: T` is E2147 and
-    E2029);
+    E2029). dcc reads `property P` as a redeclaration (E2147), passes the
+    `<...>` and a `: T` after it and takes the next word for a directive:
+    `property P<T>: Integer read FX;` is E2147 and `E1030 Invalid compiler
+    directive: 'read'`, `property P<T>: Integer;` E2147 alone; the rest is
+    its recovery (dcc64 37.0, 2026-12-18);
   - a `virtual`, `dynamic` or `message` method, or a method of an
     interface: `procedure V<T>; virtual;`, `dynamic`, and a `class
     procedure CV<T>; virtual;` are each `E2533 Virtual, dynamic and message
@@ -342,6 +346,8 @@ P := TPair<string, Integer>.Create('a', 1);
 
 - Each `,` of a type argument list is followed by a type: `TG<Integer, >`
   is `E2029 Type expected but '>' found` at the `>` (dcc64 37.0, 2026-12-02).
+  An empty list is one `<>` token: `C: TG<>;` is `E2007 Constant or type
+  identifier expected`, no syntax error (dcc64 37.0, 2026-12-18).
 - ⚠️ **What `<` after a name means.** It opens a list of type arguments or
   is the less-than operator. The position and what the name DENOTES decide
   - never the tokens that follow the list (dcc64 37.0, 2026-11-29):

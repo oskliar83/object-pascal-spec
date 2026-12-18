@@ -2637,7 +2637,24 @@ second `1` is 10 columns after it), `I := Zd;I:=1    1;` prints both (11
 columns). In a declaration the names are checked after the declaration is
 read (5, "An error ends the construct"), so there a name's error does not
 hide a syntax error the declaration's text puts after it (dcc64 37.0,
-2026-12-17).
+2026-12-17). An enumerated type's value is the exception: it is declared as
+it is read, so `type T = (B, N)..9;` with a constant `N` above is the
+`E2004` of `N` alone, while `(N)` followed by 13 blanks and `..9` adds
+`E2029 ';' expected but '..' found` (dcc64 37.0, 2026-12-18). That holds
+for a list closed by its `)`: one with an operator inside, as in
+`type TD = (N - 1)..(N * 2);`, dcc reads as an expression, and its
+`E2029 '=' expected but '*' found` at the `*` is printed beside the `E2004`
+of `N` (dcc64 37.0). A syntax
+error dcc's parser finds at a construct's end counts like any other:
+`S := 'a' ^M 'b';` is the `E2017` of the caret alone, the `E2066` at `M`
+one column after it is not printed (dcc64 37.0, 2026-12-18). An `end`
+where the module's `end.` belongs, with no `.` after it, is where dcc
+stops: `procedure X; external 'a.dll'; begin end;` reads `begin end` as
+the main block and says `E2029 '.' expected but ';' found`, and nothing
+of the text behind it (a `begin end.` on the next line) is reported
+(dcc64 37.0, 2026-12-18). So is an unterminated conditional directive:
+`program pg; {$IFDEF X` with `begin end.` after it is `E2280` alone, nothing
+for the main block the dead text leaves missing (dcc64 37.0, 2026-12-18).
 
 | Code | Sections |
 |---|---|

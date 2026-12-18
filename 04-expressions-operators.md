@@ -225,6 +225,10 @@ error of its own, by the selector:
   anything else (a `PVariant`, a pointer to a pointer), an array, a
   procedure value (`I.Method`, `'abc'.Length`).
   With a helper active and no such member it is `E2003`.
+  The qualifier is judged at the dot, before the name: a number after the
+  dot over such a value (`#65.5` is `#65`, `.`, `5`; `I.5` with `I:
+  Integer`) is the `E2018` alone, the syntax error at the number one
+  column on not printed (C.5; dcc64 37.0, 2026-12-18).
 
 A function value is called before its selector applies (`FN.X` is
 the result's member, `E2003` with `System.SysUtils` for a function of an
@@ -1758,7 +1762,9 @@ Btn := TButton(Sender);     // unchecked reference cast
   name as dcc quotes it: `I := T;` (`';'`), `T := 1` (`':='`), `B := T = T`
   (`'='`), `T + 1` (`'+'`), `(T)` (`')'`), `@T`, `P(T)` and `Ord(T)`,
   `Length(T)`, `Succ(T)`, `Assigned(T)` (`')'`), `T;` as a statement, `if T
-  then` (`'THEN'`), `with TRec do` (`'DO'`), `const C = T;`. One row a
+  then` (`'THEN'`), `with TRec do` (`'DO'`), `const C = T;`, an attribute
+  class's argument (`[TC(Integer)]`, `[TI(TR)]`; a dropped attribute's
+  arguments are not read, 19.3.7; dcc64 37.0, 2026-12-18). One row a
   statement: dcc reads on as a cast, and the rows after it are its recovery
   (`T + 1 = T`, the next line's `E2066` / `E2036` / `E2014`). Not an error:
   a class name (a class reference, `E2010` against another type), an
