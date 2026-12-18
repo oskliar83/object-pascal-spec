@@ -625,7 +625,11 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   Outside the range - 0, -1, 49152, 65535, 65536, 70000 - it is `E2139
   Illegal message method index`; a constant of another type is `E2010
   Incompatible types: 'string' and 'Integer'` (`'Double' and 'Integer'` for
-  `message 1.5`). Two methods of ONE class with the same id are `E2140
+  `message 1.5`) - the value's type named first, as a value would name it:
+  `message 'x'` and `message KC` of a one-character constant are 'Char' and
+  'Integer', `message True` 'Boolean' and 'Integer', `message nil`
+  'Pointer' and 'Integer', an enumeration value its type (`'TE' and
+  'Integer'`; dcc64 37.0, 2026-12-18). Two methods of ONE class with the same id are `E2140
   Duplicate message method index`; a descendant's method with an ancestor's
   id is the replacement above. dcc64 37.0, 2026-11-29. The id is a constant
   expression - `message 2 + 3` is id 5, `message K` a true constant's

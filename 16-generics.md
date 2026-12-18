@@ -1166,3 +1166,9 @@ type
   methods + constraints. Object Pascal does not support return-type
   covariance directly; this pattern stands in for it; instances of a
   generic type are not covariant either (16.3.2).
+- *The result is the type argument, and converts as a value of it* (2.6.1),
+  the paren-less call alike: with `class function Make<T: TAnimal,
+  constructor>: T`, `D := TFactory.Make<TDog>` and `A :=
+  TFactory.Make<TDog>` compile, `D := TFactory.Make<TAnimal>` is `E2010
+  Incompatible types: 'TDog' and 'TAnimal'` - as is `D :=
+  TFactory.Make<TAnimal>()`. dcc64 37.0, 2026-12-18.

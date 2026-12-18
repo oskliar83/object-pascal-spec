@@ -767,7 +767,7 @@ procedure Log(const Fmt: string; const Args: array of const);
   | a function's result of the element type | a single value (`P(GI)`, `P(O.GetI)`, `PS(Copy(S, 1, 1))`, `PC(UpCase(C))`, `PD(Sqrt(D))`) | `E2036 Variable required` (`W(GI)`, `W(O.GetI)`, `WO(GI)`), a cast of one too (`W(Integer(GI))`) |
   | a property | a single value | E2197 (`W(O.PI)`) |
   | a CAST to the element type | a single value when its operand is a variable that it keeps or narrows (`P(Integer(I))`, `PY(Byte(I))`, `PE(TE(I))`, `PC(Char(I))`) or a function's result of the cast's size (`P(Integer(GI))`); `E2036` when it WIDENS a variable (`P(Integer(E))`, `P(Integer(Wd))` of a Word), changes a function's result's size (`PE(TE(GI))`, `PW(Word(GI))`, `PC(Char(GI))`), or casts an operator's or an intrinsic's value (`P(Integer(I * 2))`, `P(Integer(Succ(I)))`, `PE(TE(Ord(E)))`) | E2197 for one that changes a variable's size (`W(Integer(E))`) |
-  | a cast to another type | a variable of that type: `P(Cardinal(I))` is `E2010 'array of Integer' and 'Cardinal'` | |
+  | a cast to another type | a variable of that type: `P(Cardinal(I))` is `E2010 'array of Integer' and 'Cardinal'`, whatever it casts - a function's result, an operator's or an intrinsic's value (`P(Cardinal(GI))`, `P(Cardinal(I + 1))`, `P(Byte(Succ(I)))`, `P(TE(I))`) - but a constant's cast is a constant, E2192 (`P(Cardinal(5))`; dcc64 37.0, 2026-12-18) | |
   | an OPERATOR's value | `E2036` for a string or Variant value of the element type (`PS(S + 'a')`, `PVr(V + 1)`, `PVr(-V)`, `PVr(I + V)`) and for `not` of an integer of it - `not` keeps its operand's type (`PI(not I)`, `PY(not B)`, `PU(not U)`); every other one `E2010 'array of T' and 'X'`, of the element type or not (`P(I + 1)`, `P(I * 2)`, `PD(D * 2)`, `PB(not B)`, `PB(I > 1)`) | E2197 (`W(I + 1)`) |
   | an INTRINSIC's value | `E2036` for `Succ` / `Pred` of an enumeration value (`PE(Succ(E))`), `Chr(I)`, `Swap(I)` and `Sqr` of an integer; every other one E2010 (`PC(Succ(C))`, `P(Ord(E))`) | E2197 (`W(Succ(I))`, `WO(Abs(I))`) |
   | a variable of another type | `E2010 'array of T' and 'X'` naming it - an inline array by its shape (`'array[0..1] of Byte'`, `'array of Byte'`) | |
@@ -2895,6 +2895,12 @@ type
     result judged (`P := FV` for a function variable returning Integer is
     `'Pointer' and 'Integer'`). Probes `I := P0; FP := P0; PP := F0; FS :=
     FI; P2 := P1; PM := P0; P := PV; PM := TC.M`, dcc64 37.0, 2026-12-11.
+    Every parameterless function kind alike - plain, `of object`, `reference
+    to` - a field's too, and an interface target is no exception, though a
+    `reference to` type is an interface: `Cb := Fn` with `Fn: reference to
+    function: Integer` is `E2010 'IMyCallback' and 'Integer'`, `II := Fn`
+    'IInterface' and 'Integer', `S := R.F` 'string' and 'Integer'; `V := FP`
+    for a Variant compiles (dcc64 37.0, 2026-12-18).
 - ⚠️ *The NAME of a routine or of a procedural value in a value position CALLS
   it,* when no argument is due - the classic Pascal rule, and the one that
   decides what `.Member` after it means. With `ValueFunc: TFunc<IValue>` (that

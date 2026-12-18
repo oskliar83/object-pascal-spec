@@ -855,6 +855,15 @@ Inside an instance method, `Self` is the current instance; inside a class method
     `Self` either) and, inside `with O do`, a target with no member `Self`
     (dcc64 37.0, 2026-12-02; the operators, class constructors and record
     class methods 2026-12-15).
+- *`Self` as a value converts as a value of its type* (2.6.1): in a class's
+  instance method it is the class - `C := Self` and `OnlyC(Self)` for a
+  `TFooClass = class of TFoo` are `E2010 Incompatible types: 'TFooClass'
+  and 'TFoo'`, `S := Self` E2010 'string' and 'TFoo'; in a helper's method
+  the extended type (`S := Self` in a helper for Integer: 'string' and
+  'Integer'); in a record's method the record. In a class method it is a
+  class reference dcc names `class of TFoo` (`I := Self`: 'Integer' and
+  'class of TFoo'; `GC := Self` compiles). The same in a nested routine and
+  an anonymous method. dcc64 37.0, 2026-12-18.
 - *`Self` cannot be redeclared in a method, and can be assigned:* a local
   `var Self` or a parameter named `Self` in a method is `E2004 Identifier
   redeclared: 'Self'`; `Self := nil` compiles in a class's instance method

@@ -352,6 +352,10 @@ B := A + [4, 5];       // concatenation (XE7+)
   for an `array of string`, `[1, 'a', 2.5, True]` for an `array of
   Variant`, `[nil, TC.Create]` for an `array of TObject`, `[1, 2]` for an
   array of a record with `Implicit` from Integer. dcc64 37.0, 2026-12-11.
+  A constructor beside a dynamic array in `+`, either side, is typed by that
+  array whatever the target: `S + [1]` and `[1] + S` over an `array of
+  string` are `'string' and 'Integer'`, `D + [I] + ['x']` 'Integer' and
+  'Char' (dcc64 37.0, 2026-12-18).
 - *The operands of `+` and of the dynamic-array intrinsics are dynamic
   arrays of ONE type* (dcc64 37.0, 2026-11-21):
   - two dynamic array types are one only through an alias (`D
@@ -394,7 +398,17 @@ B := A + [4, 5];       // concatenation (XE7+)
   starting at `Index`, shifting later elements down. `Insert(99, A, 2)` on
   `[1,2,3,4,5]`
   yields `[1,2,99,3,4,5]`; `Delete(A, 0, 2)` on that result yields `[99,3,4,5]`,
-  `Length(A) = 4` (dcc32 37.0).
+  `Length(A) = 4` (dcc32 37.0). `Insert`'s item, when it is no array,
+  converts to the element type as a value assigned does: `Insert(B, D, 0)`
+  of a Byte, `Insert(I, DD, 0)` into an `array of Double`, `Insert(Ch, S,
+  0)` and `Insert('ab', S, 0)` into an `array of string`, `Insert(nil, DO,
+  0)` compile; one that does not is `E2010 '<item>' and '<array type>'` -
+  `Insert('a', D, 0)` for `TD = array of Integer` is 'Char' and 'TD',
+  `Insert(1.5, D, 0)` 'Double' and 'TD', `Insert(Str, D, 0)` 'string' and
+  'TD'; a static array item is named by its shape (`'array[0..1] of
+  Integer' and 'TD'`), a `[...]` of other elements 'Literal list' and 'TD',
+  a constant out of range E1012 (`Insert(300, DB, 0)`). dcc64 37.0,
+  2026-12-18.
 
 ---
 
@@ -491,7 +505,12 @@ begin
   (`Slice(I, 2)`, `Slice(S, 2)`, `Slice(P, 2)`); a static array of characters
   is an array here. One argument is `E2035 Not enough actual parameters`
   (`Slice(SA)`), three the parser's `E2029 ')' expected but ',' found`
-  (dcc64 37.0, 2026-12-16). Where `Slice` may stand at all is 4.11's rule
+  (dcc64 37.0, 2026-12-16). The count converts to the platform's integer -
+  `Int64` on Win64, `Integer` on Win32 - as a value assigned does:
+  `Slice(SA, 'a')` is `E2010 Incompatible types: 'Int64' and 'Char'` under
+  dcc64 and `'Integer' and 'Char'` under dcc32, `Slice(SA, 1.5)` 'Int64' and
+  'Double', `Slice(SA, Str)` 'Int64' and 'string' (dcc 37.0, 2026-12-18).
+  Where `Slice` may stand at all is 4.11's rule
   (`E2193`); `Slice` is an intrinsic, not a declared symbol.
 - What else an open-array parameter accepts - a single variable as a
   one-element array, constants (`E2192`), the rules inside the callee - is

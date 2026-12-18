@@ -93,7 +93,12 @@ type
        (`['00000000-0000-0000-0000-000000000001']` compiles,
        `['{1234}']` is E2204; dcc64 37.0, 2026-12-16);
      - a true constant of another type - `E2010 Incompatible types:
-       'Integer' and 'AnsiString'`;
+       'Integer' and 'AnsiString'`, the constant's type named first: `[K]`
+       for `K = 5`, `K = 300` or `K = -1` 'Integer', `K = Byte(5)` 'Byte',
+       `K = 5000000000` 'Int64', `K = True` and `[True]` 'Boolean', an
+       enumeration's value its type, `[nil]` 'Pointer', `[K]` for `K = 1.5`
+       'Comp'; and `K = 3000000000` 'Integer' too, though a Cardinal
+       elsewhere (dcc64 37.0, 2026-12-18);
      - a TYPED constant or a variable, whatever its type - `W1074 Unknown
        custom attribute`, the item is dropped and gives no GUID: `[GT]`
        with `const GT: TGUID = '{...}'`, `[TS]` with `const TS: string =
@@ -731,7 +736,13 @@ across interface and class types (via `QueryInterface`).
   - object to interface, `IBar(O)`: the conversion an assignment makes,
     legal only when O's static class implements the interface (14.2.1);
     otherwise `E2010 Incompatible types: 'IBar' and 'TOnlyFoo'`, for a class
-    listing another interface and for one listing none.
+    listing another interface and for one listing none. So `I(T)` of a
+    `TObject` is E2010 'I' and 'TObject', and `I(O3)` of a class listing
+    only a DESCENDANT `I2` of I is E2010 'I' and 'C3' (as `X := O3` is);
+    a class whose ancestor lists I casts, and `IInterface(O)` of any
+    `TInterfacedObject` descendant. Not an object: a class reference, an
+    untyped Pointer and `nil` cast without a check, an Integer is `E2089`
+    (dcc64 37.0, 2026-12-18).
 - *The conversions side by side* (QI = asked at run time by the target's
   GUID - `E2232` when it has none; the rules are the bullets above):
 
