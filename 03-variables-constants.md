@@ -1462,7 +1462,10 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
   only when it finds none. The suffix is tried first also for a name that
   already ends in `Attribute`. An attribute's arguments are resolved in
   the same scope as its name: in a type's member list the type's own
-  members declared above, no ancestor's (19.3.4). A name in the first
+  members declared above, no ancestor's - a member declared below is
+  skipped and the outer declaration of its name found (19.3.4). A name in
+  a `{$RTTI}` clause is looked up where the directive stands (19.2.1). A
+  name in the first
   bracket of an interface body is looked up the same way, and what it
   finds makes it the first member's attribute or the GUID (§14.1.1, dcc64
   37.0, 2026-10-14); so is the name after a `Result:` target (`[Result:

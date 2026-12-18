@@ -197,6 +197,24 @@ the library's.
 - ⚠️ *`{$RTTI}` cannot precede the `unit`/`program`/`library` header:* as
   the first line of a unit, before `unit Foo;`, it is `E2609 RTTI directive
   must be used after PROGRAM, UNIT or LIBRARY header`. dcc32 37.0.
+- ⚠️ *A name in a clause is looked up where the directive stands*
+  (dcc64 37.0, 2026-12-18): a constant above it (`const KV = [vcPublic,
+  vcPrivate]; {$RTTI FIELDS(KV)}`), System's `DefaultFieldRttiVisibility`,
+  qualified or not, a record's member constant `TRec.K` and an expression
+  over them (`KV + [vcProtected]`) are read. A name not declared there is
+  `E2003 Undeclared identifier` at the directive - a set element
+  (`FIELDS([vcPublic, NoSuch3])`, `[vcPublic..NoSuch9]`) as well as the
+  whole set (`FIELDS(NoSuchConst)`) - and a constant declared AFTER the
+  directive is undeclared at it (`{$RTTI FIELDS(Later)}` NEWLINE `const
+  Later = [vcPublic];`). One E2003 per directive, the first name's
+  (`{$RTTI METHODS(NoSuch4) FIELDS(NoSuch5)}` and `FIELDS([NoSuch1,
+  NoSuch2])` report the first alone).
+  - What follows the E2003 is dcc's recovery, not a rule: `E2572 RTTI
+    visibility set constant expression of type System.TVisibilityClasses
+    expected` comes beside it or not by the spelling of the name
+    (`METHODS(NoSuch4)` alone, `METHODS(NoSuchConst)` with it, the program
+    otherwise the same), and dcc declares the undeclared name, so a
+    constant of that name below is `E2004 Identifier redeclared: 'Later'`.
 - `{$WeakLinkRTTI ON|OFF}` and `{$StrongLinkTypes ON|OFF}` are two further
   directives governing whether extended RTTI **survives smart-linking**:
   `$WeakLinkRTTI` lets the linker drop a type (and its RTTI) entirely when
@@ -474,6 +492,24 @@ type
   Undeclared identifier: 'KO'`), an ancestor's constant `KB` is E2003
   there and must be qualified (`[Tag(TBase.KB)]`), and in a method's body
   `var [Tag(KB)] L: Integer;` finds it unqualified.
+- ⚠️ *A member declared below the attribute is not in scope, and the
+  outer declaration of its name is* (dcc64 37.0, 2026-12-18): with a
+  unit-level `const KO = 7;`, a class declaring `[Tag(KO)] FX: Integer;`
+  above its own `const KO = 1;` compiles and reads the unit's KO; with no
+  outer declaration the name is `E2003 Undeclared identifier` - a
+  constant below a field (`[Tag(KQ)] FY` above `const KQ = 1`), a nested
+  type below (`[Tag(Ord(High(TE)))]` above `type TE = (a, b)`), a
+  constant below a method whose parameter carries the attribute
+  (`procedure M([Tag(KR)] A: Integer)` above `const KR = 1`), and a
+  record's member likewise. The method's implementation header
+  (`procedure T5.M([Tag(KR)] A: Integer)`) sees every member and
+  compiles. The members of a body are declared one by one, in order, and
+  an argument sees those above it.
+  - Not an attribute rule: a field's array bound (`A: array[0..KP] of
+    Integer` above the class's `const KP = 3`) and a field typed by a
+    nested type declared below it are the same E2003 in dcc. A
+    declaration inside a class or record body sees only the members
+    above it (3.3.2).
 - The name after a `Result:` target is looked up the same way; after any
   other target word nothing is looked up (19.3.6). A name in the first
   bracket of an interface body is looked up the same way too, and what it
@@ -540,9 +576,13 @@ type
   1. *Types, when there is one candidate.* Each argument is converted to
      its parameter as a value is assigned (2.6.1), left to right; the
      first that does not convert is `E2010 Incompatible types: '<parameter
-     type>' and '<argument type>'` at that argument and the later
-     arguments are not converted (`[T2('a', 'b')]` against `Create(A:
-     Integer; const B: string)` reports the `'a'` alone).
+     type>' and '<argument type>'` at that argument. Every argument is
+     judged, the later ones too; what shows is dcc's one error a line
+     (19.3.7): `[T2('a', 'b')]` against `Create(A: Integer; const B:
+     string)` reports the `'a'` alone, and `[T2('a',` NEWLINE `'b')]`
+     against `Create(A, B: Integer)` an E2010 on each line; `[TVar(5,`
+     NEWLINE `6)]` against `Create(var V: Integer)` is the E2197 and the
+     E2034 (dcc64 37.0, 2026-12-18).
   2. *Count, when there is one candidate.* An argument past the last
      parameter is `E2034 Too many actual parameters` at that argument
      (`[Tag(1, 2)]` against `Create(const S: string)` is E2010 on the `1`,
@@ -597,9 +637,11 @@ type
   | | a constant that is no `[...]` (`[TArr(CI)]`) | `E2192 Constants cannot be used as open array arguments` |
   | `array of const` | any `[...]` (`[TArc([1, 'a'])]`) | E2026 |
   | `var` | a variable of the parameter's type (`[TVar(GV)]`) | E2026 |
-  | | a variable of another type | `E2033 Types of actual and formal var parameters must be identical` |
+  | | a variable of another type | `E2033 Types of actual and formal var parameters must be identical: Integer and TEnum` - the parameter's type, then the argument's |
   | | a literal, a true constant, a typed constant | `E2197 Constant object cannot be passed as var parameter` |
+  | | anything but a plain variable: an enumeration value, a routine named alone (`[TVar(SomeFunc)]`), an operator (`GV + 1`, `-GV`), an address (`@GV`), `nil`, a cast (`Integer(GE)`), a parenthesized variable (`(GV)`) | E2197 (dcc64 37.0, 2026-12-18) |
   | `out` | a variable | E2026 |
+  | | a variable of another type, anything but a variable | as `var`: E2033 (`[TOut(GS)]`), E2197 (`[TOut(5)]`) |
   | untyped `const U` | a constant | `E2036 Variable required` |
   | | a variable | E2026 (dcc64 37.0, 2026-12-01: `[TUn(GV)]` for `constructor Create(const U)`) |
   | a record with `Implicit` operators | a string constant an operator takes (`[TVal('x')]` for a record converting from `string`) | compiles |
@@ -857,7 +899,14 @@ type
   + 1]` for a TA with no constructor of its own is E2034), and an argument
   error is the line's one error: with `constructor Create(A: Integer)`,
   `[TA('a') + 1]` is the E2010 alone and `[TA(Zork) + 1]` the E2003 alone
-  (dcc64 37.0, 2026-12-17). Another type is
+  (dcc64 37.0, 2026-12-17). With no parentheses the name is a call of
+  `Create` with no arguments, judged before the token after it: `[TI1 +
+  1]`, `[TI1[1]]`, `[TI1 = TI1]` for a lone `Create(I: Integer)` are
+  `E2035 Not enough actual parameters`, `[TJoin + 1]` and `[TJoin[1]]`
+  for a set with no parameterless candidate `E2250` (19.3.5), and only a
+  class whose `Create` takes no arguments - its own, or TObject's joining
+  an `overload` set (`[TO1[1]]`) - reaches the E2029 (dcc64 37.0,
+  2026-12-18). Another type is
   the E2010 whatever follows it (`[TObject + 1]`, `[Integer + 1]`). dcc64
   37.0, 2026-11-14.
 - ⚠️ *The warning's text names what the name found, only when it found a
