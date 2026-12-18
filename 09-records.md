@@ -809,7 +809,11 @@ end;
   Equal(const A, B: TA): Integer`, `Writeln(A = B)` prints the Integer
   (dcc64 37.0, 2026-11-29).
 - *The intrinsic names take a RECORD operand to the operator:* `Trunc(A)`
-  and `Round(A)` are the operator's result. `Inc(A)`, `Dec(A)`,
+  and `Round(A)` are the operator's result, whatever it is: with `class
+  operator Trunc(A: TV): TV` `A := Trunc(A)` compiles and `I := Trunc(A)`
+  is `E2010 'Integer' and 'TV'`; with `Round(A: TV): Integer` `A :=
+  Round(A)` is `E2010 'TV' and 'Integer'`; a record declaring neither is
+  E2015 there (dcc64 37.0, 2026-12-18). `Inc(A)`, `Dec(A)`,
   `Include(A, E)` and `Exclude(A, E)` call the operator and store its
   result back into `A`; so their result type must be the first
   parameter's (9.3.1, E2519). The two-argument `Inc(A, 2)` / `Dec(A, 2)`

@@ -516,6 +516,13 @@ type
   type is harmless (`0..(N - 1)`). In EXPRESSION positions a range takes the
   parenthesis: `case` labels `(-1)..1:`, variant-part labels `(-1): (...)`,
   set elements `[(-1)..1]`.
+- *A subrange written in place is a type as a named one is* (`var B: 1..5;
+  E: ea..eb`): its range is checked - `case E of ec:` is E1012 with W1018,
+  `B := 7` E1012 - a `var Integer` parameter refuses it (`E2033 ...:
+  Integer and 1..5`), and a message names it by its kind - `S := B` is
+  `E2010 'string' and 'Integer'`, `S := E` `'string' and 'Enumeration'`,
+  a record against `'a'..'c'` or `False..True` names 'Char' / 'Boolean'
+  (dcc64 37.0, 2026-12-18).
 - *A bound that is an expression* (`N + 1..20`, `Ord('a')..Ord('z')`,
   `Succ(N)..High(Byte)`, `Low(Byte)..100`, `SizeOf(Integer)..10`,
   `Length('abc')..10`, `Chr(65)..Chr(90)`, `N * 100..N * 1000`) makes a
@@ -556,7 +563,9 @@ type
   bound exceeds high bound`. One value is a subrange (`5..5`, `'a'..'a'`).
   An integer bound is read as an Int64, so a high bound above High(Int64)
   (`0..18446744073709551615`, `0..$FFFFFFFFFFFFFFFF`) is `W1012` and then
-  `E2011` - no subrange has UInt64 for its host. The bound is the Int64 of
+  `E2011` - no subrange has UInt64 for its host; dcc keeps the type with
+  its empty range, so `D := 1` for a `D` of it is E1012 too (the cascade
+  of the E2011, dcc64 37.0, 2026-12-18). The bound is the Int64 of
   the same bits: `-5..$FFFFFFFFFFFFFFFF` is `-5..-1`, W1012 alone. 2^63
   itself (`0..9223372036854775808`, `0..$8000000000000000`) is Low(Int64)
   and E2011 with no W1012; every value above it, a named constant's too
@@ -1292,6 +1301,24 @@ the two warnings of a lossy integer conversion 2.6.3.
     Two arrays or two pointers written in place are E2008; two records are
     `E2010 Incompatible types: ':1' and ':2'`, named by numbers (against
     a named one `'TR' and ':1'` - 9.1.1).
+  - A record or an enumeration written in place converts to nothing but
+    its own type: against a Variant, a pointer, `nil`, an ordinal, a
+    named record of its shape or another one written in place each is
+    E2010 naming it by its number - `V := R` is `'Variant' and ':1'`, `R
+    := nil` `':1' and 'Pointer'`, `I := R` `'Integer' and ':1'`; after
+    `E: (eA, eB)`, `E := nil` is `':1' and 'Pointer'`, `I := eA` `'Integer'
+    and ':1'` and `T := eA` over a named `TE` `'TE' and ':1'` - its values
+    are of its type, and a string indexed by one (`S[eA]`) is `'Integer'
+    and ':1'` (dcc64 37.0, 2026-12-18).
+  - The number: a record, an enumeration and a dynamic array written in
+    place are counted in the order written, by their owner - a routine,
+    a named type (named `:TR.:1`), else the module - and the digits are
+    printed reversed (the tenth `:01`, the twelfth `:21`). Static arrays,
+    sets and pointers written in place are not counted (an enumeration
+    written in a `set of` is). In a program the count is exact; in a unit
+    dcc's own count does not follow it (probed: `:1`, `:6`, `:2` for the
+    first, third and fourth records of a unit's interface and
+    implementation). dcc64 37.0, 2026-12-18.
   - Two instantiations of a generic with identical arguments are one type.
   - One representation is not one type: `Real` and `Double`, and
     `Extended` and `Double` where both are 8 bytes, are two types each
