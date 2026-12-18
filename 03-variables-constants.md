@@ -1279,6 +1279,30 @@ reordered, the last one excepted.
   `Twice` in that routine (or the program's block) is no E2003. A missing
   member of a record (`R.Foo`, an E2003 after the dot) enters nothing: a
   bare `Foo` after it is its own E2003. dcc64 37.0, 2026-12-11.
+  A routine's HEADING - its parameters, defaults and result type - and a
+  structured type's declaration are no scope of their own here: the
+  name is entered around them, in the scope the routine or the type is
+  declared in (dcc64 37.0, 2026-12-18). `procedure P(X: TP);` then a
+  global `type TP` is `E2004`, and so is `type A = class B: B; end; B =
+  class end;` (the `B` of the field enters the program's scope) or a
+  class's `F: TX` above its own `type TX` with a global `TX = Word` later
+  in the section; the type's own `TX` below the field is none.
+- *The entered name is no type* (dcc64 37.0, 2026-12-18). Met again where
+  a type is read - the scope it was entered into, or one around the use,
+  reached first - it is `E2007 Constant or type identifier expected` as a
+  variable's, a field's, a typed constant's or an array's element type
+  (`var W0: TW; var W1: array of TW; const K1: TW = 0;`, a local `var L:
+  TW` of a routine below), and `E2005 'TW' is not a type identifier` as a
+  parameter's type (an open array's element too), a result type or a
+  property's type. As a value, a pointer's target or an argument of
+  `SizeOf` nothing more is said. A declaration found `E2004` keeps the
+  error symbol: `var V: TQ; type TQ = Integer; var V2: TQ;` is `E2007`
+  at V2. And where the module's declarations come first - a type's own
+  declaration and a method heading (the lookup history above) - the error
+  symbol is found before the type's nested type of the name: with `F:
+  TN3` above T3's `type TN3`, `procedure T3.P(X: TN3)` is `E2005`. So is
+  `C: TG<>` after `B: TG` (the bare `TG` of a generic `TG<T>` was the
+  E2003): `E2007` (§16.1.1).
 - *Within one `type` section* the same holds - `TA = record X: TB; end;
   TB = Integer;`, `array[0..K]` above `const K`, `class(TD)` above `TD`
   are each `E2003` - with three exceptions, each completed in that
@@ -1396,7 +1420,26 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
   below `A`, `E2003`), and hides a used unit's and System's: `TC = class
   const Integer = 5; var X: Integer; end` is `E2029 '..' expected but ';'
   found`. This is why a member may be named like its own type (`Params:
-  Params`, B.11). A variant part's branch LABELS (§9.1.3) follow it too:
+  Params`, B.11). "From its declaration on" holds for every name of the
+  body (dcc64 37.0, 2026-12-18): a field's type or array bound, a
+  constant's value, a method's parameter, default and result types, a
+  `message` constant, a property's `index` and `default` values, and a
+  nested type's field naming a member of the outer type - each above the
+  member it names is `E2003` (`A: array[0..KP]` above `const KP`, `F: TN`
+  or `procedure P(X: TN)` above `type TN`, `property PS: Integer read FS
+  default KS` above `const KS`), and an outer declaration of the name made
+  before the type is what it means - a forward `Country = class;` above
+  the type counts, its completion below it does not matter (`FCountry:
+  Country;` above `property Country: Country` compiles and names the
+  class). Not a member LOOKUP: a property's
+  `read` / `write` naming a member below is `E2168` and `stored` follows
+  §11.1.2, and a method resolution clause may name a method declared
+  below it (`procedure I1.Foo = Bar;` above `procedure Bar;` compiles).
+  Inside ONE `type` section of the body a pointer's target and a forward
+  `TFw = class;` are completed in that section as at unit level (`type PN
+  = ^TN; TN = record end;` compiles); a `type` word between them starts a
+  new section, and `type PN = ^TN6; type TN6 = record end;` is `E2003`
+  for TN6. A variant part's branch LABELS (§9.1.3) follow it too:
   a label `A` with a tag field `A` and no constant `A` around is `E2003`
   (dcc64 37.0, 2026-11-25).
 - *The unit's declarations made so far come first:* with a unit-level
