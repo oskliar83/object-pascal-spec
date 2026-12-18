@@ -465,6 +465,17 @@ type
 
   A `const QAttribute = 1` makes `[Q]` `W1074 Unknown custom attribute:
   'QAttribute'` beside a `Q = class(TCustomAttribute)`.
+  "Another type" is any type of any kind, named by its own name: `[Byte]`,
+  `[TE]`, `[TRec]`, `[IInterface]`, `[TClass]`, `[PInteger]`, `[Variant]`,
+  a procedural type, a set, a dynamic array, a subrange, `[TGUID]`, before
+  a record, an interface or a variable as before a class, and as the name
+  an expression attribute starts with (`[Integer + 1]`, `[Integer * 2]`,
+  `[Integer(5)]`, `[TE(0)]`): E2010 `'<type>' and 'TCustomAttribute'`.
+  A reserved word is no name - `[string]` gives no error (dcc64 37.0,
+  2026-12-18). The E2010 ends the `[...]` list: what follows in it is not
+  read - `[TObject, Integer]`, `[TObject, TObject]` and `[Integer, Nope]`
+  are the one E2010 at the first, no `E2003` for `Nope` (dcc64 37.0,
+  2026-12-18).
 - *A dotted name.* A unit-qualified name takes the suffix the same way, in
   that unit: `[UAt.Test(2)]` is `UAt.TestAttribute` (dcc64 37.0,
   2026-10-12). Only the FIRST segment decides between an unknown name and
@@ -633,7 +644,7 @@ type
   | Parameter | Argument | Verdict |
   |---|---|---|
   | open array `array of T` | a `[...]` whose elements convert to T, the empty `[]` too (`[1, 2]` for an `array of Integer`) | E2026 |
-  | | a `[...]` with an element that does not convert (`[TArr(['x'])]`) | `E2010` first: `'Integer' and 'Char'` |
+  | | a `[...]` with an element that does not convert (`[TArr(['x'])]`) | `E2010` first: `'Integer' and 'Char'` - at the first such element (`[1, 'x']`), `'Integer' and 'Double'` for `[1.5]`, `'string' and 'Integer'` for `[1]` to an `array of string` (dcc64 37.0, 2026-12-18) |
   | | a constant that is no `[...]` (`[TArr(CI)]`) | `E2192 Constants cannot be used as open array arguments` |
   | `array of const` | any `[...]` (`[TArc([1, 'a'])]`) | E2026 |
   | `var` | a variable of the parameter's type (`[TVar(GV)]`) | E2026 |

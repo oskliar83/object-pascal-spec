@@ -143,7 +143,12 @@ type
   make one (`property P: Integer stored False;`: `E2128 READ or WRITE
   clause expected, but identifier 'stored' found`) - in a descendant over
   an inherited property too (`property PI: string;`).
-  dcc64 37.0, 2026-11-29.
+  dcc64 37.0, 2026-11-29. A property's type is a type identifier, so
+  `property S: string[3] read FS;` is `E2128 ... but '[' found`; dcc's
+  recovery keeps `string` as the type and reads the clauses, so with `FS:
+  string[3]` it adds `E2010 Incompatible types: 'string' and
+  'ShortString'` - the row `property S: string read FS` gives alone, a
+  consequence of the `E2128` (dcc64 37.0, 2026-12-18).
 - *A clause with its operand missing* (dcc64 37.0, 2026-12-15): `stored;` and
   `default;` are `E2029 Expression expected but ';' found`,
   `implements;` `E2029 Identifier expected but ';' found`, an index list

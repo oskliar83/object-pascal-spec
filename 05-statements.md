@@ -854,6 +854,16 @@ for var Item in MyList do Process(Item);
   - `+` joins arrays: `[ADir] + APaths`, `APaths + [ADir]`, `APaths + APaths`
     and `[ADir] + ['q']` over `APaths: TArray<string>` all walk `string`. A
     static array does not join a dynamic one (`CArr + APaths` is E2008).
+- *A declared counter over a `[...]` with no range:* each element converts to
+  the counter as a value assigned does (2.6.1), and the first that does not
+  is `E2010 '<counter>' and '<element>'` - `for I in ['a']` and `for I in
+  [1, 'a']` over an Integer are 'Integer' and 'Char', `for Ch in [1]`
+  'Char' and 'Integer', `for E in [e1, 5]` 'TE' and 'Integer', `for I in
+  [1.5]` 'Integer' and 'Double'; `for D in [1, 2]` over a Double, `for S in
+  ['a', 'bc']`, `for I in [B]` and `for I in [I64]` compile, and a constant
+  out of a Byte counter's range is E1012 (`for B in [1, 300]`). A range
+  makes the set constructor above: `for I in ['a'..'c']` is 'Integer' and
+  'AnsiChar'. dcc64 37.0, 2026-12-18.
 - *Distinguish from 5.5.1* by the `in` keyword vs. `:=`.
 - ⚠️ *Scope of inline element:* same rule as the 5.5.1 counter - the `for var E`
   element is scoped to **the loop statement**, not the enclosing block; sibling
