@@ -398,6 +398,10 @@ end;
   all E2001; `KA = #65` and `KQ = ''''` (one apostrophe) are characters,
   and so is another unit's `UK1 = 'a'`. A constant
   selector leaves the one branch it takes (3.3.3).
+  The labels under a selector that is no ordinal are still judged for
+  constancy: `case S of R1:` with `S: string` and `R1` a resourcestring,
+  or `case S of I:` with `I` a variable, is E2001 at the selector and
+  E2026 at the label (dcc64 37.0, 2026-12-18).
 - *Labels:* each `CaseLabel` must be a **compile-time constant** (or constant
   range `a..b`); ranges and label sets must not overlap and must fit the selector
   type. Overlap is a compile error. The codes (dcc64 37.0):
@@ -1135,6 +1139,11 @@ end;
 
 **Semantics & parsing notes**
 
+- A label's name where an expression stands starts a labelled statement:
+  `L: P := @L;` is `E2029 ':' expected but ';' found`, `I := L + 1`
+  `':' expected but '+' found`, at the token after the name (dcc64 37.0,
+  2026-12-18); what follows is dcc's recovery. An `asm` block's `L:` and
+  its jump operands are the assembler's, not expressions.
 - `label ;` and `label A, ;` are `E2029 Identifier or number expected but
   ';' found`; two labels with no `,` between them, `label A B;` or `label 1
   2;`, are `E2029 ',' or ';' expected but identifier found` (`number

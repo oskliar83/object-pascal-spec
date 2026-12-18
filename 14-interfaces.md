@@ -79,7 +79,10 @@ type
   2. *What the item denotes decides:*
      - an attribute class - an attribute of the first member, and no GUID:
        `interface [TAttr] procedure P;` (P has the attribute), `[Mark]`,
-       `[MarkAttribute]`, `[U.Mk]` (U's MkAttribute);
+       `[MarkAttribute]`, `[U.Mk]` (U's MkAttribute); with no member after
+       it, `interface [Tag] end` is `E2289 Unresolved custom attribute:
+       TagAttribute` at the `end`, as any group nothing takes (19.3.2;
+       dcc64 37.0, 2026-12-18);
      - a constant expression of a string type over TRUE constants - the
        GUID: a literal, a named constant (`const SID_IFoo = '{...}';` then
        `IFoo = interface [SID_IFoo]`), a qualified one `[U.SID]`, a

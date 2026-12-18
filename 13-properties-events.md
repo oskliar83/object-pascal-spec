@@ -274,6 +274,9 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
   and `nodefault` (`read GetA stored False;` compiles); a value `default`
   is refused - `read GetA default 5;` is `E2010 Incompatible types:
   'Procedure' and 'Integer'`. dcc64 37.0, 2026-11-29.
+- An array property is read only with its index: `I := R.Idx;` is `E2029
+  '[' expected but ';' found` at the token after the name (dcc64 37.0,
+  2026-12-18).
 - The `[ ... ]` here is a parameter list in the *declaration*, but indexing at the
   *use* site (shares `Selector` `[ExprList]`, §B.8).
 - ⚠️ *The index parameter's NAME is a placeholder with no scope of its

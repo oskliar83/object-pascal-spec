@@ -553,7 +553,12 @@ type
   constant found`; a type that starts as a constant and has no `..`
   (`type T = 5;`, `var X: -1;`) is `E2029 '..' expected but ';' found`
   (dcc64 37.0, 2026-12-15); a low bound above the high one (`5..1`) is `E2011 Low
-  bound exceeds high bound`. One value is a subrange (`5..5`, `'a'..'a'`).
+  bound exceeds high bound`. A low bound headed by the NAME of a type is
+  that type, read whole: the `(` of `TI(0)..TI(9)` (TI an alias of
+  Integer), `Byte(0)..9`, `TE(0)..TE(1)` and `var X: Integer(0)..9` is
+  `E2029 ';' expected but '(' found`, in an array's index `']' expected`;
+  a routine's call (`Ord(0)..9`) and a cast in the high bound
+  (`K..Integer(9)`) compile (dcc64 37.0, 2026-12-18). One value is a subrange (`5..5`, `'a'..'a'`).
   An integer bound is read as an Int64, so a high bound above High(Int64)
   (`0..18446744073709551615`, `0..$FFFFFFFFFFFFFFFF`) is `W1012` and then
   `E2011` - no subrange has UInt64 for its host. The bound is the Int64 of

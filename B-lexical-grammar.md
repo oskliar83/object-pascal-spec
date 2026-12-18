@@ -119,7 +119,11 @@ ParenStarComment = "(*" { ?any char? } "*)" ;
   trivia for tooling/formatting.
 - *An unclosed block comment* runs to the end of the file: `E2057 Unexpected
   end of file in comment started on line N`, reported past the file's last
-  line - a `{$` directive left open the same. A closer with no comment open
+  line - a `{$` directive left open the same, in the same words
+  (`{$DEFINE X` at the end of a file). A conditional directive left open
+  whose branch is not taken is read by the skipper and gives no E2057:
+  `{$IFDEF X` with `X` not defined is `E2280 Unterminated conditional
+  directive` alone, `{$IFNDEF X` both (dcc64 37.0, 2026-12-18). A closer with no comment open
   is no comment: a stray `}` is `E2038 Illegal character in input file: '}'
   (#$7D)`, a stray `*)` the tokens `*` and `)`. The opener's `*` is not
   shared with a closer: `(*)` opens a comment (dcc64 37.0, 2026-11-29).
@@ -628,8 +632,14 @@ C := 'A';                   // a 1-char string literal; Char if context demands
   backslash escapes.
 - *One line:* a quoted string closes on the line it opens on - a line break
   before the closing quote is `E2052 Unterminated string`; a text over
-  several lines is B.6.3's literal. A `#` needs its number: `#` alone and
-  `#$` are `E2026 Constant expression expected` (dcc64 37.0, 2026-11-29).
+  several lines is B.6.3's literal. The unterminated literal is still a
+  whole operand, ending at its line's end, and dcc reads on after it: `S :=
+  'abc` followed by `def;` (or `S := 'x';`) on the next line is the E2052 and
+  `E2066 Missing operator or semicolon` at `def` - no E2003 for it - and
+  followed by a lone `;` the E2052 alone. A quote later on that line opens
+  another literal, whose E2052 the rule of errors close together (C.5) may
+  hide: `def';` gives none (dcc64 37.0, 2026-12-18). A `#` needs its
+  number: `#` alone and `#$` are `E2026 Constant expression expected` (dcc64 37.0, 2026-11-29).
 - *Concatenation by adjacency:* consecutive string elements (`'..'`, `#n`,
   `^X`) that TOUCH form **one** literal, a single token.
   Nothing may stand between them, not even whitespace, a line break or a
@@ -649,7 +659,12 @@ C := 'A';                   // a 1-char string literal; Char if context demands
 - `#n` gives the character with ordinal `n` (decimal or `$hex`, digit
   separators allowed: `#1_0`). A binary value is not accepted: `#%1000001`
   and `'a'#%1` are `E2026 Constant expression expected` (dcc64 37.0,
-  2026-10-31).
+  2026-10-31). The number is taken modulo 2^32, and a value above
+  `$10FFFF` is `E2038 Illegal character in input file: '?' (#$110000)`,
+  naming the value in hexadecimal: `#$110000`, `#1114112`, `#$FFFFFFFF`,
+  `#99999999999` (`#$4876E7FF`), in a literal of several elements too
+  (`'a'#$110000'b'`); `#$10FFFF` compiles, and `#4294967361` is `'A'`
+  (dcc64 37.0, 2026-12-18).
   `^X` caret notation (e.g. `^M` = `#13`) is the other string element, B.6.2.
 - *AST:* `StrLit { segments[] }` or a folded constant value.
 
@@ -708,7 +723,11 @@ identical)
   128 is accepted after the caret and mapped by the same xor: `^1` = 113
   (`'q'`), `^!` = 97 (`'a'`), `^;` = 123, `^'` = 103 (the quote does **not**
   open a string), and even whitespace - `^` followed by a space is 96, by a
-  tab is 73, by a CR is 77 (`'M'`). So `^ M` is the character 96 followed by a
+  tab is 73, by a CR is 77 (`'M'`). A caret starting a statement is such a
+  character too: `^;` alone on its line is the character 123 with no `;`
+  after it, `E2014 Statement expected, but expression of type 'Char'
+  found` at the next token - the `end` of the next line (dcc64 37.0,
+  2026-12-18). So `^ M` is the character 96 followed by a
   stray identifier `M` (E2029 `';' expected`), not `^M`.
 - *Exactly one character:* `^Mx` is `^M` followed by the identifier `x`
   (E2029). The character after the caret is never the start of an identifier,
@@ -795,6 +814,10 @@ const SQL =
   restore it (1.3.4). Another word or none (`{$TEXTBLOCK BOGUS}`,
   `{$TEXTBLOCK}`) is `E1030 Invalid compiler directive: 'TEXTBLOCK'`; text
   after the word is not read.
+- *Never closed:* with no closing run the literal takes in the rest of the
+  file, and dcc says nothing of the literal itself: the error is the one the
+  file's end gives, `E2029 'END' expected but end of file found` in a body -
+  no `E2052` (dcc64 37.0, 2026-12-18).
 - *Closing:* the closing `'''` must be on a **line of its own**. dcc finds a
   run of the opening length anywhere in a content line, and one with text
   before it is `E2658 There should be no non-whitespace characters before

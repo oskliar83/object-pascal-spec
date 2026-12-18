@@ -450,7 +450,8 @@ type
   procedural type, dynamic-array alias (`TBytes`), simple type (`Integer`,
   `Pointer`) or dotted (`System.TObject`) - unit-qualified only: a nested
   type's name after `of` (`type of TOuter.TNested`) is `E2029 ';' expected
-  but '.' found` (dcc64 37.0, 2026-11-29). Like `class of`, the operand may be
+  but '.' found` at the dot, and so is `class of TOuter.TNested` (dcc64
+  37.0, 2026-11-29, 2026-12-18). Like `class of`, the operand may be
   declared LATER in the same type section, with no forward declaration - and
   that holds for a record as well as a class (`TFooType = type of TFoo;`
   directly above the class, then `TFooType(FClassRef).Create(...)`).
