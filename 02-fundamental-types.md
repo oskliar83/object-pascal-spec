@@ -1292,6 +1292,24 @@ the two warnings of a lossy integer conversion 2.6.3.
     Two arrays or two pointers written in place are E2008; two records are
     `E2010 Incompatible types: ':1' and ':2'`, named by numbers (against
     a named one `'TR' and ':1'` - 9.1.1).
+  - A record or an enumeration written in place converts to nothing but
+    its own type: against a Variant, a pointer, `nil`, an ordinal, a
+    named record of its shape or another one written in place each is
+    E2010 naming it by its number - `V := R` is `'Variant' and ':1'`, `R
+    := nil` `':1' and 'Pointer'`, `I := R` `'Integer' and ':1'`; after
+    `E: (eA, eB)`, `E := nil` is `':1' and 'Pointer'`, `I := eA` `'Integer'
+    and ':1'` and `T := eA` over a named `TE` `'TE' and ':1'` - its values
+    are of its type, and a string indexed by one (`S[eA]`) is `'Integer'
+    and ':1'` (dcc64 37.0, 2026-12-18).
+  - The number: a record, an enumeration and a dynamic array written in
+    place are counted in the order written, by their owner - a routine,
+    a named type (named `:TR.:1`), else the module - and the digits are
+    printed reversed (the tenth `:01`, the twelfth `:21`). Static arrays,
+    sets and pointers written in place are not counted (an enumeration
+    written in a `set of` is). In a program the count is exact; in a unit
+    dcc's own count does not follow it (probed: `:1`, `:6`, `:2` for the
+    first, third and fourth records of a unit's interface and
+    implementation). dcc64 37.0, 2026-12-18.
   - Two instantiations of a generic with identical arguments are one type.
   - One representation is not one type: `Real` and `Double`, and
     `Extended` and `Double` where both are 8 bytes, are two types each

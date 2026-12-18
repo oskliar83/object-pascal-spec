@@ -224,6 +224,19 @@ type
   1]`, `C[0][1]`) against a row of a two-dimensional one are each E2008;
   `A[0] := A2[1]` of two variables of one type compiles (dcc64 37.0,
   2026-12-17).
+- *A row against a value of no array type is E2010 naming the row by its
+  text*, in the comma form as in the nested one: over `T2 = array[0..1,
+  0..2] of Integer`, `I := A[0]` is `'Integer' and 'array[0..2] of
+  Integer'`, `A[I] := 0` `'array[0..2] of Integer' and 'Integer'`, `S :=
+  A[1]`, `P := A[1]`, `V := A[1]` and `A[1] := nil` name 'string',
+  'Pointer', 'Variant' and 'Pointer' beside it, and `[1, 2, 3]` is 'Set';
+  a row of a three-dimensional type names what is left (`C[1, 1] := 1`
+  over `array[0..1, 0..1, 0..1] of Byte`: `'array[0..1] of Byte' and
+  'Integer'`, `I := C[0]`: `'Integer' and 'array[0..1] of array[0..1] of
+  Byte'`). A row of characters is a character array (7.3.3): `S :=
+  CC[1]`, `PC := CC[1]` and `CC[0] := 'ab'` compile over `array[0..1,
+  0..2] of Char`, while `CC[0] := Ch` and `CC[0] := S` are E2010 'array[0..2]
+  of Char' and 'Char' / 'string' (dcc64 37.0, 2026-12-18).
 
 ---
 
