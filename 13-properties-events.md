@@ -494,7 +494,12 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   and a class or interface with `default nil` compile. dcc64 37.0,
   2026-11-20. A value of another kind is `E2010` naming the property's
   type and the value's: `default 'a'` for an Integer property is `'Integer'
-  and 'Char'` (dcc64 37.0, 2026-11-29).
+  and 'Char'` (dcc64 37.0, 2026-11-29). A value outside the property's
+  ordinal range is checked as an assigned constant (2.6.2): `default 300`
+  for a Byte, `default -1` for a Word or a Cardinal, `default 128` for a
+  ShortInt and `default 11` for a `1..10` are `E1012 Constant expression
+  violates subrange bounds`, `default 3000000000` for an Integer `W1012`
+  (dcc64 37.0, 2026-12-18).
 - *`stored`* controls whether the value is persisted. Its operand is a
   Boolean constant expression (`stored True`, `stored 1 = 1`), a Boolean
   field, or a parameterless Boolean function - for a property with an
