@@ -2105,6 +2105,11 @@ Excel.ActiveWorkbook.Charts[1].SeriesCollection.Add(
 
   A `dispinterface` call is late-BOUND at run time but its signature is known at
   compile time, so the named form is rejected there just like a class method's.
+  Outside a Variant call the name is read as an EXPRESSION and the `:=` after
+  it is what fails: `P(A := 1)` is `E2003` on `A` only when nothing in reach
+  declares `A`; with a variable `X` in scope `P(X := 1)` is `E2029 ')' expected
+  but ':=' found` at the `:=` (dcc64 37.0, 2026-12-18). Either way dcc reports
+  nothing more in that routine body - its next error is in the next routine.
 - *The name is consumed even when it collides with a real variable.* With
   `Source: string` in scope, `V.Add(Source := 1)` compiles - as an assignment it
   would be `E2010 Incompatible types`. So the name is never an ordinary
