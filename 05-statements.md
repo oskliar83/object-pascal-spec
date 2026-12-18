@@ -1987,7 +1987,11 @@ end;
     no judged variable: `B not in S` computes it too (`Z := B in S; Z :=
     B not in S;`, `Z := not (B in S); Z := B in S;` - W1036 for `B` at
     the first line), while a constant set (`B in [1, 2]`) shares nothing
-    (dcc64 37.0, 2026-12-16);
+    (dcc64 37.0, 2026-12-16). A store of `S` before the two tests or after
+    them changes nothing (`S := [1]`, `Include(S, 3)`, `P := @S; P^ :=
+    [1]` first; `S := [1]` last); one between them is: `Z := B in S; S :=
+    [2]; Z := B not in S;` and `Include(S, 2)` between share nothing
+    (dcc64 37.0, 2026-12-18);
   - the pointer a dereference or a class's member goes through: `Q^` and
     `Q^ + 1`, `P^.X` and `P.X` and a later `P^.X := 1`, `O.F` twice -
     not `Q^` and `PIntegerArray(Q)^[1]` (the second is a cast of `Q`);
