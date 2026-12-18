@@ -699,6 +699,12 @@ end;
 
 **Semantics & parsing notes**
 
+- *A constructor is a method of a type:* its heading outside a structured
+  type with a name of one segment - `constructor Create;`, `class
+  constructor Create;`, `destructor Destroy;` at a unit's or a routine's
+  level, or in an interface, which ends at its word (14.1) - names no
+  type's method: `E2003 Undeclared identifier: 'Create'` at the name
+  (dcc64 37.0, 2026-12-18).
 - ⚠️ *Dual nature:* called on a **class** (`TCustomer.Create`) it allocates + runs
   the body + returns the instance; called on an **instance** - `inherited
   Create` in a descendant's constructor, or `A.Create` on an existing object -

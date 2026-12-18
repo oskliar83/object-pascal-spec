@@ -1226,6 +1226,12 @@ reordered, the last one excepted.
   compiles); a name already declared in the section is `E2004` alone; in
   a nested type the error is the nested shape's (`var TFoo: ^TFoo;` is
   `E2005 'TFoo' is not a type identifier`). dcc64 37.0, 2026-12-15.
+  So a field's type naming a member of its own type is looked up outside
+  the type: with no type of the name, or with one declared later (a
+  field takes no forward type, 11.1), it is `E2003 Undeclared identifier` -
+  `TR = record R1: Integer; R2: R1; end`, `A = class B: B; end; B = class
+  end;` (then `E2004 Identifier redeclared: 'B'` at the later type, dcc's
+  recovery having declared the name). dcc64 37.0, 2026-12-18.
   And an INSTANCE member reached where there is no
   instance (an outer type's, step 5) is `E2124 Instance member 'F'
   inaccessible here`, not passed over - in an instance method of a nested

@@ -140,6 +140,11 @@ type
   the hints `experimental` and `library`; `override`, `final`,
   `message N`, `forward`, `external`, `export`, `assembler`,
   `varargs` and `far` are E2070 like the binding ones.
+  The interface ends at that word and what follows is read at the level
+  outside it: `class procedure St; static;` is then E2070 for `static`,
+  and `constructor Create;` or `class constructor Create;` a constructor
+  of no type, `E2003 Undeclared identifier: 'Create'` (11.3.1; dcc64
+  37.0, 2026-12-18).
 - *One ancestor:* `interface(IA, IB)` is `E2029 ')' expected but ','
   found` at the comma (several interfaces are a class's, 14.2); `IB =
   interface(IA);` has no short form (11.1.1). dcc64 37.0, 2026-12-02.
