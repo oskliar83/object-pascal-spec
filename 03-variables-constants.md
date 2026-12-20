@@ -173,9 +173,13 @@ InlineConstStmt = "const" { AttributeGroup } Ident [ ":" TypeRef ] "=" Expressio
    X = 1);` are `E2010 Incompatible types: 'Integer' and 'procedure, untyped
    pointer or untyped parameter'`, `1 + (var X := 1)` is E2008, `P(var X :=
    1)` to a value parameter is E2010, to an untyped const parameter E2036,
-   and `if (var X := 1) then` is E2012 (dcc64 37.0, 2026-12-18). A
-   declaration of no value is the only thing it can be: no program uses it
-   to compute. *)
+   and `if (var X := 1) then` is E2012 (dcc64 37.0, 2026-12-18). The
+   E2010 names whatever the target is - `V := (var A := 1)` 'Variant',
+   `Pt := (var C := 1)` 'Pointer', `O := (const E = 1)` 'TObject' - and
+   the variable is initialized by its value: `(var X := 1); I := X;`
+   compiles with no W1036, `(var Y := 1);` with nothing after it is H2077
+   for Y (dcc64 37.0, 2026-12-20). A declaration of no value is the only
+   thing it can be: no program uses it to compute. *)
 ```
 
 **Example**
@@ -713,7 +717,7 @@ const
   |---|---|---|
   | ordinal, real, string, short string | a constant expression of an assignable type (2.6.1) | `E2010`; no constant: `E2026` |
   | set | a constant `[...]` | |
-  | static array | `(v, v, ...)`, one value an element, nested a level per dimension; an array of characters also a string constant (below; 7.3.3) | another count: `E2072 Number of elements (1) differs from declaration (2)` (8.1.1); a variable as an element, at any depth (`(1, V)`, `((X: V))`): `E2026` at it - and then no `E2072` for the count of the list it stands in (`(1, V, 3)` for `array[0..1]` is `E2026` alone), while another list's count is still told (`((1, 2, 3), (V, 1))`: both); `[1, 2]`: `E2010 ... and 'Set'`; record-style labels (`(False: 1; True: 2)` for `array[Boolean] of Integer`): the first label is read as the first element - `E2010 Incompatible types: 'Integer' and 'Boolean'` at it, then `E2029 '..' expected but ')' found`; `(0: 'a'; 1: 'b')` for `array[0..1] of string` is the `E2010` alone, an element of the element type (`array[Boolean] of Boolean`) is `E2029 ')' expected but ':' found`, a label of an index type declared in the brackets (`array[(x, y)] of string = (x: 'a'; ...)`) names that anonymous type `':1'` (dcc64 37.0, 2026-12-18) |
+  | static array | `(v, v, ...)`, one value an element, nested a level per dimension; an array of characters also a string constant (below; 7.3.3) | another count: `E2072 Number of elements (1) differs from declaration (2)` (8.1.1); a variable as an element, at any depth (`(1, V)`, `((X: V))`): `E2026` at it - and then no `E2072` for the count of the list it stands in (`(1, V, 3)` for `array[0..1]` is `E2026` alone), while another list's count is still told (`((1, 2, 3), (V, 1))`: both); `[1, 2]`: `E2010 ... and 'Set'`; record-style labels (`(False: 1; True: 2)` for `array[Boolean] of Integer`): the first label is read as the first element - `E2010 Incompatible types: 'Integer' and 'Boolean'` at it, then `E2029 '..' expected but ')' found`; `(0: 'a'; 1: 'b')` for `array[0..1] of string` is the `E2010` alone, an element of the element type (`array[Boolean] of Boolean`) is `E2029 ')' expected but ':' found`, a label of an index type declared in the brackets (`array[(x, y)] of string = (x: 'a'; ...)`) names that anonymous type `':1'` (dcc64 37.0, 2026-12-18); the first label is judged as any first element is - `(Zz: 1; ...)` is `E2003 Undeclared identifier: 'Zz'`, `(V: 1; ...)` with a variable V `E2026`, each followed by the same `E2029 '..' expected`, and so at any depth (a record field's array `(A: (False: 1; True: 2))`, an inner list `((False: 1; ...), ...)`); an element whose constant is a list of its own is not read so: `(X: 1)` for an `array[0..0]` of a record is `E2029 '(' expected but identifier 'X' found`, for an `array[0..0] of array[0..0] of Integer` `E2003` for X (dcc64 37.0, 2026-12-20) |
   | record | `(F: v; G: v)` - fields in declaration order, any of them omitted (zero), a `;` allowed after the last, `()` for none | out of order or twice: `E2083 Order of fields in record constant differs from declaration`, at the label out of place, whose value is then not judged (`(Y: 1; X: V)` is `E2083` alone; a variable before it or at a later label is still `E2026`: `(X: V; Y: 2; X: 3)`, `(Y: 1; X: 2; Z: V)`, and a later list's count `E2072`) - and so are two fields of two branches of one variant part (`(A: 5; B: 1)` for `case Boolean of True: (A: Integer); False: (B: Byte)`), the tag field included in the order; unnamed `(1, 2)`: `E2029` |
   | dynamic array | `[v, v]` of constants, `[]`, `nil` (8.2.2) | `(1, 2)`: `E2029 ')' expected but ',' found`; an element that is no constant: `E2026` |
   | pointer | `nil`, `@Variable`, a pointer-typed constant expression (`Pointer(0)`); a `PChar` also a string constant | |
