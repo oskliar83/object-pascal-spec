@@ -346,8 +346,15 @@ P := TPair<string, Integer>.Create('a', 1);
 
 - Each `,` of a type argument list is followed by a type: `TG<Integer, >`
   is `E2029 Type expected but '>' found` at the `>` (dcc64 37.0, 2026-12-02).
-  An empty list is one `<>` token: `C: TG<>;` is `E2007 Constant or type
-  identifier expected`, no syntax error (dcc64 37.0, 2026-12-18).
+  An empty list is one `<>` token, and it is no list: after a type name it
+  is `E2029 ';' expected but '<>' found`, a generic name or not -
+  `F: TPlain<>;`, `E: TG                 <>;`. The name before it is read
+  bare and looked up first (C.5), so when that lookup is an error the
+  syntax error close behind it is not printed: `C: TG<>;` after `B: TG`
+  (whose E2003 entered `TG` as an error symbol, 3.3.2) is `E2007 Constant
+  or type identifier expected` alone, and with no such `B`, `C: TG<>;` and
+  `C: TNone<>;` are the E2003 of the name alone (dcc64 37.0, 2026-12-18 and
+  2026-12-20).
 - ⚠️ **What `<` after a name means.** It opens a list of type arguments or
   is the less-than operator. The position and what the name DENOTES decide
   - never the tokens that follow the list (dcc64 37.0, 2026-11-29):
@@ -1103,6 +1110,26 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
   actual parameters` and `E2018 Record, object or class type required` -
   whether the call is qualified (`D.GetValue<TItem>('x')`), through
   `Self`, or unqualified inside a method. dcc64 37.0, 2026-10-31.
+  The E2035 is the plain method called without parentheses: it stands
+  whatever follows the `)` - `D.GetValue<TItem>('x');`, `B :=
+  D.GetValue<TItem>('x')`, `if D.GetValue<TItem>('x') then` - whenever
+  every method of the hiding set requires an argument (a defaulted
+  second parameter changes nothing). A plain `GetValue: TObject` with no
+  parameters is called and compared instead: `B := D3.GetValue<TItem>('x')`
+  is `E2015 Operator not applicable to this operand type`, and with an
+  Integer result `E2008 Incompatible types` (dcc64 37.0, 2026-12-20).
+  An `override` with no `overload` is no such hider: it is the
+  ancestor's virtual method, in the ancestor's overload set, so beside a
+  `GetValue(...); overload; virtual;` and a `GetValue<T>(...); overload;`
+  a descendant's `GetValue(...); override;` leaves `GetValue<TItem>('x')`
+  the generic call, bare in a method and qualified (dcc64 37.0,
+  2026-12-20; the shape of a styled-control library's
+  `FindStyleResource<T>`).
+  What dcc says after the E2035 follows the comparisons and is not one
+  rule: `D.GetValue<TItem>('x').Site := 1` adds the E2018 of `('x').Site`,
+  while `D.GetValue<TItem>(1).Site := 1` adds `E2066 Missing operator or
+  semicolon`, though `I := (1).Site` alone is E2018 (dcc64 37.0,
+  2026-12-20).
 - ⚠️ *What inference can and cannot do* (dcc64 37.0, 2026-11-29):
   - *Every type parameter must stand in some parameter's type.* With `T`
     only in the result (`Make<T>: T`), `I := TU.Make;` is `E2531 Method
