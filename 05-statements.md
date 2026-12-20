@@ -1621,12 +1621,31 @@ end;
     assigned to 'Self' never used`, and `Self := nil; Self := nil;` is
     a row each. Not the Self of a constructor or a destructor, nor of a
     method of a record, an object or a record helper (dcc64 37.0,
-    2026-12-18). A method reads its Self wherever it names it, names a
-    member bare (`F`, `M1`, `Free`), calls `inherited`, opens `with
-    Self`, or calls a nested routine that does any of those: `Self :=
-    nil; Writeln(F);` and `Self := nil; N;` with `N` naming `F` are
-    silent, `Self := nil; N;` with an `N` that names nothing of the
-    class is H2077.
+    2026-12-18). Its reads are followed like any other variable's
+    (5.8.2, 5.8.3): `Self := nil; Self := C.Create; Use(F);` reports the
+    first store, `if F = 0 then Self := nil;` and `X := Self; Self :=
+    nil; X.F := 1;` the store, a class helper's `Self := nil;` too. The
+    body reads Self
+    - where it names it (`Self = nil`, `Self.F`, `X := Self`) or names
+      alone a member that needs it: a field, a property (by a field or a
+      getter), a method, an event field, a class method (`ClassName`,
+      `CM` - it reads Self as its class) - also as a store's target
+      (`F := 1`, `Inc(F)`) and under `@` (`@F`), and a member of an
+      ancestor declared in another unit (`Name`, `Owner`, `Free`);
+    - at `inherited`, with a name or alone;
+    - not where it names a constant, a class variable or a static class
+      method of the type, nor a member inside `SizeOf` or `High`, nor a
+      member through another object (`GO.F`, `C.K`, `with GO do F`), nor
+      at `with Self do` over statements that name no member;
+    - and a dead store whose right side makes no call drops its reads of
+      Self with it, as the cascade does (`Self := GO; V := F;` with `V`
+      unread reports both stores), unless a later statement reads
+      through Self (`V := F; Use(F2)` keeps it).
+    A nested routine or an anonymous method that names Self, a member or
+    `inherited` leaves Self not judged at all, as any variable named in
+    one (`N; Self := nil;` with `N` naming `F` is silent); one that names
+    none of them is a call like any other (`Self := nil; N;` is H2077).
+    Probed on 85 bodies (dcc64 37.0, 2026-12-20).
 - *Never judged*: a set, a record, a static array, a string of any kind, an
   interface, a `Variant`, a dynamic array, a method reference, a file; a
   `var`, `out` or `const` parameter; a variable declared `absolute` and its
@@ -1890,12 +1909,26 @@ end;               // W1036 Variable 'W' might not have been initialized
     end;` is W1036 at the `while` line, `goto L; repeat L: Use(1); until
     B;` at the `until` line, and `goto L; while B do begin L: B := False;
     end;` is silent.
-  - Not determined: a label after another label the jumps skip. `if C
-    then begin B := True; goto L; end; goto M; L: Use(1); M: Use(B);` is
-    W1036 at the read after `M:`, while with a statement between `goto M`
-    and `L:` and a read of `B` after `L:` too, dcc reports it at that
-    earlier read (`L: Use(B); M: Use(B);` - the row at `L:`'s line, none at
-    `M:`'s). PasTree reports these at the `end` line.
+  - ⚠️ *The goto that ends the flow, to a later label.* Where the flow
+    ends at a `goto M` of a statement list (alone, or the last statement
+    of a block in it) and `M` is a label later in that list, the first
+    reading brings to `M` what the goto leaves unassigned - less what is
+    stored after it where no way reaches, as above - however `M` is
+    reached: run into from an earlier label, after a bare `Exit`, by
+    jumps alone. A read of such a variable from `M` on, before a store,
+    is W1036 - **at the first read of the variable in the text after the
+    goto**, whatever that read finds: `if C then begin B := True; goto L;
+    end; goto M; L: Use(B); M: Use(B);` is W1036 at `L:`'s line (where B
+    is assigned), `.. goto M; L: Use(1); M: Use(B);` at `M:`'s, `.. goto
+    M; Use(B); L: Use(1); M: Use(B);` at the read no way reaches, `L:
+    Use(B); B := False; Use(B); M: Use(B);` at `L:`'s line. One row per
+    variable, each at its own first read (`L: Use(B); Use(E); M: Use(E);
+    Use(B);` - `B` at `L:`'s line, `E` at the next). Nothing is said of a
+    variable stored at `M` before any read, nor of one read only before
+    `M` (`L: Use(E); M: Use(B);` - `B` alone, at `M:`'s line), nor of a
+    read before the goto. A jump under an `if` (`if D then goto M;`) does
+    not end the flow: what it brings is the second reading's, at the
+    `end` line. (dcc64 37.0, 2026-12-20, 32 bodies.)
   - A `goto` out of a `for` loop is no `Break` for W1037 (5.8.6).
   - An `Exit` right before a label: after a bare `Exit;` the label is
     read on with what the Exit left (`if C then begin V := 1; goto L; end;
@@ -2162,7 +2195,8 @@ end;
 - *One row per variable*: its first such read in the text, at the line its
   statement begins on (a `case` at its selector's line, `Exit(V)` at the
   argument's, `until` at the condition's); at the line of the routine's
-  final `end` in the cases 5.8.2 names.
+  final `end` in the cases 5.8.2 names, and at the first read after the
+  goto that ends the flow where 5.8.2 says so.
 - *A `while` test is read again after the body* - the back edge. What the
   body leaves unassigned on a way back to the test is a read at the
   `while` line, in either reading of 5.8.2: `goto L; while B do begin L:
