@@ -2637,7 +2637,16 @@ second `1` is 10 columns after it), `I := Zd;I:=1    1;` prints both (11
 columns). In a declaration the names are checked after the declaration is
 read (5, "An error ends the construct"), so there a name's error does not
 hide a syntax error the declaration's text puts after it (dcc64 37.0,
-2026-12-17). An enumerated type's value is the exception: it is declared as
+2026-12-17) - except the type a declaration names: a variable's, a field's
+or a parameter's type, a routine's result, a type declaration's right
+side, an array's element type is looked up as it is read. `V1: TNone5 5;`
+is the E2003 of `TNone5` alone, `V2: TNone6            5;` adds `E2029 ';'
+expected but number found`; the same for `F: TNone1 5;` in a record, `TA =
+TNone3 5;`, `array of TNone7 5`, `procedure Q1(X: TNone1 5)` and `function
+Q3: TNone3 5` (dcc64 37.0, 2026-12-20). So `C: TG<>;` after an erroneous
+`B: TG` is the E2007 alone and `C: TNone<>;` the E2003 alone, while `E: TG
+<>;` with the `<>` eleven or more columns away prints the E2029 too
+(16.3.1). An enumerated type's value is another exception: it is declared as
 it is read, so `type T = (B, N)..9;` with a constant `N` above is the
 `E2004` of `N` alone, while `(N)` followed by 13 blanks and `..9` adds
 `E2029 ';' expected but '..' found` (dcc64 37.0, 2026-12-18). That holds
