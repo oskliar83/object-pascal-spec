@@ -992,6 +992,36 @@ type
   the constraint itself the error: `Pick<T: class>(A: Integer)` beside
   `Pick<T: class>(A: string)` gives `F.Pick<Integer>(1)` `E2511`.
   dcc64 37.0, 2026-11-13.
+  - *Every constraint kind filters, and the survivors are ranked as
+    usual.* A `constructor`, an interface and a class-type constraint
+    remove an overload exactly as `class` and `record` do: beside an
+    overload `<T: record>(A: string)`, `Cn<TRec>(1)` against `Cn<T:
+    constructor>(A: Integer)`, `It<Integer>(1)` against `It<T:
+    IInterface>(A: Integer)` and `Kt<Integer>(1)` against `Kt<T:
+    TComponent>(A: Integer)` are all E2250. A removed overload loses even
+    the better fit: with `M<T: class>(A: Integer): string` and `M<T:
+    record>(A: Int64): Integer`, `S := M<Integer>(1)` takes the Int64 one
+    (E2010 `'string' and 'Integer'`), and `N<TObject>(1)` over `N<T:
+    record>(A: Integer)` and `N<T: class>(A: Int64)` the Int64 one too.
+  - *When every overload fails, the LAST declared one's constraint is
+    reported,* whatever the arguments: `Kt<TObject>(1)` (TComponent first,
+    record second) is `E2512`, `W<Integer>(1)` over `W<T: class>(A:
+    Integer)` and `W<T: TComponent>(A: string)` is `E2515` naming
+    `'TComponent'`, `V<Integer>(1)` over `V<T: TComponent>(A: Integer)` and
+    `V<T: class>(A: string)` is `E2511`.
+  - *Inferred type arguments filter alike:* with `Inf<T: class>(A: T; B:
+    Integer)` and `Inf<T: record>(A: T; B: string)`, `Inf(O, 'a')` for a
+    TObject `O` and `Inf(R, 1)` for a record `R` are E2250 - not the
+    `record` overload's E2512, which takes the arguments. That message names
+    the bare routine, `'Inf'`.
+  - *The E2250 of an explicit instantiation names the method with its type
+    arguments,* each the type's real (canonical) name qualified by its
+    unit, the owner by its enclosing types: `'TF.Two<System.Integer>'`
+    also for an alias `TMyInt = Integer`, `'TF.TIn.Two<System.Integer>'`
+    for a nested class's method, `'TF.Cn<P.TRec>'`, `'TF.Two<System.
+    Classes.TComponent>'`, `'TF.Cn<System.string>'`, `'TF.Cn<System.
+    TArray<System.Integer>>'`, and `NativeInt` on Win64 `'System.Int64'`.
+  dcc64 37.0, 2026-12-20.
 - *AST:* per-parameter `constraints: [ kind | typeRef ]`.
 
 ---
