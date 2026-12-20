@@ -1020,7 +1020,9 @@ type
     also for an alias `TMyInt = Integer`, `'TF.TIn.Two<System.Integer>'`
     for a nested class's method, `'TF.Cn<P.TRec>'`, `'TF.Two<System.
     Classes.TComponent>'`, `'TF.Cn<System.string>'`, `'TF.Cn<System.
-    TArray<System.Integer>>'`, and `NativeInt` on Win64 `'System.Int64'`.
+    TArray<System.Integer>>'`, and `NativeInt` on Win64 `'System.Int64'`;
+    two type arguments are joined by a comma alone,
+    `'TF.TIn.Two<System.Integer,System.TObject>'`.
   dcc64 37.0, 2026-12-20.
 - *AST:* per-parameter `constraints: [ kind | typeRef ]`.
 
