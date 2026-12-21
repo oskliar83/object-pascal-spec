@@ -639,15 +639,43 @@ type
     6.3.3 - so `D.M(1)` that takes the ancestor's `M(X: Integer)` leaves
     every private `M` of the descendant reported, and a call that takes a
     helper's or a used unit's overload uses none of the class's;
-  - the name alone where a value is read or as a statement - `O.M;`,
-    `X := O.F`, a condition, an index, an operand, an argument whose
-    parameter takes a value, a `with` target, the qualifier of `O.E.Free`,
-    `inherited K;`: the overload a call with no argument takes (6.6.1);
-  - the name where a procedural value is due (`PI := O.M`, `Take(O.M)`
-    for a parameter of a method pointer type): the one whose signature is
-    the type's, looked for in the name's OWN scope - with only an
-    ancestor's overload fitting, `PI := O.M` is `E2009 Incompatible types:
-    'Parameter lists differ'`;
+  - the name alone where a value is read or as a statement: the overload
+    a call with no argument takes (6.6.1). That is `O.M;`, `X := O.F` for
+    a target of any type that is not procedural - an ordinal, a string, a
+    record, an interface, a pointer, a Variant, a dynamic array, a class
+    reference (`Q := R.Z`, `I := O.GI`, `P := O.GP`) -, a typed inline
+    variable (`var Y: Integer := O.E`), a condition, an index, an operand
+    (a comparison with `nil` too: `if O.F = nil`), a `for .. in`
+    collection, an element of a set constructor (`[O.D]`, `[O.C..O.D]`), a
+    name in parentheses (`X := (O.W)`; `PI := (O.N)` is `E2010`, the
+    parentheses make it a call), a value cast (`Byte(O.C)`), an argument
+    whose parameter takes a value - of a routine, overloaded or not
+    (`TakeV(O.F)` with `TakeV(X: Integer)` and `TakeV(const S: string)`),
+    and of a call through a procedural variable (`PV(O.K)`) -, an argument
+    of an intrinsic (`Writeln(O.F)`, `Writeln(O.Y:5)`, `Str(O.W, S)`,
+    `SetLength(A, O.V)`, `Length(O.S)`, `Ord(O.L)`, `Abs(O.N)`,
+    `SizeOf(O.U)`, and `Exit(M)` whatever the result's type - in a
+    function that returns a method pointer `Exit(M)` is `E2010` for a
+    procedure `M`, where `Result := M` assigns it), a `with` target, the
+    qualifier of `O.E.Free`, `inherited K;`;
+  - the name where a method pointer or a plain procedural value is due:
+    the one whose signature is the type's, looked for in the name's OWN
+    scope - with only an ancestor's overload fitting, `PI := O.M` is
+    `E2009 Incompatible types: 'Parameter lists differ'`. The positions
+    are an assignment (`PI := O.M`), a typed inline variable (`var P: TPI
+    := O.N`), a function's result (`Result := O.N`), an argument
+    (`Take(O.M)`), and an element of an open array constructor passed to
+    an `array of TPI` parameter (`TakeArr([O.N])` - where `A := [O.M]` for
+    a dynamic array variable is a call, `E2010` for a procedure). The
+    argument of an OVERLOADED routine is the same: the routine's overload
+    is chosen first and its parameter's type picks the method -
+    `TakeOv(O.M)` with `TakeOv(P: TPI)` and `TakeOv(P: TPS)` uses `M(X:
+    Integer)` (and is `E2251` when the set has a method for each), with
+    `TakeMix(P: TPI)` and `TakeMix(X: Integer)` the method pointer's
+    overload is taken, and so it is beside an overload that takes a method
+    reference (`TThread.Queue(nil, Upd)` uses `Upd;`). A function with no
+    parameters assigned to a `function: Integer of object` variable is the
+    value itself (`FI := O.F` uses `F`);
   - `@T.M`: the FIRST declared method of the set, whatever the target's
     type (`QI := @T1.C` for a `procedure(X: Integer)` uses `C;` declared
     first and leaves `C(X: Integer)` reported). `@O.M` on an instance and a
@@ -659,15 +687,48 @@ type
     property's type;
   - an interface the class lists: the method of the interface method's
     parameters alone (`IM(X: Integer)` of the interface uses `IM(X:
-    Integer)` and leaves `IM(const S: string)` reported); a method
-    resolution clause `procedure I.RM = Impl` likewise the `Impl` of `RM`'s
-    parameters;
+    Integer)` and leaves `IM(const S: string)` reported);
+  - a method resolution clause `procedure I.RM = Impl` (14.2.2): the
+    `Impl` of `RM`'s parameters, every other `Impl` staying reported - the
+    one found in an ancestor too (`Impl` of a private section of an
+    ancestor in the same unit). The clause takes the interface method away
+    from the class's method of its own name: a private `RM` of the class,
+    or of an ancestor that lists no interface of its own with it, is
+    reported, overloaded or not. Where the INTERFACE overloads `RM`, the
+    clause binds the FIRST `RM` the interface declares and no other: with
+    `OM(X: Integer)` declared before `OM(const S: string)`, `procedure
+    I.OM = Impl` uses `Impl(X: Integer)`, leaves `Impl(const S: string)`
+    reported, leaves the class's own `OM(X: Integer)` reported and keeps
+    `OM(const S: string)` in use for the second; the order of `Impl`'s
+    declarations changes nothing, and a class with no `Impl` of the first
+    one's parameters is `E2003 Undeclared identifier: 'Impl'`. A clause
+    written for a derived interface (`procedure IDer.BM = Impl`, `BM`
+    declared in `IBase`) binds the inherited method for `IDer`; the same
+    class listing `IBase` too still answers `IBase.BM` with its own `BM`.
+    One name may serve several clauses, each using the overload of its
+    method's parameters;
   - a bare `inherited;`: the ancestor's method of the enclosing method's
     own parameters.
   ⚠️ Three positions use NONE of the set, every overload staying reported
-  where nothing else uses it: `Addr(T.K)`; an overloaded method assigned
-  to a `reference to` variable (`R := M`); an overloaded method passed as
-  the argument of an OVERLOADED routine (`Take(G)`).
+  where nothing else uses it (a method that is alone but says `overload`
+  counts as a set; one that is not overloaded is used by all three):
+  - `Addr(T.K)`, for an instance method and for a static class method;
+  - the name where a METHOD REFERENCE is due - `R := O.M` for `R` of a
+    `reference to` type, `R := M` inside the class, a typed inline
+    variable (`var R: TRI := O.M`), a function's result (`Result := O.M`),
+    an argument of a routine that is not overloaded (`TakeRef(O.M)`) or
+    whose overloads all take method references (`TakeOvR(O.M)`), a
+    `reference to function: Integer` beside a function with no parameters
+    (`RF := O.F`). Only the FIRST declared method of the set is looked at:
+    with `M;` declared before `M(X: Integer)`, `R := O.M` for a `reference
+    to procedure(X: Integer)` is `E2010 Incompatible types: 'TRI' and
+    'Procedure of object'`, and `TakeOvR(O.M)` is `E2250`;
+  - the function's own name assigned to as its result: `H := 1` in the
+    body of an overloaded `H` uses neither `H` (in a function that is not
+    overloaded the assignment alone keeps it from being reported).
+  The argument of an overloaded routine is no such position by itself
+  (above): it uses none only when a method reference is what the chosen
+  overload takes.
 - *Which members are judged.* Of a `private` or `strict private` section
   of a class, a record, an `object`, a class or record helper, generic or
   not, in either section of a unit or in a program: a field (each name of

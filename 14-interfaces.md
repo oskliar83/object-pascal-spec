@@ -509,6 +509,16 @@ type
     second; a clause in a RECORD (`procedure IFoo.A = B;`) is `E2003
     Undeclared identifier` at the interface name - a record implements no
     interface (dcc64 37.0, 2026-12-16);
+  - where the INTERFACE overloads the method, the clause is for the FIRST
+    one it declares, alone: with `OM(X: Integer)` declared before
+    `OM(const S: string)`, `procedure IOv.OM = Impl;` binds `OM(X:
+    Integer)` to `Impl(X: Integer)` and leaves `OM(const S: string)` to
+    the class's own `OM(const S: string)` - an `Impl(const S: string)`
+    beside it binds nothing, and a class whose `Impl` has only the second
+    one's parameters is `E2003 Undeclared identifier: 'Impl'`. With the
+    interface's two declarations the other way round the second pair is
+    bound. What that leaves unused is said in 11.2.2 (dcc64 37.0,
+    2026-12-21);
 - ⚠️ *The class-method name is NOT always checked* (dcc32 37.0,
   2026-09-16; undocumented): when an inherited member already satisfies the
   interface method AND that member is declared in an ancestor class which
