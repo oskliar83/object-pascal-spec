@@ -1163,7 +1163,15 @@ where said - 2026-11-27)
   resolution - the routine a call's arguments chose, the one of a
   procedural target's signature for a name with no call (`P := Ov`), the
   first declared overload for `P := @Ov` (6.3.3), the one a call with no
-  argument takes for a bare `Ov;`. In a type
+  argument takes for a bare `Ov;`. The choice is made in the whole set of
+  6.3.3, level by level (dcc64 37.0, 2026-12-21): `inherited M;` with no
+  argument list is the ancestors' `M` with no parameter, not the first one
+  declared there (`M(X: Integer); overload; deprecated;` before `M;
+  overload; platform;` gives W1002); a bare `inherited;` is the ancestor
+  method of the enclosing method's own parameters, looked for past a level
+  that declares the name with other parameters only (`TC.M(const S:
+  string); override;` over TB's `M(X: Integer); override;` uses TA's `M(const
+  S: string)` and reports its mark). In a type
   position (a variable's, field's, parameter's or result's type, an
   ancestor, `class of`, `^T`, `set of`, `array of`, an alias's right side, a
   generic argument or constraint, an `on` handler's type, an attribute -
@@ -1289,7 +1297,12 @@ where said - 2026-11-27)
     property reads, and reports each one that is marked - `Current` itself
     when its type marks it, `GetCurrent` by its own name - at the line of
     the token after the collection (the `do`), under the state there. Of
-    overloads the one with no parameter is the one used; a helper's
+    overloads the one with no parameter is the one used - an ancestor's
+    where the type's own set has none (a derived enumerator's
+    `MoveNext(X: Integer); overload; deprecated;` is not the loop's, the
+    ancestor's `MoveNext` is; an ancestor's deprecated `GetEnumerator`
+    beside the descendant's `GetEnumerator(X: Integer); overload;` is
+    reported; dcc64 37.0, 2026-12-21); a helper's
     `GetEnumerator`, an interface's and a record's count alike; a
     `virtual` one is reported once more at the `end` of the body, as any
     dispatched call. `GetEnumerator` and `MoveNext` are printed twice, the
