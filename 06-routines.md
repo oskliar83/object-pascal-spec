@@ -1380,7 +1380,25 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     reference to function(const S: string): Integer` takes `G(const S:
     string)`), a method's set for an `of object` target too (`M := O.M`);
     for a method's set and a `reference to` target only the first overload
-    is reached (6.3.6, *Procedural values*). ⚠️ *`@` selects nothing:*
+    is reached (6.3.6, *Procedural values*). ⚠️ *A method's set is its
+    class's own for a procedural target:* the ancestors' overloads do not
+    join it, though `overload` is said all the way. With `TBase.M(X:
+    Integer); overload` and `TDer = class(TBase) M(S: string); overload`,
+    `MI := D.M` for `MI: procedure(X: Integer) of object` is `E2010
+    'Integer' and 'string'`, `TakeMI(D.M)` the same, and an overloaded
+    callee finds nothing (`OvM(D.M)` over OvM(TMI) / OvM(string): E2250) -
+    while a call `D.M(1)` reaches TBase's. The name with no arguments
+    follows the method, not the value: `I := D.F` and `TakeI(D.F)` call an
+    ancestor's parameterless `F` past TDer's `F(S: string); overload`, but
+    as an argument of an OVERLOADED callee the same `D.F` is measured by
+    TDer's set alone (`OvI(D.F)` over OvI(Integer) / OvI(TPB): E2250). A
+    UNIT-level name selects across the used units' sets in every one of
+    these positions: with the program's `G(S: string); overload;` and a
+    used unit's `G(X: Integer); overload;`, `PI := G`, `TakePI(G)` and
+    `Ov2(G)` over Ov2(TPI) / Ov2(TPB) take the unit's, and `OvI(H)` calls
+    its parameterless `H`; a used unit's routine without `overload` does
+    not join (`PI := Plain` beside the program's `Plain(S: string);
+    overload`: E2010). dcc64 37.0, 2026-12-21. ⚠️ *`@` selects nothing:*
     `P := @G` takes the FIRST declared overload of a unit-level set whatever
     `P`'s signature - with `G(A: Integer)` declared before `G(const S:
     string)`, `PS := @G` for a `PS: function(const S: string): Integer`
@@ -3178,11 +3196,38 @@ type
       (`O.Items[Tw]`), and a `Pointer`, `Variant`, `TObject` or `TMethod`
       parameter alike are E2035 (E2250 for an overloaded constructor set);
       the callee being overloaded changes nothing (`Ov(Tw)` over `Ov(I:
-      Integer)` / `Ov(S: string)`: E2035). NOT a value position: a
+      Integer)` / `Ov(S: string)`: E2035; a method's set through its
+      ancestors alike). NOT a value position: a
       procedural parameter (`TakeFn(Tw)`, an alias of the type, `of object`
       with `O.M`, `reference to` with either), an untyped `const` parameter
       (`TakeU(Tw)` compiles) and a `var` one (`E2197`). dcc64 37.0,
       2026-12-21.
+      - *An overloaded callee with a procedural overload* takes the routine
+        by it: `Mix(Tw)` over Mix(Integer) / Mix(TFn) and `O.Go(O.MF)` over
+        Go(Integer) / Go(TFnM) compile, a `reference to` overload alike.
+        Where no overload takes the name the row is the set's: `TQ.Queue(nil,
+        O.MI)` over two procedural overloads of other signatures and
+        `MixU(Tw)` over MixU(Integer) / MixU(const A; B: Integer) are
+        `E2250`.
+      - *The other argument shapes:* every element of a `[...]` - for an
+        open array, a dynamic array, `array of const` and a set (`TakeA([1,
+        Tw])`, `TakeD([Tw])`, `TakeC([Tw])`, `S := [Tw]`: E2035; `array of
+        TFn` takes the routine); an index of an array, a string and an array
+        property, the default one too (`A[Tw]`, `S[Tw]`, `O.Items[Tw]`,
+        `O[Tw]`, `O.ByTwo[Tw, 'a']`: E2035; an index parameter of a
+        procedural type takes the routine); the arguments of `Write` /
+        `Writeln`, `Abs(Tw)`, `Inc(I, Tw)`, `Dec(I, Tw)`.
+      - *A type parameter infers no procedural type from a routine that needs
+        arguments:* `G.Put(Tw)` for `Put<T>(const V: T)` is E2035, as
+        `G.Put<Integer>(Tw)`, `G.Put(O.MF)` and `G.Put(O.MI)` for a
+        procedure method are; `G.Put(O.F0)` calls the parameterless one. A
+        CLASS's type parameter is its argument: `B.Add(Tw)` and `B[Tw]` for
+        a `TBox<TFn>` take the routine, for a `TBox<Integer>` they are
+        E2035.
+      - *A procedure CALLED as such an argument* gives no value: `TakeI(Pr(1))`
+        and `TakeI(P0)` are `E2010 'Integer' and 'procedure, untyped pointer
+        or untyped parameter'`; into an overloaded callee, `Ov(Pr(1))` is
+        E2250.
     - *And a `with` target and a `for` loop's bounds:* `with TN.Create do`
       (any target of the list), `for I := Tw to 3`, `for I := 1 to Tw`, an
       inline counter typed or not - E2035, E2250 as above. dcc64 37.0,

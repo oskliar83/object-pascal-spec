@@ -1198,7 +1198,14 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
      these number of type parameters` (`Two<Integer>(1, 'a')` against
      `Two<T, U>`; `N<Integer, Integer>(1)`): the written list is all or
      nothing, no partial list completed by inference, and it infers
-     nothing (`Max<Integer>(1, 2)`, `Make<Integer>`). It has to be
+     nothing (`Max<Integer>(1, 2)`, `Make<Integer>`). The set filtered is
+     the call's (6.3.3), no wider: an ancestor's generic method past a
+     level that ends the walk is not reached - `B.Get<Integer>(1)` over
+     `TB.Get(X: Integer); overload`, `TM.Get(S: string)` (plain) and
+     `TA.Get<T>(X: Integer); overload` is `E2250`; over `TB.Get<T, U>(X:
+     Integer)` without `overload` and `TA.Get<T>(X: Integer)` it is E2551
+     (with `overload` on both it calls TA's); an `override` of a plain
+     overload in between hides nothing. dcc64 37.0, 2026-12-21. It has to be
      written where the parameters mention `T` nowhere at all:
 
      ```pascal

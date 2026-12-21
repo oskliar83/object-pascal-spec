@@ -195,8 +195,52 @@ end;
   parameters*, which the implementation of a non-overloaded method may leave
   unwritten: `procedure TDer.Foo; begin inherited; end;` for a declared
   `procedure Foo(A: Integer);` calls TBase's `Foo(A: Integer)`, not the
-  parameterless `Foo` overload beside it. Among the ancestor's
-  overloads, those arguments pick the one called.
+  parameterless `Foo` overload beside it.
+- ⚠️ *Which method a bare `inherited` calls:* the one of the method's own
+  SIGNATURE in the set a call of the name would choose among, looked up from
+  the ancestor (6.3.3). dcc64 37.0, 2026-12-21.
+  - *The set* is the nearest ancestor level that declares the name - a helper
+    of that ancestor in front of the type's own declarations (15.3.3) -,
+    joined by the levels above while each says `overload`; an `override`
+    says what it overrides says, a level without the directive joins and ends
+    the walk, and a level the method's class cannot see (a `private` method
+    of another unit's ancestor) hides nothing and joins nothing. With
+    `TA.F(X: Integer): TRA; overload`, `TB = class(TA) F(S: string): TRB;
+    overload` and `TC = class(TB)`, the `inherited` of `TC.F(X: Integer)`
+    runs TA.F - TB's overload of the same parameter count is not it; with a
+    second `TB.F(D: TObject)` overload alike, with TB's `F(S: string);
+    override` of TA's other overload alike, and where TA's `F` carries no
+    `overload` (it joins, and ends the walk). With TB's `F(S: string)` a
+    plain declaration the walk ends there: `E2008`. `TH = class helper for
+    TA` declaring `F(X: Integer)` is what `inherited` runs in a `TC =
+    class(TA)`; the helper's `F(X: Integer); overload` beside TA's own
+    `F(S: string); overload` alike; a helper's plain `F(S: string)` hides
+    TA's own `F(X: Integer)` (`E2008`).
+  - *The signature* is the one an `override` repeats (12.2.1): procedure or
+    function, class or instance, the parameter count, each parameter's mode
+    and type, the result type. Parameter names do not count and an alias is
+    its type (`F(X: TInt)` for `TInt = Integer`). Nothing converts: over an
+    ancestor's `F(D: Double)`, `F(const X: Integer)`, `F(X: Byte)`, `F(X:
+    TInt2)` (`TInt2 = type Integer`), `F(O: TObject)` for a `TFoo`, `F(S:
+    AnsiString)` for a `string`, `F(X: Integer; Y: Integer = 0)`, a result
+    of another type, a procedure for a function and a class method for an
+    instance one, the `inherited` of `F(X: Integer)` is `E2008 Incompatible
+    types`, statement or value; where the set it was looked for in says
+    `overload` the row is `E2250 There is no overloaded version of 'F' that
+    can be called with these arguments` (`F(X: Double); overload` beside
+    `F(S: string); overload` - the Double one is not chosen as a call
+    `F(X)` would choose it). A generic ancestor's method is compared as
+    instantiated: `TC = class(TG<Integer>)` with `F(X: Integer)` calls
+    `TG<T>.F(X: T)`, and under `TG<string>` it is E2250.
+  - *An ABSTRACT method of the signature* is found and not called: the
+    statement `inherited;` compiles to nothing (a run prints the
+    descendant's lines alone), and as a value it is the `E2010 ... and
+    'procedure, untyped pointer or untyped parameter'` of a method that is
+    not there.
+  - A NAMED `inherited F(1)` is a call: its arguments choose in the same
+    set by the ranking of 6.3.5 (`inherited F(1)` reaches TA's `F(X:
+    Integer)` over TB's `F(S: string); overload`, and with TB's plain it is
+    `E2010 'string' and 'Integer'`).
 - ⚠️ *In a helper's method* (15.3.1) no helper is ever what `inherited`
   means - neither the helper itself nor its ancestor helpers. A named
   `inherited X` is the **extended type's own** X, declared there or
