@@ -1469,6 +1469,19 @@ end;
   - *The scope reaches INTO an anonymous method declared in the body:*
     `with R do P := procedure begin Writeln(X) end` binds `X` to `R.X` and
     captures it.
+  - *What follows a target's member after a dot is looked up as anywhere* -
+    in the member's own type, and a name that type lacks is `E2003
+    Undeclared identifier`, whatever the target is. With `Data: TRA` (a
+    record with a field `FA` and no `FB`) a member of the target, `with O do
+    I := Data.FB` is E2003 for a class instance `O`, a descendant's and an
+    RTL class's descendant's instance, a record, an interface (`Data` a
+    property), a function's result (`with MakeO do`), an array's element
+    (`with A[0] do`), a constructor's call (`with TDer.Create do`), for the
+    last of two targets (`with O, R do`), in a nested `with` and in a
+    `begin`-`end` body; `Data.FB := 1` as a target, `PD.FB` through a
+    property, `GetD.FB` through a method called with no arguments and
+    `Data.FA.Nope` after a field of a simple type alike. dcc64 37.0,
+    2026-12-21.
   - *A name NO target has resolves as it would outside the `with`* - in a
     method body that means Self's members, inherited ones included, before
     a unit-level declaration of the method's unit, a predefined name or a
