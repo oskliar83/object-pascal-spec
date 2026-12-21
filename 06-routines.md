@@ -1265,6 +1265,22 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     reintroduce;` and `Data(I: Integer): TRC` leave `G.Update;` and `with
     G.Data do` in another unit the ancestor's parameterless ones, and
     `G.Update(1, 2)` there is `E2034`. dcc64 37.0, 2026-12-21.
+  - *A call written with its arguments chooses in the visible set alike*
+    (11.2.1), after a dot, under `with` and for a bare name in a descendant:
+    over TBase's `Update`, `Data: TRA`, `Take(const S: string)`, `Prot` and
+    `Ov(const S: string); overload;` and TGrid's private `Update(ACol, ARow:
+    Integer); reintroduce;`, `Data(I: Integer): TRC`, `Take(I: Integer)`,
+    `Ov(I: Integer); overload;` and protected `Prot(I: Integer)`, another
+    unit's `G.Update(1, 2)` and `G.Data(1).FC` are `E2034`, `G.Take(1)` is
+    `E2010 'string' and 'Integer'` (`G.Take('x')` compiles), `G.Ov(1)` is
+    `E2250` - the private overload is no candidate - and `G.Prot(1)` is
+    `E2034` where `G.Prot;` compiles: a protected level the site cannot
+    reach through G hides nothing either. In a descendant's method there
+    the private levels are passed over the same way and the protected one
+    is seen: `Prot(1)` compiles and `Prot;` is `E2035`. A `strict private`
+    `Take(I: Integer)` is passed over in its own unit outside the class:
+    `L.Take(1)` is `E2010`. Never `E2361` while a visible set exists. dcc64
+    37.0, 2026-12-21.
 - ⚠️ *An overload declared only in the IMPLEMENTATION section joins the
   interface section's set of the unit.* With a 3-parameter `Conv` in the
   interface and a 4-parameter `Conv` in the implementation, both call shapes
@@ -1438,6 +1454,23 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `'S1'`). A constructor named bare in a method (`Create;`) is `E2382 Cannot
     call constructors using instance variables` instead; `TC.Create;` with
     `Create(X: Integer)` is E2035.
+  - *A bare name's set starts where the lookup found the name* (3.3.2), which
+    is not always the class the code is written in. With a pair `Data(I:
+    Integer): TRB; overload;` / `Data: TRA; overload;` in the type found:
+    under `with O do` it is O's set, whatever `Data` the method's own class
+    declares (`with O do I := Data.FA` compiles in a class whose own
+    parameterless `Data` returns TRB, and `Data.FB` there is `E2003`); in a
+    method of a class nested in TOuter it is TOuter's class methods'; in a
+    method of a class helper for TC it is TC's; through a `class(TGen<TRA>)`
+    it is TGen<T>'s, the parameterless `Data: T` read as TRA. A routine
+    nested in the method is its own scope's set: beside a nested `Data(I:
+    Integer)`, `Data.FA` is `E2035` though the class declares a parameterless
+    `Data`. dcc64 37.0, 2026-12-21.
+  - *A helper's set is the first level* (15.3.3): a class helper's `function
+    Data(I: Integer): TRB; overload;` merges with the helped class's `Data:
+    TRA`, so `Data.FA` in the helper's method and `C.Data.FA` outside both
+    read TRA's field; the same helper routine without `overload` is the whole
+    set - `Data.FA` and `D.Data.FA` are `E2035`. dcc64 37.0, 2026-12-21.
   - *A constructor named through its class with no arguments* takes the
     set of THAT class, walked up as above: with `TN = class constructor
     Create(AValue: Integer); end`, `TN.Create;`, `N := TN.Create`, and through
@@ -3209,6 +3242,19 @@ type
       (any target of the list), `for I := Tw to 3`, `for I := 1 to Tw`, an
       inline counter typed or not - E2035, E2250 as above. dcc64 37.0,
       2026-12-21.
+    - *And the qualifier of a member access:* `D.Data.FA`, `D.Data.M;`,
+      `Self.Data.FA` and a bare `Data.FA` / `Data.M;` in a method, over a
+      lone `Data(I: Integer): TRA`, are E2035; so are a unit-level
+      `Lone.FA` / `Lone.M;`, a constructor's (`TN.Create.Free` over
+      `Create(X: Integer)`) and a PROCEDURE's - `D.Proc.FA` and `LoneP.FA`
+      are the E2035 of the call, not an error about a value. A set that says
+      `overload` and has nothing parameterless is `E2250` in each of the
+      forms (`G.Data.FA`, `Data.M;`, `Ov.FA`), a plain redeclaration over an
+      ancestor's parameterless overload E2035 (`F.Data.FA`), and one with an
+      all-defaulted routine or an ancestor's parameterless overload still in
+      the set compiles (`Def.FA`, `E.Data.FA`). The call's error is the only
+      row: the member after it is not looked up (`D.Data.Nope` is E2035,
+      `G.Data.Nope` E2250, no E2003). dcc64 37.0, 2026-12-21.
   - *A procedure has no value to give:* named, or as a variable of a procedure
     type, where a value is read it is called and leaves nothing - `E2010
     '<target>' and 'procedure, untyped pointer or untyped parameter'`, naming
