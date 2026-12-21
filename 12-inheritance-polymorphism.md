@@ -232,6 +232,12 @@ end;
     `F(X)` would choose it). A generic ancestor's method is compared as
     instantiated: `TC = class(TG<Integer>)` with `F(X: Integer)` calls
     `TG<T>.F(X: T)`, and under `TG<string>` it is E2250.
+    A constructor is a method here like any other: `Create(X: Integer)`
+    over `TObject` or `Exception` with a bare `inherited` is E2008, over
+    `TThread` or `TList<Integer>`, whose constructors say `overload`,
+    E2250. In a class constructor and a class destructor the bare form
+    calls nothing and is accepted, whatever the ancestors declare.
+    dcc64 37.0, 2026-12-21.
   - *An ABSTRACT method of the signature* is found and not called: the
     statement `inherited;` compiles to nothing (a run prints the
     descendant's lines alone), and as a value it is the `E2010 ... and
