@@ -1314,6 +1314,22 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     type's set join and only the type's own directive ends the walk - the
     helper active where the type directly below that level is declared, not
     the one active at the call (15.3.3).
+    - *The three positions of a helper,* each over `TA.Take(D: Double): TRA;
+      overload;`: `TB1 = class(TA1) Take(const S: string): TRB; overload;`
+      with `TB1H = class helper for TB1 Take(const K: TKey): TRH; overload;`
+      takes `B1.Take(KV)`, `B1.Take('s')` and `B1.Take(1.5)` one each - the
+      helper's set found first, the type's, the ancestor's; `TA2H = class
+      helper for TA2 Take(const K: TKey): TRH;` (no `overload`) declared
+      above `TB2 = class(TA2) Take(const S: string): TRB; overload;` still
+      joins at its level - `B2.Take(KV)` is the helper's, `B2.Take(1.5)`
+      TA2's; and the same plain helper in front of the type the call names
+      is the whole set - `A4.Take(1.5)` with `TA4H = class helper for TA4
+      Take(const K: TKey): TRH;` is `E2010 Incompatible types: 'TKey' and
+      'Double'`, TA4's own `Take(D: Double)` hidden. A helper a later unit
+      declares for an ancestor is active for a call through that ancestor
+      (`A1.Take('c')` takes the program's `TA1H.Take(C: Char); overload;`)
+      and joins no set walking up through a type declared above it
+      (`B1.Take('c')` stays TB1's string overload). dcc64 37.0, 2026-12-21.
 - ⚠️ *Across UNITS, `overload` makes the bare name search on.* A bare name
   that finds a routine marked `overload` does not stop there: the search goes
   on through the rest of the search order (1.2.3) and the routines of that
@@ -1328,6 +1344,12 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
   call that binds to the unit's own `F(Integer)`; a spelling qualified with
   the unit (`ThisUnit.F(1)`) looks in that unit alone and imports neither.
   dcc64 37.0, 2026-10-03.
+  - A USED unit's name as the qualifier alike: with `UF(D: Double): TRA;
+    overload;` in OvB, `UF(const S: string): TRB; overload;` in OvC and
+    `UF(const K: TKey): TRC; overload;` in the program using OvB, OvC, the
+    bare `UF(1.5)`, `UF('s')` and `UF(KV)` take one each, `OvB.UF(1.5)` is
+    OvB's and `OvB.UF('s')` is `E2250` - OvC's and the program's sets are
+    not searched. dcc64 37.0, 2026-12-21.
   - The search runs on into `System` and `SysInit` (3.3.2 step 7) like any
     used unit: with `function Pos(C: Char; const S: string; X, Y: Integer):
     Integer; overload;` in a used unit - or in the program itself, which uses
