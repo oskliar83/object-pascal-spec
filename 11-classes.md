@@ -633,6 +633,41 @@ type
   in `@TA.M`, in the assignment of an event handler. Overloads are judged
   one by one: `OvB(1)` uses `OvB(A: Integer)` and leaves `OvB(A: string)`
   reported. dcc64 / dcc32 37.0, 2026-11-28.
+- *Which overload a use is of* (dcc64 37.0, 2026-12-21). Each position
+  uses one method of the set, and the others stay reported:
+  - a call: the one its arguments choose, in the whole candidate set of
+    6.3.3 - so `D.M(1)` that takes the ancestor's `M(X: Integer)` leaves
+    every private `M` of the descendant reported, and a call that takes a
+    helper's or a used unit's overload uses none of the class's;
+  - the name alone where a value is read or as a statement - `O.M;`,
+    `X := O.F`, a condition, an index, an operand, an argument whose
+    parameter takes a value, a `with` target, the qualifier of `O.E.Free`,
+    `inherited K;`: the overload a call with no argument takes (6.6.1);
+  - the name where a procedural value is due (`PI := O.M`, `Take(O.M)`
+    for a parameter of a method pointer type): the one whose signature is
+    the type's, looked for in the name's OWN scope - with only an
+    ancestor's overload fitting, `PI := O.M` is `E2009 Incompatible types:
+    'Parameter lists differ'`;
+  - `@T.M`: the FIRST declared method of the set, whatever the target's
+    type (`QI := @T1.C` for a `procedure(X: Integer)` uses `C;` declared
+    first and leaves `C(X: Integer)` reported). `@O.M` on an instance and a
+    bare `@N` inside a method are `E2036 Variable required` for an
+    overloaded method;
+  - a property's `read` / `write`: the accessor of the specifier's shape
+    (13.1.3) - a function of the index parameters, a procedure of them and
+    the value, of two such setters the one whose value is of the
+    property's type;
+  - an interface the class lists: the method of the interface method's
+    parameters alone (`IM(X: Integer)` of the interface uses `IM(X:
+    Integer)` and leaves `IM(const S: string)` reported); a method
+    resolution clause `procedure I.RM = Impl` likewise the `Impl` of `RM`'s
+    parameters;
+  - a bare `inherited;`: the ancestor's method of the enclosing method's
+    own parameters.
+  ⚠️ Three positions use NONE of the set, every overload staying reported
+  where nothing else uses it: `Addr(T.K)`; an overloaded method assigned
+  to a `reference to` variable (`R := M`); an overloaded method passed as
+  the argument of an OVERLOADED routine (`Take(G)`).
 - *Which members are judged.* Of a `private` or `strict private` section
   of a class, a record, an `object`, a class or record helper, generic or
   not, in either section of a unit or in a program: a field (each name of
@@ -654,7 +689,11 @@ type
     declaration, which looks the name up in the ancestors (the lookup of
     W1010, 12.2.3). So a private virtual method overridden below is
     silent, and so is `procedure M1;` or a field `FC` under a descendant's
-    `procedure M1;` / `procedure FC;` / `property M1..`. A descendant's
+    `procedure M1;` / `procedure FC;` / `property M1..`. Not a method
+    declared `overload`: it is judged by its own uses whatever the
+    descendants declare - `procedure M(X: Integer); overload; virtual;`
+    overridden below and never called is reported, where the same method
+    without `overload` is silent (dcc64 37.0, 2026-12-21). A descendant's
     FIELD of the name makes no such lookup, and a `strict private` member
     is not found by it: both stay reported; a same-named member of an
     unrelated class or of a helper changes nothing;

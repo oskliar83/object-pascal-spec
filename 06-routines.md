@@ -1824,6 +1824,29 @@ R3(A, 'abc', 'x'); // the string one
   over Single and Currency; a Currency nothing but its own type over it. The
   rows of 6.3.6 that hold no Variant name its place (*untyped*). Which
   arguments it takes after the choice: 6.3.4. dcc64 37.0, 2026-11-06.
+- ⚠️ *Under the line the nearer LEVEL of a joined set wins.* Where the
+  candidates come from different levels of one type's ancestry (6.3.3) - a
+  descendant and its ancestor, a helper standing in front of its type - and
+  two of them differ by class 6 conversions alone, the one of the nearer
+  level is called, with no ranking between the two conversions: for a
+  Variant `V`, `D.M(V)` over the descendant's `M(X: Integer)` and the
+  ancestor's `M(D: Double)` or `M(const S: string)` is the descendant's
+  (within ONE level Double is chosen over Integer and a number against a
+  string is `E2251`), and the other way round the descendant's `M(D:
+  Double)` or `M(const S: string)` is taken over the ancestor's `M(X:
+  Integer)`; a helper's `M(X: Integer)` is taken over its class's `M(const
+  S: string)`; `O.M(1)` over the descendant's `M(const R: TR2)` and the
+  ancestor's `M(const R: TR1)`, each record converting the Integer by its
+  own `Implicit`, is the descendant's. Only class 6 ties so: an argument
+  ranked above the line still decides (`(V, N)` for an Integer `N` takes
+  the ancestor's `M(const S: string; X: Integer)` over the descendant's
+  `M(X: Integer; Y: Int64)`), `(1, 1)` over `M(A: Integer; B: Double)` and
+  `M(A: Double; B: Integer)` is `E2251` across two levels as within one,
+  and so is `M(5)` over a descendant's `M(X: Single)` and an ancestor's
+  `M(X: Currency)`. Units are no levels: a unit's own `F(X: Integer)`
+  beside a used unit's `F(const S: string)` is `E2251` for `F(V)`, and the
+  used unit's `F(D: Double)` wins over the own Integer one. dcc64 37.0,
+  2026-12-21.
 - ⚠️ *A parameter the call leaves to its default takes no part in the
   ranking* - the candidates compare by the arguments written alone. `D(I)` for
   an Integer takes `D(X: Integer; Y: Integer = 0)` over `D(X: Int64)`, and
