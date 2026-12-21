@@ -383,8 +383,14 @@ type
     names the interface that declares the method, a listed one as the list
     writes it: `IGen<Integer>.G`, `IBase.A` for a method of IDer's
     ancestor.
-  - *What answers:* a method of the class, a public method INHERITED from
-    an ancestor that lists no interface, a method of a class helper for
+  - *What answers:* a method of the class, a method INHERITED from an
+    ancestor that lists no interface and that the class can SEE - `public`,
+    `protected` or `strict protected` of an ancestor in another unit
+    answers, its `private` or `strict private` method does not (E2291), as
+    a call of the name from the class would not find it (dcc64 37.0,
+    2026-12-21: `TImp = class(TBase, IFoo)` with nothing of its own, TBase
+    in another unit declaring `procedure A;` in each of the four sections)
+    - a method of a class helper for
     the class (`TH = class helper for T7 procedure A; end` makes `T7 =
     class(TInterfacedObject, IBase)` legal) and an abstract method; not a
     `class` method, a field of the name, or a class declared `class

@@ -261,7 +261,16 @@ virtual method while remaining polymorphic.
      descendant's `ChangeScale(M, D: Integer); override`. A `class
      constructor` / `class destructor` of the name takes no part:
      `destructor Destroy; override` beside a `class destructor Destroy` of
-     an ancestor overrides TObject's.
+     an ancestor overrides TObject's. A declaration the class cannot SEE
+     is no candidate: a `private` virtual method is overridden by a
+     descendant of the same unit and is `E2137 Method 'PrivV' not found in
+     base class` for one of another unit, a `strict private` one is E2137
+     in its own unit too; `protected` and `strict protected` methods of
+     another unit's ancestor are overridden (dcc64 37.0, 2026-12-21). The
+     overrides of two overloads need no `overload` of their own:
+     `procedure Ov(A: Integer); override; procedure Ov(const A: string);
+     override;` over `Ov(A: Integer); overload; virtual;` and `Ov(const A:
+     string); overload; virtual;` compiles, both written or one.
   3. *The first candidate of the signature decides.* Declared `virtual`,
      `dynamic`, `override` or `message N` (`procedure M(var Msg: Integer);
      override` over `message 5` compiles): it is overridden. `final`:
