@@ -505,17 +505,15 @@ const
   the name `x`, `$G` is `$` and `G`, `12ab` is `12` and `ab`, `%2` is `%`
   and `2` - each then an E2029 or `E2066 Missing operator or semicolon` of
   the parser, not a lexical error (dcc64 37.0, 2026-11-29).
-- *Value type:* the literal's type is the smallest predefined integer type that
-  holds it (up to `Int64`/`UInt64`); see ch.02 for the integer type ladder.
-  The ladder, signed first at each width: `ShortInt`, `Byte`, `SmallInt`,
-  `Word`, `Integer`, `Cardinal`, `Int64`, `UInt64` - with overloads for all
-  eight, `P(1)` and `P(-1)` take ShortInt, `P(200)` Byte, `P(300)` and
-  `P(-200)` SmallInt, `P(40000)` Word, `P(70000)` and `P(-40000)` Integer,
-  `P(3000000000)` Cardinal, `P(5000000000)` and `P(-3000000000)` Int64,
-  `P($FFFFFFFFFFFFFFFF)` UInt64, and `SizeOf` of the literal (or of an
-  untyped constant of it) is 1, 1, 2, 2, 4, 4, 8, 8 accordingly. An inline
-  `var` infers from the shorter ladder `Integer` upward instead (ch.03
-  §3.1.3: `var X := 200` is 4 bytes). dcc64 37.0, 2026-10-30.
+- *Value type:* the literal's type is the first type of the integer ladder
+  that holds it - the ladder and the type of an integer constant are
+  2.2.1's. With overloads for all eight types, `P(1)` and `P(-1)` take
+  ShortInt, `P(200)` Byte, `P(300)` and `P(-200)` SmallInt, `P(40000)`
+  Word, `P(70000)` and `P(-40000)` Integer, `P(3000000000)` Cardinal,
+  `P(5000000000)` and `P(-3000000000)` Int64, `P($FFFFFFFFFFFFFFFF)`
+  UInt64, and `SizeOf` of the literal is that type's - 1, 1, 2, 2, 4, 4,
+  8, 8 (3.2.1; dcc64 37.0, 2026-10-30).
+  What an inline `var X := <literal>` infers is another rule (3.1.3).
 - *Above `High(Int64)` in decimal or binary:* a `UInt64` constant as well -
   `9223372036854775808`, `18446744073709551615` and a binary 2^63 infer
   UInt64 (ch.03 sec. 3.1.3); one more, `18446744073709551616`, is `E2102
@@ -535,7 +533,7 @@ const
   99999999999999999999 + 1`, `0..99999999999999999999`). A real literal
   is no integer one (`99999999999999999999.0`, `99999999999999999999e0`
   compile). dcc64 37.0, 2026-12-02. In a `$IF` expression the literal is
-  a real instead (1.3.2).
+  a real instead (1.3.8).
 - *Hex above `High(Int64)`:* as a constant `$FFFFFFFFFFFFFFFF` is a `UInt64`
   (`Writeln` prints 18446744073709551615, `SizeOf` is 8), but as a **subrange
   bound** the same literal is the `Int64` of the same bits:
@@ -578,10 +576,13 @@ Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
   (dcc64 37.0, 2026-11-29). A word the `e` begins is the literal's whole,
   a keyword included: `begin I := 2end.` leaves the block open (`'END'
   expected but end of file found`), and `I := 2else` with `I := Zork;` on
-  the next line is E2053 then `E2066 Missing operator or semicolon`. No
-  other syntax error is reported on the rest of that line - `if I = 1 then
-  I := 2else I := Zork;` is the E2053 and `E2003 Undeclared identifier:
-  'Zork'`, `X := 1e Zork;` the E2053 alone (dcc64 37.0, 2026-12-02).
+  the next line is E2053 then `E2066 Missing operator or semicolon`
+  (dcc64 37.0, 2026-12-02). The E2053 hides nothing by itself: which other
+  errors of its line are said is the rule of 10 columns (1.3.6) - `X := 1e
+  Zork;` is the E2053 alone and `if I = 1 then I := 2else I := Zork;` the
+  E2053 and `E2003 Undeclared identifier: 'Zork'`, the errors between
+  standing beside the E2053, while `N := 1e + 2 +` + 18 blanks + `3` + 16
+  blanks + `3;` is the E2053 and an E2066 (dcc64 37.0, 2026-12-20).
   Nor does the `.` stay with the number before a `)`: `.)` is the legacy
   alternate for `]` (B.7), so `(X * 100.)` lexes as `100` `.)` - E2029 "')'
   expected but ']' found" - where `(X * 100. )` compiles (dcc64 37.0). The same reading makes
@@ -590,10 +591,8 @@ Exponent    = ( "e" | "E" ) [ "+" | "-" ] Digits ;
   `1e1_0` and `1e+1_0` are 1E10, `2E-0_1` is 0.2, `1e1__0_` 1E10; right after
   the `e` or its sign one is `E2053 Syntax error in real number` (`1e_1`,
   `1e+_1`). dcc64 37.0, 2026-10-14.
-- Default type is `Extended` (which is `Double`-sized on Win64); see ch.02. On
-  Win64 a literal shaped like a Currency (no exponent, at most four fractional
-  digits, inside Currency's range) is `Currency` instead - the rule and its
-  examples are owned by ch.03 §3.1.3 and §3.2.1.
+- Default type is `Extended` (which is `Double`-sized on Win64); see ch.02.
+  The literals that are `Currency` instead are 3.1.3's rule.
 - `$`/`%` prefixes are integer-only - no hex/binary floats.
 
 ## B.6 Character & string literals
@@ -637,7 +636,7 @@ C := 'A';                   // a 1-char string literal; Char if context demands
   'abc` followed by `def;` (or `S := 'x';`) on the next line is the E2052 and
   `E2066 Missing operator or semicolon` at `def` - no E2003 for it - and
   followed by a lone `;` the E2052 alone. A quote later on that line opens
-  another literal, whose E2052 the rule of errors close together (C.5) may
+  another literal, whose E2052 the rule of 10 columns (1.3.6) may
   hide: `def';` gives none (dcc64 37.0, 2026-12-18). A `#` needs its
   number: `#` alone and `#$` are `E2026 Constant expression expected` (dcc64 37.0, 2026-11-29).
 - *Concatenation by adjacency:* consecutive string elements (`'..'`, `#n`,
@@ -812,8 +811,9 @@ const SQL =
   default and 3 after `{$TEXTBLOCK LF}` or `{$TEXTBLOCK CR}`. The setting
   holds from the directive on and `{$PUSHOPT}` / `{$POPOPT}` save and
   restore it (1.3.4). Another word or none (`{$TEXTBLOCK BOGUS}`,
-  `{$TEXTBLOCK}`) is `E1030 Invalid compiler directive: 'TEXTBLOCK'`; text
-  after the word is not read.
+  `{$TEXTBLOCK}`) is `E1030 Invalid compiler directive: 'TEXTBLOCK'`; the
+  word stands on the directive's first line and text after it is not read
+  (1.3.1).
 - *Never closed:* with no closing run the literal takes in the rest of the
   file, and dcc says nothing of the literal itself: the error is the one the
   file's end gives, `E2029 'END' expected but end of file found` in a body -
@@ -873,7 +873,7 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
 
 | Level | Operators | Category |
 |-------|-----------|----------|
-| - | `.`  `[ ]`  `( )`  `^`(deref, postfix) | selectors of a Designator (B.8) - bind before every prefix operator |
+| - | `.`  `[ ]`  `( )`  `^`(deref, postfix) | selectors of a Designator (B.8) - bind before every prefix operator (B.9) |
 | 1 (highest) | `@`  `not`  unary `+`  unary `-` | prefix |
 | 2 | `*`  `/`  `div`  `mod`  `and`  `shl`  `shr`  `as` | multiplicative |
 | 3 | `+`  `-`  `or`  `xor` | additive |
@@ -891,25 +891,25 @@ Word operators are reserved words (B.4.1): `and or xor not div mod shl shr in is
   operand, and the result continues as the left operand of the following
   multiplicative/additive operators - `O is TFoo and C` is `(O is TFoo) and C`
   (see 04 §4.9, dcc64 37.0).
-- *The selectors are above the table*: `-P^` is `-(P^)`, `not P^` is `not
-  (P^)` and `@P^` is `@(P^)` (B.9; dcc64 37.0, 2026-11-29).
 - *The inline `if`* (5.4.1) is outside it as well: it stands where a Factor
   does, and its `else` branch is a whole Expression - `1 + if B then 2 else
   3 * 10` is 3 when `B` holds (dcc64 37.0, 2026-11-29).
-- `^` has three readings, decided by position (B.6.2): a caret character
-  where an operand starts, the postfix dereference after an operand, and
-  the pointer-type constructor in a type position (ch.10) - which is no
-  expression operator.
+- `^` has three readings, decided by position - a caret character, the
+  postfix dereference, the pointer-type constructor (B.6.2); the last is
+  no expression operator.
 - *Characters that are no token.* `#`, `$`, `%`, `&` and `'` never stand as
   tokens of their own: they begin a character, a number, an escaped name
   and a string (B.3, B.5, B.6). A character nothing begins with - `?`, `!`,
   `\`, a backquote, `~`, `|`, `"`, a `}` outside a comment - is `E2038
   Illegal character in input file: '?' (#$3F)` (dcc64 37.0, 2026-11-29).
-  The character is read as if it were not there, and no other syntax
-  error is reported on the rest of its line (as after an E2053, B.5), a
-  second illegal character included: `N := 1 ? 2;` and `A = "x";` are
-  one E2038 each, and an error on the next line is
-  reported as usual (dcc64 37.0, 2026-12-15).
+  The character is read as if it were not there. It hides nothing by
+  itself: which other errors of its line are said is the rule of 10
+  columns (1.3.6) - `N := 1 ? 2;` and `A = "x";` are one E2038 each, the
+  errors behind the character standing beside it, and an error on the next
+  line is reported as usual (dcc64 37.0, 2026-12-15), while `N := 1 ?`
+  with the `2;` 20 columns on is the E2038 and `E2066 Missing operator or
+  semicolon`, and a second `?` 11 or more columns after the first a second
+  E2038 (dcc64 37.0, 2026-12-20).
 
 ---
 
@@ -1029,8 +1029,9 @@ SetElement   = Expression [ ".." Expression ] ;
 - The selectors of a `Designator` bind before a prefix operator, a literal's
   included (dcc64 37.0, 2026-09-26): `-2.ToString` is `-(2.ToString)`
   (`E2015`, not the string `'-2'` - write `(-2).ToString`), `-I.Plus1` is
-  `-(I.Plus1)`; `not 5 = 7` is `(not 5) = 7` (False), `not` taking only its
-  Factor.
+  `-(I.Plus1)`; `-P^` is `-(P^)`, `not P^` is `not (P^)` and `@P^` is
+  `@(P^)` (dcc64 37.0, 2026-11-29); `not 5 = 7` is `(not 5) = 7` (False),
+  `not` taking only its Factor.
 - ⚠️ `is` departs from this grammar when its right operand is a type name: see
   §B.7 and 04 §4.9.
 - `[ ... ]` is overloaded: a **set constructor** in expression position vs.
@@ -1099,7 +1100,11 @@ TypeSegment = Ident [ GenericArgs ] ;
 GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
 (* A structural TypeRef - `TG<array[1..2] of Char>`, `TG<(eA, eB)>` - only in
    a type position; in an expression and an inline var's type an argument is
-   a TypeName. No subrange and no class-like type anywhere (ch.16 §16.3.3). *)
+   a TypeName. No class-like type anywhere, and a type whose text ends in an
+   expression - a subrange, or a set, an array or a file of one - not as the LAST
+   argument, where the expression takes the ">": TP<1..5, Integer> compiles,
+   TP<Integer, 1..5> and TG<set of 0..7> are E2029 (16.3.3; dcc64 37.0,
+   2026-12-20). *)
 ```
 
 **Semantics & parsing notes**
@@ -1112,7 +1117,9 @@ GenericArgs = "<" TypeRef { "," TypeRef } ">" ;
 - In a structured type's declaration its fields, methods and properties are
   not in scope (3.3.2), so a member may be named like its own type:
   `Params: Params`. There is no kind filter: a routine's local variable
-  `TFoo` hides a unit type `TFoo` in a type position (`E2007`).
+  `TFoo` hides a unit type `TFoo` in a type position (`E2007` in a
+  variable's type; the error of a name that is no type, by position:
+  3.3.2).
 - Structural type bodies (`record … end`, `array[…] of …`, `set of …`) are
   defined in their chapters (B.13 names them); `TypeRef` is the umbrella
   reference. Where a position narrows it further - a parameter's type, a
@@ -1137,40 +1144,83 @@ DeclSection   = LabelDeclSection                       (* 5.6.4 *)
   order.
 - *A section keyword needs at least one declaration*: `var` followed by `const`, `type` followed by
   `begin`, `resourcestring` followed by `threadvar` are each `E2029
-  Identifier expected but 'CONST' found` (resp. `'BEGIN'`, `'THREADVAR'`).
-  Not every section is legal in every block: in a routine's block
-  `threadvar` is `E2189 Thread local variables cannot be local to a
-  function` and `exports` is `E2191 EXPORTS allowed only at global scope`,
-  while a local `resourcestring` compiles. dcc64 37.0, 2026-10-30.
-  ⚠️ Further (dcc64 37.0, 2026-11-20): the same holds in a routine's block
-  (`var` then `begin`) and in a unit's sections (`var` then
-  `implementation`, `const` then `end.`). Inside a class or a record it is
-  narrower: a `var` and a `class var` may stand empty (before `end`, a
+  Identifier expected but 'CONST' found` (resp. `'BEGIN'`, `'THREADVAR'`) -
+  at the program level, in a routine's block (`var` then `begin`) and in a
+  unit's sections (`var` then `implementation`, `const` then `end.`) alike
+  (dcc64 37.0, 2026-10-30 and 2026-11-20). ⚠️ Inside a class or a record it
+  is narrower: a `var` and a `class var` may stand empty (before `end`, a
   method, anything), and a `const` or a `type` may be ended at once by a
   visibility word (`const public`, `type strict private` compile), while
   before anything else - `end`, `procedure`, `class var` - they are the
   same `E2029 Identifier expected`.
-- *A block has no empty declaration.* A `;` where a declaration may stand -
-  after the program heading (`program M; ;`), between a routine heading and
-  its body (`procedure P; ; begin`), after a routine's `end;` or a
-  declaration's `;` (`end;;`, `var X: Integer;;`, `procedure P;
-  forward;;`), in a unit's sections - is `E2029 Declaration expected but
-  ';' found` at the `;`; in a class, record, interface or object body
-  (`F: Integer;;`, `procedure M;;`, a section word with a `;` after it,
-  `public;`) it is `E2029 'END' expected but ';' found`. dcc reads on as
-  if the `;` were not there, and says a run of
-  them on one line once (`var X: Integer;;;`, `procedure P; ; begin
-  end;;` is one row). A statement list is different: `begin ;; end` holds
-  empty statements and compiles (5.1). dcc64 37.0, dcc32 37.0 and 35.0,
-  2026-12-02.
-  - ⚠️ *Except a `uses` clause.* One right after such a `;` -
-    `program M; ;`, `library L; ;`, `interface ;`, `implementation ;` -
-    is skipped by the recovery, with no row of its own: its units are
-    neither loaded nor reported (`uses SysUtils, Nope;` there gives no
-    F2613 for either), and what they declare is undeclared (`program M; ;
-    uses System.SysUtils; begin Writeln(IntToStr(1)); end.` is the E2029
-    and `E2003 Undeclared identifier: 'IntToStr'`). The declarations after
-    it are read. dcc64 37.0, 2026-12-11.
+- Not every section is legal in every block: in a routine's block
+  `threadvar` is `E2189 Thread local variables cannot be local to a
+  function` and `exports` is `E2191 EXPORTS allowed only at global scope`,
+  while a local `resourcestring` compiles. dcc64 37.0, 2026-10-30.
+- *A block has no empty declaration, and what begins no declaration is one
+  error.* Where a declaration may stand - after the program heading
+  (`program M; ;`), between a routine heading and its body (`procedure P; ;
+  begin`), after a routine's `end;` or a declaration's `;` (`end;;`, `var
+  X: Integer;;`, `procedure P; forward;;`), in a unit's sections - a `;`,
+  and any other token that begins no declaration there (a number, a
+  bracket, a second `uses` - 1.2.1 -, the word `program` - 1.1.1), is
+  `E2029 Declaration expected but ';' found` at that token (dcc64 37.0,
+  dcc32 37.0 and 35.0, 2026-12-02). An identifier where a `const`, `var` or
+  `type` section is still open is read as its next declaration and gets
+  that declaration's error instead: `const A = 1; foo bar` is `E2029 '='
+  expected but identifier 'bar' found`. A statement list is different:
+  `begin ;; end` holds empty statements and compiles (5.1).
+- ⚠️ *Declaration-expected recovery* (dcc64 37.0, 2026-12-20 and
+  2026-12-21). After `Declaration expected` dcc says nothing and declares
+  nothing until a word that starts a declaration or ends the
+  declarations:
+
+  ```
+  const  resourcestring  var  threadvar  type  label  exports
+  procedure  function  constructor  destructor
+  begin  asm  end  implementation  initialization  finalization
+  ```
+
+  From that word it reads on as if the text between were not there. What
+  the skipping takes:
+  - *the rest of the section the stray token cut*: `var X: Integer;; Y:
+    Integer;` leaves `Y` undeclared (`E2003` where it is used), on one line
+    or with the `;` on a line of its own, and a run of `;` is one row
+    (`var X: Integer;;;`); `procedure P; forward;; procedure P; begin
+    end;` resumes at the second `procedure`;
+  - *a whole `uses` clause*, its units neither loaded nor reported -
+    `program M; ; uses System.SysUtils, Nope; begin Writeln(IntToStr(1));
+    end.` is the E2029 and `E2003 Undeclared identifier: 'IntToStr'`, no
+    F2613 for `Nope` - after `program M; ;`, `library L; ;`, `interface ;`
+    and `implementation ;` (dcc64 37.0, 2026-12-11), and so the clause
+    that is itself the stray token (1.2.1);
+  - *the words `program`, `library`, `unit` and `interface`* with the
+    heading they begin (1.1.1), *an attribute* (`[Zork] var V: Integer;`
+    resumes at `var`, with no W1074), and *`class`* before `procedure`
+    (the routine is read from `procedure`);
+  - *any other tokens* - names, numbers, brackets, however many lines of
+    them.
+
+  The skipped text is still lexed and preprocessed: a comment is a
+  comment, a directive is read (`{$MESSAGE 'm'}` prints, an `{$IFDEF}`
+  branch not taken hides its words), and an illegal character is its
+  `E2038`. The word that ends the skipping is read as it stands there, in
+  the block the error stands in. `begin` and `asm` open that block's
+  body: the routine's own after a stray token between its heading or its
+  declarations and its body (`procedure P; ; begin end;;` is two rows, one
+  for each place a `;` strays), the MAIN block at the program level (`junk
+  begin end; var V: Integer;` is `E2029 '.' expected but ';' found`).
+  `end.` ends the module (W1011 for what follows); `implementation` in a
+  program and `finalization` with no `initialization` are a second
+  `Declaration expected`; and no word is matched with another - an `end`
+  of a skipped `record ... end` is the `end` that stops.
+- *In a class, record, interface or object body* a stray `;` (`F:
+  Integer;;`, `procedure M;;`, a section word with a `;` after it,
+  `public;`) is `E2029 'END' expected but ';' found`, and there dcc does
+  read on as if the `;` - or a run of them, on one line or several - were
+  not there: `record F: Integer;; G: Integer; end` and the same in a class
+  declare `G` (dcc64 37.0, dcc32 37.0 and 35.0, 2026-12-02; dcc64 37.0,
+  2026-12-20).
 - *Inline `var`/`const`* (10.3+) appear **inside** `CompoundStmt` as statements,
   not in `DeclSection` - see ch.03; they change scope-resolution within the block.
 - `CompoundStmt`, `StatementList`, and all statement productions are defined in
@@ -1204,7 +1254,7 @@ sections; the section is the owner.
 | ch.03, chapter grammar | `ConstDecl`, `ConstSection`, `FieldInit`, `TypedConstValue`, `VarSection`, `VarTail` |
 | 3.1.1 | `VarDecl` |
 | 3.1.3 | `InlineConstStmt`, `InlineVarStmt` |
-| 3.1.4 | `AbsoluteVar` |
+| 3.1.4 | `AbsoluteTarget`, `AbsoluteVar` |
 | 3.1.5 | `ThreadVarDecl`, `ThreadVarSection` |
 | 3.2.1 | `TrueConstDecl` |
 | 3.2.2 | `TypedConstDecl` |
@@ -1226,7 +1276,7 @@ sections; the section is the owner.
 | 5.5.4 | `RepeatStmt` |
 | 5.6.4 | `GotoStmt`, `LabelDeclSection`, `LabelId` |
 | 5.7 | `WithStmt` |
-| ch.06, chapter grammar | `AttrName`, `Directive`, `FormalParam`, `FormalParams`, `ImplName`, `ParamModifier`, `ProcHeading`, `ProcedureDeclSection` |
+| ch.06, chapter grammar | `AttrName`, `Directive`, `FormalParam`, `FormalParams`, `HeadingTypeParams`, `ImplName`, `ParamModifier`, `ProcHeading`, `ProcedureDeclSection` |
 | 6.1.2 | `ForwardOrExternal` |
 | 6.2.6 | `ParamTName`, `ParamType`, `ResultType` |
 | 6.5.1 | `CallConv`, `CallDirective` |
@@ -1243,8 +1293,7 @@ sections; the section is the owner.
 | 9.1.3 | `VariantField`, `VariantPart` |
 | 9.3.1 | `OperatorDecl`, `OperatorName` |
 | 9.4.1 | `ManagedOp` |
-| 10.1.1 | `PointerType` |
-| 10.2.1 | `FileType` |
+| ch.10, chapter grammar | `FileType`, `PointerType` |
 | ch.11, chapter grammar | `Ancestor`, `ClassBody`, `ClassMember`, `ClassModifier`, `ClassType`, `Heritage`, `InterfaceList`, `MethodDecl`, `MethodHead`, `Visibility` |
 | 11.1.3 | `BindingDirective`, `MethodDirective`, `MethodDirectives`, `TailDirective` |
 | 11.5 | `ObjectType` |
@@ -1256,13 +1305,12 @@ sections; the section is the owner.
 | 14.2.2 | `MethodResolution` |
 | 14.4.1 | `ImplementsClause` |
 | 14.5.2 | `IntfPropertyDecl` |
-| ch.15, chapter grammar | `ClassMethod`, `ClassProperty`, `ClassVarDecl`, `HelperType` |
+| ch.15, chapter grammar | `ClassMethod`, `ClassProperty`, `ClassVarDecl`, `HelperBody`, `HelperMember`, `HelperType` |
 | 15.2.1 | `ClassRefType` |
 | 15.2.2 | `TypeOfType` |
 | 15.3.1 | `ClassHelper` |
 | 15.3.2 | `RecordHelper` |
-| ch.16, chapter grammar | `ConstraintList`, `GenericParams`, `TypeParamDecl`, `TypeParamName` |
-| 16.4.1 | `Constraint` |
+| ch.16, chapter grammar | `Constraint`, `ConstraintList`, `GenericParams`, `TypeParamDecl`, `TypeParamName` |
 | ch.17, chapter grammar | `AnonMethodExpr`, `AnonMethodType` |
 | ch.18, chapter grammar | `ExceptPart`, `ExceptionHandler`, `FinallyPart`, `HandlerList`, `RaiseStmt`, `TryStmt` |
 | ch.19, chapter grammar | `RttiClause`, `RttiDirective`, `RttiVisibilitySpec` |

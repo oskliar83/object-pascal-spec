@@ -16,39 +16,23 @@ PropertyDecl = "property" Ident [ PropArray ] [ ":" TypeRef ]
                [ "default" ConstExpr | "nodefault" ]
                [ ImplementsClause ]                      (* "implements" TypeRef { "," TypeRef },
                                                             14.4.1 *)
-               { DispSpec } ";"
+               DispSpec ";"
                [ "default" ";" ] ;                       (* default array property, 13.1.4 *)
-               (* with a type: "read" or "write" is required (E2128); without
-                  one: a redeclaration of an inherited property, which takes
+               (* with a type: "read" or "write" is required (E2128), except
+                  in a dispinterface, whose property takes neither; without a
+                  type: a redeclaration of an inherited property, which takes
                   any of the specifiers or none - 13.1.1 *)
 PropArray    = "[" FormalParams "]" ;
-DispSpec     = "readonly" | "writeonly" | "dispid" ConstExpr ;  (* dispinterface only, 14.1.2 *)
+DispSpec     = [ "readonly" | "writeonly" ] [ "dispid" ConstExpr ] ;
+               (* dispinterface only, and there the property's only clauses
+                  (14.1.2); empty everywhere else *)
 ```
 
-The order is enforced, not a reading aid: `property Items[I: Integer]:
-Integer write S read G; default;` is `E2029 ';' expected but identifier
-'read' found`, and in a dispinterface `dispid 1 readonly` is `E2029 ';'
-expected but identifier 'readonly' found` while `readonly dispid 1`
-compiles. The array-default `default` comes after the declaration's own `;`:
-`read G default;` reads `default` as the value specifier with its expression
-missing - `E2029 Expression expected but ';' found`, and `A[0]` then is
-`E2149 Class does not have a default property` - while `read G; default;`
-compiles. No hint directive can follow a property (13.1.1). dcc64 37.0,
-2026-10-31.
-
-The rest of the order (dcc64 37.0, 2026-12-02): an `index` after `read` or
-`write` is the same `E2029 ';' expected but identifier 'index' found` (`read
-G index 1`); where the accessor then fails its check - `read GI write SI
-index 1` with GI and SI indexed - dcc reports `E2008 Incompatible types` at
-that token instead, the E2029 not shown. A second `index` before any `read`
-or `write` is `E2128 READ or WRITE clause expected, but identifier 'index'
-found`. `implements` in the E2128's place (`property A: IA implements IA
-read FA;`) is the E2128, and `E2261 Implements clause only allowed for
-readable property`, with `read` taken after it; after `read FA implements
-IA` a `write` is `E2029 ',' or ';' expected but identifier 'write' found`,
-the interface list read on. In a class `readonly` and `writeonly` are `E2029
-';' expected but identifier 'readonly' found`, `dispid` `E2183 Dispid clause
-only allowed in OLE automation section`.
+The order of the clauses is enforced and each is written at most once
+(13.1.1, which also has the table of the clauses a class, a record, a
+helper, an interface and a dispinterface take). The array-default `default`
+comes after the declaration's own `;` (13.1.4). No hint directive can follow
+a property (13.1.1).
 
 ---
 
@@ -83,47 +67,64 @@ type
 - ⚠️ *Properties are not storage.* `read`/`write` map to a field (direct) or a
   method (getter/setter). A read on a method-backed property lowers to a call; a
   write to a method lowers to a setter call; field-backed lowers to a field access.
-- Read-only (no `write`) and write-only (no `read`) are legal. Using one the
-  wrong way is `E2129 Cannot assign to a read-only property` / `E2130 Cannot
-  read a write-only property` (dcc64 37.0, 2026-10-30). Whether a property has a
-  `read` / `write` is its declaration's, or - for a redeclaration without a
-  type (`property P;`, `property P2 write SetI;`) - the nearest one up the
-  chain that names it: `property P;` keeps an inherited read-only P
-  read-only (`D.P := 1` is E2129), `property P2 write SetI;` makes it
-  writable (`D.P2 := 5` compiles while `O.P2 := 5` through the ancestor is
-  E2129). E2129 at an assignment to the property, also an interface's
-  (`R.X := 1`), an array property's element (`O.A[0] := 1`, and `O[0] := 1`
-  through it as the default), one named in a `with` body; E2130 at any read
-  - the source of an assignment, an operand (`O.WO = 1`, `O.WO + 1`), a
-  value or `const` argument, an element of a write-only array property
-  (`X := O.W[0]`), in a `with` body. dcc64 37.0, 2026-11-20. The verdict
-  is the declaration's whatever unit declares it: a library class's or
-  helper's property is judged as a unit's own - `S.Length := 5` and
-  `S.Chars[1] := 'a'` through System.SysUtils' string helper,
-  `L.Count := 1` of a `TStringList`, `D.RO := 2` through a redeclaration
-  `property RO;` of another unit are each E2129, `I := B.WO` E2130 (dcc64
-  37.0, 2026-12-10).
-- ⚠️ *A property is no variable,* writable or not, field-backed or not:
-  `Inc(Obj.Prop)` and `O.RR.A := 1` (a field of a record property) are
-  `E2064 Left side cannot be assigned to`, and passing it to a `procedure
-  P(var X: Integer)` is `E2197 Constant object cannot be passed as var
-  parameter` - where a field of the same type compiles. A `var` parameter
-  of the property's own SETTER is another matter (13.1.6). dcc32 37.0;
-  dcc64 37.0, 2026-11-20.
-- ⚠️ *A specifier is a member lookup at the property's own position:* the
-  type's fields and methods declared ABOVE the property, then the
-  INHERITED members visible from there (11.2.1), of another unit's
-  ancestor too (`read GetWordBoolProp write SetWordBoolProp`, both an
-  ancestor's) - never the unit's names (3.3.2), and unlike a method BODY,
-  which sees every member of its class.
-  - A name found nowhere above is `E2168 Field or method identifier
-    expected`, one per `read`, `write` and `index ... read`, at the name
-    (`read FP2 write SetP2` with both below is two): `property P: Integer
-    read GetP;` followed by `function GetP: Integer;`, `property Q read
-    FQ` above a later `private FQ: Integer`, in a descendant too. dcc64
-    37.0, 2026-10-30. A name that is no member - a unit's variable,
-    routine or constant (`read G` of a global `G`) - is the same E2168
-    (dcc64 37.0, 2026-12-02).
+- ⚠️ *Read-only (no `write`) and write-only (no `read`) are legal, and each
+  has one error* (dcc64 37.0, 2026-10-30, 2026-11-20 and 2026-12-20):
+  - a write-only property named anywhere but as the target of `:=` is
+    `E2130 Cannot read a write-only property`, BEFORE any other check of
+    the place: the source of an assignment, an operand (`O.WO = 1`, `O.WO
+    + 1`), a `case` selector, a `for` bound, an index, an argument of any
+    mode (`PV(O.WO)` for a `var` parameter is the E2130, not an E2197),
+    `@O.WO`, `Inc(O.WO)`, `SizeOf(O.WO)`, `Writeln(O.WO)`, the statement
+    `O.WO;`, an element of a write-only array property (`X := O.W[0]`),
+    in a `with` body;
+  - a read-only property as the target of `:=` or as a `for` counter (`for
+    O.RO := 1 to 2 do`) is `E2129 Cannot assign to a read-only property` -
+    an interface's too (`R.X := 1`), an array property's element (`O.A[0]
+    := 1`, and `O[0] := 1` through it as the default), a class property
+    (`TA.CRO := 1`), one named in a `with` body;
+  - every other place that needs a variable refuses a property by the
+    next bullet, read-only or not (`Inc(O.RO)` is E2064, `PV(O.RO)`
+    E2197).
+
+  Whether a property has a `read` / `write` is its declaration's, or - for
+  a redeclaration without a type - the nearest one up the chain that names
+  it (*Redeclaration* below). The verdict is the declaration's whatever
+  unit declares it: a library class's or helper's property is judged as a
+  unit's own - `S.Length := 5` and `S.Chars[1] := 'a'` through
+  System.SysUtils' string helper, `L.Count := 1` of a `TStringList`,
+  `D.RO := 2` through a redeclaration `property RO;` of another unit are
+  each E2129, `I := B.WO` E2130 (dcc64 37.0, 2026-12-10).
+- ⚠️ *A property is no variable,* writable or not: one read from a field is
+  a value with storage, one read through a getter a plain value (the
+  operand classes of 4.14, which has the verdict of every place that wants
+  a variable). So `Inc(Obj.Prop)` and `O.RR.A := 1` (a field of a record
+  property) are `E2064 Left side cannot be assigned to`, and passing it to
+  a `procedure P(var X: Integer)` is `E2197 Constant object cannot be
+  passed as var parameter` - where a field of the same type compiles. A
+  `var` parameter of the property's own SETTER is another matter (13.1.6).
+  dcc32 37.0; dcc64 37.0, 2026-11-20.
+- ⚠️ *An accessor's name is a member lookup in the declaring type alone,
+  at the property's own position* (dcc64 37.0, 2026-10-30 and 2026-12-20):
+  `read` and `write` name one of the type's fields and methods declared
+  ABOVE the property, then an INHERITED member visible from there
+  (11.2.1), of another unit's ancestor too (`read GetWordBoolProp write
+  SetWordBoolProp`, both an ancestor's) - and nothing outside the type,
+  unlike a method BODY, which sees every member of its class and the
+  unit's names.
+  - *Not found is `E2168 Field or method identifier expected`*, one per
+    `read`, `write` and `index ... read`, at the name (`read FP2 write
+    SetP2` with both below is two): a member declared below the property
+    (`property P: Integer read GetP;` followed by `function GetP:
+    Integer;`, `property Q read FQ` above a later `private FQ: Integer`,
+    in a descendant too), a unit's variable, routine or constant (`read G`
+    of a global `G`; dcc64 37.0, 2026-12-02), and a member of an OUTER
+    type - a nested class's `class property N1: Integer read OCV` over
+    the outer class's `class var OCV`. `read;` / `write;` with no name
+    takes the `;` for one: E2168 at the token after it.
+  - *A helper's property* names the helper's own members and those of its
+    ancestor helpers (15.3.1), never the extended type's: `property PX:
+    Integer read X` and `read GetX` over the extended class's field and
+    method are E2168.
   - A name the class declares only BELOW the property binds an ancestor's
     member of that name when one is visible, and compiles: an ancestor's
     virtual method overridden or reintroduced below (a list box descendant
@@ -133,42 +134,130 @@ type
     inherited member of the name - an ancestor's `private` member of
     another unit, a `strict private` one in any unit - it is E2168. dcc64
     37.0, 2026-11-22.
-  - `stored` is the same lookup with another error: a function or a field
-    declared below the property, like a name declared nowhere, is `E2003
-    Undeclared identifier: 'IsBelow'` - with or without `write` and
-    `default`, in a `published` section too. dcc64 37.0, 2026-11-29.
-- *A property declared with a type needs `read` or `write`:* `property
-  P: Integer;` is `E2128 INDEX, READ or WRITE clause expected, but ';'
-  found`, and `index`, `stored`, `default` or `nodefault` alone do not
-  make one (`property P: Integer stored False;`: `E2128 READ or WRITE
-  clause expected, but identifier 'stored' found`) - in a descendant over
-  an inherited property too (`property PI: string;`).
-  dcc64 37.0, 2026-11-29. A property's type is a type identifier, so
-  `property S: string[3] read FS;` is `E2128 ... but '[' found`; dcc's
-  recovery keeps `string` as the type and reads the clauses, so with `FS:
-  string[3]` it adds `E2010 Incompatible types: 'string' and
-  'ShortString'` - the row `property S: string read FS` gives alone, a
-  consequence of the `E2128` (dcc64 37.0, 2026-12-18).
+  - *`stored` is the same lookup, and a name that is no member is read as
+    a constant expression* in the scope of the type's declaration (3.3.2):
+    a unit's constant and an outer type's constant compile (`stored
+    GBool`, a nested class's `stored OK`); a unit's function or variable
+    and an outer type's class var or static function are `E2026 Constant
+    expression expected`; a function or a field declared below the
+    property, like a name declared nowhere, is `E2003 Undeclared
+    identifier: 'IsBelow'` - with or without `write` and `default`, in a
+    `published` section too (dcc64 37.0, 2026-11-29).
+  - Whether the member found must be an instance or a class one is
+    15.1.3 (E2355, E2356); `stored` is not asked - an instance property's
+    `stored CBool` over a `class var` and `stored SSt` over a `static`
+    class function compile.
+- ⚠️ *An accessor's signature follows from the property's declaration, one
+  rule for every kind of property* (dcc64 37.0, 2026-11-29 and
+  2026-12-20) - in a class, a record, an `object`, an interface, a helper
+  and for a class property alike. With T the property's type, A its array
+  parameters (13.1.2) and X one parameter for its `index` (13.1.3):
+
+  | clause | what it names |
+  |---|---|
+  | `read` | a field of type T - also a field of a record field or a constant-indexed element of an array field (`read FRec.X`, `read FArr[1]`) -, or `function(A; X): T` |
+  | `write` | such a field, or `procedure(A; X; V: T)`, V by value or `const` |
+  | `stored` | a Boolean constant expression, a Boolean field, or `function(X): Boolean` - WITHOUT A |
+
+  - *T is the IDENTICAL type* (an alias of it included), not an
+    assignable one. A field of another type is E2010 naming the property's
+    type and the field's: `property P: Integer` over a `Byte`, a `0..9` or
+    a `string` field is `E2010 Incompatible types: 'Integer' and 'Byte'`
+    (`'TSub'`, `'string'`), `property P: TB read FD` over a field of the
+    descendant class TD `'TB' and 'TD'`; a `stored` field or function
+    that is not Boolean is `'Boolean' and 'Integer'`. A getter of another
+    result type is E2008: `GetByte: Byte` for an Integer property, `GetP:
+    PChar` for a string one, `GD: TD` for a TB one.
+  - *A method of any other shape is `E2008 Incompatible types`,* at the
+    token after the accessor's name: a procedure named by `read`, a
+    function named by `write`, a missing or an extra parameter (a getter
+    without the X of an `index`, a getter with a parameter of an
+    unindexed property, a parameterless getter of an array property), a
+    setter whose V is of another type (`SB(V: Byte)` for an Integer
+    property), a parameter of A that differs in type, MODE or written
+    default (13.1.2), an X that is no Integer or enumeration (13.1.3), a
+    `stored` function that takes A (`property P[I: Integer]: Integer read
+    GA stored IsStA` over `IsStA(I: Integer): Boolean`; a parameterless
+    `IsSt` compiles) or lacks X. A field where A is not empty is the same
+    E2008 (13.1.2).
+  - *A setter's V by `var` or `out` is E2282* (13.1.6).
+
+  `default` and `nodefault`: 13.1.5; `implements`: 14.4.1.
+- ⚠️ *Which clauses a property takes, by the type that declares it* (dcc64
+  37.0, 2026-12-20; the record helper's and the dispinterface's
+  `implements`, the record's rows of an instance property and the class
+  helper's class property 2026-12-21):
+
+  | | class, `object` | class property | record | record helper | class helper | interface | dispinterface |
+  |---|---|---|---|---|---|---|---|
+  | `read`, `write` | yes | yes | yes | yes | yes | yes | E2231 |
+  | `index` | yes | yes | yes | yes | yes | E2207 | E2231 |
+  | `stored` | yes | E1030 | E2463 | E2475 | yes | E2207 | E2182 |
+  | `default` value, `nodefault` | yes | yes | E2463 | E2475 | yes | E2207 | E2231 |
+  | `implements` (14.4.1) | class: yes; `object`: E2258 | E1030 | E2258 | E2258 | E2258 | E2258 | E2258, then dcc stops with an internal error (F2084) |
+  | `readonly`, `writeonly` | E2029 | E2029 | E2029 | E2029 | E2029 | E2029 | yes |
+  | `dispid` | E2183 | E2183 | E2183 | E2183 | E2183 | E2183 (a method takes one, 14.1.1) | yes |
+
+  The texts: `E1030 Invalid compiler directive: 'stored'`
+  (`'implements'`); `E2463 'stored' directive not allowed in record type`
+  (`'default'`, `'nodefault'`); `E2475 'stored' directive not allowed in
+  record helper type`; `E2207 'stored' clause not allowed in interface
+  type` (`'index' clause`, `'default' clause`, `'nodefault' clause`);
+  `E2231 'read' directive not allowed in dispinterface type` (`'write'`,
+  `'index'`, `'default'`, `'nodefault'`), one per property, naming the
+  first written; `E2182 'stored' clause not allowed in OLE automation
+  section`; `E2258 Implements clause only allowed within class types`;
+  `E2029 ';' expected but identifier 'readonly' found`; `E2183 Dispid
+  clause only allowed in OLE automation section`. The class-property
+  column holds in a class, an `object` and a class helper (whose
+  `implements` stays the helper's E2258); in a record and a record helper
+  a class property's `stored`, `default` and `nodefault` are the type's
+  own E2463 / E2475.
+- ⚠️ *The clauses come in the grammar's order, each at most once* (dcc64
+  37.0, 2026-10-31, 2026-12-02 and 2026-12-20):
+  - *Where `read` or `write` is due* - after the type, and after `index
+    N` - any other token is E2128, worded by the token: an identifier is
+    `E2128 READ or WRITE clause expected, but identifier 'stored' found`
+    (`property P: Integer stored False;`, `default 1 read FI`, a second
+    `index`, a hint word - `property P: Integer deprecated read FP;`), any
+    other token `E2128 INDEX, READ or WRITE clause expected, but ';'
+    found` (`property P: Integer;`, `property P: Integer index 1;`). So
+    a property declared with a type needs `read` or `write` - `index`,
+    `stored`, `default` or `nodefault` alone do not make one, in a
+    descendant over an inherited property too (`property PI: string;`).
+    `implements` there (`property A: IA implements IA read FA;`) is the
+    E2128 and `E2261 Implements clause only allowed for readable
+    property`, with `read` taken after it.
+  - *After the last clause read the `;` is due* - after `implements`, a
+    `,` or the `;`. A clause word out of its order, or written a second
+    time, is `E2029 ';' expected but identifier '<word>' found` at the
+    word: `write S read G`, `read G index 1`, `read FI read FI`, `read FI
+    write FI read FI`, `default 5 stored False`, `nodefault stored
+    False`, `default 5 nodefault`, `nodefault default 5`, `stored False
+    stored True`; after `read FA implements IA` a `write`, `stored` or
+    `default` is `E2029 ',' or ';' expected but identifier 'write'
+    found`, the interface list read on. In a dispinterface `dispid 1
+    readonly`, `readonly writeonly` and `dispid 7 dispid 8` are the same
+    E2029 at the second word, `readonly dispid 1` compiles.
+  - What follows the E2029 is dcc's recovery: the word is read as the
+    next member's name (`read G index 1` adds `E2029 ',' or ':' expected
+    but number found` at the `1`). Beside an accessor that fails its
+    check - `read GI write SI index 1` with GI and SI indexed - an
+    `E2008` stands at the token after each accessor's name; which of the
+    rows of one line are printed is 1.3.6's rule for messages close
+    together.
+  - *The type is a type identifier* (6.2.6), so `property S: string[3]
+    read FS;` is `E2128 ... but '[' found`; dcc's recovery keeps `string`
+    as the type and reads the clauses, so with `FS: string[3]` it adds
+    `E2010 Incompatible types: 'string' and 'ShortString'` - the row
+    `property S: string read FS` gives alone, a consequence of the
+    `E2128` (dcc64 37.0, 2026-12-18).
 - *A clause with its operand missing* (dcc64 37.0, 2026-12-15): `stored;` and
   `default;` are `E2029 Expression expected but ';' found`,
   `implements;` `E2029 Identifier expected but ';' found`, an index list
   with no parameter (`property Items[]: ...`) `E2029 Identifier expected
   but ']' found`. A second `;` after a property (`read FX;;`) is no empty
   member: `E2029 'END' expected but ';' found`.
-- *What `read` and `write` may name, and its type* (dcc64 37.0,
-  2026-11-29):
-  - a field, a field of a record field or a constant-indexed element of an
-    array field - `read FRec.X write FRec.Y`, `read FArr[1] write FArr[2]`
-    compile. Its type must be the property's: `property P: Integer read FB`
-    over `FB: Byte` is `E2010 Incompatible types: 'Integer' and 'Byte'`
-    (`'Integer' and 'string'` over a string field);
-  - a getter, a parameterless function whose result is the property's
-    type - `GetByte: Byte` for an Integer property is `E2008 Incompatible
-    types`;
-  - a setter, a procedure of one parameter of the property's type, by
-    value or `const`; a `var` or `out` parameter is E2282 (13.1.6).
-  Array and indexed properties add their parameters (13.1.2, 13.1.3);
-  `stored`, `default` and `nodefault`: 13.1.5; `implements`: 14.4.1.
 - `read`/`write`/`index`/`stored`/`default`/`nodefault`/`implements` are
   **directives** (B.4.2), keyword only inside a property declaration - elsewhere
   valid identifiers.
@@ -189,9 +278,7 @@ type
   no field: `E2029 'END' expected but 'LIBRARY' found`, in a class, a
   record, a helper and an interface alike. dcc64 37.0, 2026-10-31,
   2026-12-02 and 2026-12-11.
-  A hint before any specifier is `E2128 READ or WRITE clause expected,
-  but identifier 'deprecated' found` (`property P: Integer deprecated read
-  FP;`) (dcc64 37.0, 2026-12-02).
+  A hint before any specifier is the E2128 of the clause order above.
 - *A specifier word where the type or a value belongs:* `property X: read
   FX;` is `E2005 'Read' is not a type identifier` (`'Write'` alike), and
   `property X: Integer index read G;` `E2026 Constant expression expected`
@@ -208,15 +295,15 @@ type
   A typeless redeclaration needs the inherited property: a name no ancestor
   declares a property under is `E2147 Property 'Nope' does not exist in
   base class`. It may carry any one specifier alone - `property PRO write
-  FI;` (an inherited read-only property becomes writable), `property PI
-  index 3;`, `property PI nodefault;`, `property PRO stored False;` all
-  compile. dcc64 37.0, 2026-11-29.
+  FI;`, `property PI index 3;`, `property PI nodefault;`, `property PRO
+  stored False;` all compile - and what it does not write it keeps:
+  `property P;` leaves an inherited read-only P read-only (`D.P := 1` is
+  E2129), `property P2 write SetI;` makes it writable (`D.P2 := 5`
+  compiles while `O.P2 := 5` through the ancestor is E2129). dcc64 37.0,
+  2026-11-20 and 2026-11-29.
   Where an ancestor declares the name as something else - a method, a
-  field - it is `E2174 'M' not previously declared as a PROPERTY`; in an
-  interface, over an ancestor interface's property, `E2206 Property
-  overrides not allowed in interface type` (dcc64 37.0, 2026-12-16).
-  `read;` / `write;` with no name takes the `;` for one: `E2168
-  Field or method identifier expected` at the token after it.
+  field - it is `E2174 'M' not previously declared as a PROPERTY` (dcc64
+  37.0, 2026-12-16); an interface takes no redeclaration (E2206, 14.5.2).
 - ⚠️ *`W1009 Redeclaration of 'M' hides a member in the base class`*
   (`HIDING_MEMBER`): a property declared WITH a type - a class property,
   an array or indexed one too - whose name finds in the ancestors, by the
@@ -256,27 +343,29 @@ property Items[Index: Integer]: TItem read GetItem write SetItem;
 
 - ⚠️ The getter/setter take the index parameter(s); `Obj.Items[3]` lowers to
   `Obj.GetItem(3)` (read) / `Obj.SetItem(3, v)` (write). Array properties **cannot**
-  be field-backed - `read`/`write` must be methods. dcc reports a field there
-  (`read FArr`, even an array field) the same way as an accessor whose
-  parameters do not match (`GetBad(I: string)` for `[I: Integer]`, a setter
-  whose value parameter is the wrong type): `E2008 Incompatible types` at the
-  property. An array property cannot be `published` (`E2188 Published
-  property 'Items' cannot be of type ARRAY`, 13.2.1). dcc64 37.0,
-  2026-10-30.
+  be field-backed - `read`/`write` must be methods of the signature 13.1.1
+  gives. dcc reports a field there (`read FArr`, even an array field) the
+  same way as an accessor whose parameters do not match (`GetBad(I:
+  string)` for `[I: Integer]`): `E2008 Incompatible types`. An array
+  property cannot be `published` (`E2188 Published property 'Items' cannot
+  be of type ARRAY`, 13.2.1). dcc64 37.0, 2026-10-30.
 - *The parameters are compared with the accessor's in full* - type,
-  MODE and default value. A parameter may be `var` or `const` (`property
-  P[var I: Integer]: Integer read GetV` over `GetV(var I: Integer)`
-  compiles), but `[const I: Integer]` over `GetA(I: Integer)` and `[I:
-  Integer]` over `GetC(const I: Integer)` are `E2008 Incompatible types`;
-  `[I: Integer = 0]` is E2008 over `GetA(I: Integer)` and compiles over
-  `GetD(I: Integer = 0)`. dcc64 37.0, 2026-11-29. The default value goes
+  MODE and default value. A parameter may be `var`, `out` or `const`
+  (`property P[var I: Integer]: Integer read GetV` over `GetV(var I:
+  Integer)` compiles, `[out I: Integer]` over `out` accessors too), but
+  `[const I: Integer]` over `GetA(I: Integer)` and `[I: Integer]` over
+  `GetC(const I: Integer)` are E2008 - in a record, an interface and a
+  helper alike; `[I: Integer = 0]` is E2008 over `GetA(I: Integer)` and
+  compiles over `GetD(I: Integer = 0)`. dcc64 37.0, 2026-11-29 and
+  2026-12-20. The default value goes
   one way only: an accessor's default the property does not write is no
   mismatch (`ThemeForDPI[Element: TThemedElement; DPI: Integer]` over
   `GetThemeForDPI(Element: TThemedElement; DPI: Integer = 0)`, Vcl.Themes,
   compiles), and the two defaults need not be the same value (`[I: Integer
   = 1]` over `GetD(I: Integer = 0)` compiles). dcc64 37.0, 2026-12-17.
 - *Of the streaming specifiers* (13.1.5) an array property takes `stored`
-  and `nodefault` (`read GetA stored False;` compiles); a value `default`
+  and `nodefault` (`read GetA stored False;` compiles; a `stored` function
+  takes none of the array parameters, 13.1.1); a value `default`
   is refused - `read GetA default 5;` is `E2010 Incompatible types:
   'Procedure' and 'Integer'`. dcc64 37.0, 2026-11-29.
 - An array property is read only with its index: `I := R.Idx;` is `E2029
@@ -319,6 +408,13 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
   40)` - `function Get(I, Idx: Integer)`, `procedure SetIt(I, Idx, V:
   Integer)`. For a plain indexed property this reduces to "index first":
   `GetCoord(Index)`, `SetCoord(Index, Value)`.
+- *The constant is an integer or an enumeration value, and its range is
+  not checked:* `index 'a'` is `E2010 Incompatible types: 'Char' and
+  'Integer'`, `index 1.5` `'Double' and 'Integer'`, `index True`
+  `'Boolean' and 'Integer'` (over an enumeration accessor too), `index
+  nil` `'Pointer' and 'Integer'`; `index 3000000000` and `index -1` over
+  an Integer accessor and `index 5` over one of a two-value enumeration
+  compile with no message. dcc64 37.0, 2026-12-20.
 - The accessor's index parameter must be an `Integer` (`LongInt`) or an
   enumeration, whatever the constant: `index 300` over `GetP(Idx: Byte)` is
   `E2008 Incompatible types`, and so is `index 255` over a Byte, any index
@@ -330,12 +426,11 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
   P: Integer index 3 read FI write FI` compiles and reads/writes `FI`
   plainly (`O.P := 9` then `O.P` and `O.FI` are both 9). dcc64 37.0,
   2026-10-30.
-- *The accessor's whole signature is checked, `E2008` for any mismatch:* a
-  getter without the index parameter (`index 1 read GetBad`, `GetBad:
-  Integer`), a getter whose result is not the property's IDENTICAL type
-  (`GetS(Index): string` for an Integer property; `GetE(Index): Byte` too -
-  Byte is no Integer here; `GetP: PChar` for a string property), a
-  FUNCTION named by `write` (`write GetC`). An inherited getter of another
+- *The accessor's whole signature is checked by 13.1.1's rule, `E2008`
+  for any mismatch:* a getter without the index parameter (`index 1 read
+  GetBad`, `GetBad: Integer`), a getter whose result is not the property's
+  identical type (`GetS(Index): string` and `GetE(Index): Byte` for an
+  Integer property). An inherited getter of another
   unit, and an array property with an `index` (`Arr[const S: string]:
   Integer index 4 read GetA`, `GetA(const S: string; Index: Integer)`),
   compile. An overloaded accessor: `E2271 Property getters and setters
@@ -365,16 +460,14 @@ property Items[I: Integer]: TItem read GetItem; default;
 
 **Semantics & parsing notes**
 
-- *An `object` has no default array property in use:* `O[1]` over an
-  `object` that declares `property Items[I: Integer] ... default;` is
-  `E2016 Array type required` like any other `object` indexed (`O.Items[1]`
-  compiles); a class, an interface and a record take theirs. dcc64 37.0,
-  2026-12-16.
-
 - ⚠️ *Trailing `default`* (after the specifiers) marks the **default array
   property** - distinct from the `default ConstExpr` *value* specifier (13.1.5).
-  They are told apart by position/operand: bare `default;` = default array property;
-  `default 0;` = default value. A bare
+  They are told apart by position/operand: bare `default;` after the
+  declaration's own `;` = default array property; `default 0;` = default
+  value. `read G default;` reads `default` as the value specifier with its
+  expression missing - `E2029 Expression expected but ';' found`, and
+  `A[0]` then is `E2149 Class does not have a default property` - while
+  `read G; default;` compiles (dcc64 37.0, 2026-10-31). A bare
   `default;` on a non-array property is `E2132 Default property must be an
   array property` (dcc64 37.0, 2026-10-30) - unless the class already has a
   default array property, where it is `E2131 Class already has a default
@@ -414,7 +507,8 @@ property Items[I: Integer]: TItem read GetItem; default;
   'string' and 'Integer'`. A later declaration without `default;` -
   neither marked, or only the first - is `E2004 Identifier redeclared:
   'A'`, as two plain properties of one name are; a second default property
-  under ANOTHER name is `E2131 Class already has a default property`.
+  under ANOTHER name is `E2131 Class already has a default property`, at
+  its `default` word, in a record too (dcc64 37.0, 2026-12-16).
 - *A typeless redeclaration can make the inherited property the default
   one:* `TDer = class(TBase) public property Items; default; end` over
   TBase's `protected property Items[I: Integer]: TItem read GetI;` makes
@@ -449,25 +543,26 @@ property Items[I: Integer]: TItem read GetItem; default;
   `Items[I: Integer]: TA` - on a TBase and on a descendant alike (`D[0].Y`
   compiles, `.X` would not) - and a record helper's makes `R[0]` legal on
   a record with none. The accessor must be the helper's own method (`read
-  GetV` naming the extended class's method is `E2168 Field or method
-  identifier expected`; what a helper may declare is the table of 15.3.1).
+  GetV` naming the extended class's method is E2168, 13.1.1; what a
+  helper may declare is 11.6).
   It is the helper active at the site (15.3.3).
   dcc64 37.0, 2026-11-13.
 - ⚠️ *An `object` may declare one, but not be indexed by it:* an old-style
   `object` with `property Items[I: Integer]: Integer read G; default;`
   compiles and `B.Items[0]` works, but `B[0]` on the object, or on a
-  descendant object, is `E2016 Array type required`. A record's default
-  array property does serve `R[0]`.
+  descendant object, is `E2016 Array type required` like any other
+  `object` indexed. A class, an interface and a record take theirs
+  (`R[0]`). dcc64 37.0, 2026-12-16.
 - *A class default property is reached through the class name:* `class
   property Items[I: Integer]: TReg read G; default;` with a static `G` makes
   `TReg[0].Foo` compile. dcc64 37.0, 2026-10-31. An INSTANCE default
   property through the class name (`TA[1]`) is `E2233 Property 'Items'
-  inaccessible here`, and an instance of a class with no default property
-  indexed (`A[3]`) is `E2149 Class does not have a default property`.
-  A second `default;` array property under another name is E2131 at its
-  `default` word, in a record too. `default FX` naming a field of the
-  type is `E2003 Undeclared identifier: 'FX'` (a constant member is
-  fine). dcc64 37.0, 2026-12-16.
+  inaccessible here` - the property column of 11.3.1's table of instance
+  members reached with no instance -, and an instance of a class with no
+  default property indexed (`A[3]`) is `E2149 Class does not have a
+  default property`. `default FX` naming a field of the type is `E2003
+  Undeclared identifier: 'FX'` (a constant member is fine; the scope is
+  3.3.2's). dcc64 37.0, 2026-12-16.
 - *AST:* `isDefaultArrayProp: true`.
 
 ### 13.1.5 Streaming specifiers: `default`, `nodefault`, `stored`
@@ -512,11 +607,9 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   Boolean constant expression (`stored True`, `stored 1 = 1`), a Boolean
   field, or a parameterless Boolean function - for a property with an
   `index`, a function taking that index (`index 2 read GetIdx stored
-  IsStIdx` over `function IsStIdx(Index: Integer): Boolean`). A function
-  with a parameter of its own, or one lacking the index parameter, is
-  `E2008 Incompatible types`; a field or a function that is not Boolean is
-  `E2010 Incompatible types: 'Boolean' and 'Integer'`; a name not declared
-  above the property is E2003 (13.1.1). dcc64 37.0, 2026-11-29.
+  IsStIdx` over `function IsStIdx(Index: Integer): Boolean`). How the
+  name is looked up and what the function's signature must be, with the
+  errors, is 13.1.1. dcc64 37.0, 2026-11-29.
 - *`nodefault`* states that the property has no default value - what a
   property declared without `default` has anyway (in its RTTI the default
   reads `Low(Integer)`). Its use is in a redeclaration, where it removes
@@ -524,12 +617,9 @@ property Caption: string read FCaption write SetCaption stored FHasCaption;
   default 5;`, a descendant's `property X nodefault;` has none again, while
   a bare `property X;` keeps 5. dcc64 37.0, 2026-11-29.
 - *The order is `stored`, then `default` or `nodefault` - one of the
-  two:* `default 5 stored False`, `nodefault stored False` are `E2029 ';'
-  expected but identifier 'stored' found`, `default 5 nodefault` and
-  `nodefault default 5` the same at the second word. dcc64 37.0,
-  2026-11-29.
+  two* (the clause order of 13.1.1); which types' properties take the
+  three is 13.1.1's table.
 - Only meaningful for `published` properties with RTTI.
-- That a property takes no hint directive is 13.1.1's.
 
 ### 13.1.6 Put-by-reference setters (`{$VARPROPSETTER}`)
 
@@ -671,18 +761,25 @@ published.
 - ⚠️ *The restriction is narrower than the classic "ordinal, string, set,
   class, method pointer" list.* dcc64 37.0 publishes properties of every
   ordinal and real type (`Int64`, `Char`, `Double`, `Currency`, `Extended`),
-  every string type (`ShortString` too), sets, classes, class references,
-  interfaces (a `reference to` type too), method pointers, `Variant`,
-  RECORDS and DYNAMIC arrays. It refuses, with `E2188 Published property
-  'PP' cannot be of type POINTER`, a pointer (`Pointer`, `^Integer`), a
-  plain procedural type (`... of type PROCEDURE`), a static array and an
-  array property (`... of type ARRAY`). A published FIELD is narrower
+  every string type (`ShortString` too), sets of at most 4 bytes, classes,
+  class references, interfaces (a `reference to` type too), method
+  pointers, `Variant`, RECORDS and DYNAMIC arrays. It refuses, with `E2188
+  Published property 'PP' cannot be of type POINTER`, a pointer
+  (`Pointer`, `^Integer`), a plain procedural type (`... of type
+  PROCEDURE`), a static array and an array property (`... of type
+  ARRAY`) and an `object` (`... of type OBJECT`; dcc64 37.0, 2026-12-20);
+  a set larger than 4 bytes is `E2187 Size of published set 'P6' is >4
+  bytes` - `set of Byte`, `set of 0..32`, `set of 'a'..'z'`, where `set
+  of 0..31` and `set of 24..39` publish (dcc64 37.0, 2026-12-20 and
+  2026-12-21). An enumeration with assigned ordinals and a set of one
+  publish, though `TypeInfo` refuses the enumeration (19.1.2). A
+  published FIELD is narrower
   still: only a class or interface type, else `E2217 Published field 'F1'
   not a class or interface type`. Methods (class methods too) may be
   published. dcc64 37.0, 2026-10-30.
   Further: `PChar` and `PWideChar` are pointers (`... of type POINTER`),
-  `TDateTime` and a record (`TGUID`) publish. E2217 is one per declaration,
-  at its first name (`G, G2: Integer` reports G), and holds for a class
+  `TDateTime` and a record (`TGUID`) publish. E2217 is one per field
+  declaration, at its first name (11.1.2), and holds for a class
   reference, a method pointer, a field after `var` and a `class var` alike.
   dcc64 37.0, 2026-11-21.
 - Full RTTI model → [ch.19](19-rtti-attributes.md).
@@ -735,8 +832,15 @@ type
     `O.OnClick = nil` and `O.OnClick <> nil` are `E2035 Not enough actual
     parameters` (as the statement `O.OnClick;` is), `O.OnP = nil` is
     `E2008`, `O.OnF = nil` `E2015`;
-  - `O.OnClick := nil` clears it; assigning a method of another parameter
-    list is `E2009 Incompatible types: 'Parameter lists differ'`.
+  - `O.OnClick := nil` clears it; assigning a method of another signature
+    is the row 6.6.1's order of checks gives: a method of fewer or more
+    parameters (`procedure M0`, `M2(S: TObject; I: Integer)`) or of
+    another mode (`MV(var S: TObject)`) is `E2009 Incompatible types:
+    'Parameter lists differ'`, one whose parameter is of another type
+    (`MS(S: string)`) `E2010 Incompatible types: 'TObject' and 'string'`,
+    a function `E2010 ... 'procedure, untyped pointer or untyped
+    parameter' and 'Integer'`, a plain routine `E2009 ... 'method pointer
+    and regular procedure'` (dcc64 37.0, 2026-12-21).
 - Anonymous methods (`reference to`, ch.17) can also back events on newer designs,
   but the classic `of object` event is the RTTI/streaming-compatible form.
 - *AST:* a `PropertyDecl` whose `type` is a method-pointer `ProceduralType`.

@@ -15,9 +15,10 @@ ProcedureDeclSection = ProcHeading { CallDirective } ";" { Directive [ ";" ] }
               (* no body after "forward" or "external", nor in a unit's
                  interface section; only a CallDirective (6.5.1) may stand
                  before the heading's ";", and the ";" after the LAST
-                 directive of a run may be omitted (6.5.1) *)
+                 directive of a run may be omitted (6.5.1). What may still
+                 follow "forward" or an "external" clause: 6.5.1 *)
 Directive   = CallDirective | ForwardOrExternal | "inline" | "noreturn"
-            | HintDirectives ;                 (* 6.1.2, 6.4.1, 6.8, 2.5.2; a
+            | "local" | HintDirectives ;       (* 6.1.2, 6.4.1, 6.8, 2.5.2; a
                  method's binding directives are ch.11 / ch.12's *)
 ProcHeading = ( "procedure" | "function" ) ImplName
               [ "(" [ FormalParams ] ")" ]
@@ -27,9 +28,14 @@ ProcHeading = ( "procedure" | "function" ) ImplName
                  earlier declaration may drop it with the parameter list
                  (6.1.2). A heading with no name is an anonymous method's
                  (17.2.1) or a procedural type's (6.6.1) *)
-ImplName    = Ident [ GenericArgs ] { "." Ident [ GenericArgs ] } ;
+ImplName    = Ident [ HeadingTypeParams ] { "." Ident [ HeadingTypeParams ] } ;
+HeadingTypeParams = "<" Ident { ( "," | ";" ) Ident } ">" ;
               (* implementation headers of generic types carry the type params
-                 per segment: procedure TList<T>.Add / TDict<K,V>.TEnum.MoveNext *)
+                 per segment: procedure TList<T>.Add / TDict<K,V>.TEnum.MoveNext.
+                 The list repeats the declaration's parameter NAMES, "," and
+                 ";" alike, and nothing else - a constraint or a type argument
+                 there is E2029 "',', ';' or '>' expected" (16.3.5; dcc64 37.0,
+                 2026-12-21). A declaring heading's own list is ch.16's *)
 FormalParams = FormalParam { ";" FormalParam } ;
 FormalParam  = [ AttributeGroup ] [ ParamModifier ]
                AttrName { "," AttrName }
@@ -205,61 +211,87 @@ ForwardOrExternal = "forward" | ExternalDecl ;     (* a Directive of the
     Only a heading refused
     outright - a `class operator` in a class (E2123) - declares nothing
     to complete. dcc64 37.0, 2026-12-15.
-- The later definition may omit the parameter list (it is taken from the forward
-  declaration). `interface`-section routine headers are implicitly forward (ch.01).
-- ⚠️ *Applies equally to a QUALIFIED method implementation* - `procedure
-  TFoo.Bar;` may drop the parameter list of a class-declared `procedure
-  Bar(AParam: Integer);` exactly like a plain forward-declared global routine
-  (a method declared `ToggleClickCheck(Index: Integer)` and implemented as
-  bare `ToggleClickCheck;` uses `Index` freely in its body). The parameter
-  NAMES (not just their count) of the matched declaration are in the
-  implementation's own body scope in this case - omitting them is not
-  the same as the routine having zero parameters. See ch.11 §11.1.3 for the
-  method-pairing rule this interacts with. dcc-verified.
-- ⚠️ *An overloaded name's implementation repeats its parameter list*, so a bare
-  header can only complete the overload WITHOUT parameters: beside `procedure
-  M(A: Integer); overload;` and `procedure M; overload;`, a bare `procedure
-  TC.M;` is `M;` - `A` is not in its body, and a local named `A` compiles.
-  With no such overload the bare header is `E2037 Declaration of 'M' differs
-  from previous declaration` (dcc64 37.0, 2026-09-27).
-- ⚠️ *A bare header carrying `overload` is a NEW parameterless overload* beside
-  a declaration that has parameters: with `function P(A: Integer): Integer;
-  overload;` in the interface, `function P: string; overload; begin ... end;`
-  in the implementation compiles, and `P` / `P()` call it while `P(1)` calls
-  the interface one. Without the directive the same header is `E2254
-  Overloaded procedure 'P' must be marked with the 'overload' directive`
-  (dcc64 37.0, 2026-10-11). Only a declaration that is not overloaded
-  may be completed by a bare header that drops its parameters. The same
-  for a `forward`: after `function P(A: Integer): Integer; overload;
-  forward;` a bare `function P: string; begin ... end;` is the E2254 and a
-  routine of its own - its body does not see `A` - and the forward is
-  completed by a later header with the parameters or is `E2065` (dcc64
-  37.0, 2026-12-11).
-- *A `forward` in the same scope is completed the same way* - in a program, a
-  unit's implementation section and a routine's own declarations alike: the
-  completion may drop the parameter list (the body sees the forward's
-  parameters and `Result`), and the two headers are one routine. Overloaded
-  forwards (`procedure F(A: Integer); overload; forward;` beside `procedure
-  F(A: string); overload; forward;`) are each completed by the header with
-  their parameter types, in any order (dcc64 37.0, 2026-10-11).
-- ⚠️ *A completion repeats its declaration.* A header that writes its own
-  list completes the declaration of the same parameter TYPES (6.3.1); what
-  else it writes differently is `E2037 Declaration of 'Q' differs from
-  previous declaration` at its name - a parameter's mode (`Q(var A:
-  Integer)` for `Q(A: Integer); forward;`), the result type (`function Q:
-  string` for `function Q: Integer`), a default (6.2.5). Another parameter
-  type makes an unqualified header a routine of its own: beside `procedure
-  Q(A: Integer); forward;` (no `overload`), `procedure Q(A: string); begin
-  end;` is `E2267 Previous declaration of 'Q' was not marked with the
-  'overload' directive` at it, and the forward stays `E2065` at its name. A
-  method's heading opens no routine of its own: another type or another
-  count of parameters (`procedure TC.P(A: string)` for a declared `P(A:
-  Integer)` that is not overloaded) is the E2037 at the heading, and the
-  declaration is E2065. A `class operator` heading is paired with the
-  operator, never with a method of its name (a record's `Add` method beside
-  its `class operator Add`). dcc64 37.0, 2026-12-15 (one program per shape:
-  forward completed with another mode, result, type; a method completed
-  with another type).
+- ⚠️ *A completion or a new declaration - the decision.* A header that follows
+  a `forward` of its name in the same scope (a program, a unit's
+  implementation section, a routine's own declarations), one in the
+  implementation section for an interface routine - which is implicitly
+  forward (ch.01) - and one qualified with a type's name are judged in three
+  steps (dcc64 37.0, 2026-12-20, 2026-12-21; one program per shape):
+  1. *Which declaration the header faces.* A header that writes a parameter
+     list - an empty `()` too - or a result type faces the declaration of its
+     name whose parameter TYPES are its own, slot by slot (the identity of
+     6.3.2: with `TMyCard = Cardinal`, `P(A: TMyCard)` faces `P(A: Cardinal)`,
+     and with `TMyCard = type Cardinal` it does not; the count alone decides
+     nothing). A BARE header - no list and no result type - faces the name's
+     one declaration, whatever its parameters, when the name is not
+     overloaded, and the overload WITHOUT parameters when it is; a lone
+     declaration that says `overload` is overloaded.
+  2. *It faces none.* A QUALIFIED header opens no routine of its own: it is
+     `E2037 Declaration of 'M' differs from previous declaration` at the
+     heading, and the method it did not complete is `E2065` (the note
+     above) - `procedure TC.P(A: string)` and `TC.P(A, B: Integer)` for a
+     declared `P(A: Integer)`, `TC.P()` for it, a third `TC.M(A: Char)` beside
+     two overloads, a bare `TC.M;` where no overload of M is parameterless. An
+     UNQUALIFIED header is a new declaration, an overload of the name: without
+     `overload` it is `E2254 Overloaded procedure 'P' must be marked with the
+     'overload' directive` where the earlier declaration says the word and
+     `E2267 Previous declaration of 'Q' was not marked with the 'overload'
+     directive` where that lacks it too (`procedure Q(A: string)`, `Q(A, B:
+     Integer)` and `Q()` after `procedure Q(A: Integer); forward;`; a bare
+     `procedure P;` beside two overloads with parameters), and the declaration
+     left open stays E2065 at its name. With the word it is the new overload:
+     beside an interface `function P(A: Integer): Integer; overload;`,
+     `function P: string; overload; begin ... end;` in the implementation
+     compiles, and `P` / `P()` call it while `P(1)` calls the interface one;
+     `P(A: string); overload;` beside `P(A: Integer); overload;` is a new
+     overload of the same arity. Its body sees its own parameters alone.
+  3. *It faces one.* The two headers are one routine, and what the completion
+     writes repeats the declaration - anything else is `E2037` at its name:
+     - each parameter's NAME, letter case aside (`procedure W(B: Integer)` for
+       `W(A: Integer); forward;`, a method's `TC.M(B: Integer)`), and its mode
+       (`Q(var A: Integer)` for `Q(A: Integer)`, `P(A: string)` for `P(const
+       A: string)`). The grouping is free (`(A: Integer; B: Integer)` for `(A,
+       B: Integer)`), and a type may be written by any of its names (`a: TI`
+       for `A: Integer` with `TI = Integer`, a result `LongInt` for
+       `Integer`);
+     - the result type (`function Q: string` for `function Q: Integer`) and
+       the word: a `procedure` completing a forward `function` is E2037; a
+       method's heading with the other word, or with `class` where the
+       declaration has none and the reverse, faces nothing (step 2: E2037 and
+       E2065);
+     - a default value: it may be omitted, never added or changed (6.2.5);
+     - the calling convention: it may be omitted (`procedure U(A: Integer);
+       stdcall; forward;` completed by `procedure U(A: Integer);`), never
+       added or changed (`procedure V(A: Integer); stdcall;` for a plain
+       forward, `stdcall` for `cdecl`; `register`, the default, may be
+       written).
+
+     A bare header repeats nothing, and its body sees the declaration's
+     parameters by their names, and `Result`: `procedure TFoo.Bar;` for a
+     class-declared `procedure Bar(AParam: Integer);` uses `AParam` freely, as
+     the completion of a plain `forward` does - dropping the list is not
+     having zero parameters. A function's header drops the list and the result
+     type together or neither: `function S(A: Integer);` for a forward
+     `function S(A: Integer): Integer` is E2023 (6.1.1), and `function S:
+     Integer` is a header of zero parameters (step 1; E2267 there). Beside
+     `procedure M(A: Integer); overload;` and `procedure M; overload;`, a bare
+     `procedure TC.M;` is `M;` - `A` is not in its body, and a local named `A`
+     compiles. Overloaded forwards (`procedure F(A: Integer); overload;
+     forward;` beside `procedure F(A: string); overload; forward;`) are each
+     completed by the header with their parameter types, in any order.
+  - *The directives of a completing header.* A routine's completion may add
+    `inline`, `overload`, `noreturn`, `assembler`, `export` and a hint
+    directive (`deprecated`); a bare `procedure N; overload;` after `procedure
+    N(A: Integer); forward;` still completes N. A METHOD's implementation
+    heading takes `noreturn`, `deprecated`, `platform`, `assembler`, `export`
+    and `register`, and refuses the directives of its declaration: `overload`
+    and `inline` are `E1030 Invalid compiler directive: 'OVERLOAD'`
+    (`'INLINE'`, 6.4.1) whether or not the declaration says them, `virtual`
+    and `static` `E2070 Unknown directive`, and `forward` is E2004 with the
+    E2065 (`procedure TC.A10; forward;`).
+  - A `class operator` heading is paired with the operator, never with a
+    method of its name (a record's `Add` method beside its `class operator
+    Add`). See ch.11 §11.1.3 for the method-pairing rule this interacts with.
 - *One body a method.* A second implementation of a method
   (`procedure TR.P; begin end;` twice) is `E2004 Identifier redeclared:
   'TR.P'` at the second heading, named with its qualifier; a `class
@@ -348,44 +380,49 @@ procedure Swap(var A, B: Integer);
 
 **Semantics & parsing notes**
 
-- ⚠️ The argument **must be an assignable lvalue** of the *exact* type (no implicit
-  conversion).
-- ⚠️ *"Assignable lvalue" here is narrower than an assignment-statement LHS*
-  (ch.05 §5.1.1): a genuine addressable variable/field/array-element/dereference
-  qualifies, but a literal constant, an arbitrary expression, a function-call
-  result, and - critically - a **property**, even one with a `write` specifier,
-  do **not**. A property lowers to a setter *call*, which has no address to hand
-  the callee, so it cannot bind to `var`/`out` even though `Foo.Val := X` is a
-  perfectly legal assignment. Against `procedure P(var X: Integer)`, `P(5)`,
-  `P(A + B)`, `P(GetVal)` where `GetVal` is a function, and `P(Foo.Val)`
-  where `Val` is a read/write property all report `E2197 Constant object
-  cannot be passed as var parameter` (dcc32 37.0). This is the one place the
-  rule is stated; 5.1.1 points here.
-- ⚠️ *"Exact type" is type IDENTITY, checked for `var` and `out` alike*
-  (dcc64 37.0): a mismatch is `E2033 Types of actual and formal var
+- ⚠️ *The argument is a VARIABLE of the parameter's identical type* - no
+  implicit conversion, and an operand of class V (4.14, which owns the
+  classification of operands). Whatever is no variable is `E2197 Constant
+  object cannot be passed as var parameter`, a value with storage (class A) as
+  much as a pure value (class T): against `procedure P(var X: Integer)`,
+  `P(5)`, `P(A + B)`, `P(GetVal())` for a function, a typed constant under
+  `{$J-}`, a `const` parameter passed on, `P((I))` and - critically - a
+  **property**, even one with a `write` specifier that is read from a field
+  (`P(Foo.Val)`): `Foo.Val := X` is a legal assignment, and still the property
+  is no variable. An `out` parameter and an untyped `var` / `out` one (6.2.7)
+  alike. dcc32 37.0; dcc64 37.0, 2026-12-20.
+- ⚠️ *"Identical type" is type IDENTITY (2.6.1), checked for `var` and `out`
+  alike* (dcc64 37.0): a mismatch is `E2033 Types of actual and formal var
   parameters must be identical: Integer and Byte`, also for an argument that
   would merely widen (`Byte`, `Cardinal` against `var X: Integer`), a
   DESCENDANT class against `var X: TB` (`TB and TD` - no polymorphism through
   `var`), a distinct type (`type Integer`), `AnsiString` against `var S:
   string`, and `out X: Integer` with a Byte. A weak alias (`TAl = Integer`) is
-  the same type and passes. A VALUE typecast of a variable is an lvalue here
-  and is how code adapts: `PB(TB(D))` and `PV(Integer(C))` for `C: Cardinal`
-  compile. A `const` parameter passed on to a `var` one is `E2197`.
-  dcc64 37.0, 2026-10-30.
-  - The message names the FORMAL type first, then the actual one. The
-    untyped Pointer and a typed pointer are two types either way (`Pointer
-    and PByte`, `PByte and Pointer`), as are two typed pointers to one base,
-    under `{$T+}` too (`PInteger and PInt2`, 10.1.5), `Variant and
-    OleVariant`, `string and WideString`, `TArray<Integer> and array of
-    Integer`; the predefined names of one type are one type (the groups:
-    6.3.5 - `var C: Cardinal` takes a LongWord, `var F: TextFile` a Text,
-    `var P: PChar` a PWideChar, `var N: NativeInt` an Int64 on Win64 and
-    an Integer on Win32 - the other is `Int64 and Integer` / `Integer and
-    Int64`), and `var S: ShortString` takes a `string[10]` - it is an
-    OPEN STRING parameter under `{$P+}`, the default, and takes a variable
-    of any short string type; under `{$P-}` it takes a ShortString alone
-    (1.3.1; its place in an overload set: 6.3.6). dcc64 / dcc32 37.0,
-    2026-11-20.
+  the same type and passes. A VALUE typecast of a variable that keeps its size
+  is a variable (4.14) and is how code adapts: `PB(TB(D))` and
+  `PV(Integer(C))` for `C: Cardinal` compile. dcc64 37.0, 2026-10-30.
+  - The message names the FORMAL type first, then the actual one (its own
+    convention for a type's name: 2.6.4). What is one type under several names
+    is 2.6.1's table; in E2033's terms the untyped Pointer and a typed pointer
+    are two types either way (`Pointer and PByte`, `PByte and Pointer`), as
+    are two typed pointers to one base, under `{$T+}` too (`PInteger and
+    PInt2`, 10.1.5), `Variant and OleVariant`, `string and WideString`,
+    `TArray<Integer> and array of Integer`; the predefined names of one type
+    are one type - `var C: Cardinal` takes a LongWord, `var F: TextFile` a
+    Text, `var P: PChar` a PWideChar, `var N: NativeInt` an Int64 on Win64 and
+    an Integer on Win32 (the other is `Int64 and Integer` / `Integer and
+    Int64`). dcc64 / dcc32 37.0, 2026-11-20.
+  - ⚠️ *`var X: ShortString` is an OPEN STRING parameter under `{$P+}`,* the
+    default (1.3.1): its type is System's `OpenString`, not ShortString - `var
+    X: OpenString` beside it is `E2004`. Everything said of it follows from
+    that identity: it takes a variable of ANY short string type (a
+    `string[10]`), it declares beside a value `X: ShortString` as another
+    parameter list (6.3.2), and it ranks as 6.3.6 says. Under `{$P-}` it is a
+    ShortString parameter: a `string[10]` variable is `E2033 ... ShortString
+    and TS10`, and the same pair of declarations is E2004. `out X:
+    ShortString` is no open string under either state (E2033 for a
+    `string[10]`; beside a value `X: ShortString` E2004), and `var X:
+    OpenString` is one under both. dcc64 37.0, 2026-12-20, 2026-12-21.
 - *`@X` as a `var` argument* (dcc64 37.0, 2026-11-20): `@P` of a
   procedural VARIABLE is the variable itself (4.8), so against `var P:
   Pointer` - or an untyped `var` - it is a
@@ -421,52 +458,45 @@ procedure Draw(const [Ref] R: TRect);      // guaranteed by-reference
 
 **Semantics & parsing notes**
 
-- Assigning to a `const` parameter inside the body is a **compile error**:
-  `E2064 Left side cannot be assigned to`, for `X := 1` and for a field of a
-  `const` record parameter (`R.F := 1`) alike; passing it on to a `var`
-  parameter is `E2197 Constant object cannot be passed as var parameter`, and
-  using it as a `for` counter is `E2064` too (5.5.1). dcc64 37.0, 2026-10-30.
-  - *What is part of it* (dcc64 37.0, 2026-11-20): a
-    `const` parameter is a value, as a call's result is (5.1.1): E2064 for
-    the parameter itself of any type (`O := nil` for a class too), a field
-    of a record one at any depth (`R.S.G`, `with R do F := 1`, `(R).F`),
-    an element of a static array one, also as a record's field
-    (`R.A[0]`), of a `const` open array (`A[0] := 1`; a VALUE open
-    array's element is the callee's copy and writable), a character of a
-    `const` string (`S[1] := 'a'`), `const [Ref]` alike, and `Inc(X)`. A
-    variable stays one behind a reference: a dynamic array's element
-    (`D[0]`, `R.D[0]`), a class instance's field (`O.F`), a dereference
-    (`P^`) compile.
-  - *Characters and the intrinsics that write* (dcc64 37.0, 2026-11-25): a character of ANY
-    string that is no variable is E2064 - of a `const` parameter (a
-    `ShortString`, an `AnsiString`, a `WideString` one too), of a field of
-    a `const` record (`R.S[1]`), of a function's result (`GS[1]`), of a
-    parenthesized string (`(S)[1]`), of a true constant and of a typed one
-    under `{$J-}` (`KS[1] := 'a'`, 3.2.2); a value or `var` string's is
-    writable, and a `const` PChar's `P[0]` is a dereference (compiles).
-    `Inc` / `Dec` write their first argument as an assignment does: E2064
-    for a `const` parameter of an ordinal type (`Inc(X)`, `Dec(C, 2)` of a
-    Char), a field of a `const` record (`Inc(R.F)`), an element of a
-    `const` static or open array (`Inc(A[0])`), a character of a `const`
-    string (`Inc(S[1])`), a constant (`Inc(K)`, `Inc(KT)` under `{$J-}`);
-    `Include` / `Exclude` alike for a `const` set parameter (`Include(S,
-    e1)`) - of no set (`Include(X, 1)`) E2008 comes first. What is no
-    variable on the left of `:=` (5.1.1) is none here (dcc64 37.0,
-    2026-12-02): `Inc(5)`, `Inc(nil)`, `Inc(a)` of an enumeration value,
-    `Inc(I + 1)`, `Inc((I))`, `Inc(F)` / `Inc(F())`, `Inc(Byte(I))`
-    (`Inc(Cardinal(I))` of an Integer compiles), `Inc(CA[0])` and
-    `Inc(CR.X)` of a typed constant, `Include([1], 2)` - and, unlike on
-    the left of `:=`, a PROPERTY, field-backed or not (`Inc(O.X)`,
-    `Dec(O.Y)`, `Inc(R.Idx[1])`, `Include(O.PS, 1)`, `with O do
-    Inc(X)`; 13.1.1). `Inc` / `Dec` of a variable of a real type
-    (Currency and Comp too), of a string of any kind, of a dynamic array
-    or of an interface is `E2064` as well; of a Variant it compiles; of a
-    record or a class `E2015`, of a set, a static array, a file, a
-    procedural type (`reference to` too) or a class reference `E2008`.
-    dcc gives one
-    E2064 row per line where two such writes share it (`Inc(X); Dec(C,
-    2);`, `X := 1; X := 2;`), though not always (`KS[1] := 'a'; KT[1] :=
-    'a';` gives two).
+- Inside the body a `const` parameter is a value with storage - an operand of
+  class A (4.14): assigning to it is `E2064 Left side cannot be assigned to`,
+  for `X := 1` and for a field of a `const` record parameter (`R.F := 1`)
+  alike; passing it on to a `var` or `out` parameter is `E2197 Constant object
+  cannot be passed as var parameter`; using it as a `for` counter is `E2064`
+  too (5.5.1); an untyped `const` parameter and `@` take it (`CU(X)`, `@R.F`).
+  `const [Ref]` alike. dcc64 37.0, 2026-10-30, 2026-12-21.
+  - *What is part of it* (dcc64 37.0, 2026-11-20): the parameter itself of any
+    type (`O := nil` for a class too), a field of a record one at any depth
+    (`R.S.G`, `with R do F := 1`, `(R).F`), an element of a static array one,
+    also as a record's field (`R.A[0]`), of a `const` open array (`A[0] := 1`;
+    a VALUE open array's element is the callee's copy and writable), a
+    character of a `const` string (`S[1] := 'a'`; a `ShortString`, an
+    `AnsiString`, a `WideString` one too). A variable stays one behind a
+    reference: a dynamic array's element (`D[0]`, `R.D[0]`), a class
+    instance's field (`O.F`), a dereference (`P^`, a `const` PChar's `P[0]`)
+    compile.
+  - *A character of a string that is no variable is none either* (dcc64 37.0,
+    2026-11-25): beside the `const` parameter's and its field's (`R.S[1]`), a
+    function's result's (`GS[1]`), a parenthesized string's (`(S)[1]`), a true
+    constant's and a typed one's under `{$J-}` (`KS[1] := 'a'`, 3.2.2) are
+    E2064; a value or `var` string's is writable.
+  - *The intrinsics that write* judge their operand as `:=` does (4.14 lists
+    them and what each says to an operand of each class - a property is E2064
+    for them, field-backed or not, 13.1.1): `Inc(X)`, `Dec(C, 2)` of a Char,
+    `Inc(R.F)`, `Inc(A[0])`, `Inc(S[1])` of the `const` parameters above are
+    E2064, and so is `Include(S, e1)` / `Exclude` for a `const` set parameter
+    - of no set (`Include(X, 1)`) E2008 comes first. The other operands
+      probed, each E2064 as the class says: `Inc(5)`, `Inc(nil)`, `Inc(a)` of
+      an enumeration value, `Inc(K)`, `Inc(KT)` under `{$J-}`, `Inc(I + 1)`,
+      `Inc((I))`, `Inc(F)` / `Inc(F())`, `Inc(Byte(I))` (`Inc(Cardinal(I))` of
+      an Integer compiles), `Inc(CA[0])` and `Inc(CR.X)` of a typed constant,
+      `Include([1], 2)`, a property (`Inc(O.X)`, `Dec(O.Y)`, `Inc(R.Idx[1])`,
+      `Include(O.PS, 1)`, `with O do Inc(X)`). By the operand's TYPE (dcc64
+      37.0, 2026-12-02): `Inc` / `Dec` of a variable of a real type (Currency
+      and Comp too), of a string of any kind, of a dynamic array or of an
+      interface is `E2064` as well; of a Variant it compiles; of a record or a
+      class `E2015`, of a set, a static array, a file, a procedural type
+      (`reference to` too) or a class reference `E2008`.
 - `const [Ref]` guarantees reference passing (relevant for large records /
   interop). `[Ref]` is a compiler-recognized **parameter attribute**
   (ch.19 §19.3.3) and may be written **before or after** `const`
@@ -511,7 +541,7 @@ procedure GetSize(out W, H: Integer);
 **Semantics & parsing notes**
 
 - `out` is a **directive** (B.4.2), keyword only in this position. Like `var`, the
-  argument must be an lvalue.
+  argument must be a variable of the identical type (6.2.2).
 - ⚠️ *`out` is also a legal parameter NAME* (dcc64 37.0, 2026-10-01):
   `procedure P(out: Integer)` declares a value parameter named `out`, and
   `procedure Q(out out: Integer)` an `out` parameter named `out`. The word is
@@ -555,43 +585,65 @@ procedure Show(Msg: string; Modal: Boolean = True);
     | PChar | `nil` only: a string or character constant is an address - `= 'abc'`, `= 'a'`, `= KS` of a true constant and a `PAnsiChar`'s `= 'abc'` are `E2026 Constant expression expected` (dcc64 37.0, 2026-12-15) |
     | a dynamic array | `nil` (`A: TArray<Integer> = nil`), or the EMPTY `[]`, which is its `nil`: `A: TArray<Integer> = []`, `A: TDA = []` and an alias of it, `const A: TStringDynArray = []`, `const A: TArray<TR> = []` for a record TR, `A: TG<Integer>.TArr = []`. A `[...]` with elements is E2026 whatever they are (`[1]`, `[1, 2, 3]`, `[X]` and `[XS]` for true constants X, XS), and so is a typed constant of the array type (`= DefArr`); `([])` in parentheses is `E2010 'TArray<Integer>' and 'Set'` |
     | a `Variant` / `OleVariant`, a record (`TGUID`, `TPoint`; also `R: TPoint2 = Origin` for a typed constant of the record type), a static array (`A: TArr3 = nil`), an `object` type, an open array (`array of Integer = nil`), an untyped parameter (`const A = nil`) | none: `E2268 Parameters of this type cannot have default values` |
-  - *The checks, precisely* (dcc64 37.0, 2026-11-20): every parameter list is checked on its own - a
-    routine's, its `forward` or interface declaration and its
-    implementation each, a method's in the class and at its body, a
-    procedural type's (`procedure(var A: Integer = 0)`, `procedure(A:
-    Variant = 1) of object`). Per parameter with a default, in this order:
-    a type that takes none is `E2268` - an untyped `var` / `out` one too
-    (`var A = nil`: E2268, not E2239); then a `var` / `out` one is
-    `E2239`, and so is `const [Ref]` (`const [Ref] A: Integer = 0`); a
-    value the type does not take is E2026 (the table). Every parameter
-    without a default
-    after a default is `E2238`, each named (`(A: Integer = 1; B: Integer;
-    C: Integer)` gives two), an untyped one too (`(A: Integer = 1; const
-    B)`), a `var` one too (`E2238 'C'`, not E2239). A default that got
-    E2268 or E2026 still counts as one for that rule (`(V: Variant = 1; B:
-    Integer)` is E2268 then E2238); one that got E2239 does not (`(var A:
-    Integer = 0; B: Integer)` is E2239 alone).
-  - *A default that is no constant* (dcc64 37.0, 2026-12-10): a value dcc
-    does not fold to a constant (B.10) - a variable (global, local of the
-    routine around, a class var `TK.CV`, a field `R.F`), a typed constant
-    under `$J-` and `$J+` alike, a resourcestring, a call of a declared
-    function (`= F`, `= F(1)`), `@V`, or an operator over one (`= V + 1`)
-    - is `E2026 Constant expression expected`, at the value, whatever the
-    parameter's type (`A: string = V` of an Integer `V`: E2026, not E2010;
-    `A: TObject = O`, `A: PChar = PC`). It comes after E2268 (`A: Variant =
-    V` is E2268 alone) and BEFORE the mode and E2237: `var A: Integer = V`
-    and `var A, B: Integer = V` are E2026 alone, and so is `A, B: Integer =
-    V`. Such a default counts for E2238 only on one by-value name (`(A:
-    Integer = V; B: Integer)` is E2026 then E2238; `(var A: Integer = V; B:
-    Integer)` and `(A, B: Integer = V; C: Integer)` are E2026 alone). The
-    list's own name is no candidate: `(A: Integer; B: Integer = A)` is
-    `E2003 Undeclared identifier: 'A'`. Every list is judged - a `forward`
-    declaration's, a body header that alone has the default (E2026 and no
-    E2037), a method's in the class and at its body, a procedural type's,
-    a nested routine's, a method of a generic. A literal, a true constant,
-    `nil`, a set or string constant and an intrinsic over constants
-    (`SizeOf(Integer)`, `Ord('a')`, `High(Byte)`, `Length(K)`, `S + [3]`,
-    `K + 'c'`) compile.
+
+  - *The checks* (dcc64 37.0, 2026-11-20, 2026-12-10, 2026-12-20). Every
+    parameter list is checked on its own - a routine's, its `forward` or
+    interface declaration and its implementation each (a body header that
+    alone has the default gets its error and no E2037), a method's in the
+    class and at its body, a procedural type's (`procedure(var A: Integer =
+    0)`, `procedure(A: Variant = 1) of object`), a nested routine's, a method
+    of a generic. A group of names with `= value` gets exactly ONE error, the
+    first of these that applies:
+    1. `E2268 Parameters of this type cannot have default values`, at the
+       name, once for a list of names: the type takes no default (the table) -
+       an untyped parameter of any mode too, whose `= value` is parsed
+       whatever it is (`const A = 1 + 2`, `var A = nil`, `const A, B = nil`),
+       and `A, B: Variant = 0`, `out A: Variant = 1`, `A: Variant = V` for a
+       variable;
+    2. the value's own error, at the value: `E2026 Constant expression
+       expected` for one dcc does not fold to a constant (B.10), whatever the
+       parameter's type - a variable (global, local of the routine around, a
+       class var `TK.CV`, a field `R.F`), a typed constant under `$J-` and
+       `$J+` alike, a resourcestring, a call of a declared function (`= F`, `=
+       F(1)`), `@V`, an operator over one (`= V + 1`); `A: string = V` of an
+       Integer `V` is E2026, not E2010, and so are `A: TObject = O`, `A: PChar
+       = PC` - else the error the table gives a constant the type does not
+       take (E2010, E1012, E2026). The list's own names are not in reach: `(A:
+       Integer; B: Integer = A)` is `E2003 Undeclared identifier: 'A'`. A
+       literal, a true constant, `nil`, a set or string constant and an
+       intrinsic over constants (`SizeOf(Integer)`, `Ord('a')`, `High(Byte)`,
+       `Length(K)`, `S + [3]`, `K + 'c'`) compile;
+    3. `E2237 Parameter 'B' not allowed here due to default value`: the group
+       has more than one name. The row names the LAST name, at it (`(A, B, C:
+       Integer = 0)`: `'C'`), once per group (`(A, B: Integer = 0; D, E:
+       Integer = 1)` gives `'B'` and `'E'`);
+    4. `E2239 Default parameter 'A' must be by-value or const`: a `var`, `out`
+       or `const [Ref]` parameter (`const [Ref] A: Integer = 0`).
+
+    So the mode is judged last: `var A: Integer = 'x'` is the E2010 alone,
+    `var A: Byte = 300` the E1012, `var A: TArray<Integer> = [1]`, `var A:
+    Integer = V` and `var A, B: Integer = V` the E2026, `var A, B: Integer =
+    0` and `out A, B: Integer = 0` E2237, `A, B: Byte = 300` E1012, `A, B:
+    Integer = 'x'` E2010, `A, B: TArray<Integer> = [1]` and `A, B: Integer =
+    V` E2026, `A, B: array of Integer = nil` E2268.
+  - *Which group HAS a default,* for the trailing-only rule: exactly one that
+    is ONE name of a value or plain `const` parameter with `= value`,
+    whichever of the errors above it got. Every parameter after such a group
+    that writes no `= value` is `E2238`, each named (`(A: Integer = 1; B:
+    Integer; C: Integer)` gives two), an untyped one too (`(A: Integer = 1;
+    const B)`), a `var` one too (`E2238 'C'`, not E2239). So `(V: Variant = 1;
+    B: Integer)` is E2268 then E2238, `(const A = nil; B: Integer)` and
+    `(const A = nil; const B)` the same, `(A: Integer = V; B: Integer)` E2026
+    then E2238, `(A: Byte = 300; B: Integer)` E1012 then E2238, `(A: Integer =
+    'x'; B: Integer)` E2010 then E2238 - while a group of two names, or a
+    `var` / `out` / `const [Ref]` one, is no default and the parameter after
+    it gets nothing: `(var A: Integer = 0; B: Integer)` is E2239 alone,
+    `(const [Ref] A: Integer = 0; B: Integer)` too, `(out A = nil; B:
+    Integer)`, `(var A = nil; var B)` and `(const A, B = nil; C: Integer)`
+    E2268 alone, `(var A: Integer = V; B: Integer)` and `(A, B: Integer = V;
+    C: Integer)` E2026 alone, `(A, B: Integer = 0; C: Integer)` E2237 alone,
+    `(A, B: Byte = 300; C: Integer)` E1012 alone, and `(X: Integer = 1; A, B:
+    Integer = 0; C: Integer)` E2237 then E2238 'C' - for X's default.
   - *A type parameter takes no default:* in a generic, `procedure M(A: T =
     1)`, `(A: T = V)` and, with a `class` constraint, `(A: T = nil)` are
     `E2268` at the name, whatever the value (dcc64 37.0, 2026-12-10).
@@ -605,56 +657,17 @@ procedure Show(Msg: string; Modal: Boolean = True);
     from previous declaration` (`= 1` then `= 2`, `= 'a'` then `= 'b'`),
     and so is a default the completion adds where the declaration has
     none - the call without the argument is then `E2035`.
-  - *An untyped parameter with a default* is parsed - `= value` after its
-    names, whatever the value (`const A = 1 + 2`) - and rejected as E2268
-    at its name, once for a name list (`const A, B = nil` is E2268 alone, no
-    E2237), in a routine, its `forward` and its implementation, and a
-    procedural type alike. It counts as a default for E2238 when it is
-    `const` (`(const A = nil; B: Integer)`, `(const A = nil; const B)`:
-    E2268 then E2238), not when it is `var` / `out` - the E2239 rule (`(out
-    A = nil; B: Integer)`, `(var A = nil; var B)`: E2268 alone).
-    dcc64 37.0, 2026-11-22.
-- ⚠️ *A default takes ONE name:* `procedure P(A, B: Integer = 0)` is `E2237
-  Parameter 'B' not allowed here due to default value`, `const A, B` alike
-  (dcc64 37.0). The row names the LAST name of the group, at it (`(A, B, C:
-  Integer = 0)`: `'C'`), once per group (`(A, B: Integer = 0; D, E:
-  Integer = 1)` gives `'B'` and `'E'`), in a procedural type and a
-  method's declaration alike. The checks of the type and the value come
-  first and replace it: a type that takes no default is E2268 alone (`A, B:
-  Variant = 0`, `A, B: array of Integer = nil`), a value the type does not
-  take is its own error alone (`A, B: TArray<Integer> = [1]` E2026, `A, B:
-  Byte = 300` E1012, `A, B: Integer = 'x'` E2010), and so is a value that
-  is no constant (`A, B: Integer = V` of a variable: E2026; dcc64 37.0,
-  2026-12-03). E2237 comes before the
-  mode: `var A, B: Integer = 0` and `out A, B: Integer = 0` are E2237, not
-  E2239. A group that got E2237 is no default for E2238 (`(A, B: Integer =
-  0; C: Integer)` is E2237 alone, `(X: Integer = 1; A, B: Integer = 0; C:
-  Integer)` E2237 then E2238 'C'). dcc64 37.0, 2026-12-02, probed as
-  `procedure P(...)` with each list above. So `(A: T = X)` - one name, a type, a default - and `(A, T:
-  X)` - two names and a type - are both valid and both three identifiers: a
-  tree that keeps them as sibling nodes must mark where the names end (3.1.1).
-- *The count against one routine.* A call of a routine that is no overload
-  set's - a unit-level routine, a nested one, one named through its unit, a
-  method whose name says no `overload` (its set is its own declaration then,
-  6.3.3) - is `E2034 Too many actual parameters` with more arguments than
-  parameters and `E2035 Not enough actual parameters` with fewer than the
-  parameters that have no default, at the call: `R.SetX(1, 2)` for `procedure
-  SetX(AX: Integer)`, `R.GetX(1)` for a parameterless `function GetX`, `inherited
-  P(A, 2)`, `O.M(1)` for `M(A, B: Integer; C: Integer = 0)`. The arguments the
-  parameters take are typed first: one of another type is `E2010` and no count
-  is given (`O.SetX('a', 2)`, `O.M('a')`, `O.M('a', 'b', 3, 4)`). dcc64
-  37.0, 2026-12-11. A routine System declares and nothing nearer hides
-  (3.3.2 step 7) is such a set too: `Move(A, B)` against `Move(const
-  Source; var Dest; Count: NativeInt)` is E2035, `Move(A, B, 1, 2)` and
-  `IOResult(1)` E2034, with no `uses` clause or with one (dcc64 37.0,
-  2026-12-16).
-  A call through a VALUE of a procedural type - a variable, a field, a
-  parameter, an element of an array of them - counts the same against the
-  type's parameters: `V(1, 2)` and `A[1](1, 2)` for `procedure(X:
-  Integer)` are E2034, `V()` and `A[1]()` E2035 (dcc64 37.0, 2026-12-16).
-  A `cdecl varargs` procedural type takes extra arguments like a varargs
-  routine: `G(1, 2, 'x')` for `function(A: Integer): Integer; cdecl
-  varargs` compiles.
+- ⚠️ *A default takes ONE name* (E2237, check 3 above; dcc64 37.0,
+  2026-12-02). So `(A: T = X)` - one name, a type, a default - and `(A, T: X)`
+  - two names and a type - are both valid and both three identifiers: a tree
+  that keeps them as sibling nodes must mark where the names end (3.1.1).
+- *The count against one routine.* More arguments than parameters is `E2034
+  Too many actual parameters`, fewer than the parameters that have no default
+  `E2035 Not enough actual parameters`, for a routine that is not overloaded -
+  beside the arguments' own type errors, where the rule for rows of one line
+  lets both show; an overload set says E2034 past its longest candidate alone
+  and E2250 otherwise. The rule, with what counts as not overloaded (a System
+  routine, a call through a procedural value), is 6.3.1's.
 - In an overload set a parameter left to its default takes no part in the
   ranking, so two overloads may collide at the call alone (`E2251`, 6.3.5).
 - ⚠️ *A trailing comma at the call site is accepted in ONE case*
@@ -697,7 +710,8 @@ ResultType = TypeName | "string" ;
 A parameter's type is a type IDENTIFIER (or one of the forms above), never a
 type expression: `procedure P(A: 1..2)` is `E2029 Identifier expected but
 number found`, `(A: eA..eB)` and `(A: K)` over an enum value or a constant
-`E2005 '...' is not a type identifier`. A function's result type and a
+`E2005 '...' is not a type identifier` (a name that is no type, by the
+position: 3.3.2). A function's result type and a
 property's type take the same - `function F: 1..2` and `property X: 1..2`
 are `E2029` - while a variable's, a field's or a type declaration's colon
 takes any type, a subrange included (dcc64 37.0, 2026-10-15).
@@ -744,37 +758,40 @@ procedure Log(const Fmt: string; const Args: array of const);
     array the callee writes `I` itself (`A[0] := 42` sets `I`); a record
     variable likewise, and a variable of an array type `T` for `array of T`
     (`Z(B)` for a `B: TBytes` and `Z(const A: array of TBytes)` gives
-    `Length(A) = 1`). A single value is a variable reference of EXACTLY the
-    element type - a variable, a field, a parameter, a typed constant, an
-    element, a dereference - and, for a value or `const` open array, also a
-    property, a function's result and a cast of a variable that keeps or
-    narrows its size; not a literal, a true constant, an operator's or an
-    intrinsic's value (the table below). "Exactly" holds for classes too: a
-    TComponent VARIABLE for `array of TObject` is `E2010 'array of TObject'
-    and 'TComponent'`, a Byte variable for `array of Integer` `'array of
-    Integer' and 'Byte'`, as a `TArray<TComponent>` or an `array[0..1] of
-    TComponent` is (`'array of TObject' and 'TArray<TComponent>'`). Its rank
-    in an overload set: 6.3.5 (class 2). dcc64 37.0, 2026-11-02;
+    `Length(A) = 1`). Which operands are single values goes by their class
+    (4.14): a `var` / `out` open array takes a VARIABLE alone (class V); a
+    value or `const` one a variable, a value with storage (class A) and, of
+    the pure values, a CALL's value - the table below. "Of type T" is exact,
+    for classes too: a TComponent VARIABLE for `array of TObject` is `E2010
+    'array of TObject' and 'System.Classes.TComponent'` (the unit: 2.6.4), a Byte variable for `array of
+    Integer` `'array of Integer' and 'Byte'`, as a `TArray<TComponent>` or an
+    `array[0..1] of TComponent` is (`'array of TObject' and
+    'TArray<TComponent>'`). Its rank in an overload set: 6.3.5 (class 2).
+    dcc64 37.0, 2026-11-02;
   - NOT a `string` for `array of Char` (`E2010 'array of Char' and 'string'`).
 
-  *What an argument that is neither an array nor a single value gets* (dcc64 /
-  dcc32 37.0, 2026-11-25):
+  *What an argument that is no array gets, by the operand it is* (dcc64 /
+  dcc32 37.0, 2026-11-25; the rows of classes A and of calls dcc64 37.0,
+  2026-12-20, 2026-12-21, each case compiled alone):
 
   | the argument | for a value or `const` open array | for a `var` / `out` one |
   |---|---|---|
+  | a variable of the element type (class V of 4.14: a name, a field, an element, a dereference, a size-keeping cast of one - `P(Integer(I))`, `P(+I)`) | a single value | a single value, written through |
+  | a value with storage of the element type (class A): a typed constant under `{$J-}`, a `const` parameter, a parenthesized variable `(I)`, `(R).X`, a property read from a field, a cast that NARROWS a variable of 32 bits or less (`PY(Byte(I))`, `PE(TE(I))`, `PC(Char(I))`) | a single value (`P(KT)`, `P(CP)`, `P((I))`, `P(O.PF)`) | `E2197` (`W(KC)`, `W(CP)`, `W((I))`, `W(O.PF)`); a typed constant under `{$J+}` is a variable |
+  | a CALL's value of the element type: a function's result, a property read by a getter, a record's own operator | a single value (`P(GI)`, `P(GI())`, `P(GA(1))`, `P(O.GetI)`, `P(O.PG)`, `PS(Copy(S, 1, 1))`, `PC(UpCase(C))`, `PD(Sqrt(D))`, `PR(R + R)` with `class operator Add`) | `E2036 Variable required` (`W(GI)`, `W(GI())`, `W(O.GetI)`, `W(O.PG)`, `WO(GI)`, `WR(R + R)`), a cast of one too (`W(Integer(GI))`) |
+  | a field of a call's result (`GR().X`) | `E2036` | `E2197` |
   | a CONSTANT - any expression folded to a value, of any type, the element's or not: `P(5)`, `P(K + 1)`, `P(-5)`, `P(Ord('a'))`, an enumeration value, a string constant for `array of string`, `P(nil)`, `P('abc')` and `P(1.5)` for `array of Integer`, `PS(5)` for `array of string`, a folded intrinsic (`P(Low(AI))`, `P(SizeOf(I))`, `PE(High(TE))`) | `E2192 Constants cannot be used as open array arguments` | E2192 (`W(5)`) |
-  | a typed constant | a single value (`P(KT)` compiles) | a variable under `{$J+}`; `E2197` under `{$J-}` (`W(KC)`) |
-  | a function's result of the element type | a single value (`P(GI)`, `P(O.GetI)`, `PS(Copy(S, 1, 1))`, `PC(UpCase(C))`, `PD(Sqrt(D))`) | `E2036 Variable required` (`W(GI)`, `W(O.GetI)`, `WO(GI)`), a cast of one too (`W(Integer(GI))`) |
-  | a property | a single value | E2197 (`W(O.PI)`) |
-  | a CAST to the element type | a single value when its operand is a variable that it keeps or narrows (`P(Integer(I))`, `PY(Byte(I))`, `PE(TE(I))`, `PC(Char(I))`) or a function's result of the cast's size (`P(Integer(GI))`); `E2036` when it WIDENS a variable (`P(Integer(E))`, `P(Integer(Wd))` of a Word), changes a function's result's size (`PE(TE(GI))`, `PW(Word(GI))`, `PC(Char(GI))`), or casts an operator's or an intrinsic's value (`P(Integer(I * 2))`, `P(Integer(Succ(I)))`, `PE(TE(Ord(E)))`) | E2197 for one that changes a variable's size (`W(Integer(E))`) |
+  | a CAST to the element type that is none of the above | a single value for a call's value of the cast's size (`P(Integer(GI))`); `E2036` when it WIDENS a variable (`P(Integer(E))`, `P(Integer(Wd))` of a Word), narrows a 64-bit one (`P(Integer(Q))`, `PY(Byte(Q))` of an Int64), changes a call's value's size (`PE(TE(GI))`, `PW(Word(GI))`, `PC(Char(GI))`, `PY(Byte(GI()))`), or casts an operator's or an intrinsic's value (`P(Integer(I * 2))`, `P(Integer(Succ(I)))`, `PE(TE(Ord(E)))`) | E2197 for one that changes a variable's size (`W(Integer(E))`) |
   | a cast to another type | a variable of that type: `P(Cardinal(I))` is `E2010 'array of Integer' and 'Cardinal'`, whatever it casts - a function's result, an operator's or an intrinsic's value (`P(Cardinal(GI))`, `P(Cardinal(I + 1))`, `P(Byte(Succ(I)))`, `P(TE(I))`) - but a constant's cast is a constant, E2192 (`P(Cardinal(5))`; dcc64 37.0, 2026-12-18) | |
-  | an OPERATOR's value | `E2036` for a string or Variant value of the element type (`PS(S + 'a')`, `PVr(V + 1)`, `PVr(-V)`, `PVr(I + V)`) and for `not` of an integer of it - `not` keeps its operand's type (`PI(not I)`, `PY(not B)`, `PU(not U)`); every other one `E2010 'array of T' and 'X'`, of the element type or not (`P(I + 1)`, `P(I * 2)`, `PD(D * 2)`, `PB(not B)`, `PB(I > 1)`) | E2197 (`W(I + 1)`) |
+  | a built-in OPERATOR's value | no rule was found, the cases: `E2036` for a string or Variant value of the element type (`PS(S + 'a')`, `PVr(V + 1)`, `PVr(-V)`, `PVr(I + V)`), for `not` of an integer of it - `not` keeps its operand's type (`PI(not I)`, `PY(not B)`, `PU(not U)`, `PQ(not Q)`) -, for a sign of an Int64 (`PQ(-Q)`; `PI(-I)` is E2010), a set operator (`PSe(S + S2)`), `OB as TC`, pointer arithmetic (`PB(P + 1)` of a PByte) and an if-expression (`PI(if B then I else I)`); `PCu(Cu * Cu)` of a Currency compiles as a single value; every other one `E2010 'array of T' and 'X'`, of the element type or not (`P(I + 1)`, `P(I * 2)`, `PD(D * 2)`, `PD(-D)`, `PQ(Q + Q)`, `PQ(Q shl 1)`, `PCu(Cu + Cu)`, `PB(not B)`, `PB(I > 1)`) | E2197 (`W(I + 1)`) |
   | an INTRINSIC's value | `E2036` for `Succ` / `Pred` of an enumeration value (`PE(Succ(E))`), `Chr(I)`, `Swap(I)` and `Sqr` of an integer; every other one E2010 (`PC(Succ(C))`, `P(Ord(E))`) | E2197 (`W(Succ(I))`, `WO(Abs(I))`) |
   | a variable of another type | `E2010 'array of T' and 'X'` naming it - an inline array by its shape (`'array[0..1] of Byte'`, `'array of Byte'`) | |
 
   A function's result of a dynamic array type is an array, no element: `W(GA)`
-  for `GA: TArray<Integer>` compiles. One case stands apart: `PB(Boolean(I))`
-  is E2036, though the cast narrows.
+  for `GA: TArray<Integer>` compiles, and so does a dynamic array-typed
+  property read by a getter; one read from a field is E2197 for a `var` open
+  array (`W(O.AF)`; dcc64 37.0, 2026-12-20). One case stands apart:
+  `PB(Boolean(I))` is E2036, though the cast narrows.
 
   *The type an E2010 names* - `'array of T' and 'X'` - is the value's type as
   the message NAMES it, which is not always the type it has (4.2.1): an
@@ -901,30 +918,44 @@ procedure FillZero(var Buf; Count: Integer);
   Integer)`). That second name is read on as the list's next: it is declared
   with the type that follows, and nothing more is reported for the
   parameter.
-- *The argument must be addressable, even for `const`:* against `procedure
-  PCU(const X)` a numeric constant, `nil`, a real literal or an expression
-  (`PCU(5)`, `PCU(K)` with `const K = 5`, `PCU(nil)`, `PCU(1.5)`, `PCU(I +
-  1)`) are `E2036 Variable required`, while a STRING literal or string
-  constant (`PCU('abc')`, `PCU(KS)`) compiles. Against `var X` a literal is
-  `E2197 Constant object cannot be passed as var parameter`. dcc64 37.0,
-  2026-10-30. Against an untyped `var` everything that is no variable
-  is E2197 - a function's result (`U(GI)`), a property (`U(O.PI)`), an
-  operator (`U(I + 1)`) - as against a typed one (6.2.2: `V(nil)`,
-  `PO(5)` for `out`, a typed constant under `{$J-}` `V(KC)`). dcc64 37.0,
-  2026-11-20.
-  - *What an untyped `const` parameter takes, precisely* (dcc64 37.0,
-    2026-11-07): a variable, a typed constant, a function's result, a
-    property read from a field, a string literal of other than one
-    character, a string constant, a constant `[...]`, an element, a
-    dereference, a cast that keeps the size (`Integer(C)` for a Cardinal,
-    `TComponent(O)`) and one that narrows (`Byte(I)` for an Integer).
-    E2036: a literal of a number (`5`, `1.5`), nil, a one-character
-    literal (`'a'`), an operator (`I + 1`, `S + S`, `@X`), a true constant
-    that is no string (`K5`, `True`, an enumeration value), a cast that
-    WIDENS (`Integer(B)` for a Byte) or converts (`PChar(S)`), `Addr(X)`,
-    a `[...]` that is no constant (`[I]`), a property read by a getter.
-    `@A[I]` of a dynamic array is taken where `@X` is E2036; of a string,
-    a static array or a PChar (`@S[1]`, `@P[1]`) it is E2036 too.
+- *The argument must be addressable, even for `const`* - the mode asks for an
+  operand class of 4.14 (dcc64 37.0, 2026-10-30, 2026-11-07, 2026-12-20; each
+  case below compiled alone 2026-12-21):
+  - *An untyped `var` or `out` parameter takes a variable* (class V; the
+    by-reference family of 4.14), as a typed one does (6.2.2), and everything
+    else is `E2197 Constant object cannot be passed as var parameter`: a
+    literal (`V(nil)`, `PO(5)` for `out`, `U('abc')`), an operator (`U(I +
+    1)`), a call's value (`U(GI())`), a routine's bare name (`U(GI)`), a
+    property (`U(O.PI)`), a typed constant under `{$J-}` (`V(KC)`).
+  - *An untyped `const` parameter takes what `@` takes* (the address family of
+    4.14) - a variable or a value with storage (classes V and A: a typed
+    constant, a `const` parameter, `(I)`, a property read from a field, an
+    element, a dereference, a cast that keeps the size - `Integer(C)` for a
+    Cardinal, `TComponent(O)`
+    - or narrows a variable of 32 bits or less - `Byte(I)` for an Integer) -
+    and every pure value (class T) is `E2036 Variable required`: a literal of
+    a number (`PCU(5)`, `PCU(1.5)`), `nil`, a one-character literal (`'a'`), a
+    true constant that is no string (`K5` with `const K5 = 5`, `True`, an
+    enumeration value), an operator (`I + 1`, `S + S`, `@X`), an
+    if-expression, a cast that WIDENS (`Integer(B)` for a Byte), narrows a
+    64-bit variable (`Integer(Q)` for an Int64) or converts (`PChar(S)`),
+    `Addr(X)`, a property read by a getter, and a CALL's value - `UC(GI())`,
+    `UC(GA(1))`, `UC(O.GetI)`, `UC(GR())`, `US(GS())`, a field of one
+    (`UC(GR().X)`).
+  - *Where it differs from `@`:* a string literal of other than one character
+    (`PCU('abc')`, `PCU('')`), a string constant (`PCU(KS)`) and a constant
+    `[...]` (`[1, 2]`, `[]`; one that is none, `[I]`, is E2036) are taken,
+    though `@` refuses each (E2036); a resourcestring is refused (`UC(RS)` is
+    E2036) though `@RS` compiles.
+  - ⚠️ *A routine's bare NAME passes the routine, not its result:* `UC(GI)`
+    for a `function GI: Integer` compiles and the callee receives the
+    routine's code address (`@A = @GI` inside), a function with parameters and
+    a procedure alike (`UC(GA)`, `UC(Pr)`) - the name is no call for an
+    untyped parameter (6.6.1). With the call written, `UC(GI())` is the E2036
+    above. A METHOD's name has no such address: `UC(O.GetI)` and `UC(O.M)` are
+    E2036.
+  - `@A[I]` of a dynamic array is taken where `@X` is E2036; of a string, a
+    static array or a PChar (`@S[1]`, `@P[1]`) it is E2036 too.
 - *In an overload set* an untyped parameter ranks just above the
   argument's Variant line (6.3.5), a value that is no variable makes an
   untyped `var` / `out` candidate not viable, and an untyped `const` one is
@@ -967,17 +998,69 @@ function Area(C: TCircle): Double; overload;
   is no overloaded version of 'F' that can be called with these arguments`;
   with no single best one `E2251 Ambiguous overloaded call to 'S'` (`S(1, 1)`
   against `S(X: Single; Y: Integer)` and `S(X: Integer; Y: Single)`).
-  - ⚠️ *Fewer arguments than every candidate requires* is E2250 whatever
-    the parameters and the arguments are: `TK.F([1])` over `F(const A:
-    string; const B: array of const)` and `F(const A: string; const B:
-    array of const; const C: TFormatSettings)`, `S.Join(1)`. A lone routine
-    saying `overload` is such a set too: `S.Format([1])` and `S.Format(1)`
-    (TStringHelper declares one `Format`, with `overload`) are E2250, not
-    E2035. Named with no arguments where a VALUE is due (`S := S.Substring`,
-    `I := K.M` over `M(X: Integer)` and `M(X, Y: Integer)`, `I :=
-    S.IndexOf`), a method set with no parameterless member is E2250 too; one
-    with one (`I := K.N`, `S := S.Trim`) is its call. dcc32 37.0,
-    2026-12-17.
+  - ⚠️ *The argument count against the arguments' types - which error a call
+    gets* (this note owns the rule; dcc64 37.0, 2026-12-11, 2026-12-16,
+    2026-12-20, 2026-12-21):
+    - *A routine that is NOT overloaded* - a unit-level routine, a nested one,
+      one named through its unit, a method whose name says no `overload` (its
+      set is its own declaration then, 6.3.3), a routine System declares that
+      nothing nearer hides (3.3.2 step 7), and a VALUE of a procedural type (a
+      variable, a field, a parameter, an element of an array of them), counted
+      against the type's parameters. dcc raises a row for every argument that
+      HAS a parameter and does not fit it, and then one for the count; what is
+      printed of them is 1.3.6's rule for rows of one line (a row within 10
+      columns of the last one printed is not said):
+      - *the arguments:* a value or `const` argument that does not convert to
+        its parameter as an assignment's value would (2.6.1) is `E2010
+        Incompatible types: '<parameter type>' and '<argument type>'`, the
+        argument named as an assignment's value is (`'Char'` for a
+        one-character literal, `'Double'` for a real one on dcc64, `'Pointer'`
+        for `nil`); a `var` / `out` argument is `E2033` or `E2197` (6.2.2), an
+        untyped one `E2197` or `E2036` (6.2.7) - each at the token after its
+        argument;
+      - *the count:* MORE arguments than parameters is `E2034 Too many actual
+        parameters`, on the line of the first extra argument - the extra ones
+        are not judged (`P3(1, 2, 3, 'x')` of `P3(A, B, C: Integer)`) - and
+        FEWER than the parameters that have no default `E2035 Not enough
+        actual parameters`, at the `)`: `R.SetX(1, 2)` for `procedure SetX(AX:
+        Integer)`, `R.GetX(1)` for a parameterless `function GetX`, `inherited
+        P(A, 2)`, `O.M(1)` for `M(A, B: Integer; C: Integer = 0)`; `Move(A,
+        B)` against `Move(const Source; var Dest; Count: NativeInt)` is E2035,
+        `Move(A, B, 1, 2)` and `IOResult(1)` E2034, with no `uses` clause or
+        with one; `V(1, 2)` and `A[1](1, 2)` for `procedure(X: Integer)` are
+        E2034, `V()` and `A[1]()` E2035.
+
+      So a call written compactly shows the type row alone, the count's row
+      falling within 10 columns of it: `P2('a')` of `P2(X, Y: Integer)` (the
+      E2010 and the E2035 both stand at the `)`), `P3('a', 2, 3, 4)`, `P3(1,
+      2, 'x', 4)`, `O.SetX('a', 2)`, `O.M('a')`, `O.M('a', 'b', 3, 4)`, `PV(B,
+      1, 2)` for a Byte and `var A: Integer` (E2033), `V('a', 2)`. Written
+      wide, or over two lines, the same calls show both: `P3('a',` + 26 blanks
+      + `2, 3, 4)` is the E2010 and the E2034 at one line, `P3('a',` + newline
+      + `2)` the E2010 and, on the next line, the E2035; `PV(5,` + blanks +
+      `1, 2)` E2197 and E2034. A method, a record method and a routine of
+      another unit alike (`R.SetX('a')`, `AllocMem('a')`: `'Int64' and
+      'Char'`). A `cdecl varargs` procedural type takes extra arguments like a
+      varargs routine: `G(1, 2, 'x')` for `function(A: Integer): Integer;
+      cdecl varargs` compiles.
+    - *An overload set* - a lone routine that says `overload` is one. MORE
+      arguments than its LONGEST candidate has parameters is the one E2034,
+      the types not looked at: `Ovl(1, 2)` and `Ovl('a', 2)` over two
+      one-parameter overloads, `O2('a', 2, 3, 4)` over `O2(A: Integer)` and
+      `O2(A, B, C: Integer)`, `PO(1, 2)` for a lone overloaded `PO(A:
+      Integer)` - no E2250. Every other call no candidate takes is `E2250`,
+      whatever fails - a type (`PO('a')`), a count between two candidates'
+      (`O2(1, 2)`), FEWER arguments than every candidate requires: `TK.F([1])`
+      over `F(const A: string; const B: array of const)` and `F(const A:
+      string; const B: array of const; const C: TFormatSettings)`,
+      `S.Join(1)`, `P;` and `R.M;` over a one- and a two-parameter overload,
+      `S.Replace('a')` of the string helper's two- and three-parameter
+      `Replace`, `S.Format([1])` and `S.Format(1)` (TStringHelper declares one
+      `Format`, with `overload`) - E2250, not E2035. Named with no arguments
+      where a VALUE is due (`S := S.Substring`, `I := K.M` over `M(X:
+      Integer)` and `M(X, Y: Integer)`, `I := S.IndexOf`), a set with no
+      member callable so is E2250 too; one with one (`I := K.N`, `S :=
+      S.Trim`) is its call (6.6.1).
 - The result type is no part of an overload's identity (6.3.2) and none of the
   choice; a parameter left to its default takes no part in the ranking
   (6.3.5); a distinct type (`type Integer`, 2.5.1) is another type - a
@@ -998,7 +1081,7 @@ function Area(C: TCircle): Double; overload;
   WideChar): WideChar`, `FA('a')` takes the WideChar overload and `FA(#200)`
   the AnsiChar one. dcc64 37.0, 2026-12-18.
 - *Generic methods in a set:* a generic method's overloads are filtered by
-  their constraints before the ranking (16.4.1), and a plain and a generic
+  their constraints before the ranking (16.5.1, step 5), and a plain and a generic
   overload that both accept the arguments are settled by 16.5.1.
 
 ### 6.3.2 Declaring overloads
@@ -1034,20 +1117,26 @@ procedure P(A: Integer; B: Byte); overload;  // another count: an overload
     beside `P(out X)`), two untyped slots are one (`Z(var X)` beside `Z(const
     X)`), an untyped one is never a typed one's, and an open array and a `var`
     open array of one element are one.
-  - An alias is its target (`TI = Integer`, LongInt, a Win64 NativeInt beside
-    Int64); a dynamic array instantiated from a generic is one type with every
-    other such instance of its element (`TArray<Integer>`,
-    `TG<Integer>.TItems` for `TItems = TArray<T>`, `TG<Integer>.TDyn` for
-    `TDyn = array of T`, `TAI = TArray<Integer>`; 8.1.1). A distinct `type
-    Integer` is another type and overloads.
+  - One type under two names is one type (2.6.1's table): an alias is its
+    target (`TI = Integer`, LongInt, a Win64 NativeInt beside Int64); a
+    dynamic array instantiated from a generic is one type with every other
+    such instance of its element (`TArray<Integer>`, `TG<Integer>.TItems` for
+    `TItems = TArray<T>`, `TG<Integer>.TDyn` for `TDyn = array of T`, `TAI =
+    TArray<Integer>`; 8.1.1). A distinct `type Integer` is another type and
+    overloads.
   - The RESULT never counts: a procedure beside a function of the same
     parameters, and `function H: Integer` beside `function H: string`, have
     the same parameters. An overload's identity is its parameter types alone.
   - Another count is another list, also where defaults make calls of the two
     collide (6.3.5).
-  - One exception: `var X: ShortString` - an open string parameter (6.2.2) -
-    beside a value `X: ShortString` compiles, and a ShortString variable takes
-    the value one (6.3.6).
+  - `var X: ShortString` under `{$P+}` is of the type OpenString (6.2.2), so
+    beside a value `X: ShortString` it is another list and compiles (under
+    `{$P-}`: E2004), and a ShortString variable takes the value one (6.3.6).
+  - A generic method's CONSTRAINTS are no part of its parameter list: `M<T:
+    class>(A: T)` beside `M<T: record>(A: T)` is `E2252 Method 'M<T:record>'
+    with identical parameters already exists` (16.4.1); another count of type
+    parameters is another method (`M<T>` beside `M<T, U>`). dcc64 37.0,
+    2026-12-20, 2026-12-21.
 
   dcc64 37.0, 2026-11-29.
 - ⚠️ *Two ROUTINES of a scope with the same parameters* are `E2004 Identifier
@@ -1118,16 +1207,8 @@ procedure P(A: Integer; B: Byte); overload;  // another count: an overload
     override is E2254.
 - ⚠️ *A completion or a new overload:* a header in the implementation section,
   or after a `forward`, completes the earlier declaration whose parameters are
-  the same - the count alone decides nothing. With `P(A: Integer); overload;`
-  in the interface, `P(A: string); overload;` in the implementation is a new
-  overload of the same arity; with `TMyCard = Cardinal`, `P(A: TMyCard);
-  overload;` completes `P(A: Cardinal)`, and with `TMyCard = type Cardinal` it
-  is a new overload. A header matching no declaration needs `overload` (E2254
-  without; E2267 when the declaration lacks it too, 6.1.2), so a header
-  without the directive is no new overload. The
-  completion repeats each parameter's mode: `P(const A: string)` completed as
-  `P(A: string)` is E2037. A header that drops the parameter list: 6.1.2.
-  dcc64 37.0, 2026-10-11.
+  the same and is a new overload - which needs `overload` - when there is
+  none; the decision, and what a completion must repeat, is 6.1.2's.
 
 ### 6.3.3 The candidate set of a call
 
@@ -1160,21 +1241,10 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
   a unit - and it grows by the three rules below. A declaration without
   `overload` found first is the whole set: it hides the rest, and an argument
   it does not take is `E2010`, not E2250.
-  - *The rows of such a call.* Each value or `const` argument that does not
-    convert to its parameter as an assignment would (2.6.1) is `E2010
-    Incompatible types: '<parameter type>' and '<argument type>'` on the
-    argument's line - one row an argument: `P2('a',` and `'b')` on two
-    lines are two rows, `P2(1, 'b')` the second argument's; a method, a
-    record method and a routine of another unit alike (`R.SetX('a')`,
-    `AllocMem('a')`: `'Int64' and 'Char'`). The argument is named as a
-    value of an assignment is: `'Char'` for a one-character literal,
-    `'Double'` for a real one (dcc64), `'Pointer'` for `nil`. A `var` /
-    `out` argument's is `E2033` (6.2.2). With FEWER arguments than the
-    routine needs the type rows still come first - `P2('a')` of `P2(X, Y:
-    Integer)` is the E2010 alone, no E2035; with MORE, `E2034 Too many
-    actual parameters` is the only row (`P3(1, 2, 3, 'x')`). A routine
-    that says `overload` is a set even alone: `PO('a')` is `E2250`.
-    dcc64 37.0, 2026-12-11.
+  - *The rows of such a call* - an `E2010` or `E2033` for each argument its
+    parameter does not take, and `E2034` / `E2035` for the count - are
+    6.3.1's. A routine that says `overload` is a set even alone: `PO('a')` is
+    `E2250`.
 - ⚠️ *An overload declared only in the IMPLEMENTATION section joins the
   interface section's set of the unit.* With a 3-parameter `Conv` in the
   interface and a 4-parameter `Conv` in the implementation, both call shapes
@@ -1337,42 +1407,11 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     parameterless member is E2250, one with one compiles (`TG = class(TB)
     constructor Create(S: string); overload; end`, TB with `Create;
     overload; virtual;`: `TG.Create` compiles). dcc32 37.0, 2026-12-17.
-  - ⚠️ *Where a constructor named through Self is E2382* (dcc64 37.0,
-    2026-12-02): a constructor of the class, an ancestor's or a record's,
-    named bare (`Create;`, `Create(1);`, `X := Create;`), as `Self.Create`
-    or under `with Self do`, is E2382 in an instance method that is no
-    constructor - a procedure, a function, a destructor - and in a routine
-    nested in a constructor or an anonymous method written in one, since
-    neither is the constructor's own body. In the constructor's own body it
-    is the call that runs the constructor on the object (`Create(1)` in
-    `constructor Create;` compiles), and in a class method it builds a new
-    object (`class procedure CM; begin Create; end` compiles) - but not in a
-    `static` one, which has no class (`class function Make: TC; static;
-    begin Result := Create; end` is E2382). `inherited Create` in a plain
-    method compiles, and so does `O.Create` for another variable `O` of the
-    class. A routine of the name that is no constructor (`procedure
-    Create(X: Integer); overload;` beside an ancestor's constructor, called
-    as `Create(1)`) is a plain call. Probed as `type TC = class constructor
-    Create; procedure M; end` with each body above, and `TR = record`.
-    The name need not be called: its address (`P := @Create`, `@Self.Create`),
-    a method pointer assigned (`F := Create` for `F: function: TC of
-    object`) and `NameOf(Create)` are E2382 too. Under `with` the name goes
-    to the target that has it, the last listed first: `with Self do Create`
-    and `with Self, R do Create` (R a record with no `Create`) are E2382,
-    `with Self do Create` in a constructor's own body or a class method
-    compiles. A record's `static` class method is E2382 alike (`class
-    function Make: TR; static; begin Result := Create(1); end`), and so is a
-    routine nested in any static one. The one place a bare constructor
-    name is no call through Self is the second argument of `New` and
-    `Dispose` (11.5): `New(Next, Init)`, `Next := New(PNode, Init)` and
-    `New(Result, Init(1))` name the constructor of the pointer's `object`
-    type, in an `object`'s own method as in a class's, and compile even when
-    the method's own type has a constructor of the name (dcc64 37.0,
-    2026-12-02, probed as `type TNode = object Next: PNode; constructor
-    Init; procedure Grow; end` with `procedure TNode.Grow; begin New(Next,
-    Init); end`, `TC = class FP: POb; procedure M; end` with `New(FP,
-    Init)` and `New(Self.FP, Init)`, and each `with` and `static` body
-    above).
+  - *A constructor named through Self* - bare, as `Self.Create` or under `with
+    Self do`, called or not - is `E2382 Cannot call constructors using
+    instance variables` wherever the body is no constructor's own and no class
+    method's; where exactly, and the second argument of `New` / `Dispose` that
+    is no such call, is 11.3.1's.
 
 ### 6.3.4 Viability: every argument must convert
 
@@ -1402,25 +1441,21 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
   (6.2.5), and EVERY argument converts to its parameter:
   - to a value or `const` parameter by assignment compatibility (2.6.1), less
     the four conversions of the next note. For a routine that is not
-    overloaded the first argument that does not convert is the
-    assignment's own error at it - `Show(N, 2)` for `Show(const S: string;
-    Count: Integer)` is `E2010 Incompatible types: 'string' and 'Integer'`
-    (dcc32 / dcc64 37.0, 2026-12-11); with a set of overloads the call is
-    `E2250`. Where no candidate takes the arguments' COUNT, the count's
-    error stands alone: `Ovl(1, 2)` over two one-parameter overloads is
-    `E2034 Too many actual parameters`, no E2250; too FEW for every
-    candidate is the E2250 all the same (`P;` and `R.M;` over a one- and a
-    two-parameter overload, `S.Replace('a')` of the string helper's
-    two- and three-parameter `Replace`; dcc64 37.0, 2026-12-15);
+    overloaded an argument that does not convert is the assignment's own error
+    at it - `Show(N, 2)` for `Show(const S: string; Count: Integer)` is `E2010
+    Incompatible types: 'string' and 'Integer'` (dcc32 / dcc64 37.0,
+    2026-12-11); with a set of overloads the call is `E2250`. Which of the two
+    a call with the wrong COUNT of arguments gets, and when the count's own
+    E2034 stands instead: 6.3.1;
   - to a `var` or `out` parameter as a variable of the identical type (6.2.2),
     to an untyped `var` / `out` one as any variable; an untyped `const`
     parameter takes any argument here (6.2.7). A variable of another type
     leaves the candidate out, the type's category as well as its name: over
-    `P(var S: string)` / `P(var D: Double)`, `P(I)` with an Integer and
-    `P(C)` with a Char are E2250, and so is `Q(I, 1)` over `Q(var S:
-    string; I: Integer)` / `Q(const S: string)`; System's `UniqueString`,
-    a set of `var` string parameters, is E2250 for an Integer (dcc64 37.0,
-    2026-12-18);
+    `P(var S: string)` / `P(var D: Double)`, `P(I)` with an Integer and `P(C)`
+    with a Char are E2250, and so is `Q(I, 1)` over `Q(var S: string; I:
+    Integer)` / `Q(const S: string)`; System's `UniqueString`, a set of `var`
+    string parameters, is E2250 for an Integer (dcc64 37.0, 2026-12-18). What
+    is no variable: the note on `var` candidates below;
   - to an open-array parameter as 6.2.6 lists - an array of its element, an
     open-array constructor (6.3.7), a single value of the element type.
 
@@ -1487,14 +1522,27 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
     procedural parameter, no `reference to` of another signature:
     `Make(TNotifyEvent)` beside `Make(TProc)` is no tie for `Make(procedure
     begin end)`, which calls the `TProc` one.
-  - *A `var` or `out` parameter, typed or untyped,* takes a variable alone,
-    and a typed one its own type alone (6.2.2: E2033 for a lone routine):
-    `F(B)` for a Byte beside `F(var A: Integer)` and `F(A: Variant)` calls the
-    Variant one; `F(5)`, `F(KT)` (a typed constant), `F(Obj.Prop)` (a
-    property, field-read or not), a literal, nil, a `[...]`, an operator, a
-    true constant, a size-changing cast and (for an untyped parameter) a
-    function's result reach no `var` candidate. The identical type includes a
-    weak alias (`TIal = Integer`) and one type under two predefined names; a
+  - *A `var` or `out` candidate and an argument that is no variable* (the
+    operand classes: 4.14; dcc64 37.0, 2026-11-06, 2026-12-20, each cell
+    compiled alone and run 2026-12-21). Beside `F(A: Variant)`:
+
+    | the argument | `var` / `out` of its type | untyped `var` / `out` | `var` open array of its type |
+    |---|---|---|---|
+    | a variable (class V: `I`, `Integer(C)` of a Cardinal, `+I`) | viable, called | viable, called | viable, called |
+    | a CALL's value of the identical type: a function's result (`GI()`, `GI`, `O.GetI`), a property read by a getter, a cast of one that keeps its size (`Integer(GI())`) | VIABLE - it ranks as the variable would and wins - and then refused after the choice: `E2197` | not viable: the Variant one is called | viable, then `E2036`; one of a dynamic array type is an array and compiles (`GA()`, a getter's `O.AG`) |
+    | any other operand that is no variable - a value with storage (class A: a typed constant `KT`, a `const` parameter, `(I)`, `(R).X`, a property read from a field, of a dynamic array type too - `O.AF`, `(DA)`) or a pure value (a literal, nil, a true constant, an operator, an intrinsic, a size-changing cast - `Integer(B)`, `Byte(GI())` -, a field of a call's result) | not viable | not viable | not viable; a `[...]` is ranked whatever the mode and refused after the choice (below) |
+    | a variable, or a call's value, of another type (a Byte `B`, `GB()`) | not viable | a variable: viable; a call's value: not | not viable |
+
+    So `F(B)` for a Byte beside `F(var A: Integer)` and `F(A: Variant)` calls
+    the Variant one, as `F(5)`, `F(KT)` and `F(Obj.Prop)` for a property read
+    from a field do, while `F(GI())` and `F(Obj.Prop)` for a property read by
+    a getter are E2197. A `var` open array takes what the value one takes that
+    is a variable - any array of its element, a single variable of the element
+    type (6.2.6) - and a dynamic array-typed `List` property read by a getter
+    (passed to `Sort<T>(var Values: array of T; ...)`), not one read from a
+    field.
+  - *The identical type of a `var` candidate* (2.6.1's table; 6.2.2) includes
+    a weak alias (`TIal = Integer`) and one type under two predefined names; a
     distinct copy (`type Integer`), a descendant class for `var A: TObject`,
     an AnsiString for `var A: string`, a dynamic array of another declaration
     (`TArray<Integer>` for a TDA), another set, array, procedural or pointer
@@ -1502,29 +1550,27 @@ Seek(0, soCurrent);  // the second: an enumeration value reaches no Word,
     `reference to` type of the signature, a typed pointer of the same base
     under `{$T+}` too), a record's `Implicit` are each out. An `out X:
     ShortString` takes no `string[10]`, a `var X: string[10]` no ShortString
-    (E2250). `FormatBuf(Buffer^, ...)` for a Char calls an untyped `var
-    Buffer` overload, not `var Buffer: UnicodeString`. With `V(var X: Double;
-    D: Double)` declared before `V(var X: Single; D: Single)`, `V(SG, D)` for
-    a Single SG and a Double D calls the Single one, although the Double
-    argument's conversion to Single ranks low. A `var` open array takes what
-    the value one takes - any array of its element, a single value of the
-    element type - and, of the values that are no variable, a function's
-    result and a property read by a getter (a dynamic array-typed `List`
-    property passed to `Sort<T>(var Values: array of T; ...)`), not a property
-    read from a field. dcc64 37.0, 2026-11-06.
+    (E2250; a `var X: ShortString` is an open string and takes both - 6.2.2).
+    `FormatBuf(Buffer^, ...)` for a Char calls an untyped `var Buffer`
+    overload, not `var Buffer: UnicodeString`. With `V(var X: Double; D:
+    Double)` declared before `V(var X: Single; D: Single)`, `V(SG, D)` for a
+    Single SG and a Double D calls the Single one, although the Double
+    argument's conversion to Single ranks low. dcc64 37.0, 2026-11-06.
   - *The `{$T}` state that counts* for a typed pointer argument (10.1.5) is
     the one at the CALL, not at the declarations of the routine or of the
     types.
 - *Checks made after the choice* judge the winner alone and never send the
   call to another candidate:
-  - an untyped `const` parameter is `E2036` for an argument that is no
-    variable (6.2.7): `F(5)` beside `F(A: Variant)` is E2036, not a call of
-    the Variant overload;
-  - a function's result for a typed `var` parameter is `E2197`, and so is a
-    `[...]` for a `var` or `out` open array, which the ranking gives it
-    whatever the mode: beside `const A: array of const`, `[I]` takes `var A:
-    array of Integer` in either declaration order and is then `E2197 Constant
-    object cannot be passed as var parameter` (dcc64 37.0, 2026-11-03);
+  - an untyped `const` parameter is `E2036` for an argument it does not take -
+    a pure value (6.2.7): `F(5)` beside `F(A: Variant)` is E2036, not a call
+    of the Variant overload;
+  - a call's value for a typed `var` / `out` parameter is `E2197` and for a
+    `var` open array `E2036` (the note on `var` candidates above), and a
+    `[...]` for a `var` or `out` open array E2197 too, which the ranking gives
+    it whatever the mode: beside `const A: array of const`, `[I]` takes `var
+    A: array of Integer` in either declaration order and is then `E2197
+    Constant object cannot be passed as var parameter` (dcc64 37.0,
+    2026-11-03);
   - a constant argument out of the chosen parameter's range is E1012 / W1012
     (2.6.2);
   - *a type qualifier does not filter the candidates:* with a private
@@ -1578,8 +1624,10 @@ R3(A, 'abc', 'x'); // the string one
   | 2 | another string kind of the same width: string to WideString and back, a string literal to WideString or PChar, a PChar to string or WideString, ShortString to or from the Ansi kinds, AnsiString to RawByteString, a character literal to AnsiChar or PChar; Int64 / UInt64 to Comp; a class to an ancestor (the nearer above, inside the class); a single value as the one element of an open array of its type (6.2.6) |
   | 3 | an Ansi string or character to a Unicode string; every other conversion that loses nothing - the integers and IEEE reals widening; last in the class, an untyped parameter (6.2.7) |
   | 4 | to Variant |
-  | 5 | from Variant; a record's `class operator Implicit` (9.3.3) |
+  | 5 | a record's `class operator Implicit` (9.3.3) through a built-in part of classes 0 to 4 - for a Variant argument, one whose parameter is a Variant |
+  | 5a | from Variant - to a number, a string, an enumeration or a dynamic array alike |
   | 6 | one that may lose a value: a narrowing integer or real, Unicode to Ansi (a string literal to AnsiString too), any between Currency / Comp and a real (but a Currency or Comp to a 10-byte Extended on dcc32 is class 3) |
+  | 6a | a record's `class operator Implicit` through a built-in part FROM Variant (a Variant through `Implicit(A: Integer)`) |
   | 7 | a record's `class operator Implicit` through a built-in part of class 6 (an Integer through `Implicit(A: Byte)`) |
 
   Inside a class the conversions have places - the order of the argument's row
@@ -1610,7 +1658,7 @@ R3(A, 'abc', 'x'); // the string one
   Variant; ...)` over `Add(const AArgument, AValue: Double)` (dcc64 / dcc32
   37.0, 2026-11-05). With one argument the rule is the row of 6.3.6: the best
   target, a tie E2251. dcc64 37.0, 2026-11-14.
-- *The places of four conversions on the scale,* each against a second
+- *The places of five conversions on the scale,* each against a second
   argument (dcc64 37.0, 2026-11-29):
   - *a class to an ancestor is class 2.* It outweighs a character's to its
     string (class 1): `H(DD, C)` for a TDD and a Char takes `H(X: TDD; Y:
@@ -1639,6 +1687,21 @@ R3(A, 'abc', 'x'); // the string one
     Byte): TRb` and two Integers, `U(X: ShortInt; Y: ...)` is called over
     `U(X: TRb; Y: Integer)` whatever its Y costs - Int64 (class 3), Variant
     (class 4) or Byte (class 6).
+  - *from Variant is a class of its own, 5a, between a user conversion and a
+    lossy one* (dcc64 37.0, 2026-12-20, 2026-12-21). For a Variant V and an
+    Integer I, `G(X: Double; Y: Integer)` is called over `G(X: Variant; Y:
+    Byte)` - Y's class 6 outweighs X's 5a - and `G(X: Variant; Y: TRi)` with
+    `Implicit(A: Integer): TRi` over `G(X: Double; Y: Integer)` - X's 5a
+    outweighs Y's class 5; a string, an enumeration, a ShortInt or a
+    `TArray<Integer>` in Double's place alike, and `G(X: Variant; Y: Variant)`
+    and `G(X: Variant; Y: Int64)` are called over it too. A record whose
+    `Implicit` takes the Variant ITSELF is class 5: `F(X: TRv; Y: Integer)`
+    against `F(X: Variant; Y: TRi)` is E2251 (a class-5 difference each way),
+    and it loses to `F(X: Variant; Y: Variant)`. One whose `Implicit` takes
+    another type is reached through a from-Variant part, class 6a: `F(X: TRi;
+    Y: Integer)` loses to `F(X: Variant; Y: Byte)` and to `F(X: Double; Y:
+    Byte)`, and wins over `F(X: Variant; Y: TRb)` with `Implicit(A: Byte):
+    TRb` (class 7 on Y).
 - ⚠️ *Class 0 is type identity (2.6.1), not the spelling.* One type under two
   names is an exact match and beats a merely assignable sibling, whichever is
   declared first:
@@ -1693,14 +1756,17 @@ R3(A, 'abc', 'x'); // the string one
      Integer): TRi`; a TMemoryStream F(TStream) over F(TRo) with `Implicit(A:
      TObject)`; a class instance F(Pointer) over F(TRo);
   2. a user conversion whose built-in part is lossless (class 5) wins over a
-     lossy built-in one: an Integer takes F(TRi) over F(Byte) and F(ShortInt);
+     conversion from Variant (class 5a) and over a lossy built-in one: an
+     Integer takes F(TRi) over F(Byte) and F(ShortInt);
      a Byte F(TRb) (`Implicit(A: Byte)`) over F(ShortInt); an Int64 F(TRv)
      (`Implicit(const A: Variant)`) over F(Double) and F(Integer); a Variant
      F(TRv) over F(Double), F(Byte) and F(string); `'abc'` F(TRv) over
      F(AnsiString); `300` F(TRi) over F(Byte);
   3. a lossy built-in conversion wins over a user one through a lossy part
      (class 7): an Integer takes F(ShortInt) over F(TRb), an Int64 F(Byte)
-     over F(TRi).
+     over F(TRi); and every built-in conversion of a Variant wins over a user
+     one through a part from Variant (class 6a): a Variant takes F(ShortInt)
+     and F(Double) over F(TRi) (dcc64 37.0, 2026-12-21).
 
   Two user conversions through DIFFERENT operators compare by the level of
   their built-in part alone: the argument's own type (an integer constant: any
@@ -1815,7 +1881,7 @@ parameter types it reaches in an overload set and their order.
   | a 64-bit integer variable | its own type; Comp; Variant; Extended = Currency; Double; Single; the other integers, widest first |
   | a real variable: its own type, the wider reals, Variant, the narrower ones | Single: Double; Extended; Variant; Currency = Comp. Double: Extended; Variant; Single = Currency = Comp. Extended: Variant; Double = Currency = Comp; Single. Currency: Variant; Extended = Comp; Double; Single. Comp: Variant; Extended = Currency; Double; Single |
   | a Boolean kind (Boolean, ByteBool, WordBool, LongBool) | its own type; every other Boolean kind (=); Variant - and no number |
-  | a Variant | its own type; IDispatch, IInterface and `array of Variant` (its single element), their order among themselves not determined; *untyped*; OleVariant; then, from Variant: the numbers in the order Extended = Currency = Comp, Double, Single, UInt64, Int64, Cardinal, Integer, Word, SmallInt, Byte, ShortInt; the strings in the order WideString, string, the Ansi kinds, ShortString; an enumeration; a dynamic array of any element; *Implicit* |
+  | a Variant | its own type; IDispatch, IInterface and `array of Variant` (its single element), their order among themselves not determined; *untyped*; OleVariant; a record whose `Implicit` takes a Variant (class 5 of 6.3.5); then, from Variant (class 5a): the numbers in the order Extended = Currency = Comp, Double, Single, UInt64, Int64, Cardinal, Integer, Word, SmallInt, Byte, ShortInt; the strings in the order WideString, string, the Ansi kinds, ShortString; an enumeration; a dynamic array of any element; last, a record whose `Implicit` takes another type the Variant converts to (class 6a) |
 
   - A Byte takes SmallInt over Word over Integer; a ShortInt takes UInt64 over
     Single and Cardinal only after Variant; an Integer takes Single over
@@ -1975,15 +2041,15 @@ parameter types it reaches in an overload set and their order.
     `StrPas(ABuf)` and `StrLen(ABuf)` of an AnsiChar buffer are `E2251
     Ambiguous overloaded call` - both units declare the PAnsiChar one.
     dcc64 / dcc32 37.0, 2026-11-30.
-  - *ShortString parameters.* `var X: ShortString` is an OPEN string (6.2.2;
-    `{$P+}`, the default, read at the token after the parameter's type - under
-    `{$P-}` it takes a ShortString alone, and a `string[10]` goes to a `const
-    S: string` beside it): it takes a variable of any short string type - a
-    `string[10]` above every conversion and below its own type `string[10]` -
-    and a ShortString variable below the value, `const` and `out` ShortString
-    candidates, which take it exactly. A ShortString for a `string[10]`
-    parameter may lose characters: it ranks below the other string kinds,
-    Variant and an untyped parameter. dcc64 37.0, 2026-11-07.
+  - *ShortString parameters.* `var X: ShortString` is of the type OpenString
+    (6.2.2; `{$P+}`, the default, read at the token after the parameter's type
+    - under `{$P-}` it takes a ShortString alone, and a `string[10]` goes to a
+    `const S: string` beside it): it takes a variable of any short string type
+    - a `string[10]` above every conversion and below its own type
+    `string[10]` - and a ShortString variable below the value, `const` and
+    `out` ShortString candidates, which take it exactly. A ShortString for a
+    `string[10]` parameter may lose characters: it ranks below the other
+    string kinds, Variant and an untyped parameter. dcc64 37.0, 2026-11-07.
 - ⚠️ *Records* (dcc64 37.0, 2026-11-29). A record argument goes to its own
   type; then to an untyped parameter; then to a record through a `class
   operator Implicit` that takes it - and to nothing else: a Variant parameter
@@ -2050,7 +2116,7 @@ parameter types it reaches in an overload set and their order.
   |---|---|
   | a typed pointer value (a variable, a function result, a cast `PI(P)`, `P + 1` of a PByte or a PChar) | its own type (a weak alias is it); under `{$T+}` at the call every typed pointer of its base (=); the untyped Pointer; *untyped*; *Implicit* - one from its exact type above one from Pointer (TRpi over TRp for a PI) |
   | an untyped Pointer value (a variable, a function result, a typed constant, a cast `Pointer(X)`) | Pointer; every typed pointer (=, PChar and PAnsiChar included); the single element of `array of Pointer`; every plain procedural type alike, whatever its signature or convention; a class, the deeper first, a class reference between TObject and its descendants; *untyped*; *Implicit* - from Pointer above one from a typed pointer, and one from a plain procedural type |
-  | `0` written as a literal or folded from literals (`0`, `$0`, `0 + 0`) | every number; Variant; every typed pointer (=); Pointer; *Implicit* |
+  | an integer constant expression of value 0, of 32 bits or less, that is not a lone constant name (`0`, `$0`, `0 + 0`, `K0 + 0`, `K5 - 5`, `-K0`, `Low(Byte)`, `Ord(False)`, `Byte(0)`; 10.1.2) | every number; Variant; every typed pointer (=); Pointer; *Implicit* |
   | `@X` under `{$T+}` | every typed pointer of X's type (=); Pointer; *Implicit* |
 
   - *A typed pointer* under `{$T-}` reaches no other typed pointer - not one
@@ -2087,16 +2153,24 @@ parameter types it reaches in an overload set and their order.
     (E2036). `@P[I]` of a PChar reaches Pointer alone among the pointers, and
     such a record. `@A[I]` of a dynamic array is taken by an untyped `const`
     where `@X` is E2036 (dcc64 37.0, 2026-11-07).
-  - *The literal 0* ranks its pointers below every number and Variant, above a
-    record. A named constant of value 0 (`const K0 = 0`) is no such value
-    (E2010), nor is any other integer: no number goes to a pointer, no pointer
-    to a number (E2250).
+  - *The constant 0* ranks its pointers below every number and Variant, above
+    a record, and reaches them with `W1013 Constant 0 converted to NIL`
+    (10.1.2, which owns what such a constant is): every integer constant
+    expression of value 0 - `0`, `K0 + 0`, `K5 - 5`, `K0 * 1`, `+K0`, `-K0`,
+    `Low(Byte)`, `Ord(False)`, `Byte(0)`, `Integer(0)`, `SizeOf(I) - 4` - but
+    a lone constant name, bare or in parentheses: `F(K0)` and `F((K0))` for
+    `const K0 = 0` are `E2010 Incompatible types: 'Pointer' and 'Integer'`, in
+    an overload set too (naming the first pointer candidate), and a 64-bit one
+    (`Int64(0)`) is E2250. No other integer is such a value: no number goes to
+    a pointer, no pointer to a number (E2250). dcc64 37.0, 2026-12-20,
+    2026-12-21.
   - *A string literal* goes to PChar and PAnsiChar (*Strings and characters*)
     and to no other pointer, Pointer included; a string or character variable
     to no pointer at all. *An interface* reaches no pointer; *a dynamic array*
     Pointer and no typed pointer (*Arrays*).
-  - For an untyped `const` or `var` parameter `0`, `K0`, `'a'`, nil, `@X`,
-    `PChar(S)`, `P + 1` are E2036 (6.2.7).
+  - For an untyped parameter `0`, `K0`, `'a'`, nil, `@X`, `PChar(S)`, `P + 1`
+    are pure values (class T of 4.14): E2036 for a `const` one, E2197 for a
+    `var` one (6.2.7; dcc64 37.0, 2026-12-21).
 - ⚠️ *Procedural values* (dcc64 37.0, 2026-11-06). What a procedural parameter
   takes is decided by the signature (6.6.1); a difference in any part of it is
   `E2250` in an overload set (alone, `E2009 Incompatible types: 'Parameter
@@ -2293,87 +2367,160 @@ is ranked by its worst element.
   when none is left); a constant element out of the chosen element type's
   range is E1012 (`[1, 300]` for `array of Byte`, 2.6.2). dcc64 37.0,
   2026-11-02.
-- ⚠️ *`array of const` ranks every element it takes just below an exact
-  match,* so `array of T` beats it only when EVERY element is exact for T, and
-  loses to it as soon as one element needs a conversion (what its elements may
-  be: 6.2.6).
-  - *Exact for T:* a value of type T itself, under any of its names (a LongInt
-    for Integer); a string constant for string; a Char value - a variable, a
-    constant, a one-character literal - for string as well as for Char; an
-    AnsiChar for AnsiString; `nil` or a Pointer for Pointer.
-  - *A conversion:* an ordinal or float variable widened or narrowed (a Byte
-    for Integer, an Integer for Int64 or Cardinal, a Single for Double), an
-    integer constant for Int64 when it fits 32 bits, a real constant for any
-    float type, an AnsiString variable for string and a string for AnsiString,
-    an AnsiChar for Char and a Char for AnsiString, anything for Variant,
-    `nil` for a class.
-  - *Between the two the call is `E2251`:* the worst element is a constant T
-    holds without being of T exactly - an integer constant for an integer type
-    of at most 32 bits that holds it (`[1]`, `[300]` for Integer and Cardinal,
-    `[1]`, `[200]` for Byte), for Int64 one beyond 32 bits, `True` for
-    Boolean, an AnsiString constant for string (`sLineBreak`, which is
-    `_AnsiStr(#13#10)`), a string or char constant, `nil` or a Pointer for
-    PChar - or a PChar for string or Pointer, a Double for Extended, an
-    instance for its ancestor class (a TComponent for `array of TObject`).
-    `[]` too, between `array of const` and any typed one.
-  - So `string.Join(',', ['a', S])` calls the `array of string` overload of
-    `Join`, and `Join(',', [S, I])`, `Join(',', [S, AS])` over an AnsiString
-    `AS` and `Join(',', [S, V])` over a Variant `V` the `array of const` one,
-    declared first; `array of Variant` takes nothing from `array of const` but
-    a constructor of Variants. `S.Split([','])`, `S.Split([C])` and
-    `S.Split([Char(';'), Char('&')])` call the `array of Char` overload of
-    `Split`, `S.Split([', '])`, `S.Split([#13#10])` and
-    `S.Split([sLineBreak])` the `array of string` one.
+- ⚠️ *The scale of one element.* What an element is worth depends on the KIND
+  of the parameter it is read against - an open array of T, `array of const`,
+  a dynamic array of T (`TArray<T>`, a named `array of T` such as `TIntDyn =
+  array of Integer`, `TStringDynArray`) or a set of T - and the candidate
+  whose worst element stands higher wins. Best first, in the terms of the
+  notes below:
 
-  dcc64 37.0, 2026-11-02.
-- ⚠️ *Against a DYNAMIC-array parameter* - `TArray<T>`, a named `array of T`
-  (`TIntDyn = array of Integer`), `TStringDynArray` - the constructor takes
-  exactly the elements an open array of T takes (the same `E2250`, `E1012` for
-  `[300]` against Byte, `W1012` for `[5000000000]` against Integer;
-  `TArray<TVarRec>` takes none but `[]`, unlike `array of const`), and is
-  ranked by its worst element too, each element a step BELOW the open array of
-  T's match for it:
-  - *an exact element* - a variable of T (a typed constant is one), a typecast
-    to T even of a constant (`[Integer(5)]`, a typed value as 4.11.4 has it),
-    a string constant for string, a Char value for Char and for string, `nil`
-    or a Pointer for Pointer, a nested constructor for a dynamic-array
-    element: above `array of const`, below the open array of T. `['a', 'b']`,
-    `[C]`, `[S]` take `TArray<string>` over `array of const`, and `array of
-    string` over `TArray<string>`; `[C]` and `['a']` take `TArray<Char>` over
-    `array of string` (a Char value is still better for Char) and `array of
-    Char` over `TArray<Char>`; `[I]` and `[TC]` for `TC: Integer = 5` take
-    `TArray<Integer>` over `array of const`, `[nil]` and `[P]`
-    `TArray<Pointer>`;
-  - *an exact CONSTANT other than a string or a character* - an integer
-    constant T holds, `True`, a true constant (`[N]`, `[N + 1]`,
-    `[Low(Integer)]`), an enumeration value, a class name for a class
-    reference: below `array of const` - `[1, 2]`, `[N]`, `[N, I]` take `array
-    of const` over `TArray<Integer>`, `[True]` over `TArray<Boolean>`,
-    `[TObject]` over `TArray<TClass>` - and above any conversion: `[1]` takes
-    `TArray<Integer>` over `array of Int64` and over `TArray<Int64>`, `[1.5]`
-    `TArray<Extended>` over `array of Double`;
-  - *a conversion* - below both, and among conversions by kind: an open
-    array's widening (a Byte for Integer or Int64, an Integer for Double, an
-    AnsiString for string, a descendant for its ancestor, `nil` or a Pointer
-    for a class) above a dynamic array's widening, then a conversion TO
-    Variant (the open array's, then the dynamic array's), then a dynamic
-    array's narrowing (an Int64 or a Cardinal for Integer, a Variant for any
-    type, an Extended constant for Double or Single, a string for AnsiString),
-    then an open array's narrowing. `[B]` takes `array of Int64` over
-    `TArray<Integer>`, `[CMP]` `array of TObject` over `TArray<TObject>`;
-    `[B]` takes `TArray<Integer>` over `array of Variant`, `[I]` `array of
-    Variant` over `TArray<Variant>`; `[I64]` takes `array of Variant` over
-    `TArray<Integer>` and `TArray<Variant>` over `TArray<Integer>`; `[I64]`,
-    `[CA]`, `[V]` take `TArray<Integer>` over `array of Integer`, `[1.5]`
-    `TArray<Double>` over `array of Double`, `[V]` `TArray<string>` over
-    `array of string`.
+  | rank | `array of T` | `array of const` | dynamic array of T | set of T |
+  |---|---|---|---|---|
+  | 1 | an exact element | | | an exact element - level with rank 1 AND rank 2 |
+  | 2 | | | an exact element | |
+  | 3 | a held constant | every element it takes (6.2.6) | | |
+  | 4 | | | | a constant the base's range holds |
+  | 5 | | | an exact constant | |
+  | 6 | a widening | | | |
+  | 7 | | | | a widening |
+  | 8 | | | a widening | |
+  | 9 | a conversion to Variant | | | |
+  | 10 | | | a conversion to Variant | |
+  | 11 | | | a narrowing | |
+  | 12 | | | | a narrowing |
+  | 13 | a narrowing | | | |
 
-  Two dynamic arrays rank on the same scale, and two of the same rank are
-  `E2251`: `TIntDyn` beside `TArray<Integer>` for every constructor they take,
-  `[B]` for `TArray<Integer>` / `TArray<Int64>`, `[1]` and `[200]` for
-  `TArray<Integer>` / `TArray<Byte>`, `[I64]` for `TArray<Integer>` /
-  `TArray<Double>`. A range in the brackets fits no dynamic array (`E2250`).
-  dcc64 37.0, 2026-11-02.
+  An open array and `array of const` on rank 3 are `E2251`, and so are two
+  dynamic arrays on one rank. Every pair of neighbouring ranks was compiled
+  and run as a pair of overloads, in both orders of declaration (dcc64 37.0,
+  2026-12-21), over a Byte `B`, an Integer `I`, a Word `W` and `S5: 0..5`:
+  `[I]` takes `array of Integer` over `TArray<Integer>` over `array of const`
+  over `array of Int64` over `TArray<Int64>` over `array of Variant` over
+  `TArray<Variant>` over `TArray<Byte>` over `set of Byte` over `array of
+  Byte` (every pair of the ten; `[W]` `array of Integer` over
+  `TArray<Integer>` and on as `[I]` from `array of Variant`); `[5]` takes
+  `array of Byte` = `array of const` over `set of Byte` over `TArray<Byte>`
+  over `array of Int64` over `TArray<Int64>`; `[S5]` takes `array of const`
+  over `array of Byte` over `array of Integer` over `set of Byte` over
+  `TArray<Byte>` = `TArray<Integer>`; `[I, 5]` is E2251 for `array of Integer`
+  / `array of const`, which both beat `TArray<Integer>`, which beats `array of
+  Int64`. What the scale does not order is in the notes on sets below.
+  - *An exact element* (ranks 1 and 2):
+    - for an open array, a value of type T itself, under any of its names (a
+      LongInt for Integer); a string constant for string; a Char value - a
+      variable, a constant, a one-character literal - for string as well as
+      for Char; an AnsiChar for AnsiString; `nil` or a Pointer for Pointer;
+    - for a dynamic array, a variable of T (a typed constant is one), a
+      typecast to T even of a constant (`[Integer(5)]`, a typed value as
+      4.11.4 has it), a string constant for string, a Char value for Char and
+      for string, `nil` or a Pointer for Pointer, a nested constructor for a
+      dynamic-array element. `['a', 'b']`, `[C]`, `[S]` take `TArray<string>`
+      over `array of const`, and `array of string` over `TArray<string>`;
+      `[C]` and `['a']` take `TArray<Char>` over `array of string` (a Char
+      value is still better for Char) and `array of Char` over `TArray<Char>`;
+      `[I]` and `[TC]` for `TC: Integer = 5` take `TArray<Integer>` over
+      `array of const`, `[nil]` and `[P]` `TArray<Pointer>`;
+    - for a set, a value of the base type itself (a Byte variable for `set of
+      Byte`, a TE variable for `set of TE`, an AnsiChar for any set of
+      characters, a Boolean variable for `set of Boolean`): above `array of
+      const` (`[B]` takes `set of Byte`, `[AC]` `set of Char`, `[BB]` `set of
+      Boolean` over it), level with the open array and the dynamic array of
+      that type (`[B]` for `set of Byte` / `array of Byte` and `set of Byte` /
+      TArray<Byte> is E2251; `[E]` for TSE / `array of TE`, TSE / TArray<TE>
+      too) - though the open array beats the dynamic one, so the set's exact
+      element has no single place on the scale;
+    - an ENUMERATION VALUE is exact for all three, constant though it is:
+      `[e1]` takes `array of TE` over `TArray<TE>`, and is E2251 for `set of
+      TE` beside either (`array of const` takes no enumeration - `E2150`,
+      6.2.6). dcc64 37.0, 2026-12-21.
+  - *`array of const` ranks every element it takes on rank 3,* just below an
+    exact match, so `array of T` beats it only when EVERY element is exact for
+    T, and loses to it as soon as one element needs a conversion.
+    - *A held constant - the open array's rank 3, `E2251` beside `array of
+      const`:* the worst element is a constant T holds without being of T
+      exactly - an integer constant for an integer type of at most 32 bits
+      that holds it (`[1]`, `[300]` for Integer and Cardinal, `[1]`, `[200]`
+      for Byte), for Int64 one beyond 32 bits, `True` for Boolean, an
+      AnsiString constant for string (`sLineBreak`, which is
+      `_AnsiStr(#13#10)`), a string or char constant, `nil` or a Pointer for
+      PChar - or a PChar for string or Pointer, a Double for Extended, an
+      instance for its ancestor class (a TComponent for `array of TObject`).
+      `[]` too, between `array of const` and any typed one.
+    - *Below it for an open array* (ranks 6, 9 and 13): an ordinal or float
+      variable widened or narrowed (a Byte for Integer, an Integer for Int64
+      or Cardinal, a Single for Double), an integer constant for Int64 when it
+      fits 32 bits, a real constant for any float type, an AnsiString variable
+      for string and a string for AnsiString, an AnsiChar for Char and a Char
+      for AnsiString, anything for Variant, `nil` for a class.
+    - So `string.Join(',', ['a', S])` calls the `array of string` overload of
+      `Join`, and `Join(',', [S, I])`, `Join(',', [S, AS])` over an AnsiString
+      `AS` and `Join(',', [S, V])` over a Variant `V` the `array of const`
+      one, declared first; `array of Variant` takes nothing from `array of
+      const` but a constructor of Variants. `S.Split([','])`, `S.Split([C])`
+      and `S.Split([Char(';'), Char('&')])` call the `array of Char` overload
+      of `Split`, `S.Split([', '])`, `S.Split([#13#10])` and
+      `S.Split([sLineBreak])` the `array of string` one.
+
+    dcc64 37.0, 2026-11-02.
+  - *A constant of a set and of a dynamic array* (ranks 4 and 5), each below
+    `array of const` and above every conversion:
+    - for a set, an integer or character constant the base's range holds, or
+      `True`: below `array of const` and the open array of that type, above
+      the dynamic array's exact constant (`[5]` takes `array of const` and
+      `array of Byte` over `set of Byte`, `set of Byte` and `set of 0..5` over
+      TArray<Byte>; `[True]` `array of Boolean` over `set of Boolean` over
+      TArray<Boolean>; `['a']` `set of AnsiChar` over TArray<AnsiChar>);
+    - for a dynamic array, an exact CONSTANT other than a string, a character
+      or an enumeration value - an integer constant T holds, `True`, a true
+      constant (`[N]`, `[N + 1]`, `[Low(Integer)]`), a class name for a class
+      reference: `[1, 2]`, `[N]`, `[N, I]` take `array of const` over
+      `TArray<Integer>`, `[True]` over `TArray<Boolean>`, `[TObject]` over
+      `TArray<TClass>`; `[1]` takes `TArray<Integer>` over `array of Int64`
+      and over `TArray<Int64>`, `[1.5]` `TArray<Extended>` over `array of
+      Double`.
+  - *The conversions* (ranks 6 to 13):
+    - *a widening* - a Byte for Integer or Int64, an Integer for Double, an
+      AnsiString for string, a descendant for its ancestor, `nil` or a Pointer
+      for a class; for a set, a variable of a subrange of the base (a TESub
+      for `set of TE`, `S5` for `set of Byte`). The open array's stands above
+      the set's, the set's above the dynamic array's: `[B]` takes `array of
+      Int64` over `TArray<Integer>`, `[CMP]` `array of TObject` over
+      `TArray<TObject>`, `[ES]` `array of TE` over `set of TE` over
+      TArray<TE>;
+    - *a conversion TO Variant,* the open array's, then the dynamic array's:
+      `[B]` takes `TArray<Integer>` over `array of Variant`, `[I]` `array of
+      Variant` over `TArray<Variant>`;
+    - *a narrowing* - for a dynamic array an Int64 or a Cardinal for Integer,
+      a Variant for any type, an Extended constant for Double or Single, a
+      string for AnsiString; for a set a wider variable (an Integer or a Word
+      for `set of Byte`, a Byte for `set of 0..5`, a TE value for `set of
+      TESub`). The dynamic array's stands above the set's, the set's above the
+      open array's: `[I64]` takes `array of Variant` over `TArray<Integer>`
+      and `TArray<Variant>` over `TArray<Integer>`; `[I64]`, `[CA]`, `[V]`
+      take `TArray<Integer>` over `array of Integer`, `[1.5]` `TArray<Double>`
+      over `array of Double`, `[V]` `TArray<string>` over `array of string`;
+      `[I]` takes TArray<Byte> over `set of Byte` over `array of Byte`, `[B]`
+      `TArray<ShortInt>` over `set of 0..5` over `array of ShortInt`, `[E]`
+      `TArray<TESub>` over `set of TESub` over `array of TESub` (the last two
+      dcc64 37.0, 2026-12-21);
+    - *a constant outside the base's range, for a set* (`[15]` for `set of
+      0..5`, `[e0]` for `set of TESub`) stands below a dynamic array's
+      conversion to Variant: `[15]` takes TArray<Byte>, `array of Int64`,
+      `TArray<Int64>`, `array of Variant` and `TArray<Variant>` over `set of
+      0..5` (dcc64 37.0, 2026-12-21); its place among the narrowings was not
+      determined. A Char for `set of Char` stands as low: `[C]` takes `array
+      of const`, `array of Variant` and `TArray<Variant>` over it (dcc64 37.0,
+      2026-12-20, 2026-12-21).
+- ⚠️ *Against a DYNAMIC-array parameter* the constructor takes exactly the
+  elements an open array of T takes (the same `E2250`, `E1012` for `[300]`
+  against Byte, `W1012` for `[5000000000]` against Integer; `TArray<TVarRec>`
+  takes none but `[]`, unlike `array of const`), each element a step BELOW the
+  open array of T's match for it, as the scale has it. Two dynamic arrays of
+  the same rank are `E2251`: `TIntDyn` beside `TArray<Integer>` for every
+  constructor they take, `[B]` for `TArray<Integer>` / `TArray<Int64>`, `[1]`
+  and `[200]` for `TArray<Integer>` / `TArray<Byte>`, `[I64]` for
+  `TArray<Integer>` / `TArray<Double>`. A range in the brackets fits no
+  dynamic array (`E2250`). dcc64 37.0, 2026-11-02.
 - ⚠️ *Against a SET parameter* (6.3.6, *Sets*; dcc64 37.0, 2026-11-06):
   - *Every set a `[...]` fits ranks the same*, so two sets of one family are
     always E2251 for it (`[e1]` for TSE / TSESub, `[5]` for `set of Byte` /
@@ -2388,43 +2535,18 @@ is ranked by its worst element.
     in the brackets (`[e1..e3]`, `['a'..'z']`) or parentheses around them
     (`([e1])`) make a set constructor no array takes.
   - *Against an array or `array of const`* a `[...]` for a set ranks by its
-    WORST element, read against the set's base type:
-    - a value of the base type itself (a Byte variable for `set of Byte`, a TE
-      variable for `set of TE`, an AnsiChar for any set of characters, a
-      Boolean variable for `set of Boolean`) is exact: above `array of const`
-      (`[B]` takes `set of Byte`, `[AC]` `set of Char`, `[BB]` `set of
-      Boolean` over it), level with the open array and the dynamic array of
-      that type (`[B]` for `set of Byte` / `array of Byte` and `set of Byte` /
-      TArray<Byte> is E2251; `[E]` for TSE / `array of TE`, TSE / TArray<TE>
-      too);
-    - an integer or character constant the base's range holds, True, an
-      enumeration value of the base type: below `array of const` and the open
-      array of that type, above the dynamic array's exact constant (`[5]`
-      takes `array of const` and `array of Byte` over `set of Byte`, `set of
-      Byte` and `set of 0..5` over TArray<Byte>; `[True]` `array of Boolean`
-      over `set of Boolean` over TArray<Boolean>; `['a']` `set of AnsiChar`
-      over TArray<AnsiChar>);
-    - anything else is a conversion: a wider or narrower variable (an Integer
-      or a Word for `set of Byte`, a Byte for `set of 0..5`, a Char for `set
-      of Char`, a TESub for `set of TE`, a TE value for `set of TESub`) or a
-      constant outside the base's range (`[15]` for `set of 0..5`). A set's
-      widening ranks below the open array's and above the dynamic array's
-      (`[ES]` takes `array of TE` over `set of TE` over TArray<TE>), its
-      narrowing below the dynamic array's and above the open array's (`[I]`
-      takes TArray<Byte> over `set of Byte` over `array of Byte`), and a
-      constant outside the range below the dynamic array's exact constant
-      (`[15]` takes TArray<Byte> over `set of 0..5`).
-
-    So a set takes some constructors of elements both it and an open array
-    fit: `set of Byte` over `array of Integer` a Byte or a Cardinal variable,
-    over `array of Byte` an Integer, a Word, a ShortInt or a SmallInt one;
+    WORST element, read against the set's base type, on the scale above. So a
+    set takes some constructors of elements both it and an open array fit:
+    `set of Byte` over `array of Integer` a Byte or a Cardinal variable, over
+    `array of Byte` an Integer, a Word, a ShortInt or a SmallInt one;
     `TSysCharSet` over `array of Char` an AnsiChar, while `['a']` and `[C]`
     take `array of Char`. Because a `[...]` ranks the same for every set it
     fits, the order is not one scale: `[B]` for `set of Byte` / `set of 0..5`
     is E2251, though the first ranks above TArray<Integer> and the second
     below it.
-  - *Anomaly:* beside `array of AnsiChar`, `[C]` for a Char C is E2250
-    although `set of Char` alone takes it.
+  - *Anomaly:* beside `array of AnsiChar` or `TArray<AnsiChar>`, `[C]` for a
+    Char C is E2250 although `set of Char` alone takes it (the dynamic array:
+    dcc64 37.0, 2026-12-21).
 - *What else a `[...]` reaches.* A record only through a `class operator
   Implicit` from a set type its elements fit (`[e1]` and `[]` for TRset =
   `Implicit(const A: TSE)`; `[1]` does not), as a user conversion: a set type,
@@ -2489,12 +2611,11 @@ SITE governs, and it can be toggled between calls in the same file):
   inline: Integer;` is `E2029 Identifier expected but 'INLINE' found` (dcc64
   37.0, 2026-11-29). It stands after the heading's `;` (before it, E1030 -
   6.5.1). It is a *hint*; the compiler may decline.
-- A method that is `virtual`, `dynamic`, `override` or a `message` method
-  cannot be `inline`: E2425 (11.1.3).
+
 - ⚠️ *What else cannot be `inline`* (dcc64 37.0, 2026-12-02), each its own
   code:
   - a virtual, dynamic, overriding or message method: `E2425 Inline
-    methods must not be virtual nor dynamic` - the binding word written
+    methods must not be virtual nor dynamic` (11.1.3) - the binding word written
     BEFORE `inline` (after it, `virtual` is no directive of the method: a
     field after methods, E2169);
   - a constructor or a destructor, a class one too: `E2442 Inline
@@ -2630,12 +2751,11 @@ SITE governs, and it can be toggled between calls in the same file):
     the outer routine needs the nested one's unit.
   - **Said for every inline routine** the compiler could expand at all: a
     recursive one, one with `try`, loops, a `var` parameter, managed
-    parameters and results, a local buffer. Not for a GENERIC one (a method
-    of a generic type, a generic method) and not for a member of a generic
-    type's instance named in a body (`FItems.Count` of a `TList<T>` field
-    asks for no `System.Generics.Collections`). `inline` is refused
-    outright for a virtual or dynamic method (`E2425`), a constructor or
-    destructor (`E2442`), an open array parameter (`E2439`), an `asm` body
+    parameters and results, a local buffer. Not for a GENERIC one (a method of
+    a generic type, a generic method) and not for a member of a generic type's
+    instance named in a body (`FItems.Count` of a `TList<T>` field asks for no
+    `System.Generics.Collections`). `inline` is refused outright for the
+    routines of the list above (`E2425`, `E2442`, `E2439`), an `asm` body
     (`E2426`), a body calling its nested routine (`E2501`) or naming an
     implementation-only symbol from an interface routine (`E2441`).
   - **`{$INLINE}` and the project's switch.** `--inline:off` (MSBuild's
@@ -2742,25 +2862,52 @@ CallDirective = CallConv | "far" | "near" | "varargs" | "overload"
 
 **Semantics & parsing notes**
 
-- All are **directives** (B.4.2). `register` is the Delphi default; `winapi` maps to
-  the platform's native API convention (`stdcall` on Win32, etc.). `fastcall` is
-  not one: `procedure P fastcall;` is `E2070 Unknown directive: 'fastcall'`
-  (dcc64 37.0).
+- All are **directives** (B.4.2). `register` is the Delphi default; `winapi`
+  maps to the platform's native API convention (`stdcall` on Win32, etc.).
+  `fastcall` is not one: `procedure P fastcall;` is `E2070 Unknown directive:
+  'fastcall'`, as after the `;` (6.1.1; dcc64 37.0).
 - ⚠️ *Where no `;` separates, only a `CallDirective` may stand* (dcc64 37.0,
-  2026-09-27): before a
-  routine heading's `;` (`function F(...): Bool stdcall;`, `procedure M
-  overload;`), in a procedural type (6.6.1) and before an anonymous method's
-  body (17.2.1). The conventions, the legacy `far` and `near`, `varargs`,
-  `export`, `assembler`, and `overload` but in an anonymous method (there dcc
-  crashes: `F2084 Internal Error: E17608`). A hint there is `E1030 Invalid
-  compiler directive` (`procedure P deprecated;`, `function F: Integer
-  inline;` alike, and `noreturn` and `unsafe`), `library` `E2029 ';' expected
-  but 'LIBRARY' found`, any other directive `E2070 Unknown directive`
-  (`procedure M virtual;`, `procedure P forward;`, `static`, `final`)
-  (dcc64 37.0, 2026-12-02). Several may run together - `function printf(Fmt: PAnsiChar):
-  Integer cdecl varargs; external 'msvcrt.dll';` - and the heading's `;` must
-  follow the run (`procedure P stdcall` + `begin` is E2029). After that `;` the
-  full directive list applies as usual.
+  2026-09-27): before a routine heading's `;` (`function F(...): Bool
+  stdcall;`, `procedure M overload;`), in a procedural type (6.6.1) and before
+  an anonymous method's body (17.2.1). The conventions, the legacy `far` and
+  `near`, `varargs`, `export`, `assembler`, and `overload` but in an anonymous
+  method (there dcc crashes: `F2084 Internal Error: E17608`). A hint there is
+  `E1030 Invalid compiler directive` (`procedure P deprecated;`, `function F:
+  Integer inline;` alike, and `noreturn`, `unsafe`, `platform`, `experimental`
+  and `local`), `library` `E2029 ';' expected but 'LIBRARY' found`, any other
+  directive `E2070 Unknown directive` (`procedure M virtual;`, `procedure P
+  forward;`, `static`, `final`, `external`, `abstract`, `delayed`, `message`)
+  (dcc64 37.0, 2026-12-02, 2026-12-20). Several may run together - `function
+  printf(Fmt: PAnsiChar): Integer cdecl varargs; external 'msvcrt.dll';` - and
+  the heading's `;` must follow the run (`procedure P stdcall` + `begin` is
+  E2029). After that `;` the full directive list applies as usual.
+- ⚠️ *`forward` and an `external` clause CLOSE the signature* - the umbrella
+  production takes any run of directives, and dcc refuses some after these two
+  (dcc64 37.0, 2026-12-20, 2026-12-21, each heading compiled alone):
+  - *Inside the `external` clause,* before its `;`, nothing but its own
+    clauses (6.7.1) may follow: `procedure E; external 'a.dll' stdcall;` is
+    `E2070 Unknown directive: 'stdcall'`, a hint there too (`'deprecated'`) -
+    `inline` alone compiles (`external 'a.dll' inline;`).
+  - *After `forward;` or `external ...;`* the heading is a declaration made,
+    and what would change its signature is `E2037 Declaration of 'E' differs
+    from previous declaration`: a calling convention other than the one it has
+    (`forward; stdcall;`, `forward; cdecl;`, `external 'a.dll'; stdcall;`;
+    `forward; register;` and `stdcall; forward; stdcall;` compile), `varargs`
+    after an `external` clause (`external 'a.dll'; cdecl; varargs;`, while
+    `cdecl; external 'a.dll'; varargs;` compiles), and `noreturn` after an
+    `external` clause (after `forward;` it compiles, 6.8). After `forward;`
+    stand `deprecated`, `platform`, `inline`, `overload`, `local`,
+    `assembler`, `export`, `near` and `varargs`; after an `external` clause
+    `deprecated`, `overload` and `inline` (the others not probed).
+  - *The two together:* `forward; external 'a.dll';` compiles - the clause
+    completes the forward (6.7.1) - while `external 'a.dll'; forward;` is
+    `E2004 Identifier redeclared: 'E'` with `E2065`, and `forward; forward;`
+    E2004.
+  - *`local`* is a directive of the list, accepted after the heading's `;`
+    (`procedure E; local;`); `experimental` stands there as a hint (2.5.2),
+    `unsafe` is `E1030 Invalid compiler directive: 'UNSAFE'`, and `library` is
+    no directive of a routine: `procedure D; library;` is `E2029 Declaration
+    expected but 'LIBRARY' found` (B.12).
 - Several conventions may be written - `procedure cdecl register begin ...
   end`, `procedure of object stdcall; cdecl` - and the LAST one is the
   routine's or the type's: assignment compatibility follows it (`E2009
@@ -2832,20 +2979,12 @@ type
   pointer** (`of object` = code + `Self`, 8/16 bytes), and a **reference** (an
   interface-backed closure that can capture locals). The kind is part of the
   type: assignment compatibility differs across them.
-- ⚠️ *A routine's name where a value is due* (dcc32 37.0, 2026-12-11):
-  - a function named alone is called with no arguments, so one that
-    requires some is `E2035 Not enough actual parameters` - for any target
-    but a procedural one (`N := Tw`, `S := Tw`, a Variant, a Pointer, `Tw +
-    1`, `Tw > 0`); `F := Tw` for a matching procedural `F` takes its
-    address, and a function whose parameters all have defaults is called;
-  - a procedure CALLED where a value is due is `E2010 Incompatible types:
-    'Integer' and 'procedure, untyped pointer or untyped parameter'`,
-    naming the target's type (`N := Pr(1)`; a Variant or a Pointer target
-    too);
-  - parentheses after a variable, a parameter, a field or a constant of a
-    type that is not procedural call nothing: `N(1)`, `N()`, `S(1)`, `K(1)`,
-    `V(1)` for a Variant, a record, a set or a pointer - as a statement or
-    a value - are `E2066 Missing operator or semicolon`.
+- *Parentheses after a value that is not procedural call nothing:* after a
+  variable, a parameter, a field or a constant of such a type - `N(1)`, `N()`,
+  `S(1)`, `K(1)`, `V(1)` for a Variant, a record, a set or a pointer -, as a
+  statement or a value, they are `E2066 Missing operator or semicolon`. A
+  routine's name where a value is due is called, with or without them (the
+  note on the name alone, below). dcc32 37.0, 2026-12-11.
 - ⚠️ *Compatibility is by signature and kind, not by name.* A routine, a
   method or a procedural value goes to a procedural type whose signature
   matches its own: the same number of parameters, each of the same mode and
@@ -2861,26 +3000,42 @@ type
   its signature, never the reverse (17.1.1). A `var` parameter wants the
   identical type (E2033). The ranking among them for an overloaded call is
   6.3.6 (*Procedural values*). dcc64 37.0, 2026-11-06.
-  - *Which row a mismatch gives* - the checks run in one order and the
-    first that fails is the row, at the assignment's or the argument's line
-    (a typed constant's value alike: `const C: procedure = Pr` for a
-    `Pr(X: Integer)` is E2009 'Parameter lists differ', dcc64 37.0,
-    2026-12-16):
-    1. the RESULT: a function for a procedure type, a procedure for a
-       function type, or two results not identical are `E2010` naming the two
-       results, with `'procedure, untyped pointer or untyped parameter'` for a
+  - *Which row a mismatch gives* - the checks run in one order and the first
+    that fails is the row, at the assignment's or the argument's line (a typed
+    constant's value alike: `const C: procedure = Pr` for a `Pr(X: Integer)`
+    is E2009 'Parameter lists differ', dcc64 37.0, 2026-12-16):
+    1. the CONVENTION: `E2009 'Calling conventions differ'`;
+    2. the RESULT: a function for a procedure type, a procedure for a function
+       type, or two results not identical are `E2010` naming the two results,
+       with `'procedure, untyped pointer or untyped parameter'` for a
        procedure's none (`FP := P0` is `E2010 Incompatible types: 'Integer'
        and 'procedure, untyped pointer or untyped parameter'`, `PP := F0` the
        reverse, `FS := FI` `'string' and 'Integer'`);
-    2. the KIND: `E2009 'method pointer and regular procedure'` for a plain
+    3. the KIND: `E2009 'method pointer and regular procedure'` for a plain
        value to `of object`, `'regular procedure and method pointer'` the
        other way;
-    3. the CONVENTION: `E2009 'Calling conventions differ'`;
-    4. the parameter COUNT and MODES: `E2009 'Parameter lists differ'`;
-    5. the first parameter of another TYPE: `E2010` naming the target's
-       parameter type and the value's (`'Integer' and 'string'`).
-    A result mismatch so wins over a list of another length, and two lists
-    of one length and mode name their first differing pair. An INSTANCE
+    4. the parameters, pair by pair in their order, and in a pair the MODE
+       before the type: another mode is `E2009 'Parameter lists differ'`,
+       another type `E2010` naming the target's parameter type and the value's
+       (`'Integer' and 'string'`);
+    5. the COUNT, when every pair the two lists share has matched: `E2009
+       'Parameter lists differ'`.
+
+    So `P := O.MF` for a `stdcall` function method and a plain register
+    procedure type is 'Calling conventions differ', and with the conventions
+    alike the E2010 of the two results; `P := O.M2` for a method of two
+    parameters 'regular procedure and method pointer'; `PSv := PS2` for
+    `procedure(A: Integer)` and `PS2(A, B: string)` is `E2010 'Integer' and
+    'string'`, not the count's row, while `P := Q1` for `Q1(A: Integer; B:
+    string)` is 'Parameter lists differ'; for a target `procedure(A, B:
+    Integer)`, `Q2(var A: Integer; B: string)` is 'Parameter lists differ' and
+    `Q3(A: string; var B: Integer)` the E2010; `P := Q5` for `Q5(const A:
+    string)` and `P := Q7` for `Q7(var A: string)` are 'Parameter lists
+    differ'. A procedural variable as the value, an argument for a procedural
+    parameter and an `of object` pair alike (`P := Ps`, `TakeP(Ps)`, `M :=
+    O.MS`). dcc64 / dcc32 37.0, 2026-12-20; dcc64 37.0, 2026-12-21.
+
+    An INSTANCE
     method named through its TYPE is a plain routine without its `Self`:
     to an `of object` or a `reference to` target of its own parameter
     list it is `E2010 '<target>' and 'Procedure'` (`PM := TC.M` is
@@ -2912,63 +3067,92 @@ type
     procedural type join them (`P := @P0` is `E2010 'Procedure' and
     'Pointer'`) and a Pointer and a class reference still take it. `Addr(P0)`
     is untyped under both. dcc64 37.0, 2026-12-16.
-  - *A target that is not procedural* calls the value (the note below): a
-    procedure named, or a variable of a procedure type, leaves nothing and is
-    `E2010 '<target>' and 'procedure, untyped pointer or untyped
-    parameter'` - `I := P0`, `P := PV` for a `Pointer`, `O := P0` for a
-    `TObject`, `S := C.M` for a string; `P := @P0` takes the address. A
-    procedure needing an argument is `E2035`; a function is called and its
-    result judged (`P := FV` for a function variable returning Integer is
-    `'Pointer' and 'Integer'`). Probes `I := P0; FP := P0; PP := F0; FS :=
-    FI; P2 := P1; PM := P0; P := PV; PM := TC.M`, dcc64 37.0, 2026-12-11.
-    Every parameterless function kind alike - plain, `of object`, `reference
-    to` - a field's too, and an interface target is no exception, though a
-    `reference to` type is an interface: `Cb := Fn` with `Fn: reference to
-    function: Integer` is `E2010 'IMyCallback' and 'Integer'`, `II := Fn`
-    'IInterface' and 'Integer', `S := R.F` 'string' and 'Integer'; `V := FP`
-    for a Variant compiles (dcc64 37.0, 2026-12-18).
-- ⚠️ *The NAME of a routine or of a procedural value in a value position CALLS
-  it,* when no argument is due - the classic Pascal rule, and the one that
-  decides what `.Member` after it means. With `ValueFunc: TFunc<IValue>` (that
-  is, `reference to function: IValue`), `ValueFunc.GetValue` means
-  `ValueFunc().GetValue`, so `GetValue` is IValue's member and not the
-  closure's. `@ValueFunc` is how the value itself is named instead.
-  - *A value position* is every place the name can only be CALLED: a member
-    qualifier, a `with` target, an inline initializer, a call statement (`G;`,
-    `Obj.M;`, `TFoo.L;`, a procedural variable's `V;`), an operand of an
-    operator (`C.F + H`, `H = 0` - two function names compare their results),
-    the value of an assignment (`I := H`, `Result := TFoo.Create`), an
-    argument for a parameter that is not procedural (`TakeI(H)` with `TakeI(A:
-    Integer)`). A PROCEDURAL target takes the routine as a value instead (`P
-    := G`, `TakeP(G)`). dcc64 37.0, 2026-11-14.
-  - *A value that needs arguments* there is a call missing them: `E2035
-    Not enough actual parameters`, at the name. So for a variable, a
-    field, a parameter or a property of a procedural type whose first
-    parameter has no default (`N: TNotifyEvent`, `P: procedure(X:
-    Integer)`, `OnQuery: function(Sender: TObject): Boolean of object`):
-    the statement `N;` / `A.OnClick;`, every operand (`N is TObject`, `P
-    = nil`, `A.OnClick = nil`, `A.OnQuery = True`, `not A.OnQuery`), the
-    value of an assignment to anything that is not procedural (`B :=
-    A.OnQuery`, `I := P`, `Ptr := N` for a Pointer, `V := N` for a
-    Variant) and an argument of `Writeln`. Its value is read - no row - by
-    an assignment to a procedural or `reference to` type (`N2 :=
-    A.OnClick`, `R := A.OnClick`), by `Assigned`, `@` and an argument for
-    a procedural or an untyped parameter. A constructor named through its
+  - *A target that is not procedural* calls the value, and judges its result
+    (the note below).
+- ⚠️ *A routine's name with no argument list, and a value of a procedural
+  type, is CALLED with no arguments wherever a value is READ* (this note owns
+  the rule) - the classic Pascal rule, and the one that decides what `.Member`
+  after it means. With `ValueFunc: TFunc<IValue>` (that is, `reference to
+  function: IValue`), `ValueFunc.GetValue` means `ValueFunc().GetValue`, so
+  `GetValue` is IValue's member and not the closure's. `@ValueFunc` is how the
+  value itself is named instead.
+  - *Where it is called* - every position that reads a value: a call statement
+    (`G;`, `Obj.M;`, `TFoo.L;`, a procedural variable's `V;`), a member
+    qualifier, a `with` target, an inline initializer, an operand of an
+    operator (`C.F + H`, `-G`, `not FB`, `G in [1, 2]`, `H = 0` - two function
+    names compare their results, and `G = G2` of two variables calls both),
+    the value of an assignment to anything that is not procedural (`I := H`,
+    `Result := TFoo.Create`), an argument for a parameter that is not
+    procedural (`TakeI(H)` with `TakeI(A: Integer)`), an intrinsic's argument
+    (`Ord(G)`, `Abs(G)`, `Length(FS)`, `Inc(I, G)`, `SetLength(D, G)`,
+    `Copy(FS, G, RI)`, `Str(G, S)`), an element of a `[...]`, what an index or
+    a `^` applies to (`FS[1]`, `FA[0]`, `FP^.X`) and the operand of a cast to
+    a type that is not procedural - `Integer(G)`, `Pointer(G)` and
+    `NativeInt(G)` cast the RESULT (dcc64 37.0, 2026-11-14, 2026-12-20;
+    counted calls 2026-12-21). The value a statement reads is one too: the
+    condition of an `if`, a `while`, a `repeat` and an if-expression, the
+    selector of a `case`, both bounds of a `for`, an index (and a
+    parenthesized operand, a set element, the left side of `in`). With
+    `function Ex: Boolean; overload; virtual;` and `function Ex(P: Integer):
+    Boolean; overload; virtual;` in TBase and only `function Ex(P: Integer):
+    Boolean; override;` in TDer, `if D.Ex then`, `while D.Ex do`, `repeat
+    until D.Ex` and `I := if D.Ex then 1 else 2` each run TBase's
+    parameterless `Ex` for a `D: TDer`; the same with an Integer pair `Num`
+    for `case D.Num of`, `for I := D.Num to D.Num`, `A[D.Num]`, `(D.Num)`,
+    `[D.Num]` and `D.Num in S` (a VCL dialog's `if Dlg.Execute then`, where
+    the class overrides `Execute(ParentWnd: HWND)` alone, is the shape). A
+    traced run, dcc64 37.0, 2026-11-30.
+  - *Where it is NOT called* - the whole list (dcc64 37.0, 2026-12-21, a
+    counted run per position):
+    - a PROCEDURAL target takes the routine or the value itself, by its
+      signature (the note above): an assignment to a procedural or `reference
+      to` type (`P := G`, `N2 := A.OnClick`, `R := A.OnClick`), an argument
+      for a procedural parameter (`TakeP(G)`), a typed constant's value, a
+      cast to a procedural type (`TFI(G)`); an overloaded name selects by the
+      target (6.3.3);
+    - under `@` and `Addr` (4.8) and in `Assigned` - of a variable;
+      `Assigned(GI)` of a routine's name is `E2036 Variable required`;
+    - as an argument for an UNTYPED parameter: a procedural variable is passed
+      itself; a routine's name passes the routine in the address family of
+      4.14 - an untyped `const`, as under `@` (6.2.7; the source of `Move` and
+      the buffer of `BlockWrite` alike, 4.14) - and for an untyped `var` it is
+      the call, whose value is E2197;
+    - in `NameOf`;
+    - an intrinsic that reads only its operand's TYPE evaluates nothing, and
+      the type it reads is the call's RESULT's: `SizeOf(G)` for a `G:
+      function: Integer` is 4, not a pointer's size, and `High(G)` is
+      `High(Integer)`.
+  - *A value that needs arguments* is, where it would be called, a call
+    missing them: `E2035 Not enough actual parameters`, at the name. So for a
+    function requiring some (`N := Tw`, `S := Tw`, a Variant or a Pointer
+    target, `Tw + 1`, `Tw > 0`; `F := Tw` for a matching procedural `F` takes
+    its address) and for a variable, a field, a parameter or a property of a
+    procedural type whose first parameter has no default (`N: TNotifyEvent`,
+    `P: procedure(X: Integer)`, `OnQuery: function(Sender: TObject): Boolean
+    of object`): the statement `N;` / `A.OnClick;`, every operand (`N is
+    TObject`, `P = nil`, `A.OnClick = nil`, `A.OnQuery = True`, `not
+    A.OnQuery`), the value of an assignment to anything that is not procedural
+    (`B := A.OnQuery`, `I := P`, `Ptr := N` for a Pointer, `V := N` for a
+    Variant) and an argument of `Writeln`. A constructor named through its
     type gives a value as a function does: `R := TR.Create` and `C :=
-    TC.Create` for `Create(A: Integer)` are E2035, as `TR.Create;` is.
-    dcc64 37.0, 2026-12-16.
-  - *The value a statement reads* is one too: the condition of an `if`, a
-    `while`, a `repeat` and an if-expression, the selector of a `case`, both
-    bounds of a `for`, an index (and a parenthesized operand, a set element,
-    the left side of `in`). With `function Ex: Boolean; overload; virtual;`
-    and `function Ex(P: Integer): Boolean; overload; virtual;` in TBase and
-    only `function Ex(P: Integer): Boolean; override;` in TDer, `if D.Ex
-    then`, `while D.Ex do`, `repeat until D.Ex` and `I := if D.Ex then 1 else
-    2` each run TBase's parameterless `Ex` for a `D: TDer`; the same with an
-    Integer pair `Num` for `case D.Num of`, `for I := D.Num to D.Num`,
-    `A[D.Num]`, `(D.Num)`, `[D.Num]` and `D.Num in S` (a VCL dialog's `if
-    Dlg.Execute then`, where the class overrides `Execute(ParentWnd: HWND)`
-    alone, is the shape). A traced run, dcc64 37.0, 2026-11-30.
+    TC.Create` for `Create(A: Integer)` are E2035, as `TR.Create;` is. dcc32
+    37.0, 2026-12-11; dcc64 37.0, 2026-12-16.
+  - *A procedure has no value to give:* named, or as a variable of a procedure
+    type, where a value is read it is called and leaves nothing - `E2010
+    '<target>' and 'procedure, untyped pointer or untyped parameter'`, naming
+    the target's type: `I := P0`, `P := PV` for a `Pointer`, `O := P0` for a
+    `TObject`, `S := C.M` for a string, and with its arguments written `N :=
+    Pr(1)` (a Variant or a Pointer target too); `P := @P0` takes the address.
+    A procedure needing an argument is `E2035`.
+    A function is called and its result judged (`P := FV` for a function
+    variable returning Integer is `'Pointer' and 'Integer'`). Probes `I := P0;
+    FP := P0; PP := F0; FS := FI; P2 := P1; PM := P0; P := PV; PM := TC.M`,
+    dcc64 37.0, 2026-12-11. Every parameterless function kind alike - plain,
+    `of object`, `reference to` - a field's too, and an interface target is no
+    exception, though a `reference to` type is an interface: `Cb := Fn` with
+    `Fn: reference to function: Integer` is `E2010 'IMyCallback' and
+    'Integer'`, `II := Fn` 'IInterface' and 'Integer', `S := R.F` 'string' and
+    'Integer'; `V := FP` for a Variant compiles (dcc64 37.0, 2026-12-18).
   - *An OVERLOADED name* there is a call with no arguments of its set: the
     overload callable without arguments, found as for any call. The rule is
     6.3.3's, with the errors of a name that has nothing so callable (`E2035`,
@@ -3106,29 +3290,27 @@ function MessageBox(hWnd: HWND; lpText, lpCaption: PChar; uType: UINT): Integer;
   `delayed` is `W1002 Symbol 'DELAYED' is specific to a platform` at its
   word; `{$WARN SYMBOL_PLATFORM OFF}` silences both, and a `name` clause
   says nothing (dcc64 37.0, 2026-11-29, 2026-12-02).
-- *Each clause once:* a second `name` or `index` (`external 'a.dll' name
-  'Q' name 'R'`) is `E1030 Invalid compiler directive: 'EXTERNAL'`
-  (dcc64 37.0, 2026-12-15).
+
 - `dependency` (directive) lists additional libraries the import needs at link
   time - used mainly by the mobile/posix toolchains (`external libc name
   'dlopen' dependency 'dl'`).
 - *Clauses:* `name` and `index` may both be given, and the clauses may come in
   ANY order - `external 'k' index 3 name 'Q'`, `external 'k' delayed name 'Q'`
   and `external 'k' name 'Q' delayed` all compile. Each clause is accepted
-  ONCE: a repeated `name`, `index` or `delayed` is E1030. The library
-  expression is the first expression after `external` unless that word is
-  `name`: `external name 'Q'` has no library (it parses; E2065 is the separate
-  "unsatisfied forward or external declaration"), while `external index 3` and
-  `external delayed` read `index` / `delayed` as the library's EXPRESSION - an
-  undeclared identifier, E2003. `dependency` is accepted by the non-Windows
-  compilers only (Win64: `external 'a.dll' dependency 'b.dll'` is
-  `E2070 Unknown directive: 'dependency'` and `E2029 Declaration expected
-  but string constant found` at the value, the rest of the heading skipped - dcc64 37.0,
-  2026-12-18) and
-  `delayed` by the Windows
-  ones only (the Android and macOS compilers: E2070); a list of values follows
-  `dependency`, comma-separated, before or after `name`. dcc64 37.0 and the
-  Android / macOS compilers.
+  ONCE: a repeated `name`, `index` or `delayed` (`external 'a.dll' name 'Q'
+  name 'R'`) is `E1030 Invalid compiler directive: 'EXTERNAL'` (dcc64 37.0,
+  2026-12-15). The library expression is the first expression after `external`
+  unless that word is `name`: `external name 'Q'` has no library (it parses;
+  the E2065 of the note above is a separate matter), while `external index 3`
+  and `external delayed` read `index` / `delayed` as the library's EXPRESSION
+  - an undeclared identifier, E2003. `dependency` is accepted by the
+  non-Windows compilers only (Win64: `external 'a.dll' dependency 'b.dll'` is
+  `E2070 Unknown directive: 'dependency'` and `E2029 Declaration expected but
+  string constant found` at the value, the rest of the heading skipped as B.12
+  has it - dcc64 37.0, 2026-12-18) and `delayed` by the Windows ones only (the
+  Android and macOS compilers: E2070); a list of values follows `dependency`,
+  comma-separated, before or after `name`. dcc64 37.0 and the Android / macOS
+  compilers.
 - ⚠️ *`external` may COMPLETE a declaration.* An interface-section routine is
   completed in the implementation by a header carrying `external` - the shape
   of every DLL import unit - and so is a class's method: `function TFoo.Bar(A:
@@ -3177,16 +3359,16 @@ procedure Fatal(const Msg: string); noreturn;
   checked: a `procedure Bad; noreturn;` whose body is empty, and so returns,
   compiles without a diagnostic, and a FUNCTION may carry it too. dcc64 37.0,
   2026-10-30.
-- ⚠️ *Where it stands* (dcc64 37.0, 2026-11-29): after the heading's `;`,
-  as any directive of the list - on a routine, a method (with `virtual`,
-  with `class ... static`, in an interface), before or after `forward`, on
-  the completion alone when the `forward` lacks it, and written twice
-  (`noreturn; noreturn;` compiles). It is no `CallDirective` (6.5.1):
-  before the heading's `;` it is `E1030 Invalid compiler directive:
-  'NORETURN'` (`procedure X noreturn;`), and so in a procedural type (`var
-  V: procedure noreturn;`) and before an anonymous method's body
-  (`procedure noreturn begin ... end`); a procedural type takes it after
-  its `;` neither (`TN = procedure; noreturn;` is E2029).
+- ⚠️ *Where it stands* (dcc64 37.0, 2026-11-29): after the heading's `;`, as
+  any directive of the list - on a routine, a method (with `virtual`, with
+  `class ... static`, in an interface), before or after `forward` (after an
+  `external` clause's `;` it is E2037 - 6.5.1), on the completion alone when
+  the `forward` lacks it, and written twice (`noreturn; noreturn;` compiles).
+  It is no `CallDirective` (6.5.1): before the heading's `;` it is `E1030
+  Invalid compiler directive: 'NORETURN'` (`procedure X noreturn;`), and so in
+  a procedural type (`var V: procedure noreturn;`) and before an anonymous
+  method's body (`procedure noreturn begin ... end`); a procedural type takes
+  it after its `;` neither (`TN = procedure; noreturn;` is E2029).
 - *What carries the mark is the declaration the call names:* a call through
   a procedural variable holding a `noreturn` routine is read as returning
   (W1035 after it), and so is a call of an `override` that does not repeat
@@ -3230,23 +3412,23 @@ begin Inner; end;
 - Two sibling nested routines that call each other need a `forward`, which
   a routine's own declarations take as a unit's do (6.1.2).
 - ⚠️ *A nested routine is no value of a plain procedural type:* `G := Inner`
-  with `G: procedure` and `Take(Inner)` against `Take(P: TP)` are `E2094
-  Local procedure/function 'Inner' assigned to procedure variable`. A
-  `reference to` type does not take it either - `R := Inner` with `R:
-  TProc` and `TakeR(Inner)` are `E2555 Cannot capture symbol 'Inner'` (17.3.1).
-  One door stays open: `@Inner` is
-  accepted even for the plain type (`G := @Inner`, `Take(@Inner)`, `Ptr :=
-  @Inner` compile without a diagnostic). dcc64 37.0, 2026-10-30.
-  The same E2094 for a nested FUNCTION against a function type (`F := NF`
-  with `F: function: Integer`). A nested function whose RESULT is the
-  procedure type is no candidate (`G := InnerF` with `function InnerF: TP`
-  is `E2010 Incompatible types: 'procedure, untyped pointer or untyped
-  parameter' and 'TP'`), and against an `of object` type a nested routine
-  is `E2009 Incompatible types: 'method pointer and regular procedure'`.
-  Each E2094 is reported (two routines, two rows); an E2555 is not
-  reported once an E2094 stands before it (the same `R := Inner` with
-  `R: TProc` alone is E2555).
-  dcc64 37.0, 2026-11-21.
+  with `G: procedure` and `Take(Inner)` against `Take(P: TP)` are `E2094 Local
+  procedure/function 'Inner' assigned to procedure variable`. A `reference to`
+  type does not take it either - `R := Inner` with `R: TProc` and
+  `TakeR(Inner)` are `E2555 Cannot capture symbol 'Inner'` (this note owns the
+  rule; what else is E2555 and where the message stands: 17.3.1). One door
+  stays open: `@Inner` is accepted even for the plain type (`G := @Inner`,
+  `Take(@Inner)`, `Ptr := @Inner` compile without a diagnostic). dcc64 37.0,
+  2026-10-30. The same E2094 for a nested FUNCTION against a function type (`F
+  := NF` with `F: function: Integer`). A nested function whose RESULT is the
+  procedure type is no candidate (`G := InnerF` with `function InnerF: TP` is
+  `E2010 Incompatible types: 'procedure, untyped pointer or untyped parameter'
+  and 'TP'`), and against an `of object` type a nested routine is `E2009
+  Incompatible types: 'method pointer and regular procedure'`. Each E2094 is
+  reported (two routines, two rows); the E2555 is one of the messages 1.3.6
+  lists as not said once the compile has counted an error, so it is missing
+  after an E2094 (the same `R := Inner` with `R: TProc` alone is E2555). dcc64
+  37.0, 2026-11-21.
 - ⚠️ *A deprecated FIRST overload of a nested set warns at every call of
   the set.* With nested `N(A, B: IFoo); overload; deprecated 'X';` declared
   before nested `N(const A, B: string); overload;`, `N(S, S)` runs the

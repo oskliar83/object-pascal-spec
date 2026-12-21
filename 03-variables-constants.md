@@ -13,9 +13,8 @@ B](B-lexical-grammar.md).
 VarSection = "var" VarDecl { VarDecl }
            | "threadvar" ThreadVarDecl { ThreadVarDecl } ;
 VarDecl    = IdentList ":" TypeRef VarTail ";" ;
-VarTail    = [ HintDirectives ] [ "=" TypedConstValue ]   (* hint before the value ...  *)
-           | "=" TypedConstValue HintDirectives           (* ... or after it, not both *)
-           | "absolute" QualifiedIdent ;                  (* overlay - a variable, 3.1.4; no hint *)
+VarTail    = [ HintDirectives ] [ "=" TypedConstValue [ HintDirectives ] ]   (* hints before the value, after it, or both *)
+           | "absolute" AbsoluteTarget ;                  (* overlay, 3.1.4; no hint *)
 ThreadVarDecl = IdentList ":" TypeRef [ HintDirectives ] ";" ;   (* no value, no absolute - 3.1.5 *)
 
 ConstSection  = "const" ConstDecl { ConstDecl }
@@ -37,9 +36,13 @@ A hint directive on a variable or a constant comes BEFORE the declaration's
 deprecated 'y';` and a resourcestring `S1 = 'a' deprecated;`. After the
 `;` a hint word starts the next declaration: `var W: Integer = 5;
 deprecated;` is `E2029 ',' or ':' expected but ';' found`, `const K = 5;
-platform;` is `E2029 '=' expected but ';' found`. Refused too: a hint both
-before and after a variable's value (`Integer deprecated = 6 deprecated` -
-`E1030 Invalid compiler directive: 'DEPRECATED'`), a hint before `absolute`
+platform;` is `E2029 '=' expected but ';' found`. A variable takes hints
+on both sides of its value at once - `W: Integer platform = 6 deprecated;`,
+`deprecated = 6 platform`, `platform = 6 platform`, `platform library = 6
+experimental` compile - and only `deprecated` written twice is refused, as
+everywhere (`Integer deprecated = 6 deprecated` - `E1030 Invalid compiler
+directive: 'DEPRECATED'`, 2.5.2; dcc64 37.0, 2026-12-20). Refused too: a
+hint before `absolute`
 (`E1030 Invalid compiler directive: 'absolute'`) or after `absolute X`
 (`E2029 ';' expected but identifier 'deprecated' found`), and a hint
 between a typed constant's type and its `=` (`E2029 '=' expected but
@@ -119,10 +122,14 @@ var
 - The initializer must be a **constant expression**, or for a structured
   type the aggregate of them - the value forms are a typed constant's, type
   by type, with the same errors (3.2.2, which owns the table).
-- ⚠️ Only one identifier may be initialized - `var A, B: Integer = 0;` is
-  `E2196 Cannot initialize multiple variables` (dcc64 37.0). A routine's
+- ⚠️ *Who may not be initialized* - this note owns the three errors. Only
+  one identifier may be initialized - `var A, B: Integer = 0;` is
+  `E2196 Cannot initialize multiple variables` (dcc64 37.0), an inline
+  `var X, Y := 5;` alike (3.1.3). A routine's
   local `var` section takes no initializer at all, for one name as for several:
-  `E2195 Cannot initialize local variables`. Both rows stand at the value's
+  `E2195 Cannot initialize local variables`. A `threadvar` takes none:
+  `E2194 Cannot initialize thread local variables` (3.1.5). Both rows of
+  a `var` section stand at the value's
   first token (`var A, B: Integer = 0;` - E2196 at the `0`; `procedure P; var V:
   Integer = 5;` - E2195 at the `5`). A value that is no single token runs
   on: dcc reads the next line's names into it (`E2066`, `E2014` on the
@@ -202,9 +209,8 @@ end;
   no value `E2029 '=' expected but ';' found` (dcc64 37.0, 2026-12-11).
 - ⚠️ *Only one name may be initialized:* `var X, Y := 5;` is `E2196 Cannot
   initialize multiple variables` (dcc 37.0), and so is the typed
-  `var X, Y: Integer := 5;` (dcc64 37.0), the row at the `:=`. A type or an initializer is
-  required: `var X;` is `E2029 ':' expected but ';' found`. An inline `const`
-  declares ONE name: `const A, B = 5;` is `E2029 '=' expected but ',' found`.
+  `var X, Y: Integer := 5;` (dcc64 37.0), the row at the `:=` (3.1.2 owns
+  the error). An inline `const` declares ONE name (the grammar above).
 - ⚠️ *The `:` slot takes full structural type syntax, not just named type
   references:* `var A: array[0..1] of Byte;` and `var S: set of Byte;` both
   compile inside a `begin`/`end` block (dcc64, 2026-08). The `TypeRef`
@@ -234,7 +240,47 @@ end;
   (3.2.1); `const C = 'a'` a Char; `const R = 1.5` a Currency under dcc64
   and an Extended under dcc32. dcc64 / dcc32 37.0, 2026-11-29.
 - *Type inference:* with `:=` and no `: TypeRef`, the type is the static type of the
-  initializer expression. `var X := 1` ⇒ `Integer`.
+  initializer expression - but for an integer, a real and a literal, whose
+  rules are the next notes. `var X := 1` ⇒ `Integer`.
+- ⚠️ *What an INTEGER initializer infers* - four cases, the first that
+  fits (dcc64 37.0, 2026-12-20 and 2026-12-21; dcc32 the same):
+  1. *A constant whose own type is Cardinal, Int64 or UInt64* - by its
+     value or by a cast (2.2.1, 4.2.1) - keeps it: `2147483648`,
+     `Cardinal(100000)` a Cardinal, `4294967296`, `Int64(5) + 1` an Int64
+     (the literals are listed below).
+  2. *A constant from 65536 to 2147483647, and `SizeOf(...)` whatever its
+     value,* infers an ANONYMOUS SUBRANGE `0..2147483647`, not Integer:
+     `65536`, `$10000`, `2147483647`, `(100000)`, `+100000`, a named `K =
+     100000`, a fold of that value however its operands are typed (`65535
+     + 1`, `1073741824 + 0`, `High(Integer) - 1`, `High(Word) + 1`,
+     `Integer(100000) + 0`, `Cardinal(100000) + 1`, `Succ(100000)`,
+     `Ord(100000)`, `Length('abc') + 100000`, `KS * 100000`),
+     `SizeOf(Integer)` and a constant named from it (`KSz =
+     SizeOf(Integer)`). An inline `const E = 100000` is of it too, and so
+     is a variable inferred from E. Unless a cast or an intrinsic standing
+     ALONE fixes Integer: `Integer(100000)`, `High(Integer)`, `MaxInt`,
+     `Abs(-100000)` are Integers.
+  3. *Every other integer constant is an Integer* - a value up to 65535
+     (`65535`, `65536 - 1`, `KS + 0`, `SizeOf(Integer) * 1`, `SizeOf(B) +
+     1`), a negative one (`-65536`, `-2147483647`), `Length('abc')`,
+     `Ord('a')`, `Default(Integer)`, `Low(TSub)`, and a constant typed
+     narrower than Integer (`Word(40000)`, `Word(5)` - the next note).
+  4. *A value that is no constant keeps its static type,* an operator's
+     being what 4.2.1 computes with the range 2.6.3 reads: `-B`, `B - B`,
+     `Succ(B)` and `High(B)` of a Byte are Integers, `B and W` and
+     `Hi(W)` Words, `not B` and `Ord(B)` Bytes, `Trunc(D)` an Int64 - and
+     `B + B`, `B * 2`, `B + 1`, `B + 100000`, `B div 2`, `B shl 2` and `W
+     * W`, whose values cannot be negative, the anonymous `0..2147483647`
+     of case 2.
+
+  The anonymous subrange is a 4-byte type of its own: `Low(X)` is 0,
+  `High(X)` 2147483647, `X := -1` is `E1012`, a `var A: Integer` parameter
+  refuses X (`E2033 ...: Integer and signed 32-bit integer`, 2.6.4), and
+  TypeInfo names it `:2`; `Inc(X, -200000)` and `X := X - 200000` compile,
+  `X.ToString` compiles, and among `F(Integer)`, `F(Cardinal)` and
+  `F(Int64)` X takes `F(Integer)`. So `var b := 65536; b := -1;` is an
+  error where `var a := 65535; a := -1;` compiles. A `for var` counter:
+  5.5.1; generic inference from such a value: 16.5.1.
 - ⚠️ *An integer CONSTANT narrower than Integer infers an Integer.* A
   typecast of a constant, `Low` / `High` of a type, a subrange cast, an
   operator over them and a true constant typed so (3.2.1) all fix a type of
@@ -264,8 +310,10 @@ end;
 - ⚠️ *What a LITERAL initializer infers* (dcc32 and dcc64 37.0):
   - an integer literal takes the first type of the integer ladder (2.2.1)
     from `Integer` on - `Integer`, `Cardinal`, `Int64`, `UInt64` - that
-    holds its value **after the sign is applied**: `2147483647`
-    ⇒ Integer, `2147483648` and `$FFFFFFFF` ⇒ Cardinal, `4294967296` ⇒ Int64,
+    holds its value **after the sign is applied**, the Integer step being
+    the Integer or the anonymous `0..2147483647` of the note above
+    (`65536` to `2147483647`): `2147483648` and `$FFFFFFFF` ⇒ Cardinal,
+    `4294967296` ⇒ Int64,
     `18446744073709551615` ⇒ UInt64; `-2147483648` ⇒ Integer,
     `-2147483649` ⇒ Int64. Anything above `High(Int64)` is UInt64 in every
     radix: `9223372036854775808`, `$8000000000000000` and a binary 2^63 ⇒
@@ -374,8 +422,7 @@ end;
   and `var X := AnsiString('a')` are AnsiStrings, `var X := KAC` and `var X
   := #$E9` AnsiChars, `var X := #$7F` and `var X := #$00E9` Chars (seen
   through 7.3.2's W1057 / W1058 at `U := X`, `A := X`). dcc64 and dcc32
-  37.0, 2026-11-30 (probes under code pages 1252, 1251 and 65001); the first
-  form of this rule (2026-11-28) said every such `+` a `string`.
+  37.0, 2026-11-30 (probes under code pages 1252, 1251 and 65001).
 - *Scope and redeclaration:* an inline variable is visible from the end of
   its declaration to the end of its block, a `for var` counter in its loop
   statement alone, and neither may take a name its body already holds
@@ -401,8 +448,13 @@ typed reinterpretation overlay).
 **Grammar**
 
 ```ebnf
-AbsoluteVar = IdentList ":" TypeRef "absolute" QualifiedIdent ";" ;
-(* QualifiedIdent (B.8) - a variable, never an address or index *)
+AbsoluteVar    = IdentList ":" TypeRef "absolute" AbsoluteTarget ";" ;
+AbsoluteTarget = Expression ;
+(* of an Expression only a designator at offset 0 of a variable: its head a
+   variable, a parameter, Self, Result or a typed constant - unit-qualified,
+   in parentheses, behind a unary "+" or in a value cast - then field
+   selectors and constant indexes whose offsets sum to 0. Never an address.
+   The notes below. *)
 ```
 
 **Example**
@@ -417,21 +469,51 @@ var
 
 - `absolute` is a **directive** (B.4.2), keyword only in this position.
 - No initializer allowed on an `absolute` variable.
-- ⚠️ *The target is a variable NAME - no address form on dcc32/dcc64.* The
-  Turbo Pascal `absolute $0040:$0049` / `ConstExpr` address is gone: `absolute
-  $400` and `absolute 0` are `E2088 Variable name expected`, and so are an
-  expression (`absolute G + 1`), an indexed element (`absolute A[1]`) and an
-  initializer after the target (`absolute G = 3`). What compiles: a global or
-  local variable, a parameter (`var L: Byte absolute A;` over a parameter
-  `A`), a record variable's field (`absolute R.F`), a typed constant, and
-  several names at once (`var Z1, Z2: Byte absolute G;`). dcc64 and dcc32
-  37.0, 2026-10-30. A name that is no variable is `E2088` too: a routine
-  (`absolute Pr`, nested `absolute Q` in `Q` itself), a true constant
-  (`absolute K` for `const K = 5`), an enumeration value, a `threadvar`,
-  and a name the declaration itself declares (`var B: Integer absolute B;`,
-  `var A, B: Integer absolute A;`). A type name or `Addr` is read as the
-  start of a cast or a call: `E2029 '(' expected but ';' found`. dcc64
-  37.0, 2026-12-15.
+- ⚠️ *The target is a designator AT OFFSET 0 of a variable - no address
+  form on dcc32/dcc64.* The Turbo Pascal `absolute $0040:$0049` /
+  `ConstExpr` address is gone: `absolute $400` and `absolute 0` are `E2088
+  Variable name expected`. The target is (dcc64 37.0, 2026-12-20 and
+  2026-12-21):
+  - *a head* - a global or local variable (unit-qualified too: `absolute
+    ab1.G`, `absolute System.ExitCode`), a parameter of any mode (`var L:
+    Byte absolute A;` over a value, `const`, `var` or `out` parameter
+    `A`), `Self`, `Result`, a typed constant, another `absolute` variable;
+  - *wrapped,* if at all, in parentheses (`absolute (((G)))`), a unary
+    `+` (`absolute +G`, `+ + G`) or a value cast (`absolute Integer(G)`);
+  - *followed* by field selectors and constant indexes whose offsets sum
+    to ZERO: a record's first field (`absolute R.F1`, `N.S.X`, `(N.S)`,
+    `(R).H`), each field of a variant part that starts the record (`V.A`,
+    `V.B`, `V.C`), the first element (`Arr[0]`, `Arr[K]` of a constant K,
+    `Arr[1 - 1]`, `A1[1]` of an `array[1..3]`, `A2[0, 0]`, `A2[0][0]`,
+    `RA[0].H`, `RR.R.H[0]`, `TA[0]` of a typed constant), `S[0]` of a
+    ShortString, the first field of an `object` variable (`Ob.F`) and, in
+    an `object`'s method, of Self (a bare `F`, `Self.F`), the first field
+    of a record parameter or result (`A.H`, `Result.H`).
+
+  Several names may share one target (`var Z1, Z2: Byte absolute G;`).
+  Everything else is `E2088`:
+  - a nonzero offset - `R.F2`, `V.D` past the variant's start, `Arr[1]`,
+    `A1[2]`, `A2[0, 1]`, `R.H[1]`, `RA[1].H`, `S[1]`, `TA[1]`, `Ob.G`,
+    `Self.G`, `A.F2`, a typed record constant's `TK.Z` - and an index that
+    is no constant (`Arr[I]`);
+  - a dereference, written or implied: `P^`, `P^.H`, `D[0]` of a dynamic
+    array, a class instance's field (`O.F`, and in a class's method a bare
+    `F` or `Self.F`);
+  - a class variable; an expression (`absolute G + 1`, `G + 0`, `-G`, `not
+    G`, `@G`); an initializer after the target (`absolute G = 3`);
+  - a name that is no variable: a routine (`absolute Pr`, nested `absolute
+    Q` in `Q` itself - a function's own name too), a true constant
+    (`absolute K` for `const K = 5`), a resourcestring, an enumeration
+    value, a `threadvar`, and a name the declaration itself declares (`var
+    B: Integer absolute B;`, `var A, B: Integer absolute A;`).
+
+  A member that does not exist is the member's error (`absolute G.Foo`:
+  `E2018`). A type name alone or `Addr` is read as the start of a cast or
+  a call: `E2029 '(' expected but ';' found`. An inline variable takes no
+  overlay: `var M: Byte absolute I;` in a block is `E2066 Missing operator
+  or semicolon`. (A plain variable, a parameter, a typed constant and the
+  names that are no variable: dcc64 and dcc32 37.0, 2026-10-30, dcc64
+  37.0, 2026-12-15.)
 - *AST:* `VarDecl { …, absolute: target }`.
 
 ### 3.1.5 `threadvar`
@@ -520,37 +602,99 @@ const
     `PChar('a')`, `PChar(KS)`, `PChar(KC)`, `PAnsiChar('abc')` are E2026
     (`Pointer('abc')` E2089). A cast of a variable is not one
     (`Integer(B)`, `Integer(TC)`).
-  - a call of `Ord`, `Chr`, `Succ`, `Pred`, `Abs`, `Odd`, `Hi`, `Lo`,
-    `Swap`, `Trunc`, `Round`, `Concat`, `Ptr` or `MulDivInt64` whose
-    arguments are constants, nested as deep as written (`Ord(High(Char))`,
-    `Chr(Ord('a') + 1)`, `Ord(Succ('a'))`, `Round(Pi)`, `Ptr($1000)`); `Sqr`
-    of an INTEGER constant only (`Sqr(3)`, `Sqr(Integer(3))` - `Sqr(1.5)`
-    and `Sqr(KR)` are E2026). A variable or typed-constant argument is no
-    constant: `Ord(Ch)`, `Ord(TCC)`, `Succ(TC)`, `Trunc(D)`.
-  - the intrinsics that read a type: `SizeOf` of anything - a type, a
-    variable, a typed or true constant, a literal (`SizeOf(5)`) - but an
-    open-array parameter; `Low` of anything (`Low(S)`, `Low(KS)`, `Low(DA)`,
-    an open array's); `High` of a type (an ordinal, a static array,
-    `ShortString`, a `string[10]`, a dynamic-array TYPE - which is -1) or of
-    a value whose type alone gives it - an ordinal variable or typed
-    constant (`High(I)`, `High(E)`, `High(TC)`, `High(N)`), a static array,
-    a short string (`High(SS)`, a `string[10]` parameter) - but not of a
-    long string, a string constant included (`High(S)`, `High(KS)`,
-    `High(TCS)` are E2026), a dynamic array or an open array; `Length` of a
-    string constant (`'abc'`, `KS`, `KC`, `KS + 'x'`, `NameOf(I)`) or of a
-    static array (a variable, a typed constant, a record field) - not of a
-    string variable, a ShortString one included, a typed string constant, a
-    dynamic or an open array; `Pi`, `GetTypeKind(T)` and `GetTypeKind(I)`,
-    `IsManagedType`, `System.HasWeakRef`, `IsConstValue` (of a variable too:
-    `IsConstValue(I)` is a False constant), `NameOf`; `Default(T)` of an
-    ordinal, real, string, pointer, class, class reference, interface, set
-    or dynamic-array type - a record, a static array and a Variant are
-    E2026.
-  - never: an element of a string constant (`KS[1]`, `KS[5]` past its
-    end alike; dcc64 37.0, 2026-12-15), `Copy`, `Assigned` (`Assigned(nil)` too), `TypeInfo`,
-    `TypeHandle`, `ReturnAddress`, `AddressOfReturnAddress`, and the System
-    routines that are no intrinsics - `UpCase`, `Int`, `Frac`, `Sqrt`,
-    `Exp`, `Ln`, `Sin`, `Cos`, `ArcTan`, `StringOfChar`, `Pos`.
+  - an INTRINSIC, under one of two conditions (dcc64 37.0, 2026-11-02
+    and 2026-12-20):
+    - *(a) all its arguments are constants* - `Ord`, `Chr`, `Succ`,
+      `Pred`, `Abs`, `Odd`, `Hi`, `Lo`, `Swap`, `Trunc`, `Round`,
+      `Concat`, `Ptr`, `MulDivInt64`, `Sqr` of an integer, and `Length` of
+      a string constant (`'abc'`, `KS`, `KC`, `KS + 'x'`, `NameOf(I)`),
+      nested as deep as written (`Ord(High(Char))`, `Chr(Ord('a') + 1)`,
+      `Ord(Succ('a'))`, `Round(Pi)`, `Ptr($1000)`, `Abs(-1.5)`,
+      `Succ(ea)`, `Chr(65) + 'b'`, `Length(Concat('a', 'b'))`, `Sqr(2) +
+      Sqr(Int64(3))`). A variable or a typed constant is no constant
+      argument: `Ord(Ch)`, `Ord(TCC)`, `Succ(TC)`, `Trunc(D)`, `Abs(I)`
+      are E2026;
+    - *(b) its answer follows from the static TYPE of its argument alone*
+      - then the argument is a type's name or ANY designator, which is
+      not evaluated: a variable, a typed or true constant, a field, an
+      element, a dereference (`SizeOf(DA[0])` of a dynamic array,
+      `High(P^.A)`, `High(DR[5].I)`, `Length(DR[0].A)`). `SizeOf` of
+      anything but an open-array parameter; `Low` of anything (`Low(S)`,
+      `Low(KS)`, `Low(DA)`, `Low(SS)`, a typed string constant's, an open
+      array's); `High` of a type - an ordinal, a static array,
+      `ShortString` (255), a named `string[10]` (10, its `Low` 0), a
+      dynamic-array TYPE (-1, its `Low` 0) - or of a value whose type
+      gives it: an ordinal variable or typed constant (`High(I)`,
+      `High(E)`, `High(TC)`, `High(N)`), a static array, a short string
+      (`High(SS)`, a field `High(R.S)`, a typed constant's, a `string[10]`
+      parameter); `Length` of a static array VALUE (a variable, a typed
+      constant, a record field `Length(R.A)`, `Length(P^.A)`); `Pi`,
+      `GetTypeKind(T)` and `GetTypeKind(I)`, `IsManagedType`,
+      `System.HasWeakRef`, `IsConstValue` (of a variable too:
+      `IsConstValue(I)` is a False constant), `NameOf`; `Default(T)` of an
+      ordinal, real, string, pointer, class, class reference, interface,
+      set or dynamic-array type.
+  - what the two conditions do not give - `E2026` unless a code is said:
+    - `Sqr` of a real constant (`Sqr(1.5)`, `Sqr(KR)`);
+    - `High` of a long string, a string constant included (`High(S)`,
+      `High(KS)`, a typed string constant's), of a dynamic array or an
+      open array; of a real variable or a record TYPE it is `E2008`
+      (`High(D)`, `High(TR)`), and of a `string[5]` written in place in
+      the call E2008 with `E2029`;
+    - `Length` of a string VARIABLE, a short one included (`Length(SS)`,
+      `Length(R.S)`, a typed constant's - the length is the value's, not
+      the type's), of a typed string constant, of a dynamic or an open
+      array; of a TYPE - a static array's, a record's, a dynamic array's
+      (`Length(TArr)`) - `E2029 '(' expected but ')' found`;
+    - `SizeOf` of an expression: `SizeOf(R + 1)` is `E2029 ')' expected
+      but '+' found`;
+    - `Default(T)` of a record, a static array and a Variant;
+    - an element of a string constant (`KS[1]`, `KS[5]` past its end
+      alike, `Length(KS[1])`; dcc64 37.0, 2026-12-15);
+    - `Copy`, `Assigned` (`Assigned(nil)` too), `TypeInfo`, `TypeHandle`,
+      `ReturnAddress`, `AddressOfReturnAddress`, and the System routines
+      that are no intrinsics - `UpCase`, `Int`, `Frac`, `Sqrt`, `Exp`,
+      `Ln`, `Sin`, `Cos`, `ArcTan`, `StringOfChar`, `Pos`.
+
+  The values an integer fold, a cast and an intrinsic give are 4.2.1's;
+  what a `{$IF}` makes of an expression that does not fold, 1.3.8's.
+- *`SizeOf` of a constant follows the constant's own type* (below; dcc32 /
+  dcc64 37.0, 2026-12-11 and 2026-12-21): an integer the smallest type
+  holding the value, by the integer ladder of 2.2.1 - `SizeOf(127)` 1,
+  `SizeOf(255)` 1, `SizeOf(32767)` 2, `SizeOf(65535)` 2,
+  `SizeOf(2147483647)` 4, `SizeOf(4294967295)` 4,
+  `SizeOf(9223372036854775807)` 8, `SizeOf(18446744073709551615)` 8; so
+  `SizeOf(5)` is 1, `SizeOf(-300)` 2, `SizeOf(40000)`
+  2, `SizeOf(3000000000)` 4, `SizeOf(5000000000)` 8; a string of one
+  character a Char (2), a longer one a pointer (`SizeOf('abc')` is 4 on
+  Win32, 8 on Win64); `SizeOf(True)` 1; a real literal and `Pi` an
+  Extended (`SizeOf(1.5)`, `SizeOf(1.23456)`, `SizeOf(Pi)`: 10 on Win32, 8
+  on Win64), while a NAMED constant written as a Currency value (`R =
+  1.5`) is 8 on both. A typed constant or a variable gives its declared
+  type's size (`SizeOf(CArr)` is 12 for `CArr: array[0..2] of Integer`),
+  and a generic instantiation its layout's (`SizeOf(TPair<Byte, Int64>)`
+  is 16 with `TPair<K, V> = record Key: K; Value: V; end`, a constant `C4
+  = SizeOf(TPair<Byte, Byte>)` 2 - 9.1.2). One folded intrinsic does not
+  follow its value: `SizeOf(Lo(5))` is 2 (4.11.4).
+- *`Length` of a static array is a constant although the array is not*
+  (dcc64 37.0, 2026-11-13): of a `var V: array[0..7] of Byte` and of a
+  typed constant array, a named array type's too (`A3: TArr` with `TArr =
+  array[1..4] of Byte`: 4); the index of any ordinal type, written
+  qualified or not (`array[TE]` of a three-value enumeration 3,
+  `array['a'..'e']` 5, `array[Boolean]` 2, `array[Byte]` 256,
+  `array[UQX.TE]` 3, `array[UQX.TC]` over `TC = 'a'..'e'` 5,
+  `array[System.Byte]` 256); of `array[TE, 0..9]` the first dimension, 3.
+  The bounds are constant expressions of their own, evaluated in full:
+  `var VS: array[0..SizeOf(TR) - 1] of Byte` with `TR = record A, B:
+  Integer; end` has `Length(VS)` 8, and `var VL: array[0..Length(VS) - 1]
+  of Byte` `Length(VL)` 8 too. A name in a bound resolves by position
+  like any other (3.3.2): `uses U2; var A: array[0..N] of Byte; const N =
+  Length(A);`, with U2 declaring `N = 3`, binds the bound to U2's `N` (the
+  own one is below it), so the own `N` is 4.
+- *A set constant reads as a set in a constant expression* (`const CSet =
+  [1, 3]`; dcc64 37.0, 2026-11-13 and 2026-12-21): `3 in CSet` is True,
+  and `=`, `<>`, `<=`, `>=`, `+`, `-` and `*` take set operands and fold
+  (`CSet + [5] = [1, 3, 5]`, `[1] <= CSet`); `SizeOf(CSet)` is 1.
 - ⚠️ *A folded constant is read by its VALUE - unless a type is written at
   its top.* As an overload argument it takes the narrowest parameter that
   holds the value, and as a `[...]` element it ranks below `array of const`
@@ -631,8 +775,9 @@ const
     produces), as for a variable of a subrange type - but read from ANOTHER unit
     the same constant binds by value (TShortIntHelper).
   - `var X := C` widens: an integer constant narrower than 32 bits gives an
-    Integer (a `SizeOf` constant and `2147483647` give an anonymous 32-bit
-    subrange instead), and `const R = 1.5` gives an Extended on dcc32. "The
+    Integer (a constant from 65536 to 2147483647 and a `SizeOf` constant
+    give the anonymous subrange `0..2147483647` instead - 3.1.3, which
+    owns the inference), and `const R = 1.5` gives an Extended on dcc32. "The
     constant's type" and "the type of a variable initialized from it" are
     two answers. The constant's own type decides which sibling helper a
     member binds to - and so, for a member one sibling lacks (`Exponent` is
@@ -727,11 +872,16 @@ const
   | method pointer, `reference to` | `nil` | `Obj.Method`: `E2026`; a routine for a `reference to`: `E2010` |
   | `Variant`, `file`, `Text` | none | `E2071 This type cannot be initialized` |
 
-  - *E2071 looks through static arrays* (dcc64 37.0, 2026-12-17): a typed
-    constant or an initialized global of `Variant`, `OleVariant`, `Text`,
-    a `file` type or an `array[..] of Variant` is E2071 at the value; a
-    record with a Variant field compiles when the field is left out of
-    the list, and an inline `var V: Variant := 1` compiles.
+  - *`E2071 This type cannot be initialized` is said at a VALUE written
+    for a slot of `Variant`, `OleVariant`, `Text` or a `file` type, at
+    any depth of the aggregate* (dcc64 37.0, 2026-12-17 and 2026-12-20):
+    a typed constant or an initialized global of such a type (`V:
+    OleVariant = 1`), an element of an `array[..] of Variant` (`(1, 2)`,
+    nested `((1))`), a record's field (`(I: 1; V: 1)`, `(R: (V: 1))`). A
+    declaration that writes no such value compiles: a record with a
+    Variant or a file field whose label is left out (`(I: 1)`, `()`), an
+    array of such records, an `array of Variant` initialized `nil` or
+    `[]` (`[1]` there is `E2026`), and an inline `var V: Variant := 1`.
 
   - *Each element and each field converts as a typed constant's value of
     its type would* (dcc64 37.0, 2026-12-15): `(1, 'x')` for an `array[0..1]
@@ -850,11 +1000,24 @@ resourcestring
 - ⚠️ *Where a constant is wanted, a resourcestring is none:* a parameter's
   default (`P(A: string = RS)`), an attribute's argument (`[Tag(RS)]`), a
   true constant's value (`const C = RS`, `RS + 'x'`, `Length(RS)`) are
-  `E2026 Constant expression expected`. A typed constant or a variable takes
-  one named alone (`const C: string = RS`, `var V: string = RS`, an array
-  constant's element `(RS)` compile), but not an expression over it (`C:
-  string = RS + 'x'`, `V: Integer = Length(RS)`: E2026). dcc64 37.0,
-  2026-12-11.
+  `E2026 Constant expression expected`. A typed constant or an initialized
+  variable takes one named alone, but not an expression over it (`C:
+  string = RS + 'x'`, `V: Integer = Length(RS)`: E2026; dcc64 37.0,
+  2026-12-11) - and by its TARGET, the constant's and the variable's alike,
+  a field's and an element's as the whole value's (dcc64 37.0, 2026-12-20
+  and 2026-12-21):
+
+  | target of `= RS` | verdict |
+  |---|---|
+  | `string`, `WideString`; a record's field, an array's element (`(RS)`), `array of string = [RS]`, `TArray<string>` | compiles |
+  | `AnsiString`, `RawByteString`; `UTF8String` | compiles with W1058; with W1057 (7.3.2) |
+  | `ShortString`, `string[5]`, `Char`, `array[0..3] of Char` | `E2026` |
+  | `PChar`, `PAnsiChar` | `E2010 Incompatible types: 'PWideChar' and 'string'`, `'PAnsiChar' and 'string'` - the next note |
+  | `Variant` | `E2071` (3.2.2) |
+  | `PResStringRec`, `Pointer`, from `@RS` | compiles: the address is a constant |
+
+  A typed string constant named so (`C: string = KT`) is E2026 for every
+  target (3.2.2).
 - *Converted, a resourcestring is a `string` value, never a literal:* a
   string literal's rules (2.2.3, 7.3.2: `'abc'` for a PChar, `'a'` for a
   Char) do not reach it - `P := R1` for a PChar is `E2010 Incompatible
@@ -934,9 +1097,8 @@ Where a name is visible and how long its storage lives.
   from a routine, a field from a method, an outer routine's local from a
   nested routine, a module-level name from the finalization section), a used
   unit's name, a generic type's name (its arity is part of it) and a name
-  whose block has ended. Every statement list is such a block: a `repeat`
-  body, the `try`, `except` and `finally` parts and a `case` statement's
-  `else` part end their inline declarations' scope as `begin ... end` does.
+  whose block has ended (what a block is: the note *Every statement list*
+  below).
 - ⚠️ *What is read of a redeclared declaration.* After the `E2004` at a
   name, dcc skips what the declaration would have declared it AS (dcc64
   37.0, 2026-12-11): a variable's or a field's TYPE (`var A: Integer; A:
@@ -959,15 +1121,33 @@ Where a name is visible and how long its storage lives.
   string; ... I := 5` is `E2010 'string' and 'Integer'` (dcc64 37.0,
   2026-12-18). A checker that keeps the first declaration may leave such
   a use unjudged; it is a consequence of the `E2004`.
-- *Visible past its WHOLE declaration:* the declaration's own type and
-  initializer still see the outer name it hides - `var G: Integer :=
-  G.Count;` reads a global `G: TStringList`, `var X: Integer := X.Length;` a
-  global string X, and `var Parent := Parent as TForm` the inherited
-  property. dcc32 / dcc64 37.0, 2026-10-13.
-- *A sole statement is a block:* `if B then var A := 1;`, `case N of 1: var
-  C := 2; end;`, `while B do var D := 3;` (and an `else` or `with` body) scope
-  the variable to that statement - a later `var A` in the enclosing block is
-  no redeclaration. The initialization section (and a unit's legacy `begin`)
+- ⚠️ *When a declared name enters scope* - before or after the parts of
+  its own declaration (dcc64 37.0, 2026-12-20; the first and third rows'
+  variables 2026-12-17 and dcc32 / dcc64 37.0, 2026-10-13):
+
+  | the name is in scope | declarations | so |
+  |---|---|---|
+  | before its own TYPE is read | a `var` section's variable, a `threadvar`, a typed constant, a function's own name | `var TY: TY;` and `const TX: TX = 5;` are `E2007`, `function TQ: TQ;` `E2005` - the name found is the one being declared, no type (3.3.2's table) |
+  | before its own VALUE is read | a typed constant, an initialized variable, a resourcestring | `const T: Integer = T` is `E2026`, `var V: Integer = SizeOf(V)` compiles, `resourcestring R1 = R1 + 'x'` is `E2026` |
+  | past its WHOLE declaration | a true constant, an inline `var` / `const`, a `for var` counter | `const A = A + 1` is `E2003 Undeclared identifier: 'A'` (a local `const B = B + 1` binds the outer B); `var G: Integer := G.Count;` reads a global `G: TStringList`, `var X: Integer := X.Length;` a global string X, `var Parent := Parent as TForm` the inherited property |
+  | never, for the declaration it stands in | a field, a parameter | `record TZ: TZ; end` and `procedure P(TW: TW)` compile: the type is the outer `TZ` / `TW` (3.3.2: a type's declaration does not see its fields, a heading not its parameters) |
+
+  A type's own name inside its declaration is 3.3.2's (*A type inside its
+  own declaration*).
+- *Every statement list and every position of a sole statement is a
+  block* (dcc32 / dcc64 37.0, 2026-10-13; dcc64 37.0, 2026-12-20): an
+  inline declaration is in scope from its end to the end of the innermost
+  one, and is `E2004` against any name of the same body still in scope
+  (the note above). Statement lists: `begin ... end`, a `repeat` body -
+  whose `until` is outside it (`repeat var A := 1; until A > 0` is `E2003`
+  for A) - the `try`, `except` and `finally` parts, a `case` statement's
+  `else` part. Sole statements: `if B then var A := 1;`, `case N of 1: var
+  C := 2; end;`, `while B do var D := 3;`, an `else` branch, a `with`
+  body, an `on E: T do var F := 1` - each scopes the variable to that
+  statement, and a later `var A` in the enclosing block is no
+  redeclaration. A `for var K` counter is in scope in its loop alone, and
+  is one name of the body there: `var K` inside the loop's own body, or a
+  `for var K` after a `var K` still in scope, is `E2004`. The initialization section (and a unit's legacy `begin`)
   is a block as well: its inline var is visible from its declaration on, so
   `var GHidden := 5` there, hiding a used unit's GHidden, leaves the routines
   above the section reading the used unit's. dcc32 / dcc64 37.0, 2026-10-13.
@@ -1027,12 +1207,9 @@ later day carries its date.
   written below the reference is not there yet and hides nothing: the
   search goes on outward. The one thing position never limits is a
   structured type's members - a method body sees all of them, wherever
-  they are declared (*Position in detail* below). A TRUE constant exists
-  only past its whole declaration: `const A = A + 1` is `E2003 Undeclared
-  identifier: 'A'` (a local `const B = B + 1` binds the outer B), while a
-  typed constant and an initialized variable are there from their name on
-  (`const T: Integer = T` is `E2026`, `var V: Integer = SizeOf(V)`
-  compiles) - dcc64 37.0, 2026-12-17.
+  they are declared (*Position in detail* below). Whether a declaration's
+  own type and value already see its name - a true constant's do not, a
+  typed constant's and a variable's do - is 3.3.1's table.
 - **A routine's heading is looked up outside the routine** (§6.2): the
   parameter types, defaults and result type see neither the routine's
   parameters nor its locals - only its own generic parameters.
@@ -1164,8 +1341,10 @@ is the position principle.
 | a declaration at unit level | 4 so far, 6, 7 |
 | a structured type's declaration - a field's type, a member constant's value, a method's parameter and result types and defaults, a property's type and its `index` / `default` values, a variant part's labels | 4 so far; the type's own nested types, constants and generic parameters so far; for a nested type the outer types' the same way, with their ancestry; 6; 7. Never the type's fields, methods and properties, never its own ancestors' members |
 | a routine's heading | the routine's own generic parameters, then the scopes of the place it is written in - never its parameters or locals. A method's implementation heading: as its declaration in the type, read at the heading's own position |
-| a property's `read` / `write` / `stored` names, a resolution clause's target | the type's members and its ancestors' first (step 3), then on |
-| an attribute's name and arguments | the order of the place it stands in, the name tried with the `Attribute` suffix first |
+| a property's `read` / `write` names | the declaring type's members declared ABOVE the property and its ancestors' members (a helper: its helper ancestors'), nothing else - a unit's variable, an undeclared name and a member declared below are each `E2168 Field or method identifier expected` (13.1.1, which owns the rule) |
+| a property's `stored` name | the same member lookup; a name it does not find is read as a constant expression in the scopes of a structured type's declaration (the row above) - a true constant compiles, a variable or a function is `E2026`, an undeclared name or a member declared below `E2003` (13.1.1) |
+| a resolution clause's target | the type's own methods, declared above or below the clause, and its ancestors', nothing else - a unit-level routine or an undeclared name is `E2003`, reported at the class's heading |
+| an attribute's name and arguments | the order of the place it stands in, the name tried with the `Attribute` suffix first; in a type's body that place is the row *a structured type's declaration* - the type's nested constants and types declared above, never its fields, never its ancestors' members (19.3.4) |
 | an operand of an `asm` body | the BASM reserved words, then the order from the routine the body belongs to |
 | after a dot | what the left side denotes, nothing else |
 | after `inherited` | the ancestry of the method's class, nothing else |
@@ -1234,16 +1413,20 @@ reordered, the last one excepted.
   (`var TFoo: Byte; X: TFoo;` is `E2007 Constant or type identifier
   expected`; dcc64 37.0, 2026-11-29) - what looks like a kind filter in a
   structured type's declaration (`Params: Params`) is its fields not
-  being in scope there. By kind (dcc32 37.0, 2026-12-11): a variable's,
-  field's or parameter's type written as a true constant or an enumeration
-  value is read as a subrange's low bound - `V: Limit;` is `E2029 '..'
-  expected but ';' found`; as a variable, a routine or a typed constant it
-  is `E2007`; in a parameter list any of them is `E2005 'G' is not a type
-  identifier` (`P(B: G)`, `Q(B: Limit)`, and so a function's result type).
-  An inline variable's type is a type name alone: a variable, a true
-  or a typed constant is `E2622 Type identifier expected` (`var T2:
-  T;` after `var T := 5;`, `var V: Limit;`, `var V: TC;`), and a routine there is the
-  compiler's internal error (dcc64 37.0, 2026-12-11).
+  being in scope there. What the name that is no type then says depends
+  on the position and on its kind alone (dcc32 37.0, 2026-12-11; dcc64
+  37.0, 2026-12-20 - six kinds in seventeen positions):
+
+  | the position | a true constant, an enumeration value | a variable, a typed constant, a routine, an error symbol (below) |
+  |---|---|---|
+  | the full type syntax: an alias `T = X`, an array's element, `array of X`, `set of X`, `file of X`, a field, a `var` section's variable, a typed constant | `E2029 '..' expected but ';' found` - the name opens a subrange (2.2.5): `V: Limit;`. A typed constant's `C: ev1 = 0` is `E2008`, the low bound taking the `=` | `E2007 Constant or type identifier expected` |
+  | an array's index, `array[X]` | `E2029 '..' expected but ']' found` | `E2007`, then `E2100` |
+  | a type's name alone (6.2.6): `^X`, `class of X`, `class(X)`, a distinct `type X`, a parameter, an open array's element, a result type, a property's type, a procedural type's parameters | `E2005 'X' is not a type identifier` (`Q(B: Limit)`) | `E2005` (`P(B: G)`) |
+  | an inline variable, `var I: X` | `E2622 Type identifier expected` (`var V: Limit;`) | `E2622` (`var T2: T;` after `var T := 5;`, `var V: TC;`); a routine there is the compiler's internal error (dcc64 37.0, 2026-12-11) |
+
+  `^X` and `class of X` are completed at the end of their type section
+  and report there. An undeclared name is `E2003` at its first use and of
+  the right column from then on (the error symbol, *Position in detail*).
   In a method's `var` section the class's members come first: a field or
   a property of the class - its own, or an inherited one it sees - hides
   the type of that name, `F: Text` beside an inherited `property Text`
@@ -1254,10 +1437,9 @@ reordered, the last one excepted.
   is `E2007 Constant or type identifier expected` at the type, though
   `TFoo` names a type of the unit or of a used unit (`var TX: uA.TX;`
   alike, the qualified name too): the variable is declared before its type
-  is read. Not for a field or a `class var` (a structured type's members
-  are not in scope in its declaration), an inline `var` (`var TFoo:
-  TFoo := ...` compiles) or a parameter (`procedure P(TFoo: TFoo)`
-  compiles); a name already declared in the section is `E2004` alone; in
+  is read (3.3.1's table, which has the other kinds of declaration - a
+  field, a `class var`, an inline `var` and a parameter are not); a name
+  already declared in the section is `E2004` alone; in
   a nested type the error is the nested shape's (`var TFoo: ^TFoo;` is
   `E2005 'TFoo' is not a type identifier`). dcc64 37.0, 2026-12-15.
   So a field's type naming a member of its own type is looked up outside
@@ -1312,7 +1494,7 @@ reordered, the last one excepted.
   class end;` (the `B` of the field enters the program's scope) or a
   class's `F: TX` above its own `type TX` with a global `TX = Word` later
   in the section; the type's own `TX` below the field is none.
-- *The entered name is no type* (dcc64 37.0, 2026-12-18). Met again where
+- *The entered name is no type* (dcc64 37.0, 2026-12-18). It is the right column of the table above. Met again where
   a type is read - the scope it was entered into, or one around the use,
   reached first - it is `E2007 Constant or type identifier expected` as a
   variable's, a field's, a typed constant's or an array's element type
@@ -1327,13 +1509,41 @@ reordered, the last one excepted.
   symbol is found before the type's nested type of the name: with `F:
   TN3` above T3's `type TN3`, `procedure T3.P(X: TN3)` is `E2005`. So is
   `C: TG<>` after `B: TG` (the bare `TG` of a generic `TG<T>` was the
-  E2003): `E2007` (§16.1.1).
+  E2003): `E2007` (16.3.1).
 - *Within one `type` section* the same holds - `TA = record X: TB; end;
   TB = Integer;`, `array[0..K]` above `const K`, `class(TD)` above `TD`
   are each `E2003` - with three exceptions, each completed in that
   section: a pointer's target (`PB = ^TB` above `TB`, §10.1.1), a class
   reference's (`TDClass = class of TD` above `TD = class`), and a class or
   interface named after its forward `TFoo = class;` (§11.1.1).
+- ⚠️ *A type inside its own declaration* is `E2086 Type 'T' is not yet
+  completely defined` wherever the use needs the type COMPLETE (dcc64
+  37.0, 2026-12-20 and 2026-12-21):
+  - *A record and an `object` are incomplete up to their `end`.* Refused,
+    each needing the size: an instance field of the type (`TR = record F:
+    TR; end`, `TO1 = object F: TO1; end`), a variant part's field, a
+    static array of it as a field or a `class var` (`class var A:
+    array[0..1] of TR`), a nested static array type or a nested record's
+    field of it, `SizeOf(TR)` in a member constant, a typed constant, a
+    parameter's default or an array bound (`set of 0..SizeOf(TR)` too),
+    and itself as the ancestor (`TO1 = object(TO1)`). Accepted, none
+    needing the size: `^TR`, `array of TR`, `file of TR`, a method's
+    parameter and result, a procedural field (`procedure(X: TR)`), a
+    `class var X: TR`, a property's type, the nested types `PR = ^TR`, `TD
+    = array of TR`, `TF = file of TR`, `TS = procedure(A: TR)`, and an
+    instance of a generic CLASS (`F: TGC<TR>`); an instance of a generic
+    RECORD is `E2564 Undefined type 'TR'` (`F: TG<TR>`).
+  - *A class and an interface are complete for everything but their
+    ancestor list.* A field of the class's own type, a static array of
+    it, `SizeOf(TC)` and a nested record's field of it compile - each a
+    reference. E2086 only: `TC = class(TC)`, `II = interface(II)`, a
+    nested `class(TC)` of its outer class, and a helper of itself (`TH =
+    class helper(TH) for TC`).
+  - *Every other type is incomplete to its `;`:* `TA = array[0..1] of
+    TA`, `TA = array of TA`, `TP = ^TP`, `TS = set of TS`, `TF = function:
+    TF`, `TX = TX` and `TX = type TX` are E2086 (the alias: 2.5.1, with
+    its one exception, the nested re-export); `TCR = class of TCR` is
+    `E2021 Class type required`.
 - *A declaration below the reference hides nothing:* a USED unit's,
   System's or an enclosing routine's declaration of the name is what the
   reference means - never an error, never the declaration below. With a
@@ -1506,11 +1716,17 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
   the used unit's `TY = Int64` beside it).
 - *Member lookups inside a declaration.* The names of a property's
   ACCESSORS - `read`, `write`, `stored` - are looked up among the type's
-  own and its ancestors' members first (`property P: Integer read F` is
-  the field `F` with a unit variable `F` declared above the type; `read
-  FB` naming an ancestor's field compiles), and so is the target of a
-  method resolution clause (`function IGet.Get = GetIt;` names an
-  inherited `GetIt`). Nothing else in a declaration finds the members.
+  own members above the property and its ancestors' members, and for
+  `read` / `write` nowhere else (`property P: Integer read F` is the field
+  `F` with a unit variable `F` declared above the type; `read FB` naming
+  an ancestor's field compiles; a unit variable alone, with no such
+  member, is `E2168`); `stored` then reads a name that is no member as a
+  constant expression (`stored KT`, `stored KI = 5`, `stored not KT` over
+  unit constants compile, a unit variable or function is `E2026`) -
+  13.1.1 owns both. The target of a method resolution clause is a method
+  of the type or of an ancestor alone (`function IGet.Get = GetIt;` names
+  an inherited `GetIt`; a unit-level procedure is `E2003`). Nothing else
+  in a declaration finds the members. dcc64 37.0, 2026-12-21.
 
 **Qualified names**
 
@@ -1528,7 +1744,13 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
   uA.TX` in M's var section is `E2007` and `uA.TX.XF` in its statements
   `E2018` (dcc64 37.0, 2026-10-13). A head spelling the unit's OWN name
   makes `B` a unit-level declaration of either section made so far, never
-  a member of the enclosing type (§1.2.3).
+  a member of the enclosing type (§1.2.3). How the head ranks a unit's
+  name against the declarations of the module is 1.2.3's: one of the
+  module's own takes the head and the unit is not tried after it (`var
+  System: Integer;` makes `System.SysUtils.IntToStr` `E2003 Undeclared
+  identifier: 'SysUtils'`; in a unit `NS.U` with its own `var NS`,
+  `NS.U.X` is `E2018`), while a USED unit's variable `Ns2` does not hide
+  the unit `Ns2.Uu` (dcc64 37.0, 2026-12-20).
 - *After a dot* (`A.B`), `B` is looked up in what `A` denotes, by the
   same first-hit rule: a unit's interface (plus the intrinsics for
   `System`, plus the implementation for the unit naming itself - §1.2.3);
@@ -1545,8 +1767,12 @@ not before them as in a method body. dcc64 37.0, 2026-10-07:
   only when it finds none. The suffix is tried first also for a name that
   already ends in `Attribute`. An attribute's arguments are resolved in
   the same scope as its name: in a type's member list the type's own
-  members declared above, no ancestor's - a member declared below is
-  skipped and the outer declaration of its name found (19.3.4). A name in
+  nested constants and types declared above - no field (`[Tag(SizeOf(FX))]`
+  over a field or a `class var` above is `E2003`), no ancestor's member -
+  and a member declared below is skipped and the outer declaration of
+  its name found: a unit's `KL = 100` wins over the type's `const KL = 7`
+  written below the attribute (19.3.4; dcc64 37.0, 2026-12-20 and
+  2026-12-21). A name in
   a `{$RTTI}` clause is looked up where the directive stands (19.2.1). A
   name in the first
   bracket of an interface body is looked up the same way, and what it
@@ -1634,7 +1860,7 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   alone: `X: Integer; Y: Integer absolute X;` with no statement is silent
   for both; of a list of names only the FIRST is declared so for this
   hint - `B, C, D: Integer absolute A` is H2164 for C and D - and a target
-  written as a field, `B: Integer absolute V.X`, is no use of V), an initialized variable of a unit or program (3.1.2:
+  written as a field or an element at offset 0 (3.1.4), `B: Integer absolute V.X`, `C: Byte absolute A[0]`, is no use of V or A), an initialized variable of a unit or program (3.1.2:
   data; a hint directive after the type is no initializer - a program's
   `V: Integer deprecated;` is judged: `V := 1;` alone is H2077 beside the
   W1000, dcc64 37.0, 2026-12-11), a `for` loop's own inline counter or element, an `on E:`
@@ -1747,7 +1973,16 @@ end;                // H2164 Variable 'A' is declared but never used in 'P'
   through it nothing of it is evaluated: `I := 0; with V[I] do GX := 1`
   is H2077 for the store to I, and an unassigned `P` in `with P^ do GX
   := 1` is no W1036 (dcc64 and dcc32 37.0, 2026-11-30; 62 shapes). (f)
-  Text in a branch `{$IFDEF}` drops.
+  Text in a branch `{$IFDEF}` drops. (g) A qualifier that needs no
+  instance: a member that belongs to the type and not to the value -
+  a class variable (`O.CV := 1`), a `static` class method (`O.SM`), a
+  member constant (`O.K`), a class property over them (`O.CP := 1`) -
+  reads nothing of the variable it is named through, so with only such
+  uses O is H2164, a record's alike (`R.CV`, `R.SM`, `R.K`), and so
+  through `with O do SM` and in `SizeOf(O.F)`. A NON-static class method
+  takes the instance for its Self and reads the variable (`O.CM`, `with
+  O do CM` - W1036 for an unassigned O, as for `O.M`, `O.F` and `@O.F`).
+  The same reading decides W1036: 5.8.4. dcc64 37.0, 2026-12-21.
 - **Routines written in assembler** (`procedure P; var V: Integer; asm ..
   end;`, 6.10) report nothing; a Pascal body with an `asm` statement
   reports the locals the statement does not name (dcc32).

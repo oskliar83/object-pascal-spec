@@ -11,7 +11,8 @@ Statements are the executable units inside a routine body, between `begin` and
 ## Chapter grammar umbrella
 
 ```ebnf
-Statement           = [ LabelId ":" ] ( SimpleStatement | StructuredStatement ) ;
+Statement           = { LabelId ":" } ( SimpleStatement | StructuredStatement ) ;
+                      (* any number of labels: `L: M: end` compiles - 5.6.4 *)
 StatementList       = Statement { ";" Statement } ;
 
 SimpleStatement     = Assignment | CallStatement | GotoStmt
@@ -135,34 +136,33 @@ PNode^.Value := 1;
   side could be assigned (a name, a member, an element, a dereference) is
   `E2029 ':=' expected but '=' found` at the `=`: `N = 1;` (dcc64 37.0,
   2026-12-11).
-- *LHS class:* the `Designator` must be assignable - a variable, `var`/`out`
-  parameter, field, indexed/array element, dereference, or a **property with a
-  write specifier**. Assigning to a read-only property is a semantic error.
+- *LHS class:* the `Designator` must be a variable - an operand of class V
+  of 4.14 (a name, a field, an element, a dereference, a cast that keeps
+  the variable) - or a **property with a `write` specifier**. Every other
+  operand - a literal, an operator's or a call's value, anything in
+  parentheses (`(P)^ := 1` is a dereference and compiles), a constant, a
+  cast that is no variable cast - is `E2064 Left side cannot be assigned
+  to`: the classes are 4.14's, stated there once for `:=`, the intrinsics
+  that write their operand (`Inc`, `Dec`, `Include`, `Exclude`, `Read`),
+  `var` / `out` arguments, `@` and the `for` counter. A property with no
+  `write` is `E2129` (13.1.1). What is the statement's own (dcc64 37.0,
+  2026-12-02):
+  - a routine named on the left is no call and no variable: a function
+    outside its own body (`F := 1` in another routine, from a nested
+    routine of another one too), a procedure (`P := 1`, `P := nil`) and a
+    method (`R.M := nil`) are E2064, and so is an enumeration value (`a :=
+    b`). A function's own name in its body, a nested routine's included,
+    is its result (6.1.1);
+  - a type name is a syntax error first (`Integer := 1`: `E2029 '('
+    expected but ':=' found`);
+  - a second `:=` in one statement (`I := J := 1`) is `E2064 Left side
+    cannot be assigned to`, the rest of the statement skipped (dcc64 37.0,
+    2026-12-15).
 - *Property dispatch:* if the LHS resolves to a property, the assignment is
-  the setter call or the field store its `write` clause names.
-  - *What is no variable at all* - `E2064 Left side cannot be assigned
-    to` on the left of `:=` (dcc64 37.0, 2026-12-02): a literal (`5 :=
-    I`, `'a' := 'b'`), `nil`, an operator's value (`I + 1 := 1`, `-I :=
-    1`, `not I := 1`, `(O as TC) := nil`), ANYTHING IN PARENTHESES (`(I)
-    := 1`, `(@P) := ...`; `(P)^ := 1` is a dereference and compiles), a
-    call (`F() := 1`, a function's call with or without arguments), a
-    routine named - a function outside its own body (`F := 1` in another
-    routine, from a nested routine of another one too), a procedure (`P
-    := 1`, `P := nil`), a method (`R.M := nil`) - an enumeration value
-    (`a := b`), a constant (3.2.2) and a field or element of a typed
-    constant under `{$J-}` (`CR.X := 1`, `CA[0] := 1`, `KA[0].X := 1`),
-    and a cast that is no variable cast (4.10: `Byte(I) := 1`,
-    `Integer(I + 1) := 1`, `Integer(5) := 1`, `Integer((I)) := 1`). A
-    A second `:=` in one statement (`I := J := 1`) is `E2064 Left side
-    cannot be assigned to`, the rest of the statement skipped (dcc64 37.0, 2026-12-15).
-    type name is a syntax error first (`Integer := 1`: `E2029 '('
-    expected but ':=' found`). A function's own name in its body, a
-    nested routine's included, is its result (6.1.1). `Inc`, `Dec`,
-    `Include` and `Exclude` write their first argument the same way
-    (6.2.3).
-- ⚠️ *This "assignable" class is NOT the same set that qualifies as a `var`-parameter
-  argument*: a property with a `write` specifier is a valid `:=` LHS but is
-  `E2197` as a `var` argument. The rule is 6.2.2's.
+  the setter call or the field store its `write` clause names. So the
+  class a `:=` takes is not the class a `var` parameter takes: a property
+  with a `write` specifier is a valid `:=` LHS and `E2197` as a `var`
+  argument (4.14).
 - *Type rule:* RHS must be assignment-compatible with the LHS type (implicit
   conversions per ch.04; otherwise error, `E2010`). The relation
   is 2.6.1's: the conversion a lone value parameter of a routine that is
@@ -221,9 +221,14 @@ Obj.Method;
   `'Variant'` / `'OleVariant'` for a Variant variable), whatever `{$X}`
   says (a FUNCTION called as a statement is `{$X-}`'s business, 1.3.1).
   Not so: a Variant's element (`V[0];` is a late-bound call and
-  compiles), a procedural variable (its call), and a relational operator
-  at the top - `I = 1;` is the parser's `E2029 ':=' expected but '='
-  found`, an assignment mistyped.
+  compiles), a relational operator at the top - `I = 1;` is the parser's
+  `E2029 ':=' expected but '=' found`, an assignment mistyped (5.1.1) -
+  and a variable of a procedural type, which is its call: `P;` for a
+  plain, an `of object`, a `reference to` or a function type - a global,
+  a local, a parameter, a field, an array's element. Two shapes of it are
+  E2014 all the same: an INLINE variable of any procedural type, and a
+  field of a `reference to` type named through a qualifier (17.2.1, which
+  owns the rule; dcc64 / dcc32 37.0, 2026-12-21).
 - *AST:* `Call { callee, args[] }` used in statement position
   (`ExprStmt`). Record whether parentheses were present (empty arg list vs.
   no arg list) - relevant for the reference-vs-call decision.
@@ -310,24 +315,35 @@ else
 
 **Semantics & parsing notes**
 
-- ⚠️ *Dangling `else`:* the grammar is ambiguous; resolve with the standard rule -
-  an `else` binds to the **nearest** preceding `if` that has no `else`.
-  The rule holds where a `case` or an `except` part could take the `else` too:
-  in `case X of 1: if A then B else C end` and in `except on E: T do if A then
-  B else C end` the `else` is the `if`'s - C runs for X = 1 when A is False,
-  resp. for an exception of type T - and a second `else` goes on to the case or
-  the except part; after a `;` (`1: if A then B; else C`) it is theirs (dcc64
-  37.0, 2026-09-26).
-- ⚠️ *A `;` after the `then`-branch ends the `if`.* The `else` that follows
-  is then `E2153 ';' not allowed before 'ELSE'` (`if A then X; else Y`) -
-  unless that `;` also ends a branch of a `case` statement, whose `else`
-  part it then opens (5.3.2): `case I of 1: if A then X; else Y end` and
-  `case I of 1: while A do if B then X; else Y end` compile, the `else`
-  being the case's. The `if` must be the branch's own statement or the tail
-  of it: inside a compound statement of the branch (`1: begin if A then X;
-  else Y end`) and in a `repeat` list (`repeat if A then X; else Y until
-  B`) it is E2153. The `except` part: 18.1.1. dcc64 / dcc32 37.0,
-  2026-11-29.
+- ⚠️ *Whose `else` it is, and the `;` before it* - one rule for the `if`,
+  the `case` (5.3.2) and the `except` part (18.1.1, 18.1.2):
+  1. an `else` belongs to the **nearest** `if` still open - one with no
+     `else` yet and no `;` after its `then` branch;
+  2. a `;` closes every statement open at it, up to the nearest statement
+     list or branch around them. Where that is a branch of a `case` or an
+     `on` handler, the `else` after the `;` is that `case`'s or that
+     `except` part's; where it is a statement list - a `begin`, a
+     `repeat`, a `try` block, a routine's body, a catch-all `except` list
+     - it is `E2153 ';' not allowed before 'ELSE'`.
+
+  So in `case X of 1: if A then B else C end` and in `except on E: T do
+  if A then B else C end` the `else` is the `if`'s - C runs for X = 1
+  when A is False, resp. for an exception of type T - and a second `else`
+  goes on to the case or the except part (dcc64 37.0, 2026-09-26); `if A
+  then X; else Y` is E2153, while `case I of 1: if A then X; else Y end`
+  and `case I of 1: while A do if B then X; else Y end` compile, the
+  `else` being the case's; inside a compound statement of the branch (`1:
+  begin if A then X; else Y end`) and in a `repeat` list (`repeat if A
+  then X; else Y until B`) it is E2153 (dcc64 / dcc32 37.0, 2026-11-29).
+  The statements closed may be of any kind and depth: `1: with O do if A
+  then X; else Y`, `1: for I := 1 to 2 do if A then X; else Y`, `1: if A
+  then X else if B then Y; else X`, `1: if A then case I of 2: X end;
+  else Y` and `1: repeat X until A; else Y` give the `else` to the case,
+  `on E: Exception do while A do if B then X; else Y end` and `on E:
+  Exception do case I of 1: if A then X; else Y end; else X end` to the
+  except part (the inner `else` to the inner case); `1: try if A then X;
+  else Y finally end` and `if A then case I of 1: X; end; else Y` are
+  E2153 (dcc64 37.0, 2026-12-20).
 - *Type rule:* the condition must be `Boolean` (Object Pascal does not coerce
   integers to Boolean here): `E2012 Type of expression must be BOOLEAN`. The
   same rule holds for `while`, `until` and an inline `if`'s condition; what is
@@ -373,12 +389,15 @@ end;
 
 **Semantics & parsing notes**
 
-- A case statement has one arm at least: `case K of end` is `E2029
-  Expression expected but 'END' found` and `case K of else ... end` `E2029
-  Expression expected but 'ELSE' found`, at the word (dcc64 37.0, 2026-12-02).
-- An arm ends with one `;` at most: a second, where the next label or
-  `else` / `end` was due, is `E2029 Expression expected but ';' found`
-  (`1: ;; else`, `1: I := 1;; 2: ;`; dcc64 37.0, 2026-12-11).
+- *At least one branch; the `else` part may be empty.* `case I of end` is
+  `E2029 Expression expected but 'END' found` and `case I of else S end`
+  `E2029 Expression expected but 'ELSE' found`, at the word, while `case
+  I of 1: ; else end` and `case I of 1: S; else ; end` compile; the
+  `else` part is a statement list (`else S1; S2; end`). A branch ends
+  with one `;` at most - the separator: a second, where the next label or
+  `else` / `end` was due, starts a branch and is `E2029 Expression
+  expected but ';' found` (`1: ;; else`, `1: I := 1;; 2: ;`). dcc64 /
+  dcc32 37.0, 2026-11-29; dcc64 37.0, 2026-12-11.
 - A selector missing where `of` was due (`case ; end;`) is that one row,
   `E2029 Expression expected but ';' found`: no `'OF' expected` beside
   it, and the `;` starts no arm (dcc64 37.0, 2026-12-12).
@@ -452,17 +471,9 @@ end;
   `case`); the W1018 beside a W1012 is not said in a routine that holds an
   error. dcc64 / dcc32 37.0, 2026-12-01.
 - *`else`, not `otherwise`:* the keyword of the default branch is `else`.
-- *At least one branch; the `else` part may be empty.* `case I of end` is
-  `E2029 Expression expected but 'END' found` and `case I of else S end`
-  `E2029 Expression expected but 'ELSE' found`, while `case I of 1: ; else
-  end` and `case I of 1: S; else ; end` compile; the `else` part is a
-  statement list (`else S1; S2; end`). One `;` may stand between the last
-  branch and `else` or `end`: `case I of 1: ;; else S end` is `E2029
-  Expression expected but ';' found` (the first `;` is the separator, the
-  second starts a branch). dcc64 / dcc32 37.0, 2026-11-29.
-- ⚠️ *case-`else` vs `if`-`else`:* an `else` right after a branch whose
-  statement is an `if` without `else` is that `if`'s (5.3.1); the case gets
-  one only after a `;` or after the `if`'s own `else` branch. A nested `case`
+- ⚠️ *case-`else` vs `if`-`else`:* the rule is 5.3.1's - an `else` right
+  after a branch that leaves an `if` open is that `if`'s; the case gets
+  it after a `;` or after the `if`'s own `else` branch. A nested `case`
   takes the `else` before the outer one does.
 - *AST:* `CaseStmt { selector, branches: [ { labels[], body } ], elseBranch? }`.
   Keep label ranges as `{ lo, hi }` pairs.
@@ -506,7 +517,7 @@ Caption := if Connected then 'Online' else 'Offline';
 - *Condition:* the `if`-statement's rule (5.3.1): `I := if I then 1 else 2`
   with an Integer `I`, or a string condition, is `E2012 Type of expression
   must be BOOLEAN`; a `ByteBool`, a `Variant`, a parameterless `reference to
-  function: Boolean` (called) and a record with an `Implicit` to Boolean are
+  function: Boolean` (called, 6.6.1) and a record with an `Implicit` to Boolean are
   accepted. dcc64 37.0, 2026-11-20.
 - *Type rule:* the branches must meet in a common type, which is the type
   of the whole expression - NOT merely be assignable to one target, and no
@@ -519,7 +530,7 @@ Caption := if Connected then 'Online' else 'Offline';
   | branches | common type |
   |---|---|
   | one type | itself, a distinct one too (`if C then MI else MI` is `TMyI`) |
-  | two integers | the narrowest type covering both RANGES: a variable's or a typed constant's (`Byte(1)`) is its type's; an untyped constant's (a literal, a folded operator, a true constant) is the range of the type its value takes - a negative value the narrowest signed type's, a non-negative one `0..High` of the narrowest signed type holding it (`0..127`, `0..32767`, `0..2147483647`), or Byte / Word / Cardinal for the values between. `if C then B else W` Word, `B else Sh` SmallInt, `C else I` and `C else Sh` Int64, `1 else C` Cardinal, `1 else I64` Int64, `I64 else U64` UInt64, `MW else W` Word; two constants too: `1 else 2` a ShortInt (an anonymous `0..127`, SizeOf 1, `F(X)` takes `F(ShortInt)`), `1 else -2` ShortInt, `200 else 2` and `255 else 0` Byte, `-1 else 200` SmallInt, `1 else 300` SmallInt (`0..32767`), `40000 else 0` Word, `1 else 70000` Integer (`0..2147483647`), `-40000 else 0` Integer, `3000000000 else 0` Cardinal; `B else 300` SmallInt, `W else -1` Integer, `C else -1` Int64, `Byte(1) else 2` Byte, `Default(Word) else 1` Word. The same for an inline `var` or `const` inferred from one: a ShortInt, not the Integer a literal alone infers (3.1.3). dcc32 / dcc64 37.0, 2026-12-11 (TypeInfo, SizeOf, Low / High and the overload taken) |
+  | two integers | the narrowest type covering both RANGES: a variable's or a typed constant's (`Byte(1)`) is its type's; an untyped constant's (a literal, a folded operator, a true constant) is the range of the constant's own type, which is 2.2.1's - a negative value the narrowest signed type's, a non-negative one the in-place `0..127`, `0..32767` or `0..2147483647`, or Byte / Word / Cardinal for the values between. `if C then B else W` Word, `B else Sh` SmallInt, `C else I` and `C else Sh` Int64, `1 else C` Cardinal, `1 else I64` Int64, `I64 else U64` UInt64, `MW else W` Word; two constants too: `1 else 2` a ShortInt (an anonymous `0..127`, SizeOf 1, `F(X)` takes `F(ShortInt)`), `1 else -2` ShortInt, `200 else 2` and `255 else 0` Byte, `-1 else 200` SmallInt, `1 else 300` SmallInt (`0..32767`), `40000 else 0` Word, `1 else 70000` Integer (`0..2147483647`), `-40000 else 0` Integer, `3000000000 else 0` Cardinal; `B else 300` SmallInt, `W else -1` Integer, `C else -1` Int64, `Byte(1) else 2` Byte, `Default(Word) else 1` Word. The same for an inline `var` or `const` inferred from one: a ShortInt, not the type a literal alone infers (3.1.3). dcc32 / dcc64 37.0, 2026-12-11 (TypeInfo, SizeOf, Low / High and the overload taken) |
   | two reals | Extended (`Sg else D`); Currency on dcc64 with a Currency value (`Cu else D`) |
   | text | `string` when a side is a string, a Char or a literal (`'a' else 'bc'`, `A else 'x'`, `'x' else A` - the literal does NOT take the AnsiString's type here, unlike `+`); a Char value with a one-character literal stays Char (`Ch else 'x'`; `Ch else 'xy'` is string); WideString beside a WideString (`A else WS`) |
   | `nil` | the other branch's type (`nil else Ob2` TO2, `Ob1 else nil` TO1); `nil else nil` Pointer |
@@ -592,68 +603,93 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
 
 - *Counter type:* must be an **ordinal** type. With inline `var` (10.3+) the type
   is **inferred** from BOTH bounds; an explicit `: TypeRef` is allowed.
-  Integer bounds meet as the operands of `+` do (4.2.1): at least Integer,
+  Integer bounds meet as the operands of `+` do (4.2.1): at least 32 bits,
   a constant bound taking the other bound's type when it fits, a 32-bit
   signed / unsigned mix Int64 - `B to B`, `B to W`, `Sh to B`, `2 to 9`,
-  `B to 10` are Integer; `C to C` and `0 to C` Cardinal; `C to I`, `I to C`,
+  `B to 10` are 4 bytes wide and take `F(Integer)`; `C to C` and `0 to C`
+  Cardinal; `C to I`, `I to C`,
   `-1 to C`, `0 to I64`, `0 to 5000000000` Int64; `U64 to 0` UInt64; `0 to
   High(DynArr)` and `NI to 0` Int64 on dcc64 and Integer on dcc32; a distinct
   `MI to MI` (`type Integer`) Integer. A Char, enumeration or Boolean counter
   is its bounds' type (`Ch to 'z'` Char, `e0 to e2` the enumeration) - dcc32
   and dcc64 37.0, 2026-10-12.
-- ⚠️ *What may be the counter* (dcc64 37.0): a local variable of the routine,
-  or a VALUE parameter (`procedure P(N: Integer); begin for N := ...` compiles).
-  dcc parses a full designator after `for` and rejects the wrong ones
-  semantically, so `for R.F := ...` is not a syntax error:
-  - `E1019 For loop control variable must be simple local variable` for a
-    field (`R.F`, a method's own field `FI`), an array element (`A[0]`), a
-    `var` parameter and an enclosing routine's local used from a nested
-    routine;
-  - `E2064 Left side cannot be assigned to` for a `const` parameter;
-  - `E2032 For loop control variable must have ordinal type` for a real
-    counter, and for an untyped inline counter (`for var Z := 1 to 2.5`)
-    whose type would come from a bound that is no ordinal - a real, a
-    string, a pointer, a Variant, a procedure's value - on EITHER side
-    (dcc64 37.0, 2026-12-17);
-  - `E1019` for a constant of any kind as the counter - a true constant
-    (`const C = 1`, a real's or a string's as well) and an enumeration's
-    value (the latter with `E2064` too), in `for C in ...` the same;
-  - a unit/program-level variable is only `W1019` (same text) inside a
-    routine, and silent as the counter of a loop in the main program block -
-    the whole rule is *W1019* below.
-  More shapes, same rule (dcc64 37.0, 2026-11-20): "local" means the
-  INNERMOST routine, and an anonymous method is a routine of its own - an
-  enclosing routine's local captured by a literal is `E1019`; `Result` and
-  the routine's own locals and value parameters compile; `E1019` also for a
-  class var (from a method or a class method), a `with` target's field
-  (`with LR do for F := ...`), `P^`, `O.FI`, a typed constant, an `out` and
-  an untyped `var` parameter; a program-qualified global (`for Prog.G :=
-  ...`) is the global, `W1019`. The bounds must be assignment-compatible
-  with the counter: `for L := 0 to 300` over a Byte `L` is `E1012` (over an
-  Integer `to 3000000000` is only `W1012`, 2.6.2's rule; dcc64 37.0,
-  2026-11-21), `for L := 0 to 'a'` over an Integer `E2010`. The same
-  location rules hold for a `for ... in` element variable (5.5.2). dcc64
-  37.0, 2026-10-30.
+- ⚠️ *The 32-bit inferred counter is an Integer or the anonymous
+  `0..2147483647`* of 3.1.3 (a constant's own type: 2.2.1), by the RANGES
+  of the two bounds, as their sum's type would be. When neither bound can
+  be negative - a non-negative untyped constant of any size, a Byte or a
+  Word value - the counter is the anonymous subrange (`Low(I)` is 0, and
+  `T(I)` for a `var A: Integer` parameter is `E2033 Types of actual and
+  formal var parameters must be identical: Integer and signed 32-bit
+  integer` after its W1015): `1 to 10`, `2 to 9`, `0 to 0`, `5 downto 0`,
+  `0 to 300`, `1 to 65535`, `1 to 100000`, `100000 to 100001`, `100000
+  downto 99999`, `0 to -1 + 5`, `0 to SizeOf(Integer)`, `Low(Byte) to
+  High(Byte)`, `B to B`, `B to W`, `B to 10`, `1 to B`, `B to 100000`.
+  When a bound can be negative the counter is an Integer (`Low(I)` is
+  -2147483648, `T(I)` compiles): a negative constant (`-1 to 10`, `-1 to
+  100000`, `100000 downto -1`, a named `KN = -1`), a signed variable (`Sh
+  to B`, `Sm to W`, `1 to N`, `100000 downto N`), and a constant whose own
+  type is Integer (`Integer(0) to 5`, `0 to High(Integer)`, `0 to MaxInt`,
+  `0 to Length('abc')`). dcc64 37.0, 2026-12-21.
+- ⚠️ *What may be the counter* (dcc64 37.0). dcc parses a full designator
+  after `for` and judges it semantically, so `for R.F := ...` is not a
+  syntax error. The verdict by what the designator names:
+
+  | the counter names | verdict |
+  |---|---|
+  | a variable of the INNERMOST routine - of its `var` section or an inline one -, its value parameter (`procedure P(N: Integer); begin for N := ...`), its `Result`; under a cast that keeps the variable (`for Integer(I) := ...`) or a unary `+` too - the operand of class V of 4.14 | compiles |
+  | a variable of the unit's or the program's own, bare or qualified (`for Prog.G := ...`) | `W1019` in a routine, nothing in the main block - *W1019* below |
+  | a `const` parameter | `E2064 Left side cannot be assigned to` |
+  | a read-only property (`for O.RO := ...`, bare in a method too) | `E2129 Cannot assign to a read-only property` (13.1.1), and in a routine a `W1019` row after it |
+  | a true constant (`const C = 1`, a real's or a string's as well) | `E1019` |
+  | an enumeration's value | `E1019` and `E2064` |
+  | anything else | `E1019 For loop control variable must be simple local variable` |
+
+  "Anything else" is every other designator: a field (`R.F`, `O.FI`, a
+  method's own field `FI`, a `with` target's field - `with LR do for F :=
+  ...`), an array element (`A[0]`), `P^`, a class var (from a method or a
+  class method), a `var`, an `out` and an untyped `var` parameter, a
+  typed constant (a writable one under `{$J+}` too), a property with a
+  `write` clause (by a field or by a setter, a write-only one), the
+  function's own name (`function F: Integer; begin for F := ...` - where
+  `for Result := ...` compiles), a parenthesised name (`for (I) := ...`),
+  a cast that is no variable cast (`for Byte(I) := ...` over an Integer),
+  a variable declared `absolute`, a `threadvar`, another unit's variable
+  (*W1019* below) and a local of an ENCLOSING routine - named from a
+  nested routine or from an anonymous method, which is a routine of its
+  own (17.2.1). The table holds for a `for ... in` element variable as
+  well (5.5.2): `for N in [1, 2]` over a `const` parameter is E2064, `for
+  O.RO in A` is the E1019 of "anything else". dcc64 37.0, 2026-10-30,
+  2026-11-20, 2026-12-20; the casts, the `+`, the read-only property and
+  the `threadvar` 2026-12-21.
+- *Type errors:* `E2032 For loop control variable
+  must have ordinal type` for a real counter, and for an untyped inline
+  counter (`for var Z := 1 to 2.5`) whose type would come from a bound
+  that is no ordinal - a real, a string, a pointer, a Variant, a
+  procedure's value - on EITHER side (dcc64 37.0, 2026-12-17). The bounds
+  must be assignment-compatible with the counter: `for L := 0 to 300`
+  over a Byte `L` is `E1012` (over an Integer `to 3000000000` is only
+  `W1012`, 2.6.2's rule; dcc64 37.0, 2026-11-21), `for L := 0 to 'a'`
+  over an Integer `E2010`.
 - *Bounds evaluated once:* both bounds are computed **before** the first
   iteration and not re-evaluated.
 - *Zero iterations:* the body does not run when the start is past the limit
-  (greater for `to`, less for `downto`). With constant bounds that say so
-  the loop is removed with `H2135 FOR or WHILE loop executes zero times -
-  deleted` (`for I := 3 to 1 do`, `for I := 1 downto 3 do`; `for I := 1 to
-  1 do` runs once and is silent) - the whole rule is *H2135* below.
-- ⚠️ *Counter is read-only in the body:* assigning to the loop variable
-  inside the body is a compile error; its value **after** normal completion
-  is undefined - reading it there is `W1037` (5.8.6).
-  - *What counts as a write* - each `E2081 Assignment to FOR-Loop variable
-    'I'`: `I := ...`; `Inc(I)` / `Dec(I, 2)`, bare or `System.Inc(I)`; a
-    nested `for I := ...` (`to` or `downto`) or `for I in ...` on the same
-    counter; any argument of `Read` / `ReadLn` (`ReadLn(I)`, `Read(F, I)`,
-    `ReadLn(C, I)`); the value argument of `Val(S, I, Code)`. The same holds
-    for an inline `for var K` counter (`for var K := 0 to 9 do for K := 0 to
-    1 do`). Passing the counter to a `var` or `out` parameter, to an untyped
-    `var` one (`FillChar(I, 4, 0)`) or as `Val`'s `Code` is only `W1015
-    FOR-Loop variable 'I' cannot be passed as var parameter`; `@I` is
-    accepted. dcc64 37.0, 2026-10-29.
+  (greater for `to`, less for `downto`); `for I := 1 to 1 do` runs once.
+  Constant bounds that say so remove the loop - *H2135* below.
+- ⚠️ *Counter is read-only in the body:* its value **after** normal
+  completion is undefined - reading it there is `W1037` (5.8.6). In the
+  body the active counter is judged by the family of the operand it
+  stands as (4.14):
+  - *written* - each `E2081 Assignment to FOR-Loop variable 'I'`: `I :=
+    ...`; `Inc(I)` / `Dec(I, 2)`, bare or `System.Inc(I)`; a nested `for
+    I := ...` (`to` or `downto`) or `for I in ...` on the same counter;
+    any argument of `Read` / `ReadLn` (`ReadLn(I)`, `Read(F, I)`,
+    `ReadLn(C, I)`); the value argument of `Val(S, I, Code)`. The counter
+    under a cast that keeps the variable is the counter (`Integer(I) :=
+    2`, and `X := 2` in the body of `for Integer(X) := ...`; dcc64 37.0,
+    2026-12-21). The same holds for an inline `for var K` counter (`for
+    var K := 0 to 9 do for K := 0 to 1 do`). dcc64 37.0, 2026-10-29;
+  - *passed by reference* - `W1015`, a warning only (below);
+  - `@I` and a `const` argument are accepted.
 - ⚠️ *`W1019 For loop control variable must be simple local variable`* (id
   `FOR_VARIABLE`; dcc64 and dcc32 37.0, 2026-11-29): the counter of a `for`
   or `for ... in` loop is a variable of the unit's or the program's own -
@@ -686,13 +722,19 @@ for var J := High(A) downto Low(A) do   // inline counter, 10.3+
     written or inferred, a value of a procedural, method or `reference to`
     type (a variable, a field, a property), a library routine
     (`InterlockedIncrement(I)`);
-  - the compiler's own routines that take the variable by reference:
-    `FillChar(I, ..)`, `Move(.., I, ..)` (the destination; the source is
-    `const`), `Val(S, V, I)` (the code; the value `V` is E2081),
-    `BlockRead(F, I, ..)`, the result count `BlockRead(F, B, N, I)` and
-    `BlockWrite(F, B, N, I)`, `Initialize(I)` / `Finalize(I)`. Silent: the
-    `Atomic*` intrinsics, `Str(I, S)`, `Insert` / `Delete` / `SetLength`
-    (the counter is a value there), `Swap(I)`;
+  - the compiler's own routines that take the variable by reference -
+    the by-reference family of 4.14, each position of it an ordinal
+    variable can stand in: `FillChar(I, ..)`, `Move(.., I, ..)` (the
+    destination), `Val(S, V, I)` (the code; the value `V` is the write
+    family's E2081), `BlockRead(F, I, ..)`, the result count
+    `BlockRead(F, B, N, I)` and `BlockWrite(F, B, N, I)`,
+    `Initialize(I)` / `Finalize(I)`. The counter in the ADDRESS family
+    is silent, as 4.14's row says - `@I`, `Addr(I)`, an untyped
+    `const`, the source of `Move(I, ..)`, the buffer of `BlockWrite(F,
+    I, ..)`, the `Atomic*` intrinsics - and so is the counter where an
+    intrinsic reads a VALUE: `Str(I, S)`, the index and the count of
+    `Insert` / `Delete`, the length of `SetLength`, `Swap(I)`,
+    `Seek(F, I)` (dcc64 37.0, 2026-12-21);
   - the counter in parentheses or in a value cast is the counter:
     `PV((I))`, `PV(Integer(I))`, `PU(Byte(I))`;
   - a counter of any ENCLOSING loop, from an inner loop's body and from an
@@ -811,9 +853,28 @@ for var Item in MyList do Process(Item);
   Variant, Double, an enumeration, `PChar` ('PWideChar'), `PInteger`,
   `Pointer`, `(nil)` (dcc64 37.0, 2026-11-20). A `GetEnumerator` that is a
   PROCEDURE does not compile either (`F2084 Internal Error`).
-- *The element variable* follows the 5.5.1 counter's location rules (`E1019`
+- *The element variable* follows the 5.5.1 counter's table (`E1019`
   for a field or a `var` parameter, `W1019` for a global in a routine) and is
-  read-only in the body (`X := 5` and `Inc(X)` are `E2081`). `Current` need
+  read-only in the body (`X := 5` and `Inc(X)` are `E2081`), by 5.5.1's
+  two families. It may be of any type, and for one that is no ordinal the
+  by-reference family is an error where the ordinal counter has W1015
+  (dcc64 37.0, 2026-12-20, over static arrays of pointers, strings,
+  records, sets, objects and dynamic arrays):
+  - *written* - `E2081`: the variable or a part of it as a `:=` target
+    (`S := S + 'a'`, `S[1] := 'x'`, `R.X := 1`, `with R do X := 1`),
+    `New(P)`, `GetMem(P, 4)`, `Include(T, 1)` / `Exclude(T, 1)`, `Str(5,
+    S)`, `Readln(S)`;
+  - *passed by reference* - `E2197 Constant object cannot be passed as
+    var parameter`: an argument for a `var`, `out` or untyped `var`
+    parameter (a field of it too, `BI(R.X)`), `SetLength(S, 3)` (a string
+    or a dynamic array), `Insert('a', S, 1)`, `Delete(S, 1, 1)`,
+    `SetString(S, ..)`, `ReallocMem(P, 4)`, `Initialize(R)`,
+    `Finalize(S)`, `FillChar(R, ..)`. An ordinal element variable is
+    W1015 there (`BI(I)`, `Initialize(I)`);
+  - *accepted*: a write THROUGH the variable (`P^ := 1`, `O.F := 1`, `D[0]
+    := 2` over a dynamic array), `Dispose(P)`, `FreeMem(P)`, `@R`.
+
+  `Current` need
   only be ASSIGNMENT-compatible with it: a Byte or Int64 variable over a
   `TArray<Integer>`, a `string` variable over a string's Chars and a Byte
   over a `set of Byte` all compile; a `string` over a `TArray<Integer>` is
@@ -911,13 +972,11 @@ while not Eof(F) do
   the body of a zero loop - `while False do while False` and `for .. 1 to
   0 do while False` are one row -, the branch of a `case` over a constant
   selector that is not taken); not in a generic routine or a method of a
-  generic type; not after the unit's first error (the routines that end
-  before it still report). A loop after an `Exit`, a `raise` or a noreturn
-  call in its own statement list is reported, and so is one in a body with
-  labels or with more than 31 variables. The row stands at the `while`,
-  and the setting is the body's: read at the token after the final `end`
-  of the OUTERMOST routine (a main block's and an initialization part's at
-  the unit's closing `end`), so `{$HINTS OFF} while False do ; {$HINTS
+  generic type; not after the unit's first error (5.8.7). A loop after an
+  `Exit`, a `raise` or a noreturn call in its own statement list is
+  reported, and so is one in a body with labels or with more than 31
+  variables. The row stands at the `while`, and the setting is the
+  body's, read where 5.8.7 says: `{$HINTS OFF} while False do ; {$HINTS
   ON}` reports and `{OFF} end; {ON}` silences.
 - *AST:* `WhileStmt { cond, body }`.
 
@@ -984,15 +1043,16 @@ share:
 - *The limits are the intrinsic's, bare or qualified* (`System.Exit(1)`,
   `System.Break`, `System.Continue` exactly as the bare forms):
   - `Break` / `Continue` outside a loop is `E2097 BREAK or CONTINUE outside
-    of loop` - and an anonymous method's body is outside the loop it is
-    written in (`for ... do P := procedure begin Break end` is E2097);
+    of loop` - the loop is looked for in the innermost routine, and an
+    anonymous method is one (17.2.1): `for ... do P := procedure begin
+    Break end` is E2097;
   - `Exit(value)` where the innermost routine has no result is `E2025`
     (5.6.3);
   - leaving a `finally` part with any of the three is `E2126`
-    (`System.Exit(2)` in a `finally` of a function too) - the rule and its
-    empty-guarded-part exception are 18.2.1's; from an `except` part all
-    three are allowed. A `Break` in a `finally` part with no loop around it
-    at all is E2097, not E2126.
+    (`System.Exit(2)` in a `finally` of a function too) - the rule, and
+    when the row is said, are 18.2.1's; from an `except` part all three
+    are allowed. A `Break` in a `finally` part with no loop around it at
+    all is E2097, not E2126.
 
   dcc64 37.0, 2026-11-23.
 - *A loop is found through* `case`, `with`, `if` and compound statements
@@ -1115,7 +1175,10 @@ end;
   initialization section - `Exit(1)` in each is E2025; in a class function
   or an anonymous function it compiles. dcc64 37.0, 2026-11-21.
 - Lookup, and the `finally` limit: 5.6.
-- *AST:* `ExitStmt { value? }`.
+- *AST:* `Call` with the callee Exit and at most one argument, as for
+  Break (5.6.1): the name is bound by lookup (5.6), so no statement node
+  of its own - a program's `procedure Exit` makes the same text an
+  ordinary call.
 
 ### 5.6.4 `goto` and labels
 
@@ -1189,7 +1252,12 @@ end;
     declared in current procedure`, at the `goto`; a label of the outer
     routine set in the nested one is `E2003 Undeclared identifier: 'A'`
     there, and the outer routine's `goto A` then `E2074`. dcc64 37.0,
-    2026-12-02 (one program per case).
+    2026-12-02 (one program per case). An anonymous method is such a
+    routine (17.2.1): a `goto L` in a literal to a label of the routine
+    it is written in is the E2093, that label set in the literal the
+    E2003 and the E2074, and a literal's own `label` section serves its
+    own body (`procedure label L; begin goto L; L: ; end` compiles;
+    dcc64 37.0, 2026-12-20).
 - *A label's statement may be the empty one* wherever a statement list or
   a statement ends: `L:` directly before `end` (of a block, a `case`, an
   `except` part, the program's `end.`), `until`, `else` (`if C then L:
@@ -1442,8 +1510,8 @@ end;
      Writeln(Length)` (S a string) is `E2018` plus `E2029` on the
      intrinsic `Length`, and `with I do Writeln(ToString)` `E2018` plus
      `E2003` `ToString` - the helper does not open.
-     A value of a FUNCTION type is no such target: it is called, and its
-     result is the target - `with F do Free` over `F: function: TObject`
+     A value of a FUNCTION type is no such target: it is called (6.6.1),
+     and its result is the target - `with F do Free` over `F: function: TObject`
      compiles, and so do the `of object` and `reference to` forms, the
      type named or written in place, and `with FR do I := X` over a
      function returning a record. A result of a simple type is E2018 as
@@ -1466,17 +1534,17 @@ end;
 - ⚠️ *The write rule is the qualifier's, not the with's:* a with target is
   the implicit qualifier of the names it supplies, and exactly the writes
   refused through an explicit qualifier are refused through it - a write
-  into a part of a VALUE that is no variable, `E2064 Left side cannot be
-  assigned to`. Parentheses make a target such a value: `with (R) do X :=
-  1` opens the scope (no `E2018`) and is `E2064` - the members are
-  readable and not assignable. A value is a parenthesised
-  expression, a call's result (`GetR.X := 1`, `with GetR do X := 1`, a
-  paren-less method `R.Me.X := 1`), and a property's value however it is
-  read - `O.PR.X := 1` and `with O.PR do X := 1` are `E2064` with
-  `property PR: TRec read FR write FR` as with a getter, and so is `O[0].X
-  := 1` through a default array property; a field of one of those is a
-  value too (`(R).Sub.Y := 1`, `with (R), Sub do Y := 1`), and so is an
-  element of a static array value (`(SA)[0].X := 1`, `GetSA[0] := 1`).
+  into a part of an operand that is no variable (the classes of 4.14),
+  `E2064 Left side cannot be assigned to`. Parentheses make a target such
+  a value: `with (R) do X := 1` opens the scope (no `E2018`) and is
+  `E2064` - the members are readable and not assignable. So do a call's
+  result (`GetR.X := 1`, `with GetR do X := 1`, a paren-less method
+  `R.Me.X := 1`) and a property's value however it is read - `O.PR.X :=
+  1` and `with O.PR do X := 1` are `E2064` with `property PR: TRec read
+  FR write FR` as with a getter, and so is `O[0].X := 1` through a
+  default array property; a field of one of those is a value too
+  (`(R).Sub.Y := 1`, `with (R), Sub do Y := 1`), and so is an element of
+  a static array value (`(SA)[0].X := 1`, `GetSA[0] := 1`).
   The part written is a field, or a property whose `write` names a field
   (`with (R) do PX := 1`, PX `read X write X`: `E2064`); a property with a
   setter METHOD is a call on the value and compiles (`with (R) do Z :=
@@ -1488,7 +1556,8 @@ end;
   `class var` named through a value (`with GetR do CV := 1` compiles). A
   value passed to a `var` parameter is `E2197 Constant object cannot be
   passed as var parameter` instead (`Inc2(GetR.X)`), while the intrinsic
-  `Inc(X)` in `with (R) do` says `E2064`. dcc64 37.0, 2026-11-13.
+  `Inc(X)` in `with (R) do` says `E2064` - 4.14's two columns. dcc64
+  37.0, 2026-11-13.
 - *Two names in the body are never looked up in the with scope:* the
   dispatch name of a named argument (`Ov.Add(Source := X)`, 4.11.3) is the
   OLE call's, never a member or an enclosing name - `with L do
@@ -1621,40 +1690,35 @@ end;
     assigned to 'Self' never used`, and `Self := nil; Self := nil;` is
     a row each. Not the Self of a constructor or a destructor, nor of a
     method of a record, an object or a record helper (dcc64 37.0,
-    2026-12-18). Its reads are followed like any other variable's
-    (5.8.2, 5.8.3): `Self := nil; Self := C.Create; Use(F);` reports the
-    first store, `if F = 0 then Self := nil;` and `X := Self; Self :=
-    nil; X.F := 1;` the store, a class helper's `Self := nil;` too. The
-    body reads Self
-    - where it names it (`Self = nil`, `Self.F`, `X := Self`) or names
-      alone a member that needs it: a field, a property (by a field or a
-      getter), a method, an event field, a class method (`ClassName`,
-      `CM` - it reads Self as its class) - also as a store's target
-      (`F := 1`, `Inc(F)`) and under `@` (`@F`), and a member of an
-      ancestor declared in another unit (`Name`, `Owner`, `Free`);
-    - at `inherited`, with a name or alone;
-    - not where it names a constant, a class variable or a static class
-      method of the type, nor a member inside `SizeOf` or `High`, nor a
-      member through another object (`GO.F`, `C.K`, `with GO do F`), nor
-      at `with Self do` over statements that name no member;
-    - and a dead store whose right side makes no call drops its reads of
-      Self with it, as the cascade does (`Self := GO; V := F;` with `V`
-      unread reports both stores), unless a later statement reads
-      through Self (`V := F; Use(F2)` keeps it).
-    A nested routine or an anonymous method that names Self, a member or
+    2026-12-18). Nothing is special about it: its stores and reads are
+    every variable's (5.8.2 - 5.8.4), and what reads it is the qualifier
+    rule of 5.8.4, Self being the qualifier of every member named alone
+    - a member of an ancestor declared in another unit included (`Name`,
+    `Owner`, `Free`) - and of `inherited`, with a name or alone. So
+    `Self := nil; Self := C.Create; Use(F);` reports the first store,
+    `X := Self; Self := nil; X.F := 1;` the store, a class helper's
+    `Self := nil;` too; a member through another object (`GO.F`, `C.K`,
+    `with GO do F`) reads no Self; the cascade of 5.8.3 takes the reads
+    of Self with a dead store (`Self := GO; V := F;` with `V` unread
+    reports both stores, `V := F; Use(F2)` keeps the first); and a nested
+    routine or an anonymous method that names Self, a member or
     `inherited` leaves Self not judged at all, as any variable named in
-    one (`N; Self := nil;` with `N` naming `F` is silent); one that names
-    none of them is a call like any other (`Self := nil; N;` is H2077).
-    Probed on 85 bodies (dcc64 37.0, 2026-12-20).
+    one (`N; Self := nil;` with `N` naming `F` is silent), while one that
+    names none of them is a call like any other (`Self := nil; N;` is
+    H2077). Probed on 85 bodies (dcc64 37.0, 2026-12-20).
 - *Never judged*: a set, a record, a static array, a string of any kind, an
   interface, a `Variant`, a dynamic array, a method reference, a file; a
   `var`, `out` or `const` parameter; a variable declared `absolute` and its
   target; a `threadvar`.
 - ⚠️ *A variable whose address is taken anywhere in the body is not judged
   at all - not even its uses before that point*: `@V`, an argument for a
-  `var`, `out`, untyped or `const [Ref]` parameter, `FillChar(V, ..)`,
-  `Move`, the error position of `Val` (`Use(V); ByVar(V);` is silent about
-  the first line). The same holds for
+  `var`, `out`, untyped or `const [Ref]` parameter (`Use(V); ByVar(V);`
+  is silent about the first line), and the operand of an intrinsic of
+  the by-reference or of the address family of 4.14 - `FillChar(V, ..)`,
+  `Move` (its source and its destination), the error position of `Val`,
+  the buffer and the result count of `BlockRead`, `AtomicIncrement(V)` /
+  `AtomicExchange(V, ..)`, `Initialize(V)` / `Finalize(V)` of the
+  variable itself (dcc64 37.0, 2026-12-20). The same holds for
   - a variable named in a nested routine or an anonymous method, a function's
     Result included;
   - a variable cast to a record or an array type (`LongRec(V).Lo := X`,
@@ -1740,19 +1804,56 @@ end;               // W1036 Variable 'W' might not have been initialized
 
 **Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
 
+- ⚠️ *The body is read twice.* The first reading is of the statements as
+  they are written, the second of the code they make; they differ on four
+  constructs (dcc64 37.0, 2026-12-20):
+
+  | construct | first reading | second reading |
+  |---|---|---|
+  | a `case` whose labels list every value of an enumeration or a subrange | complete | has the way of a selector that matches no label |
+  | a noreturn call, `Halt` or an assertion that always fails, nested in a statement of a try block | ends the flow | returns |
+  | an `Exit` in the list of a `while` over a run-time condition | ends the flow | the statements after it are read |
+  | `goto` | ends the flow; a label takes what runs into it | followed as written |
+
+  W1036 and W1035 take the first reading, whose rows stand at the read
+  (5.8.4) or at the `Exit` (5.8.5); the second reading adds a row only
+  for a variable that has none yet - one row a variable in all -, at the
+  line of the routine's final `end` (a main block's at its `end.` line),
+  and a W1035 after the `end`, only when the first reading found no
+  place. **H2077 takes the second reading alone**: `W := 0; case E of eA:
+  W := 1; eB: W := 2; end; Use(W);` reports no dead store, where its
+  Boolean twin (`case B of False: .. True: ..`) reports `W := 0`. The
+  notes below say where a construct is one of the four.
+- *Over these ways the messages are the two classic flow problems.* H2077:
+  no way from the store reaches a read of the variable before another
+  store or the body's end - liveness, computed backward. W1036: some way
+  to the read holds no store - "maybe unassigned", computed forward. 26
+  bodies that are no example of this chapter were predicted so, 26 of 26
+  (dcc64 37.0, 2026-12-20); 5.8.3 and 5.8.4 say where the compiler
+  departs from it.
+- *What ends a statement list,* and what is said of the statements after
+  it in the same list (dcc64 37.0, 2026-12-20):
+
+  | the list goes on after | a read of an unassigned variable there | a store before it that only those statements read |
+  |---|---|---|
+  | a bare `Exit;` | W1036 at the read | alive |
+  | `Exit(E)` | W1036 at the read | dead: H2077 |
+  | `raise`, a noreturn call, `Halt`, `Break`, `Continue`, `goto` | nothing | dead: H2077 |
+
+  (`V := 1; Exit; Use(V);` reports nothing, `Exit; Use(W);` W1036 for a
+  never-assigned `W`, `V := 1; Exit(2); Use(V);` and `V := 1; Abort;
+  Use(V);` the store.) After `if C then Exit else Exit;` nothing is said.
 - *Sequence, `if`, `case`.* Both arms of an `if` are ways; a `case` with no
   `else` has the way of a selector that matches no label.
   - ⚠️ *A `case` whose labels list every value* has no such way when they
     cover everything the selector's storage holds - `False` and `True` of a
     Boolean, `0 .. 255` of a Byte, the whole range of a Char, a ShortInt, a
     Word, an Integer. When they cover every value of an **enumeration or a
-    subrange** the compiler reads the statement twice: first as complete -
-    W1036 says nothing at the read - and then as open, and what the second
-    reading adds is reported **at the line of the routine's final `end`**,
-    not at the read (`case E of eA: W := 1; eB: W := 2; end; Use(W);` is
-    `W1036 Variable 'W' ...` at `end;`). W1035 takes the second reading
-    alone: a function whose every enumeration value assigns Result still
-    warns.
+    subrange** it is the table's first row: W1036 says nothing at the
+    read, and the open way is reported **at the line of the routine's
+    final `end`** (`case E of eA: W := 1; eB: W := 2; end; Use(W);` is
+    `W1036 Variable 'W' ...` at `end;`); a function whose every
+    enumeration value assigns Result still warns W1035.
 - *A constant condition is folded first* (the folding of 3.3.3): `if True`,
   `if False`, `while False` (the loop is no code), a `for` over an empty
   constant range (`H2135`), `while True` (left by its `Break`s alone).
@@ -1785,22 +1886,17 @@ end;               // W1036 Variable 'W' might not have been initialized
   the same.
   ⚠️ *Inside a `try` statement a noreturn CALL ends the flow only where it
   is a statement of the try block itself* (`try Fatal; finally .. end`).
-  Nested deeper - the branch of an `if` - the code after the statement it
-  sits in is read as reached: `try if C then Result := 1 else Fatal;
-  finally .. end; end;` is W1035, a `Result := 0` before that `try` is not
-  a dead store, and a variable assigned in the other branch is W1036 at the
-  routine's `end` line. A `raise` statement in the same place does end it.
-  The two messages come from two readings of the body: in the first the
-  call ends the flow - what the other ways assigned is assigned, a
-  variable none of them assigned is reported at its read's own line; in
-  the second it returns, and what that adds is reported at the `end` line
-  (W1036: one row a variable, the first reading's row stays; W1035: after
-  the `end`, unless the first reading found a place - an earlier `Exit` -
-  which then keeps the row). `Halt` and a failing assertion follow the
-  same rule; the branch of an `if` or a `case` and the body of a loop are
-  such nested places, a plain `begin .. end` of the try block is the block
-  itself. In a handler or a finally part nothing is added: `finally if C
-  then V := 1 else Fatal; Use(V); end` says nothing.
+  Nested deeper - the branch of an `if` or a `case`, the body of a loop; a
+  plain `begin .. end` of the try block is the block itself - it is the
+  table's second row: `try if C then Result := 1 else Fatal; finally ..
+  end; end;` is W1035, a `Result := 0` before that `try` is not a dead
+  store, and a variable assigned in the other branch is W1036 at the
+  routine's `end` line, while a variable none of the ways assigned is
+  reported at its read's own line (the first reading's row). A `raise`
+  statement in the same place does end the flow. `Halt` and a failing
+  assertion follow the call's rule. In a handler or a finally part
+  nothing is added: `finally if C then V := 1 else Fatal; Use(V); end`
+  says nothing.
 - ⚠️ *An assertion that always fails* - `Assert(False)`, `Assert(False,
   'text')`, `System.Assert(False)`, a condition that is a constant False
   (`Assert(KF)`, `Assert(1 > 2)`) - is such a call **only with assertions
@@ -1825,11 +1921,8 @@ end;               // W1036 Variable 'W' might not have been initialized
   - An assertion whose condition is not a constant is a call like any
     other.
 - ⚠️ *`Exit` leaves the body - but the statements after it in its own list
-  are read as code it runs into*: in `V := 1; Exit; Use(V);` the store is
-  not dead, and in `Exit; Use(W);` the read of the never-assigned `W` is
-  W1036, while after `if C then Exit else Exit;` nothing is said.
-  For H2077 only a bare `Exit;` reads on so: `V := 1; Exit(2); Use(V);`
-  reports the store.
+  are read as code it runs into*, by the table above: for W1036 after
+  either form, for H2077 after a bare `Exit;` alone.
   ⚠️ *One exception: the FIRST statement of a try block.* An `Exit(E)` or a
   `Halt` that opens the block of a `try .. finally` or `try .. except` (alone
   or inside a leading `begin .. end` of it) lets the statements after it in
@@ -1849,7 +1942,8 @@ end;               // W1036 Variable 'W' might not have been initialized
     W1036 at its own line, the `Exit` is W1035's place at its own line;
   - a `while` over a run-time condition, the `Exit` in the loop's own list
     or in a block, a try block or a `with` of it: the statements after it
-    are read **in the second reading** - W1036 at the routine's `end` line
+    are read **in the second reading** alone (the third row of the
+    readings' table) - W1036 at the routine's `end` line
     (`while C do begin Exit; Use(W); end`), and the `Exit` itself is
     W1035's place only there (`while C do begin Use(1); Exit; Result := 1;
     end; Result := 2;` is W1035 after the `end`). What those statements
@@ -1866,6 +1960,51 @@ end;               // W1036 Variable 'W' might not have been initialized
 - *`try .. except`.* A handler is entered from any point of the block. An
   `on` list with no `else` lets other exceptions pass to the enclosing
   handler.
+  ⚠️ *An `on` list with no `else`, inside a loop, is not read exactly*
+  (dcc64 / dcc32 37.0, 2026-12-21, about 100 bodies; the mechanism is not
+  derived - what follows is as far as the probes go). The value a
+  variable has at the top of the loop's body is read as reaching the
+  statements after the `try` statement, past the stores its block and
+  its handlers make:
+  - *H2077* - a store whose value reaches the top of the body, one before
+    the loop or one at the body's end, stays alive when the variable is
+    read after the `try` statement (in the loop, in its test, after the
+    loop), though the block and every handler store it: `F := False;
+    repeat try F := Cond; except on EAccessViolation do F := True; end;
+    until F;` reports nothing;
+  - *W1036* - a variable unassigned before the loop is reported at that
+    read though the block and every handler assign it: `repeat try V :=
+    1; except on E: EAbort do V := 2; end; Use(V); until C;` is W1036 at
+    `Use(V)`.
+
+  A store in the body before the `try` is judged as anywhere else
+  (`repeat F := False; try .. end; UseB(F); until C;` reports it, and no
+  W1036 follows such a store), and so is one between the `try` and the
+  read. All of these hold where it happens:
+  - the loop is a `repeat`, a `while` (`while True` too), a `for` with a
+    bound that is no constant (either one), or a `for .. in` over a
+    dynamic array, a string, a set or an enumerator. A `for` over two
+    constant bounds (`1 to 3`, `1 to 1`, `3 downto 1`, `'a' to 'c'`, `0
+    to High(StaticArray)`) and a `for .. in` over a static array are
+    read exactly - unless one of the first kind stands around it or
+    between it and the `try` (`repeat for I := 1 to 3 do begin try ..`
+    and `for I := 1 to 3 do repeat try ..` are both read so; a store
+    between the two loops is then judged by the loop of the first kind:
+    `repeat F := False; for I := 1 to 3 do ..` reports it, `for J := 1
+    to 3 do begin F := False; repeat ..` does not). A loop a `goto`
+    makes is none;
+  - the `try` statement stands anywhere in the body: in a block, under
+    an `if`, in the block of another `try` of the body;
+  - a handler can complete. Where every handler ends in a `raise`, an
+    `Exit`, a `Break`, a `Continue` or a noreturn call the statement is
+    read exactly; a handler that raises under a condition, or one that
+    raises beside one that completes, changes nothing;
+  - the list the `try` stands in does not end in an unconditional
+    `Break` or `Continue` (an `Exit` there, or a `Break` under an `if`,
+    changes nothing).
+
+  With an `else` part, with a bare `except` and for `try .. finally`
+  the statement is read exactly, as all of them are outside a loop.
 - *`goto`.* Followed as written (70 probed bodies).
   - *H2077*: a store is read by whatever the code reaches from it through
     the jumps - `V := 1; if C then goto L; V := 2; L: Use(V);` reports
@@ -1881,8 +2020,7 @@ end;               // W1036 Variable 'W' might not have been initialized
     of the `if` before `L:` - so a read there is reported at its own line.
     The second reading follows the jumps: what a jump brings unassigned to
     its label is reported at the routine's `end` line - `if C then goto L;
-    V := 1; L: Use(V);`, `goto L; V := 1; L: Use(V);` - and a function left
-    so is W1035 after the `end`. A main block reports at its `end.` line.
+    V := 1; L: Use(V);`, `goto L; V := 1; L: Use(V);`.
   - ⚠️ A label that only a jump BACK reaches (`goto M; L: Use(V); Exit; M:
     if C then V := 1; goto L;`) is read in the first reading with what the
     jump brings: the row stands at the read.
@@ -1962,9 +2100,11 @@ end;
 **Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
 
 - *A store* is an assignment to the bare variable (`V := E`, Result by
-  `Result := E` or the function's own name), `Inc(V)` / `Dec(V)`, the
-  variables of `Read` / `Readln`, `New(V)`, `GetMem(V, N)`, the value of
-  `Val(S, V, Code)`, an inline declaration with a value. A `for`
+  `Result := E` or the function's own name), an inline declaration with
+  a value, and the operand an intrinsic WRITES (the family of 4.14):
+  `Inc(V)` / `Dec(V)`, the variables of `Read` / `Readln`, `New(V)`,
+  `GetMem(V, N)`, the value of `Val(S, V, Code)`. An operand an intrinsic
+  takes by reference is no store: the variable is not judged (5.8.1). A `for`
   statement's own assignment of its counter is never reported, but it ends
   the store before it (`I := 0; for I := ..`). A write through the variable
   (`V.X := 1`, `P^ := 1`) reads it.
@@ -2153,11 +2293,8 @@ end;
   inside `try .. finally` reads Result where it stands: `Result := False;
   try .. Exit; .. finally Result := X; end` does not report the first
   store.
-  ⚠️ *A `try .. except` with `on` clauses and no `else`, inside a loop*,
-  keeps the stores before it alive: `F := False; repeat try F := Cond;
-  except on EAccessViolation do F := True; end; until F;` reports nothing,
-  where the same statement outside a loop, or with a bare `except`, makes
-  the first store dead.
+  ⚠️ A `try .. except` with `on` clauses and no `else`, inside a loop,
+  may keep a store before the loop alive - the conditions are 5.8.2's.
 
 ### 5.8.4 `W1036 Variable '%s' might not have been initialized`
 
@@ -2190,8 +2327,23 @@ end;
 - *A read on a way that has no store before it.* A local starts unassigned;
   a parameter does not. An inline variable is unassigned from its
   declaration. Reads: any use of the value - in an expression, as a `const`
-  or value argument, `V.Member`, `V^`, `with V do` (a class or pointer),
-  `Dispose(V)`, `FreeMem(V)`, a `for` bound, the amount of `Inc`.
+  or value argument, `V^`, `Dispose(V)`, `FreeMem(V)`, a `for` bound, the
+  amount of `Inc`, the number of `Str(V, S)` - and `V` as a qualifier,
+  by the next rule.
+- *A qualifier reads its variable only where the member needs an
+  instance.* `V.` - written, the implicit `Self` of a member named alone
+  in a method (5.8.1), or supplied by `with V do` - is a read of `V` for
+  a field, a property (by a field or a getter), an event field, a method
+  and a class method that is not `static` (it reads the instance as its
+  class: `O.CM`, `ClassName`) - as a store's target too (`V.F := 1`,
+  `Inc(V.F)`) and under `@` (`@V.F`). It is none for a constant, a class
+  variable, a `static` class method, nor for a member inside `SizeOf` or
+  `High` (`Use(O.K)`, `O.CV := 1`, `O.SM`, `SizeOf(O.F)` over an
+  unassigned `O` say no W1036 - and `O`, named nowhere else, is H2164's,
+  3.3.3). `with V do` by itself reads nothing: `with O do Foo;` over an
+  unassigned `O` is `H2164 Variable 'O' is declared but never used`, no
+  W1036, where `with O do F := 1;` is the W1036 (dcc64 37.0,
+  2026-12-20).
 - *One row per variable*: its first such read in the text, at the line its
   statement begins on (a `case` at its selector's line, `Exit(V)` at the
   argument's, `until` at the condition's); at the line of the routine's
@@ -2206,8 +2358,11 @@ end;
   list of 3.3.3) at any depth (`SizeOf(P^)`), a name in the argument of an
   `Initialize` / `Finalize` the compiler deletes (3.3.3 (c): `Initialize(Q^)`,
   `Finalize(PInteger(Q)^)` - no W1036 at the call, and a later `X := Q^` is
-  the first read, W1036 there; `Initialize(Q)` itself counts as a store of
-  Q; dcc64 and dcc32 37.0, 2026-12-01), a name in the right side of a
+  the first read, W1036 there; dcc64 and dcc32 37.0, 2026-12-01. The
+  variable itself as the argument, `Initialize(Q)`, is neither a read nor
+  a store - it leaves `Q` not judged at all, 5.8.1: `Use(Q^);
+  Initialize(Q);` says no W1036 and `Q := nil; Initialize(Q);` no H2077;
+  dcc64 37.0, 2026-12-20), a name in the right side of a
   dead store that is removed (5.8.3), the variable of an in-place store
   nothing reads (`Inc(V);` alone is H2077 only).
 - *A variable alone for an open array parameter* (`const`, value or
@@ -2225,10 +2380,9 @@ end;
   **before the `try`**; after `try .. finally` what both the block and the
   part assigned is assigned; after `try .. except` what the block and every
   handler that completes assigned.
-- *After `for .. in`* over a dynamic array, a string, a set or an
-  enumerator the element variable - and what the body assigned - is as it
-  was before the loop: reading it is W1036 when it was unassigned. Over a
-  static array both are assigned (the loop ran).
+- *After a `for .. in`* that may run no time (5.8.2) the element variable
+  is, like what the body assigned, as it was before the loop: reading it
+  is W1036 when it was unassigned. Over a static array both are assigned.
 
 ### 5.8.5 `W1035 Return value of function '%s' might be undefined`
 
@@ -2270,9 +2424,8 @@ end;   // W1035 Return value of function 'F' might be undefined
   the token **after** the final `end` (its `;`). An `Exit` after `Result`
   was assigned on every way, and an `Exit(E)`, are no such place. A nested
   and an anonymous function report at their own. A place the second
-  reading alone finds (5.8.2 - a noreturn call nested in a `try`, an `Exit`
-  in the list of a `while`) is reported after the `end`, and only when the
-  first reading found none.
+  reading alone finds (5.8.2's table) is reported after the `end`, and
+  only when the first reading found none.
 - ⚠️ *An `Exit` inside a `try .. finally`* with Result unassigned is such
   a place too - **unless a finally part on its way out assigns Result on
   every way**: `try if C then Exit; Result := 1; finally Result := 2; end;`
@@ -2341,6 +2494,9 @@ Writeln(I);        // silent: the body holds a Break
   ; end;` is W1037 at the loop, no W1035). A store after the loop, or
   `Exit(E)`, defines it; a `Break` in the body leaves it defined (dcc64
   and dcc32 37.0, 2026-12-02).
+- *A loop the fold removes is no loop here:* after `for I := 3 to 1 do ;`
+  (H2135, 5.5.1) a `Use(I)` is not W1037 - the counter was never assigned,
+  and the read is W1036 (dcc64 37.0, 2026-12-20).
 - The element variable of a `for .. in` takes W1036 instead (5.8.4).
 
 ### 5.8.7 Where, and under what settings
@@ -2371,17 +2527,19 @@ end;
 **Semantics & parsing notes** (dcc64 / dcc32 37.0, 2026-11-29)
 
 - *The settings are read once per body, at the token after the final `end`
-  of the OUTERMOST routine* (1.3.6): `{$HINTS OFF}` / `{$WARN USE_BEFORE_DEF
+  of the OUTERMOST routine* (1.3.6; a main block's and an initialization
+  part's at the unit's closing `end`): `{$HINTS OFF}` / `{$WARN USE_BEFORE_DEF
   OFF}` around a statement change nothing, around the routine's `end ;`
   they silence it, a nested routine's rows answer to the outer one's. The
   identifiers are `NO_RETVAL`, `USE_BEFORE_DEF`, `FOR_LOOP_VAR_UNDEF`;
   H2077 answers to `{$HINTS}`. An identifier raised to an error (`{$WARN
   USE_BEFORE_DEF ERROR}`, `DCC_USE_BEFORE_DEF` = `error`) makes each such
   row an error (1.3.6).
-- *After the unit's first error none is said* (1.3.6) - of the bodies that
-  end after it. One of these rows raised to an error is that error for the
-  bodies after its own; its own body's rows are said, two of one kind on
-  one line as one (1.3.6).
+- *After the unit's first error none is said* - of the bodies that end
+  after it; the bodies that end before it still report. One of these rows
+  raised to an error is that error for the bodies after its own. The rule
+  is 1.3.6's, for every message found at a body's end (E2126 and E2555
+  among them - 18.2.1, 17.3.1).
 - *Optimization (`{$O-}`) does not turn them off*; it changes three
   readings: the cascade and `V := V` (5.8.3 - with it off no right side of
   a dead store is removed) and the assertion that always fails (5.8.2).

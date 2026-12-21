@@ -25,13 +25,8 @@ FileType    = [ "packed" ] "file" [ "of" TypeRef ] ;
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-A pointer to a value of a specific type.
-
-**Grammar**
-
-```ebnf
-PointerType = "^" ( TypeName | "string" | "file" ) ;
-```
+A pointer to a value of a specific type. Its production is `PointerType`
+of the chapter umbrella.
 
 **Example**
 
@@ -73,22 +68,19 @@ type
   as `E2004 Identifier redeclared: 'TNode'`. A target that is never declared
   is `E2003` as well. The name may denote a type of any kind, a class
   included (`PFoo = ^TFoo; TFoo = class ... end;`). dcc64 37.0, 2026-10-30.
-  What the `E2004` follows from: the undeclared target is entered into the
-  section's scope as a placeholder. So, in that scope:
-  - a later pointer or class-reference target of the same name - in the
-    same section or a later one - reports no second `E2003`;
-  - a later declaration of the name of ANY kind is `E2004` at that
-    declaration: a type, a variable (`var TA: Integer`), a constant, a
-    routine (`procedure TF;`), a routine nested in the routine whose type
-    section holds the target; in a unit's interface, a declaration in the
-    implementation section too;
-  - a name declared outside that scope is found as usual: `PC = ^TObject`
-    binds System's `TObject`, and a `TObject` declared in a later section
-    of the block is then no clash; a routine's local `PK = ^TK` is no clash
-    with a `TK` the enclosing block declares after the routine;
-  - a later USE of the name as a type (`var V: TG`, before or after the
-    later declaration) is `E2007 Constant or type identifier expected`.
-  dcc64 37.0, 2026-11-20.
+  The `E2004` is the error symbol of 3.3.2: the undeclared target is
+  entered into the section's scope, so there a later pointer or
+  class-reference target of the name - in the same section or a later
+  one - reports no second E2003, a later declaration of the name of ANY
+  kind is E2004 (a type, a variable, a constant, a routine, a routine
+  nested in the routine whose type section holds the target; in a unit's
+  interface, a declaration in the implementation section too), and a
+  later use of it as a type (`var V: TG`, before or after that
+  declaration) is `E2007 Constant or type identifier expected`. A name declared outside that
+  scope is found as usual: `PC = ^TObject` binds System's `TObject`, and a
+  `TObject` declared in a later section of the block is then no clash; a
+  routine's local `PK = ^TK` is no clash with a `TK` the enclosing block
+  declares after the routine. dcc64 37.0, 2026-11-20.
 - ⚠️ *Implicit dereference: the `^` may be left out before `[` and before
   `.`.* For a pointer to a STATIC array `P[I]` means `P^[I]`, and for a
   pointer to a record or an `object` `P.Id` means `P^.Id`. The pointer is
@@ -141,21 +133,32 @@ type
   (`Integer(U^)`), as the argument of an untyped `var` / `const` parameter
   (`Move(U^, I, 4)`, `FillChar(U^, 4, 0)`; 6.2.7) and under `@`. dcc64 37.0,
   2026-11-29.
-- ⚠️ *The literal 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
-  An integer constant EXPRESSION that folds to 0 (`0`, `(0)`, `0 + 0`,
-  `1 - 1`, `300 - 300`, `K0 + 0`, `Integer(0)`) goes to the untyped Pointer, to
-  every typed pointer and to PChar, at every place a value goes to a
-  target - `P := 0`, `PI := 0`, `PC := 0`, an argument (`PP(0, 0)`
-  reports each), a result, an initializer - and each is W1013, at the token
-  after the constant. A BARE constant name (`K0` over `K0 = 0`) and every
-  integer that folds to another value (`5`, `-1`, `Integer(5)`, `Ord('a')`,
-  `SizeOf(I)`, `High(Byte)`) are `E2010 Incompatible types: 'Pointer' and
-  'Integer'` (`NativeInt(5)` names `'Int64'` on Win64; dcc64 37.0,
-  2026-12-16, which corrected an earlier `Integer(0)` here); `Pointer(0)` and `nil` say nothing; a class, an
-  interface and a procedural type take no 0 (2.6.1). dcc64 / dcc32 37.0,
-  2026-11-28. A comparison takes no such 0: `P = 0` is `E2015` (dcc64 37.0,
-  2026-11-29).
-- *An in-place pointer type is named 'Pointer'.* `PD: ^Double` is
+- ⚠️ *A constant 0 is `nil`, with `W1013 Constant 0 converted to NIL`.*
+  The rule (dcc64 37.0, 2026-12-20): EVERY integer constant expression of
+  value 0 converts, except a lone constant NAME. So `0`, `(0)`, `$0`,
+  `-0`, `0 + 0`, `1 - 1`, `300 - 300`, a cast (`Integer(0)`, `Byte(0)`,
+  `NativeInt(0)`, `Int64(0)`), a folded intrinsic (`Low(Byte)`,
+  `Ord(False)`, `SizeOf(I) - 4`) and an expression over a named constant
+  (`K0 + 0`, `K0 * 1`, `+K0`, `K5 - 5`, `0 * K5`, `Integer(K0)`) are each
+  W1013; the name alone - `K0` over `const K0 = 0`, in parentheses
+  (`(K0)`) or qualified by its unit too - is `E2010 Incompatible types:
+  'Pointer' and 'Integer'`, as an argument alike (`PP(K0)`), while a
+  type's nested constant named through the type (`TT.KN`) converts
+  (the unit-qualified and the nested name: 2026-12-21). The 0 goes to
+  the untyped Pointer, to every typed pointer, to PChar and PAnsiChar and
+  to a dynamic array (`D := 0`, 2026-12-21), at every conversion site
+  (2.6.5) - `P := 0`, `PI := 0`, `PC := 0`, an argument (`PP(0, 0)`
+  reports each), a result, an initializer, a parameter's default value -
+  and each is W1013, at the token after the constant. Every integer that
+  folds to another value (`5`, `-1`, `Integer(5)`, `Ord('a')`,
+  `SizeOf(I)`, `High(Byte)`) is the E2010 (`NativeInt(5)` names `'Int64'`
+  on Win64; dcc64 37.0, 2026-12-16), and so is what is no integer
+  constant expression: a typed constant, `False`, an enumeration value,
+  `0.0` (2026-12-21). `Pointer(0)` and `nil` say nothing; a class, a class
+  reference, an interface and a procedural type take no 0 (2.6.1). dcc64 /
+  dcc32 37.0, 2026-11-28. A comparison takes no such 0: `P = 0` is `E2015`
+  (dcc64 37.0, 2026-11-29).
+- *An in-place pointer type is named 'Pointer'* (2.6.4). `PD: ^Double` is
   reported as `'Pointer'` (never as a character pointer), and like a named
   typed pointer it takes no Integer, Double, record, class, string, Boolean,
   Variant, Char, PChar or other typed pointer: `PD := D` is `E2010
@@ -197,23 +200,43 @@ end;
 
 **Semantics & parsing notes**
 
-- These are compiler intrinsics (ch.04 §4.11) taking the pointer **by reference**
-  (the argument must be an lvalue). `New`/`Dispose` also init/finalize managed
-  fields of the pointed-to type. Detailed memory model → [ch.20](20-memory-management.md).
-- *A cast passed for the pointer is judged as on the left of `:=`* (4.10)
-  by `New` and `GetMem`: a cast of a variable to a type of another size
-  is no variable, `E2064 Left side cannot be assigned to` -
-  `GetMem(Pointer(I), 10)` and `New(PInteger(I))` of an Integer on Win64
-  (`Pointer(NI)` of a NativeInt compiles). `ReallocMem` and a routine of
-  the program's with a `var` parameter say `E2197 Constant object cannot be
-  passed as var parameter` for the same cast; `FreeMem` takes a value.
-  dcc64 37.0, 2026-12-11.
-- For a pointer to a legacy `object` type, `New` and `Dispose` take a second
-  argument - a constructor or destructor of the POINTEE, looked up in its
-  members and not in the caller's scope - and `New` has a function form
-  whose first argument is a pointer type: `New(P, Init)`, `New(P,
-  Init(5))`, `B := New(PObj, Init)`, `Dispose(P, Done)`. The rules are in
-  [ch.11 §11.5](11-classes.md#115-legacy-object-types).
+- These are compiler intrinsics (ch.04 §4.11). `New`/`Dispose` also
+  init/finalize managed fields of the pointed-to type. Detailed memory
+  model → [ch.20](20-memory-management.md).
+- ⚠️ *The first argument, by the routine* (dcc64 37.0, 2026-12-21; the
+  operand classes and the families of intrinsic operands are 4.14's):
+  - `New(P)` and `GetMem(P, N)` WRITE the pointer: `P` is a variable of a
+    pointer type - a typed pointer, a `PChar`, for GetMem and for New
+    also the untyped `Pointer` - and anything else that has the type is
+    `E2064 Left side cannot be assigned to`: a `const` parameter, a typed
+    constant, `(P)`, a function's result (`New(GP())`), `nil`, a property
+    even with a `write` specifier (`New(C.PP)`), a cast of a variable to
+    a type of another size (`GetMem(Pointer(I), 10)` and
+    `New(PInteger(I))` of an Integer on Win64; `Pointer(NI)` of a
+    NativeInt compiles - 4.10; dcc64 37.0, 2026-12-11). A field, a `var`
+    parameter and a cast of the same size are variables;
+  - `ReallocMem(P, N)` takes the pointer by reference: the cast of
+    another size and the property are `E2197 Constant object cannot be
+    passed as var parameter` there, as for a routine of the program's
+    with a `var` parameter;
+  - `Dispose(P)` and `FreeMem(P)` take a VALUE of a pointer type:
+    `Dispose(GP())`, `Dispose(@N)`, `Dispose(nil)`, `Dispose(PB + 1)`, a
+    `const` parameter and a typed constant compile;
+  - an argument of no pointer type is `E2008 Incompatible types` for all
+    of them (`New(N)` of an Integer, `New(S)` of a string, an object
+    reference, a procedure value, `Dispose(5)`), a dynamic array for New
+    `E2255 New not supported for dynamic arrays - use SetLength`;
+  - *the function form* `New(PT)` takes a pointer TYPE's name and has
+    that type as its value: `I := New(PI)`, `U := New(PI)` for an untyped
+    Pointer and `N := New(PI)^` compile, `I := New(PO)` is `E2010
+    Incompatible types: 'PI' and 'PO'`, `New(Integer)` E2008. It may
+    stand as a statement (`New(PO);`). The procedure form has no value:
+    `I := New(I)` is `E2010 Incompatible types: 'PI' and 'procedure,
+    untyped pointer or untyped parameter'`.
+- *The second argument* - `New(P, Init)`, `New(P, Init(5))`, `B :=
+  New(PObj, Init)`, `Dispose(P, Done)`: a constructor or a destructor of
+  the POINTEE, an `object` type or (for New) a record - is 11.5's, with
+  the table of its errors.
 
 ### 10.1.4 What each pointer kind supports (comparison, `Inc`/`Dec`, arithmetic)
 
@@ -313,11 +336,11 @@ end;
   `PC = PB` with a PByte `'PWideChar' and 'PByte'`, `PB = IB` with an
   inline `^Byte` `'PByte' and 'Pointer'`; `PC = PW` of a PWideChar
   compiles (one type).
-- *The message:* `E2008 Incompatible types` when BOTH pointer types are
-  anonymous - two inline `^Integer`, `^Integer` against `^PInteger` or
-  `^string` - else `E2010` naming both, an anonymous one as `Pointer`
-  (`'Pointer' and 'PInteger'` for `A := C`, `'PInteger' and 'Pointer'` for
-  `C := F` with `F: ^Byte`).
+- *The message* is 2.6.4's: `E2010` naming both types, an anonymous one
+  as `Pointer` (`'Pointer' and 'PInteger'` for `A := C`, `'PInteger' and
+  'Pointer'` for `C := F` with `F: ^Byte`) - and so `E2008 Incompatible
+  types` when BOTH are anonymous, the two names reading alike: two inline
+  `^Integer`, `^Integer` against `^PInteger` or `^string`.
 - *Comparison:* `=` and `<>` take what the
   assignment takes in either direction and report the same error with the
   operands in order (`A = C` is `'Pointer' and 'PInteger'`, `C = A`
@@ -343,8 +366,8 @@ end;
   Pointer and (under `{$T+}`) to the typed pointers of its base, to no
   class, number, string or Variant; only the predefined `PChar` /
   `PAnsiChar` are strings too (a `PC2 = ^Char` for string is E2010); a
-  literal `0` (not a named constant of value 0) goes to every pointer
-  (10.1.2). The
+  constant 0 goes to every pointer by the rule of 10.1.2 (every integer
+  constant expression of value 0 but a lone constant name). The
   ranking of all of it is 6.3.6's (*Pointers*). dcc64 37.0, 2026-11-06.
 
 ---
@@ -360,13 +383,8 @@ end;
 | **Status** | ⚠️ Legacy |
 
 Classic Pascal file types: `file of T` (typed records), `TextFile`/`Text` (line
-text), and untyped `file`.
-
-**Grammar**
-
-```ebnf
-FileType = [ "packed" ] "file" [ "of" TypeRef ] ;
-```
+text), and untyped `file`. The production is `FileType` of the chapter
+umbrella.
 
 **Example**
 
@@ -394,12 +412,13 @@ var
     holding a file copies as a whole (`R1 := R2` compiles), and `T = T2` is
     E2008.
   - *Assignment FROM a file* to anything else is `E2010`, and a file type
-    written in place is named by its kind, not its text: `'Text'` for
-    `file of T` (and `Text`), `'file'` for an untyped `file` - `S := F`
+    written in place is named by its kind, not its text (2.6.4): `'Text'`
+    for `file of T` (and `Text`), `'file'` for an untyped `file` - `S := F`
     over `F: file of Integer` is `E2010 Incompatible types: 'string' and
     'Text'`, `O := U` over `U: file` `'TObject' and 'file'`; a named file
     type keeps its name (`I := FN` over `FN: TFI` is `'Integer' and
-    'TFI'`), and a ShortString target is `E2008` (dcc64 37.0, 2026-12-16).
+    'TFI'`), and a ShortString target is `E2008` as for every source
+    (2.6.1; dcc64 37.0, 2026-12-16).
   - *A value parameter* of a file type (`procedure P(F:
     TextFile)`) is `E2002 File type not allowed here` in every header: a
     method's declaration and its implementation, a forward and its body,
@@ -425,23 +444,34 @@ var
   - *A file result* is `E2024 Invalid
     function result type`, in every header alike (`function: Text`).
   - *The element type:* `file of file`, and `file of` a named file type,
-    are E2002. The element must need no finalization: `file of string`,
-    `file of Variant` and
-    `file of TR` (a record holding a `string`) are `E2155 Type 'string' needs
-    finalization - not allowed in file type`, the element that needs it
-    named as written (`Type 'IInterface'`, `'array of Integer'`,
-    `'array[0..1] of string'`), while `file of ShortString`,
-    `file of TObject` and a record of a ShortString and an Integer
-    compile. A custom managed record
-    (9.4.1) has its own code: `E2652 Type 'TM' is managed record - not allowed
-    in file type`.
+    are E2002. The element is one of the unmanaged-only positions of
+    20.3.1, which owns the rule: a managed element is `E2155 Type 'string'
+    needs finalization - not allowed in file type` (`file of string`,
+    `file of Variant`), one with a custom managed record (9.4.1) anywhere
+    inside `E2652 Type 'TM' is managed record - not allowed in file
+    type`, while `file of ShortString`, `file of TObject`, a record of a
+    ShortString and an Integer, a method pointer and a record with an
+    `[unsafe]` interface field compile. What is this position's own is
+    the NAME: both messages name the ELEMENT type as it is written (the
+    names of 2.6.4), never the part of it that is managed - unlike a
+    variant part, which digs (9.1.3). `file of TH` for `TH = record S:
+    string; end` is `Type 'TH'`, a record written in place its number
+    (`file of record S: string; end`: `Type ':2'`), an array its text
+    (`'array[0..1] of string'`, `'TStrs'` when named, `'array of
+    Integer'`), `'IInterface'`, `'WideString'`, a `reference to` type
+    its name; and E2652 likewise `'THM'` for a record holding a custom
+    managed record, `'array[0..1] of TM'`, `':7'` for a record in place
+    holding one beside a `string`, in either order - one row an element.
+    dcc64 37.0, 2026-12-20.
   - ⚠️ *An instance of a generic type is no element:* `file of
     TArray<Integer>`, `file of TPair<Integer, Integer>`, `file of
     TList<Integer>` (a class), `file of TR<Integer>` for a record of no
     managed field, a type nested in an instance (`file of
     TG<Integer>.TN`, an enumeration too) and an alias of any of them (`TA =
     TArray<Integer>; file of TA`) are `E2002 File type not allowed here`,
-    never E2155. A type that only holds one is judged as usual: `file of
+    never E2155 - and so is a generic's own type parameter (`F: file of
+    T` in `TG<T>`; dcc64 37.0, 2026-12-20). A type that only holds one is
+    judged as usual: `file of
     record L: TList<Integer>; end`, `file of array[0..1] of TG<Byte>`, a
     class derived from `TList<Integer>` and a pointer to `TArray<Integer>`
     compile. dcc64 37.0, 2026-12-11.
@@ -464,7 +494,13 @@ var
   | `BlockRead` / `BlockWrite` | `E2008 Incompatible types` | E2008 | `BlockRead(U, Buf, Count)`, with a fourth `var` result argument too |
 
   For a typed file the argument is passed as a variable of the element
-  type: a constant (`Write(F, 5)`) is `E2036 Variable required`, a variable
+  type, and its operand class is asked (4.14): `Write` is of the address
+  family - a variable and a value with storage go (a `const` parameter,
+  a typed constant, `(I)`, `Byte(I)`), a pure value (`Write(F, 5)`,
+  `Write(F, GI())`) is `E2036 Variable required` -, `Read` of the
+  by-reference family (`Read(F, K)` of a `const` parameter, `Read(F,
+  (I))`, `Read(F, KT)` of a typed constant and `Read(F, GI())` are
+  `E2197`; its constants are below; dcc64 37.0, 2026-12-21). A variable
   of another type `E2010 Incompatible types: 'Integer' and 'Double'`, and a
   width (`Write(F, I:5)`) `E2029 ',' or ')' expected but ':' found`.
 
@@ -503,7 +539,8 @@ var
   2026-12-16).
   `Read` / `Readln` of a `Text` (the console too) into what is no variable
   (`Read(T, 1)`, `Read(T, I + 1)`, `Readln(T, K)`, `Readln(5)`) is `E2064
-  Left side cannot be assigned to` (5.1.1). `BlockWrite(U, 5, 1)` and
+  Left side cannot be assigned to` (a written operand, 4.14).
+  `BlockWrite(U, 5, 1)` and
   `BlockWrite(U, I + 1, 1)` are E2036, `BlockRead(U, 5, 1)` E2197. `Str(I,
   S)`'s second argument is written as by `:=`: `Str(I, P)` of a PChar and
   `Str(I, S + S)` are E2064 (with W1057), `Str(I, 5)` and `Str(I, D)` of a

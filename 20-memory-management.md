@@ -101,8 +101,11 @@ end;
 | **Status** | ✅ Current |
 
 A **managed type** is one whose values the compiler initializes, copies
-and finalizes by itself. The set is defined here, once; the compile-time
-intrinsic `IsManagedType(T)` reports it (ch.04 §4.11).
+and finalizes by itself. The set is defined here, once, and is one
+predicate for every rule that asks: the compile-time intrinsic
+`IsManagedType(T)` reports it (ch.04 §4.11), the `unmanaged` constraint
+and the positions that take unmanaged types alone refuse it, and
+`Initialize` / `Finalize` are silent on it (20.3.4).
 
 **Semantics & parsing notes**
 
@@ -146,10 +149,23 @@ intrinsic `IsManagedType(T)` reports it (ch.04 §4.11).
 - *What follows from it:* a managed variable is initialized to nil and
   finalized by the compiler, at the points of 20.3.2; a call counts it by
   its parameter's mode (20.3.3).
-- The generic constraint `unmanaged` (Delphi 13, ch.16 §16.4.1) is the
-  complement of this set: a type argument it refuses (`E2668`) is exactly
-  a managed type - a class reference, a class, a pointer, a plain
-  procedural type and ShortString pass (dcc64 37.0, 2026-11-27).
+- ⚠️ *The positions that take unmanaged types alone* refuse exactly this
+  set, and a type with a custom managed record (line 6) anywhere inside
+  it by a code of its own (dcc64 37.0, 2026-11-27, 2026-12-20 and
+  2026-12-21):
+
+  | Position | A managed type | A custom managed record inside | A type parameter |
+  |---|---|---|---|
+  | a field of a record's variant part (9.1.3) | `E2154 Type 'TH' needs finalization - not allowed in variant record` | `E2651 Type 'TM' is managed record - not allowed in variant record` | `E2569 Type parameter 'T' may need finalization - not allowed in variant record.  Consider using RECORD constraint` - unless it is constrained `record` or `unmanaged` (a `class` constraint does not help) |
+  | a file's element (10.2.1) | `E2155 Type 'TH' needs finalization - not allowed in file type` | `E2652 Type 'THM' is managed record - not allowed in file type` | `E2002 File type not allowed here` under any constraint (`file of T`; a `file of Integer` in a generic compiles) |
+  | a type argument for `T: unmanaged` (Delphi 13, 16.4.1) | `E2668 Type parameter 'T' must be a unmanaged type` | the same E2668 | by its own constraint list (16.4.1) |
+
+  A class reference, a class, a pointer, a plain procedural type, a
+  method pointer and ShortString pass all three, and so does a record
+  that only an `[unsafe]` field or a `[weak]` object field would make
+  managed; a record with a `[weak]` interface field is refused by all
+  three. Which type of a nested one the message names is the position's
+  own section's.
 - The intrinsics that act on managed storage by hand (dcc64 37.0,
   2026-11-29): `Finalize(V)` releases the managed parts of `V` and leaves
   them nil (an interface variable is released at once and reads `nil`
@@ -275,12 +291,11 @@ no code, and the compiler says so - two hints, `{$HINTS}` alone (dcc64 and
 dcc32 37.0, 2026-11-29):
 
 - **`H2243 Expression needs no Initialize/Finalize`** - the argument's type is
-  not managed (20.3.1) and is no pointer: an integer, real, Boolean,
-  character, enumeration, set, `ShortString`, a class or
-  class reference, a file, a procedural or method type (a `reference to`
-  is managed), a record, `object` or static array with no managed part - a
-  record whose only managed member is a `class var` or an `[unsafe]` field
-  included -, an untyped `var` parameter, an untyped pointer's `P^`, an
+  not managed (20.3.1) and is no pointer: every type of 20.3.1's "not
+  managed" list but the pointers - a file, and a record whose only
+  managed member is a `class var`, an `[unsafe]` field or a `[weak]` field
+  of an OBJECT reference (dcc64 37.0, 2026-12-20) included -, and besides
+  an untyped `var` parameter, an untyped pointer's `P^`, an
   open array parameter of such elements and `array of const`. An element
   is judged like a variable of its type, an array type written in place
   included: `AA[0]` and `AA[0][1]` of an `array[0..3] of array[0..1] of
@@ -291,10 +306,9 @@ dcc32 37.0, 2026-11-29):
 - **`H2244 Pointer expression needs no Initialize/Finalize - need ^
   operator?`** - the argument IS a pointer: `Pointer`, `PChar`, `^string`,
   `^TRec`, `^TProcedure`. `Finalize(P^)` is then judged by the pointee.
-- **Silent** - a managed type: the strings, `Variant`, an interface, a
-  dynamic array, a `reference to`, a record with a managed field or a
-  lifecycle operator (9.4.1), a `[weak]` field, a static array of those -
-  and everything of a TYPE PARAMETER inside a generic: `F: T`, `L: T`
+- **Silent** - a managed type (20.3.1; a record with a `[weak]` INTERFACE
+  field is one) - and everything of a TYPE PARAMETER inside a generic:
+  `F: T`, `L: T`
   under any constraint, `P: ^T` (not even H2244), `array[..] of T`. A
   value of a plain type in a generic routine is still told (`I: Integer`),
   and so is a field of a closed instance from outside (`TG<Integer>`'s `F:
@@ -406,50 +420,46 @@ type
   field, and recognized by the class the name resolves to (19.3.3). The
   compiler changes ref-count codegen: `[weak]` registers for zeroing,
   `[unsafe]` does nothing on assign/release.
-- ⚠️ *Placement check:* `[weak]` is only allowed on a field or variable of a
-  class or interface type - `[weak] FI: Integer;` and `[weak] FA:
-  TArray<TObject>;` are `E2584 Weak attribute only allowed on fields and
-  variables of type class or interface: FI`. It is accepted on a local
-  variable (`var [weak] O: TObject;`). `[unsafe]` has no such check
-  (`[unsafe] FS: string;` compiles). dcc64 37.0, 2026-10-30. The check
-  judges the declared type's kind: a procedural type other than `reference
-  to` (an interface, which passes), a method pointer, a class reference
-  (`TClass`), an enumeration, a set type, a record, a string, a pointer, a
-  dynamic array, `Variant`, an integer, a real or a Boolean is E2584, a
-  class or an interface passes. It is made for a field (a record's too), a
-  `class var`, a `var`-section variable and a routine's local, but not for
-  an inline variable (`var [weak] O: Integer := 0` compiles) nor a parameter
-  of any type or mode (`const [weak] I: Integer` compiles). Of a
-  declaration of several names (`[weak] FA, FB: Integer;`) only the first
-  name is checked, though the attribute applies to all (`[weak] FA, FB:
-  IInterface` zeroes both); two declarations on one line are each checked
-  (dcc64 37.0, 2026-12-01 and 2026-12-02, probed as `type T1 = class
-  [weak] F: T; end` for T an Integer, a Boolean, a Double, a string, a
-  Variant, a pointer, a record, a dynamic array, a class and an interface,
-  `var [weak] O: T` in a routine (inline too), `procedure PP(const [weak]
-  I: T)` and its value and `var` forms, and `type T1 = class [weak] FA,
-  FB: Integer; end`). A type written in place is judged the same way:
-  `[weak] D: (a1, a2);`, `[weak] E: set of Byte;` and `[weak] G: ^Integer;`
-  are E2584 at the name; a procedural type written in place (`[weak] A:
-  procedure;`) is E2584 too, but its row stands at the token after the
-  first `;` that follows the type - the next declaration's line, or the
-  calling convention's (`[weak] A: procedure; stdcall;`) - dcc64 37.0,
-  2026-12-17. A type parameter is judged by its constraint: an
-  unconstrained `T` (`TG<T> = class [weak] A: T; end`) is E2584, a `T:
-  class` passes (dcc64 37.0, 2026-12-02, probed as `type T1 = class [weak]
-  F: X; end` for X each of the above, a named `reference to procedure`
-  type, a `procedure` type, a `procedure of object` type and `TClass`).
-  The rule is one for every type parameter - a type's, a method's (`procedure
-  TC.M<T>; var [weak] L: T;`) and a generic type's as its method body sees
-  it (`procedure TG<T>.M; var [weak] L: T;`): it passes when a constraint
-  makes it a class or an interface - `class` (with `constructor` too), a
-  class type, an interface - and is E2584 when it has none of them: no
-  constraint, `record`, `unmanaged`, or `constructor` alone. A constraint
-  dcc refuses (`T: TObject`, E2510) counts as none (dcc64 37.0, 2026-12-02,
-  probed as `TG1<T: record> = class [weak] F: T; end` through `T:
-  constructor`, `T: class, constructor`, `T: IInterface`, `T: unmanaged`
-  and `T: TObject`, and `TC = class procedure M<T>; end` with each of
-  those constraints on M).
+- ⚠️ *Placement check:* where `[weak]` lands on a field or a variable, the
+  declared type must be a class or an interface, else `E2584 Weak
+  attribute only allowed on fields and variables of type class or
+  interface: FI` at the name (dcc64 37.0, 2026-10-30, 2026-12-02 and
+  2026-12-20). `[unsafe]` has no such check (`[unsafe] FS: string;`
+  compiles).
+  - *Checked:* a field of a class or a record, one of a variant part and
+    one a passed-on group lands on (`const [weak] K = 1; var F1:
+    Integer;` reports F1, 19.3.6) included, a `class var`, a `var`-section
+    variable and a routine's local (`var [weak] O: TObject;` compiles).
+  - *Not checked* - the attribute compiles on any type: an inline
+    variable (`var [weak] O: Integer := 0`), a parameter of any mode
+    (`const [weak] I: Integer`), a `threadvar` and a `class threadvar`, a
+    routine or a method (`[weak] procedure M;`), a type (`[weak] T2 =
+    Integer;`) and a result (`[Result: weak] function F1: Integer`).
+  - *What passes* is judged by the declared type's kind: a class - an
+    instance of a generic one too -, an interface, a dispinterface and a
+    `reference to` type (an interface). Every other kind is E2584: an
+    integer, a real, a Boolean, an enumeration, a set, a string, a
+    `Variant`, a pointer, a record, an `object`, a dynamic array
+    (`TArray<TObject>` too), a class reference (`TClass`, a `type of`
+    type), a procedural type and a method pointer. A type written in
+    place is judged the same way (`[weak] D: (a1, a2);`, `[weak] E: set
+    of Byte;`, `[weak] G: ^Integer;`); for a procedural type written in
+    place (`[weak] A: procedure;`) the row stands at the token after the
+    first `;` that follows the type - the next declaration's line, or the
+    calling convention's (`[weak] A: procedure; stdcall;`) - dcc64 37.0,
+    2026-12-17.
+  - *A type parameter is judged by its constraint* - a type's, a
+    method's (`procedure TC.M<T>; var [weak] L: T;`) and a generic type's
+    as its method body sees it (`procedure TG<T>.M; var [weak] L: T;`)
+    alike: it passes when a constraint makes it a class or an interface -
+    `class` (with `constructor` too), a class type, an interface - and is
+    E2584 when it has none of them: no constraint, `record`, `unmanaged`,
+    or `constructor` alone. A constraint dcc refuses (`T: TObject`, E2510)
+    counts as none (dcc64 37.0, 2026-12-02).
+  - *One row per field declaration, at its first name* (11.1.2): of
+    `[weak] FA, FB: Integer;` only FA is reported, though the attribute
+    applies to all (`[weak] FA, FB: IInterface` zeroes both); two
+    declarations on one line are each checked.
 - *What `[unsafe]` does, by position* (dcc64 37.0, 2026-11-29):
   - *A field:* no lifetime code - the field does not make its record
     managed (20.3.1).
@@ -495,57 +505,43 @@ type
 | **Deprecated** | - |
 | **Status** | ✅ Current |
 
-Low-level allocation for pointers - recap of [ch.10 §10.1.3](10-pointers-files.md#1013-manual-allocation-intrinsics).
+Low-level allocation for pointers. The rules of the arguments are owned
+elsewhere: the first argument by [ch.10
+§10.1.3](10-pointers-files.md#1013-manual-allocation-intrinsics), the
+second argument of `New` / `Dispose` by [ch.11
+§11.5](11-classes.md#115-legacy-object-types).
 
 **Semantics & parsing notes**
 
 - ⚠️ `New`/`Dispose` are managed-aware (init/finalize the pointed-to type's managed
   fields); `GetMem`/`FreeMem` are **raw** (no init/finalize) - mixing them with
   managed types leaks/corrupts.
-- These are by-reference intrinsics (ch.04 §4.11); first argument must be an lvalue
-  pointer - except in `New`'s function form, `P := New(PObj, Init)`, whose
-  first argument is a pointer TYPE.
-- *The first argument is of a pointer type, the size an integer.* Any
-  pointer is taken - a typed one, `Pointer` itself (`New(Pt)` compiles and
-  allocates nothing typed), `PChar`, `P^` of a pointer to a pointer. Every
-  other type of the first argument is E2008 Incompatible types, in all five:
-  a class instance, a class reference, an interface, a record, a string, a
-  `Variant`, an ordinal, a float, a procedural value, a literal (`New(5)`,
-  `Dispose(5)`, `FreeMem(5)`) - with one exception, `New` of a dynamic array,
-  which is E2255 New not supported for dynamic arrays - use SetLength
-  (`Dispose`, `GetMem`, `FreeMem` and `ReallocMem` of one are E2008). The
-  size of `GetMem`, `FreeMem` and `ReallocMem` that is no integer (`'a'`,
-  `1.5`) is E2008 too; `GetMem(P)` and `ReallocMem(P)` without one are
-  E2035 Not enough actual parameters, a third argument E2029 `')' expected
-  but ',' found`. `nil`: `Dispose(nil)` and `FreeMem(nil)` compile,
-  `New(nil)` and `GetMem(nil, 10)` are E2064 Left side cannot be assigned to
-  and `ReallocMem(nil, 1)` E2197 Constant object cannot be passed as var
-  parameter. A second argument of `New` / `Dispose` for a pointer to no
-  `object` is E2601 (`New(P, I)`: Procedure NEW needs constructor identifier
-  of 'TR', but undeclared identifier 'I' found) and E2019 Object type
-  required (`Dispose(P, P)`). dcc64 37.0, 2026-12-02 (one program per
-  case).
-- *The two-argument form, by its first argument* (`New(X, Init)`,
-  `Dispose(X, Done)`; dcc64 37.0, 2026-12-10, one program per case):
+- *The first argument* (10.1.3): a variable of a pointer type, which
+  `New` and `GetMem` write and `ReallocMem` takes by reference - anything
+  else of the type, `nil` included, is E2064 for the first two and E2197
+  for `ReallocMem` (the operand classes of 4.14); a pointer VALUE for
+  `Dispose` and `FreeMem` (`Dispose(nil)` and `FreeMem(nil)` compile); a
+  pointer TYPE in `New`'s function form, `P := New(PObj, Init)`. An
+  argument of no pointer type is E2008, `New` of a dynamic array E2255.
+- *The size* of `GetMem`, `FreeMem` and `ReallocMem` is an integer: one
+  that is none (`'a'`, `1.5`) is `E2008 Incompatible types`; `GetMem(P)`
+  and `ReallocMem(P)` without one are `E2035 Not enough actual
+  parameters`, a third argument `E2029 ')' expected but ',' found`. dcc64
+  37.0, 2026-12-02 (one program per case).
+- ⚠️ *A second argument of `New` / `Dispose` names a member of the
+  pointee, not a variable in scope* (`New(P, Init(1))`, `Dispose(P,
+  Done)`): the lookup and the table of its errors by the pointee's kind -
+  an `object`, a record, anything else - are 11.5's. Decided before the
+  pointee is asked (dcc64 37.0, 2026-12-10, one program per case):
+  - a first argument of no pointer type - an ordinal, an instance, a
+    class reference, a literal - is the E2008 above whatever the second
+    argument names (`New(I, Nope)` is the E2008 alone);
+  - `nil` and the untyped `Pointer` have no pointee: `E2467 Record or
+    object type required` for `New` - where the one-argument `New(nil)`
+    is E2064 - and `E2019 Object type required` for `Dispose`; the
+    function form takes the same verdict by its type (`New(Pointer,
+    Init)`, like `New(PInteger, Init)`, is E2467);
+  - a pointer to an object pointer is no object pointer: `Dispose(PP,
+    Done)` over `PP: ^PO1` is E2019.
 
-  | first argument | `New(X, Init)` | `Dispose(X, Done)` |
-  |---|---|---|
-  | a pointer to an `object` | the constructor (11.5) | the destructor (11.5) |
-  | a pointer to a record | the record's constructor, E2601 for another name | `E2019 Object type required` |
-  | `nil`, the untyped `Pointer`, a pointer to anything else (`PInteger`, `PChar`) | `E2467 Record or object type required` | `E2019 Object type required` |
-  | an ordinal, an instance, a class reference, a literal (`5`) | `E2008 Incompatible types` | `E2008 Incompatible types` |
-
-  The function form takes the same verdict by its type: `New(Pointer,
-  Init)` and `New(PInteger, Init)` are E2467. The E2008 stands whatever the
-  second argument names (`New(I, Nope)` is the E2008 alone); `nil` is
-  E2467 here where the one-argument `New(nil)` is E2064. A second argument
-  that is no name at all (`New(P, 1)`, `Dispose(P, 1)`) is the parser's
-  E2029 alone. A pointer to an object pointer is no object pointer: `Dispose(PP, Done)` over `PP: ^PO1` is E2019. Each is the statement's one row.
-- ⚠️ *A second argument names a member, not a variable in scope:* for a
-  pointer to a legacy `object`, `New(P, Init(1))`, `P := New(PObj,
-  Init(2))` and `Dispose(P, Done)` call a constructor or destructor of the
-  pointee type, and `Init` / `Done` are looked up in that type's members
-  (its ancestry included), not as ordinary expressions in the caller's
-  scope. The full rule,
-  with its errors (E2601, E2080), is in [ch.11
-  §11.5](11-classes.md#115-legacy-object-types). dcc64 37.0, 2026-10-31.
+  Each is the statement's one row.

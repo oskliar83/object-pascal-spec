@@ -27,7 +27,10 @@ ClassBody    = { ClassMember } { Visibility { ClassMember } } ;
 Visibility   = [ "strict" ] ( "private" | "protected" ) | "public" | "published"
              | "automated" ;   (* "strict" before another word: E2375, 11.2.1 *)
 ClassMember  = FieldDecl ";"                        (* before the section's first method
-                                                       or property, 11.1.2 *)
+                                                       or property, 11.1.2; which members
+                                                       and directives each kind of type
+                                                       takes - class, record, object,
+                                                       helper, interface: 11.6 *)
              | "var" { FieldDecl ";" }              (* starts a new field list *)
              | ClassVarDecl                         (* ch.15 *)
              | "type" { TypeDecl }                  (* 11.4.1 *)
@@ -146,7 +149,8 @@ type
   `TBar = class(TFoo) end;` or `TBar = class(TFoo);` written between the
   forward and its completion is `E2086 Type 'TFoo' is not yet completely
   defined`, while `TBar = class F: TFoo; procedure P(A: TFoo); end;` there
-  compiles. dcc64 37.0, 2026-10-31. The rule decides a
+  compiles (where a type is incomplete inside its own declaration, for
+  every kind of type: 3.3.2). dcc64 37.0, 2026-10-31. The rule decides a
   compatibility-shim idiom:
 
   ```pascal
@@ -194,14 +198,30 @@ initialized on construction.
   A `class operator` counts as a method. A nested `type` or `const` section
   takes what follows it as its own declarations, so a field after one needs
   a `var` anyway (`type TX = Integer; F: TX;` is `E2029 '=' expected but ':'
-  found`). In a helper every field list is `E2599` instead (15.3.1), after a
-  method too. A method directive out of order starts a field as well
-  (11.1.3). dcc64 37.0, 2026-11-21.
+  found`). A word after a method that is no directive of the type's kind
+  starts a field as well, and so does a directive out of its order (11.6,
+  rule 2; 11.1.3). dcc64 37.0, 2026-11-21.
   A body left without its `end` meets the next type's head the same way:
   after a method or a property, `TB = class` under `TA = class procedure
   M;` is E2169 at `TB` (read as a field list); at the start of a body or
   after a field it is `E2029 'END' expected`. After an interface method the
   name is a directive (14.1.1). dcc64 37.0, 2026-12-02.
+- ⚠️ *One error per field declaration, at its first name.* An error a field
+  declaration earns as a declaration is reported once, at the first name
+  of its list, whatever the number of names: `A1, A2: Integer;` in a
+  `published` section is one `E2217 Published field 'A1' not a class or
+  interface type` (13.2.1), `[weak] B1, B2: Integer;` one `E2584 Weak
+  attribute only allowed on fields and variables of type class or
+  interface: B1` (20.6.1), `C1, C2: Integer;` in a helper one `E2599 Field
+  definition not allowed in helper type` (15.3.1), `procedure M; D1, D2:
+  Integer;` one E2169 (dcc64 37.0, 2026-12-20). E2217, E2584 and E2599
+  come again for every further declaration that earns them (`A1, A2:
+  Integer; A3: Integer;` is two E2217, at `A1` and `A3`); E2169 alone is
+  one per field LIST, as above. In a helper E2599 stands in E2169's place
+  as well: a field after a method there is E2599, never E2169 (dcc64
+  37.0, 2026-12-21); a helper's E2599 is raised for every identifier of
+  the declaration and has `E2029 'END' expected` rows after it, of which
+  the 10-column rule prints few - 15.3.1.
 - A property's specifier sees only the fields and methods declared ABOVE
   the property, or inherited (`E2168`; `E2003` for `stored`) - the lookup
   is 13.1.1's.
@@ -229,8 +249,10 @@ MethodDirectives = [ "reintroduce" ";" ] [ "overload" ";" ]
                    [ "abstract" ";" ] [ "final" ";" ] ;
                    (* in a class, record, object or helper body; an
                       interface's method (ch.14 umbrella) and a unit-level
-                      routine (6.5.1) take their directives in any order *)
+                      routine (6.5.1) take their directives in any order.
+                      Which of the words each kind of type takes: 11.6 *)
 BindingDirective = "virtual" | "dynamic" | "override" | "message" ConstExpr ;
+                   (* in an object: "virtual" [ ConstExpr ] alone - 11.5 *)
 TailDirective    = "static" | "inline" | CallConv | "noreturn" | HintDirective ;
                    (* HintDirective: 2.5.2 *)
 MethodDirective  = "virtual" | "dynamic" | "override" | "abstract" | "final"
@@ -278,9 +300,10 @@ end;
   (`TOu.TI.IX`, and `TOu.IX` for a member of the nested TI only) alike; a
   `class operator TR.Add` is the same rule against the record's operators
   (9.3.1). dcc64 37.0, 2026-11-23.
-- ⚠️ *The qualifier is a type of this unit, named as declared.* The first
+- ⚠️ *The qualifier is a type of this unit.* The first
   segment must name a class, record, object or helper type of this module
-  visible where the header stands, at its written arity; otherwise `procedure
+  visible where the header stands - by its declared name or by a plain
+  alias of it (below) - at its written arity; otherwise `procedure
   X` is a plain procedure and the `.` is `E2029 ';' expected but '.'
   found`: an undeclared X (`procedure Zork.Foo`), another unit's type
   (`procedure TObject.Foo`), a nested type without its outer one
@@ -292,7 +315,10 @@ end;
   `E2004 Identifier redeclared`. dcc64 37.0, 2026-12-11.
 - *An alias qualifies as its target.* `TA = TC; TB = TA;` then
   `procedure TA.M` and `procedure TB.N` are the bodies of TC's M and N: the
-  declarations are satisfied, no E2065 (6.1.2). dcc64 37.0, 2026-12-11.
+  declarations are satisfied, no E2065 (6.1.2), and a member TC does not
+  declare is the E2003 above. dcc64 37.0, 2026-12-11. A method body of an
+  INTERFACE (`procedure IFoo.P; begin end;`) is `E2004 Identifier
+  redeclared: 'IFoo'` at the dot (dcc64 37.0, 2026-12-16).
 - The qualified body MAY omit the parameter list when it matches the
   declared header exactly - the rule of a forward-declared routine (6.1.2).
 - ⚠️ *The order.* In a class, record, object or helper body the directives
@@ -303,7 +329,7 @@ end;
   `abstract`, then `final`. A word written after its place is not read as
   a directive: it starts a FIELD, `E2169 Field definition not allowed after
   methods or properties` at the word (`E2599 Field definition not allowed
-  in helper type` in a helper). So are
+  in helper type` in a helper) - rule 2 of 11.6. So are
   - a word of an earlier group after a later one: `overload; reintroduce;`,
     `virtual; overload;`, `override; overload;`, `override; reintroduce;`,
     `stdcall; virtual;`, `static; virtual;`, `inline; virtual;`,
@@ -320,8 +346,8 @@ end;
   the compiler reports after the E2169 is its recovery from a field with no
   type, not a rule. In order, and compiling: `reintroduce; override;`,
   `virtual; stdcall; abstract;`, `virtual; noreturn; abstract;`, `virtual;
-  deprecated; final;`. `varargs` is no directive in a class body at all
-  (E2169 after `cdecl;`). An INTERFACE's method takes its directives in any
+  deprecated; final;`. `varargs` is no directive in a type's body at all
+  (E2169 after `cdecl;`; 11.6). An INTERFACE's method takes its directives in any
   order (`procedure M; stdcall; overload;` compiles), and so does a
   unit-level routine (`function F: Integer; inline; overload;`, `procedure
   P; deprecated; overload;`). Every ordered pair of reintroduce, overload,
@@ -334,9 +360,9 @@ end;
   |---|---|---|---|
   | `reintroduce` | nothing - accepted where it hides nothing, and before `override` | - | 12.2.3 |
   | `overload` | nothing | - | 6.3.1 |
-  | `virtual`, `dynamic` | - | on a record's method: `E2379 Virtual methods not allowed in record types` | 12.2.1, 12.2.2 |
-  | `override` | an inherited virtual method of its signature (E2137, E2037, E2170, E2352 - 12.2.1) | on a record's method: `E1025 Unsupported language feature: 'override'`; in an `object` it is no directive (12.2.1) | 12.2.1 |
-  | `message N` | an instance procedure of one by-reference parameter (E2138), an id in range and not repeated (E2139, E2140) | on a record's method: E2379 | 12.3.1 |
+  | `virtual`, `dynamic` | - | by the kind of type: 11.6 | 12.2.1, 12.2.2 |
+  | `override` | an inherited virtual method of its signature (E2137, E2037, E2170, E2352 - 12.2.1) | by the kind of type: 11.6 | 12.2.1 |
+  | `message N` | an instance procedure of one by-reference parameter (E2138), an id in range and not repeated (E2139, E2140) | by the kind of type: 11.6 | 12.3.1 |
   | `static` | a class method | on an instance method, and after `virtual`, `dynamic` or `override`: `E2376 STATIC can only be used on non-virtual class methods` | 15.1.4 |
   | `inline` | - | after a binding word: `E2425 Inline methods must not be virtual nor dynamic` | 6.4.1 |
   | a calling convention, `noreturn`, a hint directive | - | - | 6.5.1, 6.8, 2.5.2 |
@@ -355,15 +381,9 @@ end;
   `override` and `abstract` like an instance method (`class procedure N;
   virtual; abstract;` compiles), `static` in their place, and no `message`
   (E2138). A constructor may be `virtual` and `abstract` (`constructor
-  Create; virtual; abstract;` compiles). A record's method takes no binding
-  word (the table; `reintroduce` is accepted and means nothing, 9.2.1), a
-  helper's by the table of 15.3.1, an `object`'s `virtual` and no
-  `override` (12.2.1); a class constructor and a class destructor: 15.1.5.
-- *A heading names the type as declared or by a plain alias:* `TA = TC;`
-  then `procedure TA.X;` is TC's method X - `E2003 Undeclared identifier:
-  'X'` when TC declares none. A method body of an INTERFACE (`procedure
-  IFoo.P; begin end;`) is `E2004 Identifier redeclared: 'IFoo'` at the
-  dot. dcc64 37.0, 2026-12-16.
+  Create; virtual; abstract;` compiles). What a record's, an `object`'s, a
+  helper's and an interface's method takes of all this is the table of
+  11.6; a class constructor and a class destructor: 15.1.5.
 - *AST:* `MethodDecl` header + linked body `Routine`.
 
 ---
@@ -407,8 +427,9 @@ principles, one table and its cases), the errors, `automated`. The hint for
 a private member nothing uses is 11.2.2.
 
 - ⚠️ *The section words are DIRECTIVES, not reserved words* (B.4.2): only
-  inside a class, record or object body do `private`, `protected`,
-  `public`, `published`, `automated` and `strict` open a section. At unit
+  inside the body of a class, a record, an object or a class or record
+  helper do `private`, `protected`, `public`, `published`, `automated` and
+  `strict` open a section (a helper's sections: dcc64 37.0, 2026-12-20). At unit
   or routine level they are ordinary names - `type Strict = Boolean;
   Automated = Byte; var Public: Integer; const Private = 2;` and a
   routine's `var Published, Protected: Integer;` compile, and another
@@ -434,26 +455,20 @@ a private member nothing uses is 11.2.2.
   expected` at that word, and a class body left open where a `begin`
   follows is `E2029 'END' expected but 'BEGIN' found` at the `begin`
   (dcc64 37.0, 2026-12-02).
-- *Which sections a type takes* (dcc64 37.0, 2026-11-29):
-
-  | | `private`, `strict private`, `public` | `protected`, `strict protected` | `published` | `automated` |
-  |---|---|---|---|---|
-  | class | yes | yes | yes | yes, deprecated (W1000) |
-  | `object` | yes | yes | E2184 | E2184 |
-  | record | yes | E2184 | E2184 | E2169 |
-  | interface, dispinterface | E2210 | E2210 | E2210 | E2210 |
-
-  `E2184 PROTECTED section valid only in class types` (`PUBLISHED`,
-  `AUTOMATED` in its place) at the word. An interface has no sections at
+- *Which sections a type takes* is in the table of 11.6: a class all of
+  them, an `object` no `published` and no `automated`, a record `[strict]
+  private` and `public` alone, a helper all but `automated`, an interface
+  none. The refusals read `E2184 PROTECTED section valid only in class
+  types` (`PUBLISHED`, `AUTOMATED` in its place) at the word (dcc64 37.0,
+  2026-11-29). An interface or a dispinterface has no sections at
   all: a section word at the start of its body is `E2210 'public' directive
   not allowed in in interface type` (sic); after a method the word is read
   as that method's directive (`E2070 Unknown directive: 'private'`), and
   so is `strict` (`procedure P; strict: Integer;` is `E2070 Unknown
-  directive: 'strict'`); only at the start of the body or after a property
-  is `strict: Integer;` a field, `E2209` (14.1.1). dcc64 37.0, 2026-12-01
-  (probe g5/c11_vis_interface_strict_name). In a record `automated` is
-  `E2169 Field definition not allowed after methods or properties` at the
-  word, as a field's name too (`record automated: Integer; end`).
+  directive: 'strict'`); at the start of the body or after a property
+  `strict` is a field's name, `E2209` (14.1.1) - `strict: Integer;` and
+  `strict private` alike. dcc64 37.0, 2026-12-01
+  (probe g5/c11_vis_interface_strict_name; `strict private`: 2026-12-21).
 - *Members before the first section word* are `public` - `published` in a
   class that has RTTI (`{$M+}`; the rule is 13.2.1's).
 - *The terms of an access.* A member M is declared in a type D, and D in a
@@ -548,8 +563,8 @@ a private member nothing uses is 11.2.2.
   `Q` and compiles. dcc64 37.0, 2026-11-13.
 - *The name in E2361 and E2362* is the member's with its declaring type and
   every type around it: `TOuter.TInner.TDeep.FD`, `TPlain.FP`, `TR.FR` for
-  a record; a plain type takes no unit (`TA.P`). An instance of a generic
-  - the RECEIVER's, the type of the expression before the dot - is written
+  a record; a plain type takes no unit (`TA.P`). An instance of a generic -
+  the RECEIVER's, the type of the expression before the dot - is written
   with its unit in braces and every argument with its unit, an instance
   among the arguments without braces, the list without spaces:
   `{Unit1}TG<System.Integer>.FG`, `{Unit1}TG<System.string>.FG`,
@@ -557,7 +572,8 @@ a private member nothing uses is 11.2.2.
   `{UA}TG<UB.TLoc>.FG`, `{UA}TG<UA.TG<System.Integer>>.FG`,
   `{UA}TG<System.TArray<System.Integer>>.FG`,
   `{UA}TH<System.Byte,UB.TLoc>.FH`, `{UA}TG<UB.TOuter.TIn>.FG` for a nested
-  argument type, `{UA}TG<System.Integer>.GP` in E2362. dcc64 37.0,
+  argument type, `{UA}TG<System.Integer>.GP` in E2362 - the forms of a
+  generic's name in messages are 16.3.2's. dcc64 37.0,
   2026-11-13.
 - *What a `published` section may hold* - a field of a class or interface
   type only (`E2217`), no property of a pointer, plain procedural or array
@@ -570,11 +586,9 @@ a private member nothing uses is 11.2.2.
   Symbol 'AUTOMATED' is deprecated` at the word, for each such section. It
   takes methods (a class method too), not fields - a field is `E2175 Field
   definition not allowed in OLE automation section` - and only a class has
-  it (the table above); `strict automated` is E2375. dcc64 37.0, 2026-11-29
-  (the warning and the access: dcc32 too). In a RECORD the word
-  `automated` is read as a field name after methods: `E2169 Field
-  definition not allowed after methods or properties` at the word.
-  dcc64 37.0, 2026-12-16.
+  it (11.6); `strict automated` is E2375. dcc64 37.0, 2026-11-29
+  (the warning and the access: dcc32 too). What the word is in a record
+  and in a helper - a field's name - is 11.6's.
 - *AST:* tag each member with `{ visibility, strict }`.
 
 ### 11.2.2 The unused private member hint (H2219)
@@ -710,28 +724,78 @@ end;
   Create` in a descendant's constructor, or `A.Create` on an existing object -
   it only runs the body (no allocation): `A := TA.Create; A.Create;` runs the
   body twice on one object (dcc64 37.0, 2026-11-29).
-- *Through the type's name only a constructor or a class method is
-  called:* an instance method or a destructor there (`TA.M`, `TA.Destroy`)
-  is `E2076 This form of method call only allowed for class methods or
-  constructor` (dcc64 37.0, 2026-11-29).
-- *The other instance members through the type's name* (dcc64 37.0,
-  2026-12-02), of a class and of a record alike, and wherever the name
-  stands - in a plain routine, in a method of the type itself, of a
-  descendant or of an unrelated class: an instance FIELD (`TC.F := 1`,
-  `I := Integer(TC.F)`, `SizeOf(TR.X)`, `High(TR.A)`, `Length(TR.S)`,
-  `@TR.X`) is `E2096 Method identifier expected`; an instance PROPERTY
-  (`I := TC.PF`, `SizeOf(TR.PX)`) is `E2233 Property 'PF' inaccessible
-  here`; an instance METHOD is `E2076` wherever its value is read - a
-  statement, a call, an operand (`TC.G + 1`, `if TC.G = 0`), the value
-  assigned to an Integer, a Variant or a Pointer (`Pt := TC.M`) - and
-  in a descendant's method too (`TC.M` in `TD.X` is no inherited call).
-  Its ADDRESS is no call (`@TC.M`, `Addr(TC.M)` compile: 4.8), and a
-  method pointer assigned from it is `E2010 Incompatible types: 'Procedure
-  of object' and 'Procedure'` (6.6). A class var, a class method, a class
-  property, a constructor, a constant and a nested type are the type's
-  own and compile. An old-style `object` differs: there `TAncestor.M` in
-  a descendant's method is the inherited call and compiles (11.5), its
-  instance field through the type still E2096.
+- ⚠️ *An instance member reached with no instance.* Where a name finds an
+  instance member - a field, a property, an instance method, a destructor
+  - and there is no instance to apply it to, the member is FOUND (no
+  E2003) and then refused by its kind, the same in every class-level
+  context, for a class, a record and a helper alike (dcc64 37.0,
+  2026-12-20):
+
+  | Reached through | Field | Property | Method |
+  |---|---|---|---|
+  | a class-level routine - a class method (a bare name or `Self.X`), a `static` method of a class or a record, a class constructor, a class operator, a helper's class method, static or not; a class-reference value (`C.X`, `with C do X`); `inherited X` in a class method | `E2124 Instance member 'F' inaccessible here` | `E2233 Property 'P' inaccessible here` | `E2076 This form of method call only allowed for class methods or constructor` |
+  | a type's name and a dot (`TC.X`, `TR.X`) | `E2096 Method identifier expected` | E2233 | E2076 |
+  | scope alone, with no receiver: a member of an OUTER type named in a nested type's method, instance or class (11.4.1); `with TC do X` over a type's name | E2124 | E2124 | E2124 |
+
+  A property is refused whatever its specifier is - read from a field or
+  through a getter - and a constructor, a class method, a class var, a
+  class property, a constant and a nested type are the type's own and
+  compile in all three rows.
+  - *Through the type's name* the row holds wherever the name stands - a
+    plain routine, a method of the type itself, of a descendant (`TC.M` in
+    `TD.X` is no inherited call) or of an unrelated class - and wherever
+    the member is read: a field also inside `SizeOf(TR.X)`, `High(TR.A)`,
+    `Length(TR.S)`, `Integer(TC.F)` and under `@TR.X` (through a
+    class-reference value `SizeOf(C.F)` is the E2124 of the first row), a
+    property inside `SizeOf(TR.PX)`, a method as a statement, a call, an
+    operand (`TC.G + 1`, `if TC.G = 0`) and a value assigned to an
+    Integer, a Variant or a Pointer (`Pt := TC.M`); a destructor is a
+    method here (`TA.Destroy`). A method's ADDRESS is no call (`@TC.M`,
+    `Addr(TC.M)` compile: 4.8), and a method pointer assigned from it is
+    `E2010 Incompatible types: 'Procedure of object' and 'Procedure'`
+    (6.6). dcc64 37.0, 2026-12-02.
+  - *An old-style `object` differs* (11.5): `TAncestor.M` in a
+    descendant's method is the inherited call and compiles, and any
+    method through the type's name outside one is E2075, a class method
+    too; its instance field through the type is E2096 all the same.
+- ⚠️ *Where a constructor named through Self is E2382* (dcc64 37.0,
+  2026-12-02): a constructor of the class, an ancestor's or a record's,
+  named bare (`Create;`, `Create(1);`, `X := Create;`), as `Self.Create`
+  or under `with Self do`, is `E2382 Cannot call constructors using
+  instance variables` in an instance method that is no
+  constructor - a procedure, a function, a destructor - and in a routine
+  nested in a constructor or an anonymous method written in one, since
+  neither is the constructor's own body. In the constructor's own body it
+  is the call that runs the constructor on the object (`Create(1)` in
+  `constructor Create;` compiles), and in a class method it builds a new
+  object (`class procedure CM; begin Create; end` compiles) - but not in a
+  `static` one, which has no class (`class function Make: TC; static;
+  begin Result := Create; end` is E2382). `inherited Create` in a plain
+  method compiles, and so does `O.Create` for another variable `O` of the
+  class. A routine of the name that is no constructor (`procedure
+  Create(X: Integer); overload;` beside an ancestor's constructor, called
+  as `Create(1)`) is a plain call. Probed as `type TC = class constructor
+  Create; procedure M; end` with each body above, and `TR = record`.
+  The name need not be called: its address (`P := @Create`, `@Self.Create`),
+  a method pointer assigned (`F := Create` for `F: function: TC of
+  object`) and `NameOf(Create)` are E2382 too. Under `with` the name goes
+  to the target that has it, the last listed first: `with Self do Create`
+  and `with Self, R do Create` (R a record with no `Create`) are E2382,
+  `with Self do Create` in a constructor's own body or a class method
+  compiles. A record's `static` class method is E2382 alike (`class
+  function Make: TR; static; begin Result := Create(1); end`), and so is a
+  routine nested in any static one. The one place a bare constructor
+  name is no call through Self is the second argument of `New` and
+  `Dispose` (11.5): `New(Next, Init)`, `Next := New(PNode, Init)` and
+  `New(Result, Init(1))` name the constructor of the pointer's `object`
+  type, in an `object`'s own method as in a class's, and compile even when
+  the method's own type has a constructor of the name (dcc64 37.0,
+  2026-12-02, probed as `type TNode = object Next: PNode; constructor
+  Init; procedure Grow; end` with `procedure TNode.Grow; begin New(Next,
+  Init); end`, `TC = class FP: POb; procedure M; end` with `New(FP,
+  Init)` and `New(Self.FP, Init)`, and each `with` and `static` body
+  above). Which constructor a name with no arguments calls is the
+  overload walk of 6.3.3.
 - Fields are zero-filled **before** the constructor body runs. If the constructor
   raises, the **destructor is called automatically** on the partially built object
   (ch.18 interaction).
@@ -837,8 +901,10 @@ Inside an instance method, `Self` is the current instance; inside a class method
 - *What `Self` is, by the routine it stands in* (dcc64 37.0, 2026-11-29):
   - a class's instance method: the instance;
   - a class method: the class reference - an instance member through it is
-    `E2124 Instance member 'FX' inaccessible here`; a `class ... static`
-    method has none (`E2003 Undeclared identifier: 'Self'`);
+    refused by the table of 11.3.1 (`E2124 Instance member 'FX'
+    inaccessible here` for a field); a `class ... static`
+    method has none (`E2003 Undeclared identifier: 'Self'`); an `object`'s
+    class method has the instance (11.5);
   - a record's method: the record itself, as a variable - `Self :=
     Default(TR)` compiles and changes the caller's record;
   - a helper's method: the value of the extended type (15.3.1);
@@ -952,8 +1018,9 @@ var C: TGrid.TCell;     // qualified access
   One refinement (dcc32 37.0): the OUTER segments contribute name
   VISIBILITY, not a `Self` - an outer segment's (or its ancestor's) CLASS
   function/var/const is callable bare from the nested method's body, while
-  its INSTANCE members resolve but fail with `E2124 Instance member
-  'F' inaccessible here` (there is no enclosing-class instance to call them on).
+  its INSTANCE members - fields, properties and methods alike - resolve
+  but fail with `E2124 Instance member 'F' inaccessible here` (there is no
+  enclosing-class instance to call them on; the third row of 11.3.1's table).
   The class-side case reaches across units: a nested class's method calls
   bare a class function of the OUTER class's ancestor declared in another
   unit.
@@ -961,8 +1028,8 @@ var C: TGrid.TCell;     // qualified access
   in the whole method body, declarations included (3.3.2, steps 3
   and 7): with an inherited `property Text: string`, `Text.IsEmpty` in a
   descendant's method is the property, and `var F: Text;` there is `E2007`
-  - the property hides the file type (10.2.1) in a type position too.
-  dcc32 37.0.
+  - the property hides the file type (10.2.1) in a type position too, and
+  is no type there (3.3.2). dcc32 37.0.
 - *AST:* nested `TypeDecl`/`ConstDecl` as class members.
 
 ---
@@ -981,10 +1048,11 @@ The old Turbo-Pascal `object` type: a **value-type** OOP construct predating
 **Grammar**
 
 ```ebnf
-ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
-             (* ClassModifier, ClassBody: the chapter umbrella; of the section
-                words an object takes no "published" and no "automated" -
-                11.2.1 *)
+ObjectType = "object" [ ClassModifier ] [ Heritage ] ClassBody "end" ;
+             (* ClassModifier, Heritage, ClassBody: the chapter umbrella. The
+                heritage is read as a class's - the ancestor, an object
+                type, then interfaces. Which members, method directives and
+                sections an object takes of a class's: 11.6 *)
 ```
 
 **Semantics & parsing notes**
@@ -1002,70 +1070,222 @@ ObjectType = "object" [ ClassModifier ] [ "(" Ancestor ")" ] ClassBody "end" ;
   does **not** get a second one (that one, plus `C: Byte`, is 20). Fields of a
   derived object start where the ancestor's storage ended. An `object end` is
   0 bytes.
-- ⚠️ *Two syntax restrictions:* fields must precede methods (`E2169 Field
-  definition not allowed after methods or properties` - the same rule as a
-  class's and a record's, 11.1.2), and, unlike a record, a **variant part is
-  not allowed at all** - `case … of` inside an `object` is a syntax error.
-- ⚠️ *No implicit root.* An `object` with no `( Ancestor )` has no ancestor
-  at all - not `TObject`, which a `class` gets (11.1.1): with `TO1 = object
-  A: Integer; end`, `O.ClassName` and `O.Free` are `E2003 Undeclared
-  identifier` (dcc64 37.0, 2026-10-10). The ancestor is an object type:
-  a class (`object(TObject)`), an interface, a record or a simple type
-  (`object(Integer)`) is `E2019 Object type required` (dcc64 37.0,
-  2026-12-15).
-- *Except overriding:* a descendant object overrides with `virtual`, and
-  `override` is not a directive in an object (12.2.1).
+- ⚠️ *The body is a class's, less what the table of 11.6 takes away:*
+  fields precede methods (E2169, 11.1.2); unlike a record, a **variant
+  part is not allowed at all** - a `case` ends the type, `E2029 'END'
+  expected but 'CASE' found`; there is no `published` and no `automated`
+  section (E2184) and no `class operator` (E2123); and of the binding
+  directives an object's method takes `virtual` alone (below).
+- ⚠️ *No implicit root, and a heritage read as a class's.* An `object`
+  with no heritage has no ancestor at all - not `TObject`, which a `class`
+  gets (11.1.1): with `TO1 = object A: Integer; end`, `O.ClassName` and
+  `O.Free` are `E2003 Undeclared identifier` (dcc64 37.0, 2026-10-10). The
+  first entry of a heritage is the ancestor, an object type (`E2019
+  Object type required` for anything else, 12.1.1); a later entry is read
+  as an interface the object implements: `object(TO1, TO1)` and
+  `object(TO1, Integer)` are `E2205 Interface type required`, and `TO2 =
+  object(TO1, IInterface) X: Integer; end` is three `E2291 Missing
+  implementation of interface method IInterface.QueryInterface`
+  (`_AddRef`, `_Release`) - with the three methods declared it compiles
+  (dcc64 37.0, 2026-12-20; E2205 and the compiling form 2026-12-21). The
+  modifiers `abstract` and `sealed` stand as in a class (12.2.5). An
+  object type takes no type parameters: `TG<T> = object end` is `E2508
+  Type parameters not allowed on this type` (dcc64 37.0, 2026-12-20).
+- ⚠️ *`virtual` is the one binding directive.* A descendant object
+  overrides by saying `virtual` again (12.2.1). `override` and `dynamic`
+  are no directives in an object: `procedure M; override;` and `procedure
+  D; dynamic;` read the word as a field after a method - E2169, then
+  `E2029 Type expected but 'END' found` where the body ends - and
+  `message` is none either: `procedure Ms(var X: Integer); message 5;` is
+  a syntax error (`E2029 Expression expected but 'END' found` when the
+  body ends there, `E2070 Unknown directive: 'Q'` at a `procedure Q;`
+  after it). The other directives are a class's, in a class's order:
+  `reintroduce`, `overload`, `static`, `inline`, a calling convention, a
+  hint directive, `abstract`, `final` (`virtual; final;` on a descendant's
+  method compiles). dcc64 37.0, 2026-12-20.
+  `virtual` may carry a number - Turbo Pascal's indexed virtual method:
+  `procedure M; virtual 5;` compiles in an object, on a class method and a
+  destructor too, with any integer constant expression (`virtual 1 + 1`,
+  `virtual -1`, two methods with one number); `virtual 'a'` is `E2010
+  Incompatible types: 'Char' and 'Integer'`, and in a CLASS `virtual 5` is
+  `E2029 ';' expected but number found`. An object's constructor is not
+  virtual: `constructor Init; virtual;` is `E2062 Virtual constructors are
+  not allowed`. dcc64 37.0, 2026-12-20 (the forms of the number and E2062:
+  2026-12-21).
+- ⚠️ *A class method of an object has the INSTANCE as its `Self`.* In
+  `class procedure TO1.CP`, `I := Self` is `E2010 Incompatible types:
+  'Integer' and 'TO1'`, and a bare field or instance method compiles
+  (`F := 1`, `M`); only a `class ... static` method has no `Self` (`F :=
+  1` there is E2124, 11.3.1). So an object's class method is called on an
+  instance (`O.CP`), and through the type's name - `TO1.CP`, a static
+  `TO1.CS` and a class function's value alike - it is `E2075 This form of
+  method call only allowed in methods of derived types` outside the
+  methods of a descendant, where `TO1.CP` and `TO1.M` are the inherited
+  call. dcc64 37.0, 2026-12-20 (the static method and the descendant:
+  2026-12-21).
 - *Everything else about the ancestry is a class's* (12.1.1, 12.1.2, 13.1.1;
   dcc64 37.0 compiles all of it): `inherited Val.A` in `TO2 = object(TO1)` types the ancestor's
   `Val`; `with Get do` in a TO2 method, where TO2's own `Get(A: Integer)`
   is an `overload` of TO1's parameterless `Get: TR1`, opens TR1; and a bare
   `property X;` redeclaration in `TDerObj = object(TBaseObj)` is the
   ancestor's property with its type (`D.X.Foo`, `with D.X do`).
-- *The extended `New` / `Dispose`* (Turbo Pascal's): with `P` a pointer to an
-  object type, `New(P, Init)`, `New(P, InitN(5))`, the function form `B :=
-  New(PBaseObj, Init)` and `Dispose(P, Done)` run a constructor (or, for
-  Dispose, a destructor) of the POINTEE, and the second argument is looked up
-  in that object type's members - its ancestry included, in another unit too,
-  and never in the caller's scope. A name that is no constructor there is
-  `E2601 Procedure NEW needs constructor identifier of 'TDerived', but
-  undeclared identifier 'Nope1' found`. dcc32 / dcc64 37.0, 2026-10-13.
-  A global routine of the same
-  name does not take part: with a global `procedure Init` declared, `New(B,
-  Init)` still runs `TBaseObj.Init`. The function form takes a pointer TYPE
-  as its first argument, not an lvalue, and its value has that pointer
-  type (`SizeOf(New(PBaseObj, Init)^)` is the object's size); a descendant's
-  pointer type works there too (`B := New(PDerived, InitA(9))`). A second
-  argument to Dispose that is not a destructor is `E2080 Procedure DISPOSE
-  needs destructor`, and the two-argument form on a pointer to a record is
-  `E2601 Procedure NEW needs constructor identifier of 'TRec', but
-  undeclared identifier 'Init' found`. dcc64 37.0, 2026-10-31.
-  Precisely, for a pointer to an object type (dcc64 37.0, 2026-12-02): a
-  member that is no constructor - a plain method, a destructor, a field -
-  is `E2079 Procedure NEW needs constructor` in New, the procedure and
-  the function form alike, and one that is no destructor - a constructor,
-  a plain method - is `E2080 Procedure DISPOSE needs destructor` in
-  Dispose; a name that is no member of the object or its ancestors is
-  E2601 in New and `E2602 Procedure DISPOSE needs destructor identifier of
-  'TO1', but undeclared identifier 'Nope' found` in Dispose. All at the
-  second argument. A pointer to a record differs: a plain method is E2079
-  in New, a record constructor compiles there, and Dispose's second
-  argument is `E2019 Object type required`; a pointer to another type is
-  `E2467 Record or object type required`. Probed as `New(P, Proc)`, `New(P,
-  Done)`, `Dispose(P, Init)`, `Dispose(P, Proc)`, `Dispose(P, Nope)`, `P :=
-  New(PO, Proc)` over `TO1 = object constructor Init; procedure Proc;
-  destructor Done; end`, a descendant's pointer, and `TRec = record`.
-  The second argument is read as a name - an identifier, then its own
-  argument list: anything else there is a syntax error whatever P points
-  to, `New(P, 1)`, `New(P, nil)`, `New(P, (1))`, `New(P, -1)`, `New(P,
-  @I)` and `P := New(PR, 'a')` are `E2029 Identifier expected but X
-  found`, `Dispose(P, 1)` and `Dispose(P, 'a')` `E2029 ')' expected but X
-  found`, at that argument. Both take two arguments at most: `New(O, Init,
-  1)` and `Dispose(O, Done, 1)` are `')' expected but ',' found`
-  (dcc64 37.0, 2026-12-11).
-  The second argument is the pointee's member even inside a method whose
-  own type has a constructor of the name: `New(Next, Init)` in an
-  `object`'s method and `New(FP, Init)` in a class's are no call through
-  Self (6.3.3). Which members the pointee has is known only from its whole
-  ancestry: with an ancestor in a unit that cannot be read, dcc stops at
-  that unit (F2613) and judges no second argument.
+- *The extended `New` / `Dispose`* (Turbo Pascal's): `New(P, Init)`,
+  `New(P, InitN(5))`, the function form `B := New(PBaseObj, Init)` and
+  `Dispose(P, Done)` run a constructor (for Dispose, a destructor) of the
+  POINTEE of `P`; the first argument is 10.1.3's. The second argument is
+  read as a NAME - an identifier, then its own argument list - and looked
+  up in the pointee's members alone: its ancestry included, in another
+  unit too, and never in the caller's scope (with a global `procedure
+  Init` declared, `New(B, Init)` still runs `TBaseObj.Init`; dcc32 / dcc64
+  37.0, 2026-10-13). What it finds decides, at the second argument, in the
+  procedure and the function form alike (dcc64 37.0, 2026-12-21):
+
+  | The pointee | `New`: a constructor | a member that is none | no member | `Dispose`: a destructor | a member that is none | no member |
+  |---|---|---|---|---|---|---|
+  | an `object` | compiles | E2079 | E2601 | compiles | E2080 | E2602 |
+  | a record | compiles (`New(R, Init(1))`) | E2079 | E2601 | E2019 | E2019 | E2019 |
+  | anything else - a class, an Integer | E2467 | E2467 | E2467 | E2019 | E2019 | E2019 |
+
+  `E2079 Procedure NEW needs constructor` (a plain method, a destructor,
+  a field), `E2080 Procedure DISPOSE needs destructor` (a constructor, a
+  plain method, a field), `E2601 Procedure NEW needs constructor
+  identifier of 'TDerived', but undeclared identifier 'Nope1' found`,
+  `E2602 Procedure DISPOSE needs destructor identifier of 'TO1', but
+  undeclared identifier 'Nope' found`, `E2467 Record or object type
+  required` - New's alone - and `E2019 Object type required`, which is
+  Dispose's answer for every pointee that is no object, whatever the
+  second argument names.
+  - *The function form* takes a pointer TYPE as its first argument, and
+    its value has that pointer type (`SizeOf(New(PBaseObj, Init)^)` is the
+    object's size); a descendant's pointer type works there too (`B :=
+    New(PDerived, InitA(9))`). dcc64 37.0, 2026-10-31.
+  - *Anything but a name* as the second argument is a syntax error
+    whatever P points to: `New(P, 1)`, `New(P, nil)`, `New(P, (1))`,
+    `New(P, -1)`, `New(P, @I)` and `P := New(PR, 'a')` are `E2029
+    Identifier expected but X found`, `Dispose(P, 1)` and `Dispose(P,
+    'a')` `E2029 ')' expected but X found`, at that argument. Both take
+    two arguments at most: `New(O, Init, 1)` and `Dispose(O, Done, 1)` are
+    `')' expected but ',' found` (dcc64 37.0, 2026-12-11).
+  - The second argument is the pointee's member even inside a method whose
+    own type has a constructor of the name: `New(Next, Init)` in an
+    `object`'s method and `New(FP, Init)` in a class's are no call through
+    Self (11.3.1, E2382). Which members the pointee has is known only from
+    its whole ancestry: with an ancestor in a unit that cannot be read, dcc
+    stops at that unit (F2613) and judges no second argument.
 - *AST:* `ObjectType { … }` (value-type OOP node).
+
+---
+
+## 11.6 Members and method directives by kind of type
+
+| | |
+|---|---|
+| **Introduced** | Delphi 1; records with methods and helpers Delphi 2006 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A class, a record, an `object`, a class helper, a record helper and an
+interface have one body grammar - `ClassBody` of the chapter umbrella - and
+each kind takes its own selection of the members, the method directives and
+the section words. Three rules and one table give the selection; the
+sections of each construct keep what the table does not decide.
+
+**Semantics & parsing notes**
+
+- ⚠️ *Rule 1 - a reserved word that starts no member of the kind ends the
+  type:* `E2029 'END' expected but 'X' found` at the word, and what dcc
+  says after it is its recovery. So for `resourcestring`, `label`,
+  `threadvar`, `inherited`, `initialization`, `exports` and `if` in every
+  kind of body, at its start or after a member; for `case` everywhere but
+  in a record, where it opens the variant part (9.1.3); for `var` in a
+  helper and an interface; for `class`, `type`, `const`, `constructor` and
+  `destructor` in an interface. A reserved word that is a directive is no
+  exception where no directive is read: `abstract; inline;` in a class
+  (11.1.3) and `procedure M; inline;` in an interface are `'END' expected
+  but 'INLINE' found`. dcc64 37.0, 2026-12-20.
+- ⚠️ *Rule 2 - after a method's `;` only the NEXT directive of the kind's
+  `MethodDirectives` (11.1.3) is read as a directive.* Any other
+  identifier - an unknown word, a directive the kind does not take, a
+  directive out of its order - starts the next member, and a member that
+  starts with an identifier is a field: `E2169 Field definition not
+  allowed after methods or properties` in a class, a record and an object,
+  `E2599 Field definition not allowed in helper type` in a helper (`procedure
+  M; Foo;`). A section word there opens its section. An INTERFACE has no
+  order and no fields after a method: every identifier after the `;` is
+  read as a directive, `E2070 Unknown directive: 'Foo'`. dcc64 37.0,
+  2026-12-20.
+- ⚠️ *Rule 3 - `abstract` and `final` need `virtual`, `dynamic` or
+  `override` before them in every kind:* without one they are `E2167
+  Abstract methods must be virtual or dynamic` and `E2351 Final methods
+  must be virtual or dynamic` - in a record and a helper too, where the
+  binding word itself is refused, and on a `class operator`. dcc64 37.0,
+  2026-12-20.
+- *The table.* `ok` - the member or the word is taken; a code - the error,
+  at the member's line; R1 and R2 - the word is not read at all and the
+  rule above gives the error (dcc64 37.0, 2026-12-21: every cell compiled
+  as one declaration of its own):
+
+  | Member or word | class | record | `object` | class helper | record helper | interface |
+  |---|---|---|---|---|---|---|
+  | an instance field | ok | ok | ok | E2599 | E2599 | E2209 |
+  | a `var` section | ok | ok | ok | R1 | R1 | R1 |
+  | `class var`, `type`, `const` | ok | ok | ok | ok | ok | R1 |
+  | a property | ok | ok | ok | ok | ok | ok |
+  | a generic method | ok | ok | ok | ok | ok | E2535 |
+  | a variant part | R1 | ok, as the last member | R1 | R1 | R1 | R1 |
+  | a class method that has a `Self` (no `static`) | ok | E2398 | ok - `Self` is the instance (11.5) | ok | E2398 | R1 |
+  | `static` on an instance method | E2376 | E2376 | E2376 | E2376 | E2376 | E2070 |
+  | a constructor with no parameters | ok | E2394 | ok | ok | E2394 | R1 |
+  | a destructor | ok | E2465 | ok | E2295 | E2295 | R1 |
+  | `class constructor`, `class destructor` | ok | ok | ok | ok | ok | R1 |
+  | `class operator` | E2123 | ok | E2123 | E2123 | ok | R1 |
+  | `virtual` | ok | E2379 | ok, also `virtual N` (11.5) | ok | E2598 | E2070 |
+  | `dynamic` | ok | E2379 | R2 | ok | E2598 | E2070 |
+  | `override` | ok, or 12.2.1's E2137 / E2170 / E2037 / E2352 | E1025 | R2 | as a class | E2475 | E2070 |
+  | `message N` | ok | E2379 | a syntax error (11.5) | ok | E2598 | E2070 |
+  | `abstract`, `final` with no binding word | E2167, E2351 | the same | the same | the same | the same | E2070 |
+  | `virtual; inline` | E2425 | E2379 | E2425 | E2425 | E2598 | E2070 |
+  | `reintroduce`, `overload`, `inline`, a calling convention, `noreturn`, a hint directive | ok | ok | ok | ok | ok | 14.1.1 |
+  | `varargs`, `forward`, `external`, `assembler` | R2 | R2 | R2 | R2 | R2 | E2070 |
+  | `private`, `strict private`, `public` | ok | ok | ok | ok | ok | E2210; `strict private`: E2209, then Fatal E2226 |
+  | `protected`, `strict protected` | ok | E2184 | ok | ok | ok | E2210; `strict protected`: E2209, then Fatal E2226 |
+  | `published` | ok | E2184 | E2184 | ok | ok | E2210 |
+  | `automated` | ok, W1000 (11.2.1) | a field's name | E2184 | a field's name: E2599 | a field's name: E2599 | E2210 |
+  | `strict public` (and `strict` before any other word, 11.2.1) | E2375 | E2375 | E2375 | E2375 | E2375 | a field: E2209, then Fatal E2226 |
+
+- *The messages of the table:* `E2209 Field declarations not allowed in
+  interface type`; `E2535 Interface methods must not have parameterized
+  methods`; `E2398 Class methods in record types must be static`; `E2376
+  STATIC can only be used on non-virtual class methods`; `E2394
+  Parameterless constructors not allowed on record types` (and E2471,
+  9.2.2); `E2465 A record cannot introduce a destructor`; `E2295 A class
+  helper cannot introduce a destructor` - a record helper's too; `E2123
+  PROCEDURE, FUNCTION, PROPERTY, or VAR expected` at the word `operator`;
+  `E2379 Virtual methods not allowed in record types`; `E2598 Virtual
+  methods not allowed in record helper types`; `E1025 Unsupported language
+  feature: 'override'`; `E2475 'override' directive not allowed in record
+  helper type`; `E2425 Inline methods must not be virtual nor dynamic`;
+  `E2184 PROTECTED section valid only in class types` (`PUBLISHED`,
+  `AUTOMATED`); `E2210 'public' directive not allowed in in interface
+  type` (sic); `E2375 PRIVATE or PROTECTED expected`.
+- *What the cells leave out:*
+  - a record takes `virtual N` no better than `virtual` (E2379), and after
+    its E2379 or a record helper's E2598 an `abstract` or `final` is not
+    read as a directive (`virtual; abstract;` in a record: E2379, then the
+    syntax errors of a field with no type);
+  - `automated` in a record is `E2169 Field definition not allowed after
+    methods or properties` on the word's line - at the start of the body,
+    after a field or before a method alike, as a field's name too
+    (`record automated: Integer; end`) - and dcc then stops: `Fatal: E2226
+    Compilation terminated; too many errors`;
+  - an interface reads `strict` as a field's name: `strict private`,
+    `strict protected` and `strict public` there are E2209, not E2210,
+    and dcc then stops with `Fatal: E2226 Compilation terminated; too
+    many errors` (11.2.1; dcc64 37.0, 2026-12-21); after a method
+    every section word is that method's unknown directive (rule 2);
+  - a record helper takes no ancestor, and what else a helper adds or
+    refuses - the sections' meaning, what a field raises - is 15.3.1's
+    (`class destructor ...; virtual;` in a class helper is the E2291 of
+    15.1.5); an interface's own directives are
+    14.1.1's.
+- *AST:* none of its own - the member nodes of each kind.

@@ -35,6 +35,8 @@ FieldDecl    = IdentList ":" TypeRef ;
 A record's body is a class's body ([ch.11](11-classes.md)) with these
 differences: no heritage, no `protected` / `published` sections, operators,
 a variant part as its last member, and the `align` clause after `end`.
+Which members, method directives and section words a record takes, beside
+the other kinds of type, is the table of 11.6.
 
 ---
 
@@ -82,8 +84,8 @@ type
   shared by the names of one list (2.6.1): after `var R1: record X:
   Integer end; R2: record X: Integer end; R3, R4: record X: Integer end;`
   `R3 := R4` compiles and `R1 := R2` is `E2010 Incompatible types: ':1'
-  and ':2'` - a record written in place is named by a number, and against
-  a named `TR` it is `'TR' and ':1'` (dcc64 37.0, 2026-11-29).
+  and ':2'` - a record written in place is named by a number (2.6.4), and
+  against a named `TR` it is `'TR' and ':1'` (dcc64 37.0, 2026-11-29).
 - ⚠️ *A field missing its `;` before the next one is an error, not a run-on.*
   The `;` may only be left out before the `end` (`A: Integer end`); in
   `A: Integer` NEWLINE `B: Integer;` dcc reads `B` where a hint directive may
@@ -92,8 +94,10 @@ type
 - *Field names are unique, and a field is not of the record's own type:* a
   second field of one name (`record X: Integer; X: Byte; end`) is `E2004
   Identifier redeclared: 'X'`; `TR = record F: TR; end` is `E2086 Type 'TR'
-  is not yet completely defined` (a pointer `^TR` and a dynamic array of
-  `TR`, 8.2.1, are fine). dcc64 37.0, 2026-11-29.
+  is not yet completely defined` - a record is incomplete up to the end of
+  its declaration, and 3.3.2 says where that matters (wherever its size
+  is needed) and where not (`^TR`, `array of TR`, a method's parameter or
+  result, a `class var`). dcc64 37.0, 2026-11-29.
 - The typed-constant form of a record, `(X: 0; Y: 0)`, is in 3.2.2. The
   legacy `object` type, a record-like value type with inheritance, is in
   [ch.11, 11.5](11-classes.md#115-legacy-object-types); 9.1.2's layout
@@ -322,9 +326,9 @@ type
   (`case` NEWLINE `Reserve: array[0..3] of Byte;` reaches its `;` first).
   The missing branch is `E2029 Expression expected but 'END' found`; a
   tag type that is a reserved word (`case string of`) is `E2029
-  Identifier expected but 'STRING' found`. A class or an object has no
-  variant part: its `case` is `E2029 'END' expected but 'CASE' found`
-  (dcc64 37.0, 2026-12-15).
+  Identifier expected but 'STRING' found` (dcc64 37.0, 2026-12-15). Only a
+  record has a variant part: in every other kind of body `case` ends the
+  type (11.6, rule 1).
 - ⚠️ *The tag type is a full `OrdinalType`, not merely a type NAME:* besides a
   named reference it may be an **inline anonymous enum** - as in the example
   above, `case Kind: (skCircle, skRect) of` - or a **subrange** (`case Tag:
@@ -416,37 +420,46 @@ type
   their types are not resolved (`A: TTypo;` is E2003 at `A` alone). Before
   any branch (`case T: Byte of` NEWLINE `A: Integer;`) the same text is one
   more such label line. Not every one of a line's errors is printed
-  (C.5, *Errors close together*): `A: Integer;` with `A` undeclared shows
+  (the 10-column rule, 1.3.6): `A: Integer;` with `A` undeclared shows
   the E2003 alone, and with `const A = 1` the `(` error alone. dcc64 37.0,
   2026-11-26.
-- ⚠️ *Nothing managed may stand in a variant part.* A branch field that
-  needs finalization is refused per kind: `E2154 Type
-  'string' needs finalization - not allowed in variant record` (also an
-  interface, a `Variant`, a dynamic array, a record holding one), and a
-  custom managed record (9.4) gets its own code, `E2651 Type 'TM' is
-  managed record - not allowed in variant record`. A class reference is
-  fine (`0: (O: TObject)`). One report per field declaration
-  (`0: (A, B: string)` is one), at its line, at every nesting depth
+- ⚠️ *Nothing managed may stand in a variant part* - one of the
+  unmanaged-only positions of 20.3.1, which owns the rule: the position
+  refuses exactly the managed types of 20.3.1 with `E2154 Type 'string'
+  needs finalization - not allowed in variant record`, a type with a
+  custom managed record (9.4) anywhere inside with `E2651 Type 'TM' is
+  managed record - not allowed in variant record`, and a generic record's
+  field of an unconstrained parameter `T` with `E2569 Type parameter 'T'
+  may need finalization - not allowed in variant record. Consider using
+  RECORD constraint` (16.4.1's family). So an interface, a `Variant`, a
+  dynamic array and a record holding one are refused, and a class
+  reference (`0: (O: TObject)`), `[unsafe] U: IInterface`, a method
+  pointer, `ShortString`, `PChar` and a `TClass` are taken. What is this
+  position's own is the count of the reports and the type they NAME
   (dcc64 37.0, 2026-11-21):
-  - E2651 wins wherever a custom managed record is reached: a record
-    holding one as a field (`THM = record M: TM end`; with a `string`
-    beside it, before or after), and an array of either, names that
-    record (`array[0..1] of TM` is 'TM').
-  - The type NAMED in E2154 is found by digging: a static array, inline or
-    named (`TStrs = array[0..1] of string`, nested `array[..] of
-    array[..] of string`), names its innermost element ('string', a
-    record 'TH'); an inline `record S: string; end` names its field's
-    type ('string'); anything else is named as written - a named record
-    holding a string ('TH'), 'TArray<Integer>', 'array of Integer',
-    'WideString', 'AnsiString', 'OleVariant', a `reference to` type
-    ('TRef').
-  - Not refused: `[unsafe] U: IInterface` (not counted, as 20.3.1 has it
-    for managedness), a method pointer, `ShortString`, `PChar`, a
-    `TClass`.
-  - A generic record's field of an unconstrained parameter `T` is
-    `E2569 Type parameter 'T' may need finalization - not allowed in
-    variant record. Consider using RECORD constraint`, at the declaration
-    (16.4.1's family).
+  - *One report per field declaration* (`0: (A, B: string)` is one), at
+    its line, at every nesting depth. A NAMED record holding both a custom
+    managed record and a `string` (`THMS = record S: string; M: TM end`,
+    in either order) is one E2651.
+  - *The type named is found by digging:* a static array, inline or named
+    (`TStrs = array[0..1] of string`, nested `array[..] of array[..] of
+    string`), names its innermost element (`'string'`, a record `'TH'`, a
+    custom managed record `'TM'`); anything else is named as written - a
+    named record (`'TH'` for one holding a string, `'THM'` for one holding
+    a custom managed record), `'TArray<Integer>'`, `'array of Integer'`,
+    `'WideString'`, `'AnsiString'`, `'OleVariant'`, a `reference to` type
+    (`'TRef'`).
+  - *A record written in place is dug into field by field:* each of ITS
+    field declarations is judged as a branch field's and reported by
+    itself, so `0: (A: record S: string; end)` names `'string'`, `A:
+    record S: string; T: string; end` is two E2154, and one holding both
+    kinds is two rows, not one E2651 - `A: record M: TM; S: string; end`
+    is `E2651 Type 'TM' ...` and `E2154 Type 'string' ...`. An E2651 that
+    is not the first row of such a record names the record in place
+    instead of the managed one: `V14 = record case Integer of 0: (A:
+    record S: string; M: TM; end); end` is `E2154 Type 'string' ...` and
+    `E2651 Type ':V14.:1' is managed record ...` (dcc64 37.0, 2026-12-20;
+    `record M: TM; N: TM; end` - `'TM'`, then `':V.:1'` - 2026-12-21).
 - ⚠️ *The layout rules:*
 
   1. a NAMED tag is placed with **its own** alignment but does **not** raise
@@ -502,34 +515,25 @@ type
 
 **Semantics & parsing notes**
 
-- ⚠️ *No inheritance:* records have **no ancestor**, no `virtual`/`override`, and
-  visibility is limited to `[strict] private` / `public` (no `protected`/
-  `published`). A heritage list (`TR = record(TB) ... end`) is `E2029 'END'
-  expected but '(' found`. A record's method takes no binding
-  directive, by the table of 11.1.3: `virtual`, `dynamic` and `message`
-  are E2379, `override` is E1025, and with no binding word before them
-  `abstract` is E2167 and `final` E2351; `reintroduce` is accepted and
-  means nothing (dcc64 37.0, 2026-11-29).
-  The section words are still recognised there, so the errors are specific:
-  `protected`, `strict protected` and `published` are `E2184 PROTECTED
-  section valid only in class types` (`... PUBLISHED section ...`), and
-  `strict public` is `E2375 PRIVATE or PROTECTED expected` - `strict` takes
-  only `private` or `protected`, in a class too (11.2.1). `automated` is
-  no section word in a record: the field after it is E2169 (11.2.1; dcc64
-  37.0, 2026-11-29). The section errors are at the section word's line;
-  `protected` after a `strict private` section is E2184 as anywhere.
-- ⚠️ *A class method of a record must be `static`:* `class function Make:
-  TR3;` without `static` is `E2398 Class methods in record types must be
-  static` (a record has no metaclass to pass as `Self`). A record cannot
-  declare a destructor either: `E2465 A record cannot introduce a
-  destructor`. `class constructor` and
-  `class destructor` compile in a record (generic too), as do `class
-  var`, `class property` and `class function F: Integer; static;
-  inline;`. A RECORD HELPER (15.3) takes `protected` and `published`
-  sections without a word, but its own `class function M: Integer;` is
-  E2398 and its constructors follow 9.2.2 (E2394, E2471); a destructor
-  there is `E2295 A class helper cannot introduce a destructor` (what a
-  helper may declare is the table of 15.3.1). dcc64 37.0, 2026-11-21.
+- ⚠️ *No inheritance, and what follows from it* - the record column of
+  11.6's table. Records have **no ancestor**: a heritage list (`TR =
+  record(TB) ... end`) is `E2029 'END' expected but '(' found`. So a
+  record's method takes no binding directive (`virtual`, `dynamic`,
+  `message`: E2379; `override`: E1025; `reintroduce` is accepted and means
+  nothing - dcc64 37.0, 2026-11-29), a record has no destructor (E2465),
+  and its sections are `[strict] private` and `public` alone: the other
+  section words are still recognised, so their errors are specific
+  (E2184, E2375), at the section word's line, and `protected` after a
+  `strict private` section is E2184 as anywhere. `automated` is no
+  section word in a record but a field's name (11.6).
+- ⚠️ *A class method of a record must be `static`* (E2398): a record has
+  no metaclass to pass as `Self`. `class constructor` and `class
+  destructor` compile in a record (generic too), as do `class var`,
+  `class property` and `class function F: Integer; static; inline;`. A
+  RECORD HELPER (15.3) follows the record in this - its own `class
+  function M: Integer;` is E2398, its constructors follow 9.2.2 (E2394,
+  E2471) - and differs in its sections and its destructor's code (11.6;
+  15.3.1). dcc64 37.0, 2026-11-21.
 - *`const` protects the fields, not the methods:* on a `const R: TR`
   parameter, `R.X := 1` and a write through a property (`R.PX := 1`) are
   `E2064 Left side cannot be assigned to`, but `R.Bump` - a method that
@@ -541,12 +545,9 @@ type
 - `Self` inside a record method is the instance the method was called on,
   by reference: a method that writes a field changes that instance (on a
   `const` parameter, the caller's record or its copy - the bullet above).
-- *Fields come before the methods and properties of their section,* as in a
-  class (11.1.2): a field written after a method or a property is `E2169
-  Field definition not allowed after methods or properties` (`record
-  procedure M; A: Integer; end`). A `var` or `class var` section, or a
-  visibility word, opens a new field list (`procedure M; public B:
-  Integer;`, `procedure M; var B: Integer;`). The variant part may follow
+- *Fields come before the methods and properties of their section,* by
+  the rule of a class (11.1.2, E2169; `record procedure M; A: Integer;
+  end`). The variant part is no field list in this: it may follow
   methods directly (`record procedure M; case Integer of 0: (I: Integer);
   end`), a section word or `var`, and nothing follows it (9.1.3). dcc64
   37.0, 2026-11-29.
@@ -610,7 +611,9 @@ calls an operator is 9.3.2, and the conversion operators `Implicit` /
 **Grammar**
 
 ```ebnf
-OperatorDecl = "class" "operator" OperatorName "(" FormalParams ")" [ ":" ResultType ] ";" ;
+OperatorDecl = "class" "operator" OperatorName "(" FormalParams ")" [ ":" ResultType ] ";"
+               MethodDirectives ;   (* 11.1.3's, in its order, with no
+                                       binding directive - below *)
 OperatorName = "Implicit" | "Explicit" | "Negative" | "Positive" | "Inc" | "Dec"
              | "LogicalNot" | "Trunc" | "Round"
              | "True" | "False" | "OnesComplement"
@@ -725,11 +728,23 @@ type
     `class operator TR.Subtract` for a record declaring operators but not
     that one, `class operator TS.Implicit` for a record with none; a
     header of a declared operator with another parameter list is E2037.
+  - *The directives* are a method's (11.1.3), in a method's order:
+    `reintroduce`, `overload`, `static`, `inline`, a calling convention,
+    `noreturn` and a hint directive compile after the heading (`class
+    operator Implicit(A: Integer): TX; overload; inline;`), and one out
+    of its order starts a field as after any method (`inline; overload;`:
+    E2169). A binding directive is refused with a code of its own:
+    `virtual`, `dynamic`, `override` and `message` on an operator are
+    `E1030 Invalid compiler directive: 'virtual'`; `abstract` and `final`
+    are E2167 / E2351 (11.6, rule 3); `forward` and `varargs` are no
+    directives in a type's body (E2169). dcc64 37.0, 2026-12-20
+    (`dynamic`, `override`, `message`, `abstract`, `final`, `varargs`:
+    2026-12-21).
   - *Records only.* In a CLASS `class operator` is not recognised: `E2123
     PROCEDURE, FUNCTION, PROPERTY, or VAR expected` - the "records only"
     rule of ch.04 §4.12 is a syntax rule there (dcc64, a desktop target).
-    It is refused (E2123) in a class, a class helper and an `object`
-    alike; a RECORD helper declares one without complaint (15.3.1).
+    A record and a record helper declare operators; a class, a class
+    helper and an `object` do not (11.6).
   - After an E2393 in a record's declaration, or the E2123 in a class,
     dcc's reading of the rest of the type is unreliable: E2029, E2058,
     E2070, E2086 and E2004 rows follow on that and the next lines, their
@@ -772,13 +787,40 @@ end;
 
 **Semantics & parsing notes**
 
-- *The candidates* for `A op B` are the operators of the token's name
-  declared by EITHER operand's type: `A + B2` over a `TA` and a
-  `TB2` calls `TB2.Add(const A: TA; const B: TB2): TB2` when only TB2 declares
-  one, and `F * V` (a Single and a record) finds the record's
-  `Multiply(const F: Single; const V: TVec)`. A RECORD HELPER's `class
-  operator` counts as the record's own: `Q + Q` compiles with `record
-  helper for TQ` declaring `Add(A, B: TQ)`. (dcc64 37.0, 2026-11-22.)
+- ⚠️ *Operator resolution is overload resolution.* The CANDIDATES for `A
+  op B` - or `op A`, or the intrinsic's arguments - are the class
+  operators of the token's name (9.3.1's table) declared by the record of
+  ANY operand and by the record helpers in scope for it; which of them
+  are viable, how they rank and when they tie is a call's (6.3.4 -
+  6.3.6), with the operands as the arguments. No viable candidate is
+  `E2015 Operator not applicable to this operand type`; a tie is E2251,
+  which names the set as the word `operator` and the operator's NAME:
+  `if A = V then` for a Variant `V` beside `Equal(TA, Integer)` and
+  `Equal(TA, string)` is `E2251 Ambiguous overloaded call to 'operator
+  Equal'`. dcc64 37.0, 2026-12-20.
+  - *Either operand's record:* `A + B2` over a `TA` and a `TB2` calls
+    `TB2.Add(const A: TA; const B: TB2): TB2` when only TB2 declares one,
+    and `F * V` (a Single and a record) finds the record's `Multiply(const
+    F: Single; const V: TVec)`. A RECORD HELPER's `class operator` is a
+    candidate like the record's own: `Q + Q` compiles with `record helper
+    for TQ` declaring `Add(A, B: TQ)` (dcc64 37.0, 2026-11-22).
+  - *As a call chooses:* twelve operand lists picked the operator that a
+    call of procedures with the same parameter lists picks - an Int64
+    beside `(TA, Integer)` and `(TA, Cardinal)` the Cardinal one; `5`
+    and `-5` beside `(TA, Byte)` and `(TA, ShortInt)` the ShortInt one, a
+    Word and `200` the Byte one; `nil` beside `(TP, Pointer)` and `(TP,
+    TObject)` the Pointer one; beside `(TA, Single)`, `(TA, Int64)` and
+    `(TA, string)` a `5` the Int64 one, a Currency, an Extended and `1.5`
+    the Single one, a Char and `'x'` the string one (dcc64 37.0,
+    2026-12-20, each run beside the call).
+  - ⚠️ *One departure - a helper's operator is preferred.* With IDENTICAL
+    parameter lists a record helper's operator wins, with no E2251:
+    against its own record's (`A * A` runs the helper's `Multiply(TA,
+    TA)`, not TA's) and against the OTHER operand's record's (`A + B2`
+    and `B2 + A` run the `Add` of TA's helper, not TB2's own; `A + B`
+    runs the `Add` of TB's helper, not TA's own). By name a helper hides
+    nothing: beside the helper's `Multiply(TA, Integer)`, `A * A` still
+    calls the record's `Multiply(TA, TA)`. dcc64 37.0, 2026-12-20.
 - *Each token is served by its own name alone; nothing is derived from a
   sibling.* With only `Equal`, `A <> B` is `E2015 Operator not applicable
   to this operand type`; with only `LessThan`, `A > B` is E2015; with only
@@ -790,19 +832,17 @@ end;
   both (likewise `or` -> `LogicalOr`/`BitwiseOr`, `xor` ->
   `LogicalXor`/`BitwiseXor`). Unary `not` has only `LogicalNot`. dcc64
   37.0, 2026-10-30.
-- *Among overloads the operands choose as in a call:* an operand converts
-  to an operator's parameter exactly as an argument does, ranked alike
-  (6.3.5). Beside `Add(TC, Integer): TC` and `Add(TC, Double): string` a
-  Byte or an Integer takes the Integer one, a Single or a Double the
-  Double one; beside `Multiply(TC, Int64)` and `Multiply(TC, Single)` an
-  Integer or a Byte takes Int64, a Double the (lossy) Single one.
-  Overloads may differ in result type (`Multiply(TVec, TVec): Single`
-  beside `Multiply(TVec, Single): TVec`). A user conversion reaches an
-  operand too - `C - I` calls `Subtract(const A: TC; B: TS)` through TS's
+- *More of the same rule* (dcc64 37.0, 2026-11-07): beside `Add(TC,
+  Integer): TC` and `Add(TC, Double): string` a Byte or an Integer takes
+  the Integer one, a Single or a Double the Double one; beside
+  `Multiply(TC, Int64)` and `Multiply(TC, Single)` an Integer or a Byte
+  takes Int64, a Double the (lossy) Single one. Overloads may differ in
+  result type (`Multiply(TVec, TVec): Single` beside `Multiply(TVec,
+  Single): TVec`). A user conversion reaches an operand as it reaches an
+  argument - `C - I` calls `Subtract(const A: TC; B: TS)` through TS's
   `Implicit(A: Integer): TS` - and an `Explicit` never does: with only
   `Explicit(A: Integer): TE`, `C - I` against `Subtract(const A: TC; B:
-  TE)` is `E2015 Operator not applicable to this operand type`. dcc64
-  37.0, 2026-11-07.
+  TE)` is E2015.
 - *The expression's type is the chosen operator's declared result,
   comparisons included:* `(B - A).Len` is a member access on that result,
   and a comparison operator need not return Boolean - with `class operator
@@ -829,10 +869,8 @@ end;
   `OnesComplement` is accepted and never called either: `not A` with it
   alone is E2015, and beside `LogicalNot` `not` calls `LogicalNot` (dcc64
   37.0, 2026-11-29).
-- ⚠️ *Only the operand records' own operators apply.* An operator with a
-  record operand is `E2015 Operator not applicable to this operand type`
-  unless a `class operator` of an operand's record takes the operands
-  (dcc64 37.0, 2026-11-22):
+- ⚠️ *Only the operand records' own operators apply* - the candidate set
+  above has nothing else in it (dcc64 37.0, 2026-11-22):
   - a record with no operator of the token's name is E2015 for every
     operator - `Q + Q`, `Q * 2`, `not Q`, `Q = Q` (no built-in record
     equality), a Variant operand too (`V + Q`);
@@ -911,6 +949,24 @@ end;
 
   How such a conversion ranks against the built-in ones and against
   another user conversion is 6.3.5. dcc64 37.0, 2026-11-05.
+- ⚠️ *Where `Implicit` is NOT applied.* It converts at a conversion site
+  (2.6.5), not where a position judges its operand by the operand's own
+  type. With `TI` declaring `Implicit(const A: TI): Integer` and `R: TI`
+  (dcc64 37.0, 2026-12-20):
+  - not applied: an array's or a string's index (`A[R]`, `S[R]`: `E2010
+    Incompatible types: 'Integer' and 'TI'`), a `case` selector (`case R
+    of`: `E2001 Ordinal type required`), a set constructor's element
+    (`[R]`: E2001), `Writeln(R)` - and `Writeln(St)` of a record with an
+    `Implicit` to string - (`E2054 Illegal type in Write/Writeln
+    statement`), `High(R)` (E2008), a branch of an if-expression (`if
+    True then R else 2`: `E2010 'TI' and 'Integer'`);
+  - applied: the bounds of a `for` (`for I := R to 3`), the condition of
+    `if` and `while` (an `Implicit` to Boolean; an if-expression's too),
+    an intrinsic's value argument (`SetLength(D, R)`, `Inc(I, R)`,
+    `Copy(S, R, 1)`, `Ord(R)`, `Succ(R)`, `Length(St)`, `Str(R, S)`,
+    `Val(St, I, Code)`), the left operand of `in`, a cast (`Integer(R)`,
+    `string(St)`), an element assigned (`A[1] := R`), `Result := R` and
+    `Exit(R)`.
 - *`nil` reaches a record through `Implicit`:* with `class operator
   Implicit(Value: Pointer): TPtrRec` (or a class parameter, `Implicit(const
   Value: TStream)`), `Q := nil` compiles
@@ -1004,12 +1060,11 @@ type
 **Semantics & parsing notes**
 
 - ⚠️ A record with **any** of these operators becomes a **managed type** - it gets
-  automatic init/finalize/copy codegen and is refused where an unmanaged
-  type is required: as a field of a variant part (`E2651`, 9.1.3), as the
-  element of a file type (`E2652 Type 'TM' is managed record - not allowed
-  in file type`, 10.2.1) and as the argument of an `unmanaged` constraint
-  (`E2668 Type parameter 'T' must be a unmanaged type`, 16.4.1) - dcc64
-  37.0, 2026-11-29.
+  automatic init/finalize/copy codegen and is refused at the
+  unmanaged-only positions, each with its "managed record" code (the
+  table of 20.3.1): a field of a variant part (E2651, 9.1.3), the element
+  of a file type (E2652, 10.2.1), the argument of an `unmanaged`
+  constraint (E2668, 16.4.1) - dcc64 37.0, 2026-11-29.
 - `Initialize` runs on every instance creation (locals, fields, array elements);
   `Finalize` on destruction; `Assign` replaces the default field-copy.
 - *The parameters' modes and types are fixed* (dcc64 37.0, 2026-11-21):

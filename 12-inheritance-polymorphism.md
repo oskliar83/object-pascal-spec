@@ -14,7 +14,8 @@ The chapter's productions stand in their sections: `InheritedExpr` (12.1.2)
 and `MessageMethod` (12.3.1). The class head - `"class" [ "abstract" |
 "sealed" ] [ Heritage ]` - is `ClassType`'s (ch.11 umbrella); a method's
 directives, their order and which goes with which are `MethodDirectives`'
-(11.1.3), and the sections of 12.2 and 12.3 say what each directive means.
+(11.1.3), which kind of type takes which of them is the table of 11.6, and
+the sections of 12.2 and 12.3 say what each directive means.
 
 ---
 
@@ -50,15 +51,14 @@ type
   Only the WHOLE list can be omitted, and the ancestor is then `TObject`
   (11.1.1); a written list starts with the ancestor. A first entry that is
   no class - an interface (`TFoo = class(IInterface)`; the same body under
-  `class(TObject, IInterface)` compiles), `Integer`, a record, a `class of`
-  type - is `E2021 Class type required`; the class being declared itself
-  (`TC = class(TC)`) `E2086 Type 'TC' is not yet completely defined`; a
+  `class(TObject, IInterface)` compiles), `Integer`, a record, an `object`
+  type, a `class of` type - is `E2021 Class type required` (the rule for
+  every kind of type is the next bullet); a
   second class (`class(TA, TB)`) `E2205 Interface type required`; an
   interface listed twice (`class(TA, IFoo, IFoo)`) `E2208 Interface 'IFoo'
   already implemented by 'TC'`. The ancestor may be a NESTED type named
   through its outer one, of another unit too (`TMemoSettings =
-  class(TSettingsInfo.TCustomSettings)`; 11.4.1), and must be declared
-  above the class (11.1.1).
+  class(TSettingsInfo.TCustomSettings)`; 11.4.1).
   The list has no empty entry: `class()` and `class(TObject,)` are `E2029
   Identifier expected but ')' found` (dcc64 37.0, 2026-12-02).
   Each of these rows stands at the item it names, on that item's line when
@@ -72,6 +72,31 @@ type
   compiles), and so are two instances of one generic interface with
   different arguments (`IG<Integer>, IG<string>` compile; `IG<Integer>`
   twice is E2208 naming `'IG<Integer>'`). dcc64 37.0, 2026-12-02.
+- ⚠️ *The ancestor is of the type's own kind* - for every kind of type
+  that has one (dcc64 37.0, 2026-12-20):
+
+  | The type | Its ancestor | Anything else |
+  |---|---|---|
+  | a class | a class | `E2021 Class type required` |
+  | an interface (14.1.1) | an interface | `E2205 Interface type required` |
+  | an `object` (11.5) | an object type | `E2019 Object type required` |
+  | a class helper (15.3.1) | a class helper, of the helped class or of an ancestor of it (E2294 otherwise) | `E2022 Class helper type required` |
+
+  A record and a record helper take no ancestor at all - `record(TB)` is
+  `E2029 'END' expected but '(' found` and `record helper(TH0) for TR` a
+  syntax error too - and a dispinterface none either (E2228, 14.1.2;
+  dcc64 37.0, 2026-12-21). Three facts hold for all four rows:
+  - *the type itself* as its own ancestor is `E2086 Type 'TC' is not yet
+    completely defined` (`TC = class(TC)`, `IA = interface(IA)`, `TO1 =
+    object(TO1)`, `TH = class helper(TH) for TC`) - the incomplete type of
+    3.3.2; a class left as a forward is incomplete the same way (11.1.1);
+  - *an ancestor declared LATER in the section* is `E2003 Undeclared
+    identifier` at the heritage, and its later declaration is then `E2004
+    Identifier redeclared` - the error symbol of 3.3.2 (`TO2 =
+    object(TLater) end; TLater = object end;`, an interface and a class
+    alike); the idiom that follows from it is 11.1.1's;
+  - *a `sealed` ancestor* is `E2353 Cannot extend sealed class 'TA'`
+    (12.2.5), for an `object sealed` too, and through an alias.
 - *In a method body an inherited member ranks with the class's own* -
   before the unit's declarations, the used units' and the predefined names
   (3.3.2, step 3): a bare `GetFileNames(X)` in a descendant's method
@@ -145,11 +170,20 @@ end;
   and so is `inherited Q(A)` when only the class itself declares `Q`; in a
   record's method and in an ancestor-less `object`'s every name is E2003.
   dcc64 37.0, 2026-11-29.
-- *Outside a method there is no `inherited`:* in a unit-level routine,
-  bare or named, it is `E2075 This form of method call only allowed in
-  methods of derived types`. A NAMED `inherited CP` in a `class ... static`
-  method is E2075 too; the bare form there calls the ancestor's method of
-  the name. dcc64 37.0, 2026-11-29.
+- ⚠️ *A named `inherited X` needs a `Self`:* in every routine that has
+  none (the list of 11.3.3) it is `E2075 This form of method call only
+  allowed in methods of derived types`, whatever `X` is, an undeclared
+  name included - a `class ... static` method of a class, of a record and
+  of a helper, a class constructor and a class destructor, a `class
+  operator`, a routine nested in one of them. The BARE form is accepted
+  in all of those: it calls the ancestor's method of the name, or compiles
+  to nothing (above). In a unit-level routine there is no `inherited` at
+  all: bare or named it is E2075. With a `Self` the name is looked up as
+  above, and an instance member found in a class method is refused by its
+  kind (`inherited M` there is E2076, `inherited P` E2233 - 11.3.1). dcc64
+  37.0, 2026-11-29 (the static method of a class, the unit-level routine),
+  2026-12-20 (the others; the class destructor and the nested routine
+  2026-12-21).
 - ⚠️ *Inside a nested routine* (or an anonymous method) of a method, a bare
   `inherited` still means the enclosing **method** - its name and its
   arguments, not the nested routine's. In `procedure TN.Fin; procedure Inner;
@@ -217,10 +251,10 @@ virtual method while remaining polymorphic.
      and visibility (a `private` override of a `public` virtual compiles,
      and the base-typed call still dispatches to it).
   2. *The candidates* are the declarations a CALL of the name would see
-     from the direct ancestor (6.3.3): nearest class first, on through
-     every declaration that says `overload` (an `override` says what the
-     method it overrides says), ending at the first class that declares
-     the name WITHOUT `overload`, whatever that declaration is. An override
+     from the direct ancestor - the walk of 6.3.3, which ends at the first
+     class that declares the name WITHOUT `overload`, whatever that
+     declaration is (an `override` says what the method it overrides
+     says). An override
      of one overload in between hides none of the others: a middle class's
      `ChangeScale(M, D: Integer; isDpiChange: Boolean); override` leaves
      the root's `ChangeScale(M, D: Integer); overload; dynamic` for a
@@ -318,13 +352,17 @@ virtual method while remaining polymorphic.
     declaration's own directives, never by its siblings'.
 - ⚠️ *In an `object` type (11.5) a descendant's `virtual` IS the override*:
   `TO2 = object(TO1) procedure M; virtual; end` over
-  `TO1.M; virtual` is late-bound through a `^TO1` (prints TO2's), and
-  `procedure M; override;` there is not a directive - `override` reads as
-  a field after a method: `E2037 Declaration of 'M' differs from previous
-  declaration`, `E2169`. An `object`'s method over an ancestor's
-  virtual one must say `virtual` (or `dynamic`) again with the same
-  signature: a plain redeclaration, or a `virtual` one with other
-  parameters, is E2037 at the method (dcc64 37.0, 2026-12-16).
+  `TO1.M; virtual` is late-bound through a `^TO1` (prints TO2's).
+  `override` and `dynamic` are no directives there (11.6): after
+  `procedure M;` the word reads as a field after a method, so over a
+  virtual ancestor method `procedure M; override;` and `procedure M;
+  dynamic;` are `E2037 Declaration of 'M' differs from previous
+  declaration` - the method stands with no `virtual` - and then `E2169`.
+  An `object`'s method over an ancestor's virtual one must say `virtual`
+  again with the same signature: a plain redeclaration (with `reintroduce`
+  too), or one with other parameters - `virtual`, `overload` or
+  `reintroduce; overload` - is E2037 at the method (dcc64 37.0,
+  2026-12-16; `dynamic`, `reintroduce` and `overload` 2026-12-20).
 - *AST:* method `binding ∈ { static, virtual, dynamic }`, `isOverride`.
 
 ### 12.2.2 `dynamic`
@@ -394,8 +432,7 @@ function Create(X: Integer): TThing; reintroduce; overload;
     are separate, statically bound methods, and a call through an
     ancestor-typed variable runs the ancestor's whatever object it holds.
   - *A method declared WITH `overload`*: the overload set is searched, up
-    the ancestry as a call would (through every `overload` declaration to
-    the first one without, 6.3.3), for the declaration with the same
+    the ancestry by the walk of 6.3.3, for the declaration with the same
     parameter TYPES - a mode, the result and class-ness do not count:
     `Y(const X: Integer)`, `function R(X: Integer): Integer` and `class
     procedure S(X: Integer)` match `(X: Integer)`. W1010 when that one is
@@ -418,10 +455,10 @@ function Create(X: Integer): TThing; reintroduce; overload;
     override's, not the introducer's - and the method as THAT declaration
     spells it: `procedure m;` over `M; virtual` is `Method 'M' hides`.
   - Not checked: a `class constructor` / `class destructor`, a method of
-    an interface, a helper or a record (its operators too). In an `object` type a plain
-    redeclaration of a virtual method is E2037 and a `virtual` one the
-    override (12.2.1).
-  - *The base type's name*: a plain class by its own name with its outer
+    an interface, a helper or a record (its operators too). In an `object`
+    type the redeclaration is 12.2.1's (E2037, or the override).
+  - *The base type's name* (the forms a message names a type in: 2.6.4,
+    16.3.2): a plain class by its own name with its outer
     types and no unit (`TOuter.TIn`, `TObject`); an instance of a generic
     with its arguments written out and no blank (`TG<Integer>`,
     `TG2<string,TRec>`, `TG<TG<Integer>>`, `TG<TArray<Integer>>`, the
@@ -455,11 +492,10 @@ procedure Speak; virtual; abstract;
 
 **Semantics & parsing notes**
 
-- ⚠️ *`abstract` needs a virtual slot* - `virtual`, `dynamic` or `override`
-  before it; without one (`procedure Ab; abstract;`, `message N;
-  abstract;`, `static; abstract;`) it is `E2167 Abstract methods must be
-  virtual or dynamic`, at the word (`procedure Ab2;` NEWLINE `abstract;`
-  reports the second line). Its place among the directives: 11.1.3.
+- ⚠️ *`abstract` needs a virtual slot* (rule 3 of 11.6, E2167): `message
+  N; abstract;` and `static; abstract;` have none either. The error is at
+  the word (`procedure Ab2;` NEWLINE `abstract;` reports the second line).
+  Its place among the directives: 11.1.3.
 - ⚠️ *An abstract method has no body.* One written for it, the `abstract`
   legal or not, is `E2136 No definition for abstract method 'Ab' allowed`
   at the implementation's heading, and it satisfies nothing. A method
@@ -560,16 +596,16 @@ procedure DoIt; override; final;
   member's name: `record abstract: Integer; sealed: Byte; end` compiles,
   `record sealed end` is E2029 (a field with no type). A helper takes
   neither (`class sealed helper for T` and `class helper sealed for T`:
-  E2029). `packed` comes before `class`: `packed class sealed` compiles,
-  `class sealed packed` does not. Deriving from a sealed class is `E2353
+  E2029). `packed` comes before `class` (9.1.2). Deriving from a sealed
+  class - or a sealed `object`, the message the same - is `E2353
   Cannot extend sealed class 'TA'`, through an alias of it too, at the
   token after the heritage list's `)` - the class body's first token, on
   its own line when the list ends a line. The name is the declared one
   (`'TOuter.TIn'` for a nested class, ``'TA`1'`` for a generic one). dcc64
   37.0, 2026-12-02.
-- `final` needs a virtual slot: on a static method (`procedure NF; final;`)
-  - and on a `message` one (`message 8; final;`) - it is `E2351
-  Final methods must be virtual or dynamic`, at the word; overriding a
+- `final` needs a virtual slot (rule 3 of 11.6, E2351, at the word): a
+  statically bound method (`procedure NF; final;`) and a `message` one
+  (`message 8; final;`) have none; overriding a
   `final` one is `E2352 Cannot override a final method`. Its place among
   the directives - last, and never beside `abstract` (E2371, at the
   `final` word): 11.1.3.
@@ -646,8 +682,9 @@ procedure WMSize(var Msg: TWMSize); message WM_SIZE;
   order and the table of 11.1.3 - `reintroduce;` and `overload;` before
   it, a calling convention or a hint directive after it (`message 8;
   stdcall;`, `message 9; deprecated;` compile), no `inline` (E2425),
-  `abstract` (E2167) or `final` (E2351), and not on a record's method
-  (E2379). dcc64 37.0, 2026-11-29.
+  `abstract` (E2167) or `final` (E2351). A class and a class helper take
+  it; a record, a record helper, an `object` and an interface do not
+  (11.6). dcc64 37.0, 2026-11-29.
 - *AST:* `MethodDecl { …, messageId }`.
 
 ---

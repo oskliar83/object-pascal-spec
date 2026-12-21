@@ -128,9 +128,8 @@ type
     through an instance or a class, is `'Procedure of object'` instead
     (`Y := O.M`, `Y := TC.CM`: `E2010 Incompatible types: 'RF' and
     'Procedure of object'`). A function named is the routine even when its
-    result is of the target's type: with `function GetProc: TProc`, `P :=
-    GetProc` is `E2010 Incompatible types: 'System.SysUtils.TProc' and
-    'Procedure'` (`TFunc<Integer>` likewise) - `P := GetProc()` calls it.
+    result is of the target's type (`P := GetProc` for a `function
+    GetProc: TProc`, `TFunc<Integer>` likewise - 17.2.1, *Call or value*).
     An interface's method is the exception: it is called and its result
     assigned (`X := Intf.Get` with `function Get: R` compiles; the same
     through a class instance is E2010 'Procedure of object'; dcc64 37.0,
@@ -146,9 +145,10 @@ type
     set takes a `reference to` value for its own type alone: a lone `F(A:
     TProc<Integer>); overload;` is `E2250` for it (6.3.4; dcc64 37.0, 2026-11-06).
   - *A nested routine* is refused with the capture error wherever it would
-    convert (dcc64 37.0, 2026-11-20): `R := Nested` is `E2555 Cannot
-    capture symbol 'Nested'`, and so is an argument to a `reference to`
-    parameter (`Take(Nested)`), a nested FUNCTION for a `TFunc<Integer>`
+    convert (6.9; the row's place is 17.3.1's; dcc64 37.0, 2026-11-20):
+    `R := Nested` is `E2555 Cannot capture symbol 'Nested'`, and so is an
+    argument to a `reference to` parameter (`Take(Nested)`), a nested
+    FUNCTION for a `TFunc<Integer>`
     (`F := NF`, where `I := NF` calls it), and a routine nested two levels
     down, named in the routine it is nested in. Written in parentheses the
     nested routine is called (`TakeMy((B))` is `E2035 Not enough actual
@@ -198,6 +198,29 @@ P(42);
   sections and nested routines, as a named routine does (`R :=
   procedure(A: Integer) const K = 2; var V: Integer; procedure Inner; begin
   end; begin V := A * K; Inner; end;`). dcc64 37.0, 2026-11-29.
+- ⚠️ *An anonymous method's body is a routine.* Whatever a statement looks
+  for "in the innermost routine" ends at the literal, exactly as at a
+  nested routine (dcc64 37.0, 2026-11-21 - 2026-12-20):
+  - the loop of a `Break` / `Continue`: `for ... do P := procedure begin
+    Break end` is `E2097` (5.6);
+  - the result of `Exit(V)` - `E2025` in a procedure literal written in a
+    function (5.6.3) - and the function `Result` means: the literal's
+    own (17.3.1);
+  - the `finally` part an `Exit` may not leave: an `Exit` in a literal
+    written in a `finally` part is legal (18.2.1);
+  - the locality of a `for` counter: the enclosing routine's local is
+    `E1019` there, the literal's own local compiles (5.5.1);
+  - the label table: a `goto` to a label of the enclosing routine is
+    `E2093 Label 'L' is not declared in current procedure`, that label
+    set in the literal `E2003` (and the outer `goto`'s `E2074`), a
+    literal's own `label` section serves its body (5.6.4);
+  - the body the flow analysis judges, and the routine H2164 names
+    (5.8.1, 3.3.3).
+
+  Two things pass through it, and no more: NAMES - the enclosing scopes
+  stay visible, a `with` around the literal included (5.7), and what is
+  named is captured (17.3.1) - and the bare `raise`, for which a literal
+  is no boundary unless it declares a routine (18.3.1).
 - *What a literal cannot be* (dcc64 37.0, 2026-11-29): generic -
   `procedure<T> begin end` is `E2029 Declaration expected but '<' found`;
   written in assembler - `procedure(A: Integer) asm end` is `E2029
@@ -207,11 +230,11 @@ P(42);
 - *A statement where the declarations stand* (dcc64 37.0, 2026-12-18): a
   token in the literal's declaration part that starts no declaration -
   the `;` of `Q := procedure; N := 1;`, the `N` after `procedure(P);` - is
-  one `E2029 Declaration expected but ... found` (the rule of errors close
-  together, C.5, may hide it: after `procedure(P)`'s `E2067` the `;` is one
-  column on), and dcc reads on silently to the next section word (`var`,
-  `const`, `type`, `label`, a routine's head) or `begin`, where it resumes:
-  the statements between say nothing. An `end` met first is a second
+  one `E2029 Declaration expected but ... found` (the message beside the
+  last one, 1.3.6, may hide it: after `procedure(P)`'s `E2067` the `;` is
+  one column on), and the recovery is B.12's: dcc reads on silently to
+  the next section word (`var`, `const`, `type`, `label`, a routine's
+  head) or `begin`, where it resumes. An `end` met first is a second
   `E2029 Declaration expected but 'END' found` and `E2226 Compilation
   terminated; too many errors` - the compile stops there. So `Q :=
   procedure(P); N := NativeInt(Q);` NEWLINE `end.` is the `E2067`, the
@@ -238,22 +261,23 @@ P(42);
   var E: TNotifyEvent; P: TPlain;
   procedure Take(AEvent: TNotifyEvent); begin end;
   begin
-    E := procedure(Sender: TObject) begin end;  // E2010 Incompatible types: 'TNotifyEvent' and 'Procedure'
+    E := procedure(Sender: TObject) begin end;  // E2010 Incompatible types: 'System.Classes.TNotifyEvent' and 'Procedure'
     P := procedure(A: Integer) begin end;       // E2010 Incompatible types: 'TPlain' and 'Procedure'
-    Take(procedure(Sender: TObject) begin end); // E2010 Incompatible types: 'TNotifyEvent' and 'Procedure'
+    Take(procedure(Sender: TObject) begin end); // E2010 Incompatible types: 'System.Classes.TNotifyEvent' and 'Procedure'
   ```
   The target's signature must match the literal's: parameter count and
   procedure-vs-function, a generic reference type (`TProc<Integer>`) with its
   type arguments applied.
   - *What a mismatch says* (dcc64 / dcc32 37.0, 2026-12-15): `E2010
     Incompatible types: '<target>' and 'Procedure'`, for a function literal
-    too - a parameter of another type or mode (`procedure(const A:
-    Integer)`, `procedure(var A: Integer)` for `reference to
-    procedure(A: Integer)`), another count, a result of another type
-    (`function(A: Integer): Int64` for one returning Integer), a convention
-    written on one side only (`register` is none). An ordinal, real or
-    string target is the same (`I := procedure begin end`: `'Integer' and
-    'Procedure'`). A `function` with no result type is `E2023` alone.
+    too, on every difference 17.1.1 lists for a routine: a parameter's
+    type or mode (`procedure(const A: Integer)`, `procedure(var A:
+    Integer)` for `reference to procedure(A: Integer)`), the count, the
+    result (`function(A: Integer): Int64` for one returning Integer), a
+    convention written on one side only (`register` is none).
+    An ordinal, real or string target is the same (`I := procedure begin
+    end`: `'Integer' and 'Procedure'`). A `function` with no result type
+    is `E2023` alone.
   - ⚠️ *Said only before the first error.* Once the compile has counted an
     error, no literal's conversion is judged again: `I := 'x'; X :=
     procedure(A: string) begin end;` is the first E2010 alone, and of two
@@ -314,10 +338,14 @@ P(42);
     inferred `var Q := L; Q;` - and so is a FIELD (`O.F;` with `F:
     TProc`); both need `()` (`M2();`, `O.F();` compile). dcc64 37.0,
     2026-10-31. The inline variable is E2014 of a plain `procedure` type
-    too (`var N: TP0; N;`). The field is E2014 only named through a
-    qualifier and only of a `reference to` type: inside a method the bare
-    `R;` is called, `with Obj do R;` too, and `Obj.F;` / `Obj.M;` of a plain
-    or an `of object` type compile. dcc32 37.0, 2026-12-17.
+    too (`var N: TP0; N;`), of an `of object` and of a function type
+    alike. The field is E2014 only named through a qualifier - `Self.R;`
+    too, a record's field as a class's - and only of a `reference to`
+    type: inside a method the bare `R;` is called, `with Obj do R;` too,
+    and `Obj.F;` / `Obj.M;` of a plain, an `of object` or a function type
+    compile, as an array's element (`A[0];`) and a dereference (`PP^;`)
+    of a plain type do. dcc32 37.0, 2026-12-17; dcc64 / dcc32 37.0,
+    2026-12-21. This is the rule 5.1.2 refers to.
 
 ---
 
@@ -373,20 +401,53 @@ end;
   Integer begin Result := I; end` stored in `for I := 0 to 2` all read the
   one variable after the loop; its value there is not defined by the
   language (5.5.1) - `3 3 3` with dcc64 37.0 (2026-10-30).
-- ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`.* A
-  literal captures only names whose storage the routine owns: locals, inline
-  variables, value and plain `const` parameters, and the `Self` of a
-  class's method - an instance method's (a reference) or a class method's
-  (the class). A name that is another activation's storage is E2555: every
-  by-reference parameter (`var`, `out`, untyped, `const [ref]`, an open
-  array in any mode), the implicit `Self` of a record's or a legacy
-  `object`'s method - a hidden `var` parameter, so any field or `Self`
-  named in the literal is `E2555 Cannot capture symbol 'Self'` - the
-  enclosing function's `Result` (below) and a routine nested in the
-  enclosing one (17.1.1). The error is reported at the `end` of the
-  TOP-LEVEL routine holding the literal or the reference (not at the name,
-  nor at a nested routine's own `end`), and one per compilation: the next
-  appears once the first is gone. dcc64 37.0, 2026-11-29.
+- ⚠️ *What cannot be captured - `E2555 Cannot capture symbol 'X'`.* The
+  list is closed (dcc64 37.0, 2026-11-29, 2026-12-20):
+  - every by-reference parameter of an enclosing routine - `var`, `out`,
+    untyped, `const [ref]`, an open array in any mode -, named in the
+    literal or reached in it through a `with` around it (`with R do P :=
+    procedure begin I := X; end` over a `var R: TRec` is E2555 for `'R'`);
+  - the implicit `Self` of a record's or a legacy `object`'s method - a
+    hidden `var` parameter, so any field or `Self` named in the literal
+    is `E2555 Cannot capture symbol 'Self'`;
+  - the enclosing function's `Result` (below);
+  - a routine nested in the enclosing one, used as a `reference to` value
+    (17.1.1, 6.9).
+
+  Every other name is captured: locals (one declared `absolute` too),
+  inline variables, value and plain `const` parameters, and the `Self` of
+  a class's method - an instance method's (a reference) or a class
+  method's (the class). Whose routine the storage belongs to does not
+  matter: a literal written in a NESTED routine reads and writes the
+  outer routine's locals and value parameters (`procedure Outer; var L:
+  Integer; procedure Inner; begin P := procedure begin L := 1; end; end;`
+  compiles), and so does a routine declared inside a literal; a `with`
+  over a local record, a function's result or a dereference is captured
+  with its target.
+  - *Where and when the row is said* (dcc64 37.0, 2026-12-20, 2026-12-21).
+    E2555 is one of the messages 1.3.6 lists as not said once the compile
+    has counted an error - any error, an earlier E2555 included: an
+    `E2003` in a routine above silences it.
+    - A refused NAME written in the literal - a by-reference parameter,
+      `Result`, a `Self` - is judged when the literal has been read, and
+      each occurrence of it in that literal is a row at the name (`V :=
+      1;` / `W := 2;` / `V := 3;` on three lines are three rows; two on
+      one line are two when more than 10 columns apart, the second being
+      a message beside the last one otherwise - `V := 1; W := 2;` is the
+      row for `V` alone). The literal read to its end first takes them,
+      a literal nested in a literal before the outer one; no later
+      literal of the compile adds any.
+    - A capture that writes no refused name - a bare member of a record's
+      or an object's method (its implicit Self), a by-reference parameter
+      reached through `with`, a nested routine used as a value - is
+      judged where the TOP-LEVEL routine ends: one row at the line of
+      that routine's `end` (not at a nested routine's own `end`, and one
+      for two literals that both name a member) - again only when no
+      error stands before it, a row at a name in the same routine
+      included.
+
+    It is found in code a fold removes too (`if False then P := procedure
+    begin V := 1; end;`), unlike E2126 (18.2.1).
   - *A record's or an object's `Self`:* a field, a property or a method of
     the type named bare in the literal (`F := 1`, a call `N;`) is the row at
     the method's `end`; a `Self` written in the literal (`Self.F := 1`) is

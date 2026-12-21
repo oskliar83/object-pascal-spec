@@ -82,15 +82,23 @@ of the code-page form must resolve to System's `AnsiString`.
   AnsiString(1251);` (and `type AnsiString(CP_UTF8 + 0)`, any constant
   expression), which is how System declares `UTF8String` and
   `RawByteString`. Everywhere else `AnsiString(` is a cast, and as a type it
-  is an error: `type T = AnsiString(1251);`, a field `F: AnsiString(1251)`
-  and `var V: AnsiString(1251);` are `E2029 ';' expected but '(' found`, a
-  parameter `const S: AnsiString(1251)` `E2029 ';', ')' or '=' expected but
-  '(' found`, and `var V: type AnsiString(1251);` `E2029 Type expected but
-  'TYPE' found`. A function's and a procedural type's result, a pointer's
-  target (`^AnsiString(1252)`) and an array's element are `E2029 ';'
-  expected but '(' found` as well, a typed constant's type `E2029 '='
-  expected but '(' found` and a property's `E2128 INDEX, READ or WRITE
-  clause expected, but '(' found` (dcc64 37.0, 2026-12-02). A variable
+  is an error: every type position reads the NAME `AnsiString` and then
+  refuses the `(` with the message of what that position expects next
+  (the positions that take a type name alone are 6.2.6's). `type T =
+  AnsiString(1251);`, a field `F: AnsiString(1251)`, `var V:
+  AnsiString(1251);`, a `threadvar`, a function's and a procedural type's
+  result, a pointer's target (`^AnsiString(1252)`) and an array's element
+  are `E2029 ';' expected but '(' found`; a parameter `const S:
+  AnsiString(1251)`, an open array one too (`array of AnsiString(1251)`),
+  `E2029 ';', ')' or '=' expected but '(' found`; a typed constant's type
+  `E2029 '=' expected but '(' found`; a property's `E2128 INDEX, READ or
+  WRITE clause expected, but '(' found`; a generic argument
+  (`TArray<AnsiString(1251)>`) `E2029 ',' or '>' expected but '(' found`;
+  and `var V: type AnsiString(1251);` is `E2029 Type expected but 'TYPE'
+  found` (dcc64 37.0, 2026-12-02; the `threadvar`, the open array and the
+  generic argument 2026-12-21). An INLINE `var V: AnsiString(1251);` in a
+  body is read as the cast it looks like - `E2089 Invalid typecast`,
+  followed by `F2084 Internal Error` (dcc64 / dcc32 37.0, 2026-12-21). A variable
   takes the code page through the named type (`StringCodePage(V)` is
   1251). dcc64 37.0, 2026-10-31.
 - The code page is a Word: `type AnsiString(0)` and `type
@@ -131,15 +139,18 @@ type TName = string[20];   // ShortString of capacity 20
 - *Where `string[N]` may be written:* as a declared type (`TS = string[10]`),
   as the type of a variable, a field or a typed constant, as an array's or a
   file's element type and as a generic argument in a type position
-  (`TG<string[10]>`). Nowhere else - name the type first (a cast
-  `string[10](S)` is `E2029 '(' expected but '[' found`, (dcc64 37.0, 2026-12-15)); a parameter
-  (`procedure P(S: string[10])`, a procedural type's too) is `E2029 ';', ')'
+  (`TG<string[10]>`, `TArray<string[10]>`), a `threadvar`'s type too
+  (dcc64 37.0, 2026-12-21). Nowhere else - the positions that take a type
+  NAME alone (6.2.6) refuse the `[`, each with its own message, so name
+  the type first: a parameter
+  (`procedure P(S: string[10])`, a procedural type's and an open array's
+  `array of string[10]` too) is `E2029 ';', ')'
   or '=' expected but '[' found`, a function result and a pointer's target
   (`^string[10]`, 10.1.1) `E2029 ';' expected but '[' found`, as is a
   distinct `type string[5]`; a property's type is `E2128 INDEX, READ or
   WRITE clause expected, but '[' found`, an inline `var L: string[5]`
   `E2016 Array type required`, and a cast `string[10](S)` `E2029 '('
-  expected but '[' found` (dcc64 37.0, 2026-11-29).
+  expected but '[' found` (dcc64 37.0, 2026-11-29 and 2026-12-15).
 - `string` *without* `[N]` is the managed type (7.1.1). The presence of `[N]`
   changes the type entirely.
 - Written inline - `Name: string[30]` in a packed record, a local variable
@@ -157,9 +168,8 @@ type TName = string[20];   // ShortString of capacity 20
   1), `High(S5) = 5` - the capacity, not the length - `SizeOf(S5) = 6`,
   `High(ShortString) = 255`. dcc64 37.0, 2026-10-30.
 - *A constant longer than the capacity is truncated, with `W1014 String
-  constant truncated to fit STRING[5]`,* wherever a constant is converted
-  to a `string[N]` (7.3.2's
-  sites): an assignment, a value or `const` argument, a default parameter
+  constant truncated to fit STRING[5]`,* at every conversion site (2.6.5) where a constant is converted
+  to a `string[N]`: an assignment, a value or `const` argument, a default parameter
   value, `Result :=` and `Exit('...')`, a typed constant, an initialized
   variable, an element of a constant array and a field of a constant
   record. The constant is any constant expression - a literal, a true
@@ -347,7 +357,8 @@ C := S[0];      // first char when zero-based
   UTF8String take the AnsiChar one. With no AnsiString overload all of
   them take AnsiChar, and every one of them infers `AnsiChar`. dcc64 37.0,
   2026-11-13.
-- *The index is an integer.* An index of another type - a real, a
+- *The index is an integer,* converted to the string's index type as 8.1.1
+  has it for every indexed value. An index of another type - a real, a
   character, a Boolean, an enumeration, a string, a Variant - is `E2010`
   naming the type the index converts to and the index's own: `'Integer'` for
   a long string (`S[1.5]` is `E2010 Incompatible types: 'Integer' and
@@ -510,7 +521,8 @@ the code page changes; the character and pointer types are stricter.
   short - `'string'` (a `type string` too), `'WideString'`,
   `'ShortString'` (a `TS5` too) - and by its own name where it is a long
   1-byte string (`'TCy'`, `'NU.TUnitCy'`, `'UTF8String'`).
-  **The sites** all share the one matrix: an assignment, a value or `const`
+  **The sites** are the conversion sites of 2.6.5, and all share the one
+  matrix. As the string rows meet them: an assignment, a value or `const`
   argument (a `var` / `out` one converts nothing - E2033), an element of a
   `[...]` for an open array or a dynamic array (each element; `array of
   const` and `array of Variant` take theirs as they are), an operand of a
@@ -652,11 +664,17 @@ the code page changes; the character and pointer types are stricter.
 
   Beside an AnsiChar in a `+` such a string constant keeps the value an
   AnsiString (`S := AC + #$81#$81` is silent under UTF-8 and `W1058 from
-  'string'` under 1252). A constant read through its NAME says nothing for
-  a WideChar - `const KH = #$81`: `W := KH`, `PW(KH)`, `W = KH` and
-  `case W of KH:` are silent where `W := #$81` is W1063 - and is judged
-  like the literal everywhere else (`U := KH` W1057, `A := KH` W1064).
-  dcc64 and dcc32 37.0, 2026-11-28 and 2026-12-01.
+  'string'` under 1252). *The two character rows, W1061 and W1063, are given for a constant
+  WRITTEN at the site alone:* one read through its NAME is silent at every
+  site - `const KH = #$81`: `W := KH`, `PW(KH)`, `W = KH` and `case W of
+  KH:` say nothing where `W := #$81` is W1063, and `const KW = #$4E2D`
+  narrowed to an AnsiChar (assigned, passed, a case label, a set element,
+  compared) nothing where the literal is `W1061` - while the string rows
+  (W1057, W1058, W1062, W1064) judge the named constant like the literal
+  (`U := KH` W1057, `A := KH` W1064). dcc64 and dcc32 37.0, 2026-11-28
+  and 2026-12-01; the W1061 sites dcc64 37.0, 2026-12-20; the W1063 half
+  again under `--codepage:65001` and `--codepage:932`, dcc64 37.0,
+  2026-12-21.
 - *A literal that a double-byte code page reads as one character is that
   character.* A literal of escapes and quoted text of one-byte
   characters, one of them `#$80`..`#$FF`, that is text of the page
@@ -700,9 +718,9 @@ the code page changes; the character and pointer types are stricter.
   950), silent otherwise (`ShortString(#$E9)`,
   `ShortString('ab'#$81)`) - a decoding quirk, stated as probed.
   dcc64 and dcc32 37.0, 2026-12-01.
-- *A named constant narrowed to an AnsiChar says nothing.* `const KW =
-  #$4E2D; AC := KW` is silent where the literal is `W1061`, as a named
-  one says no W1063 for a WideChar. dcc64 37.0, 2026-12-01.
+- *A named constant narrowed to an AnsiChar says nothing* - the rule of
+  the constant read by its name, above (`const KW = #$4E2D; AC := KW`;
+  dcc64 37.0, 2026-12-01).
 - *A wide constant for a short string: W1062 twice.* dcc prints the
   row twice for a short string target - `SS := #$4E2D`, `SS := 'ab' +
   #$4E2D`, a `string[5]`, a `const S: ShortString` argument - and once
@@ -770,7 +788,8 @@ end;
   dcc64 and dcc32 37.0, 2026-12-01.
 - *From the array.* It is assigned to a long string (`S := A`, whatever its
   low bound) - not to a short one: `SS := A` of a ShortString and `S10 :=
-  A1` of a `string[10]` are `E2008 Incompatible types` for a Char array,
+  A1` of a `string[10]` are `E2008 Incompatible types` for a Char array
+  (a short-string target refuses with E2008 always, 2.6.1),
   while an AnsiChar array goes (dcc64 37.0, 2026-12-17) - concatenated (`S + A`) and compared with a string, a literal or
   another character array (`A = 'abc'`, `A = S`; 8.1.1) - but not with
   everything a string meets: two `Char` arrays do not concatenate, and a
@@ -826,4 +845,4 @@ if S.StartsWith('http') then
   `string` is a reserved word, read as the `string(...)` typecast - and
   with System.SysUtils's helper active a member it does not declare
   (`string.Nope(...)`) is `E2018 Record, object or class type required`
-  (dcc64 and dcc32 37.0, 2026-12-02; not E2671, as an earlier text said).
+  (dcc64 and dcc32 37.0, 2026-12-02; not E2671).

@@ -76,16 +76,32 @@ type
     the list does not stop it. dcc64 37.0, 2026-12-02;
   - an array of characters is also a string in assignment and comparison:
     7.3.3.
-- *An index expression is checked against the index type* (dcc64 37.0): a
-  constant outside the bounds is an ERROR, `E1012 Constant expression
-  violates subrange bounds` (`S[0]`, `S[4]` over `array[1..3]`,
-  `SC['z']` over `array['a'..'c']`); another enumeration or an integer for
-  an enumeration index is `E2010 Incompatible types: 'TE' and 'TF'` / `'TE'
-  and 'Integer'`; a real is `E2010` (`'Integer' and 'Double'`). Any integer
-  type indexes an integer-indexed array (`S[I64]` compiles). A DYNAMIC
-  array's index type is `NativeInt`: a Char index is `E2010 'Int64' and
-  'Char'` on dcc64, `'Integer' and 'Char'` on dcc32, and a negative constant
-  (`D[-1]`) is `E1012` too. dcc64 / dcc32 37.0, 2026-10-30.
+- *An index converts to the index type as an assigned value does* - the
+  one rule for everything that is indexed, a string and a pointer
+  included. A value of another type is `E2010 Incompatible types` naming
+  the INDEX TYPE first, then the index's own type; a constant outside the
+  bounds is `E1012 Constant expression violates subrange bounds`
+  (2.6.2). The index type, as the message prints it (dcc64 / dcc32 37.0,
+  2026-12-20 and 2026-12-21):
+
+  | indexed value | index type | examples |
+  |---|---|---|
+  | a static array, each dimension; a typed pointer to one | the dimension's declared index type | `S[1.5]` over `array[1..3]`: `'Integer' and 'Double'`; `AE[0]` over `array[TE]`: `'TE' and 'Integer'`, another enumeration `'TE' and 'TF'`; `AC[1]` over `array['a'..'c']`: `'Char' and 'Integer'`; `AB[1]` over `array[Boolean]`: `'Boolean' and 'Integer'`; `M[0, 1]` over `array[0..1, TE]`: `'TE' and 'Integer'`; `PS['a']`: `'Integer' and 'Char'`. Constants: `S[0]`, `S[4]` over `array[1..3]`, `SC['z']` over `array['a'..'c']`, `M[2, e1]` are E1012 |
+  | a dynamic array; a pointer under pointer math; `PChar` / `PAnsiChar` | `NativeInt` - printed `'Int64'` by dcc64, `'Integer'` by dcc32 | `D['a']`: `'Int64' and 'Char'`; `D[e1]`, `D[True]`, `D[S]` of a string, `PI['a']`, `PC[Ch]` alike; `D[-1]` is E1012 |
+  | a long string of any kind (`string`, `AnsiString`, `WideString`, `UTF8String`); a `string[N]` | `'Integer'` | 7.2.1, which owns the strings' constant checks (E2157, the range 0..N) |
+  | `ShortString` itself, an `OpenString` parameter | `'Byte'` | `SS[Ch]`: `'Byte' and 'Char'`; `SS[300]` E1012 |
+  | an open array parameter | an integer, printed as `'.'` | `A['a']`: `E2010 Incompatible types: '.' and 'Char'`, `A[1.5]` `'.' and 'Double'`; `A[-1]` E1012 |
+
+  Every integer type indexes an integer-indexed value, `Int64` and
+  `Cardinal` included (`S[I64]` compiles). No user conversion is tried: a
+  Variant index is refused everywhere (`D[V]`: `'Int64' and 'Variant'`,
+  `SA[V]`, `S[V]`: `'Integer' and 'Variant'`), and so is a record whose
+  `Implicit` gives an Integer (`SA[R]`: `'Integer' and 'TR'`). Two limits
+  of "as an assigned value": an `array[AnsiChar]` indexed by a `Char`
+  variable is `'AnsiChar' and 'Char'` while an `array['a'..'c']` (of
+  `Char`) takes an `AnsiChar` variable; and `nil` as an index (`D[nil]`,
+  `SA[nil]`) is the `E2010` (`'Int64'` / `'Integer' and 'Pointer'`)
+  followed by `F2084 Internal Error`.
   *A constant* there includes `Low`, `High` and `Length` of a static
   array - a variable's, a field's or a type's, the one indexed or another
   - which fold to its first dimension's bounds and count, and `SizeOf` of
@@ -126,9 +142,11 @@ type
   copy of an instance can be declared (`type TArray<Integer>` is `E2574
   Instantiated type can not be used for TYPE'd type declaration`). What
   each converts to in a call is 6.3.6 (*Arrays*). dcc64 37.0, 2026-11-06.
-- *The message:* a mismatch is `E2008 Incompatible types` (no names) when
+- *The message* follows 2.6.4 - E2008 is the E2010 whose two printed names
+  read alike: a mismatch is `E2008 Incompatible types` (no names) when
   BOTH types are written in place and dcc names them alike (`S1 := S2`, two
-  `array[0..1] of Integer`), and `E2010` naming both otherwise - two written
+  `array[0..1] of Integer`; `array[Boolean]` against `array[0..1]` too,
+  dcc64 37.0, 2026-12-20), and `E2010` naming both otherwise - two written
   in place of other shapes included (`array[0..1] of Integer` and
   `array[0..2] of Integer`, `array of Integer` and `array of Byte`, a static
   against a dynamic one; dcc64 37.0, 2026-12-11). An
@@ -140,7 +158,8 @@ type
   and a multidimensional one as nested arrays (`array[0..1, 2..3] of
   Integer` is `array[0..1] of array[2..3] of Integer`, the text of the
   nested declaration too; `array of array of Integer`, `array of TSA`).
-- *Comparison:* `=` / `<>` between two static arrays is `E2015 Operator
+- *Comparison* - the codes by operand class are 4.1.1's and 4.5's. `=` /
+  `<>` between two static arrays is `E2015 Operator
   not applicable to this operand type`, even of one type - unless one of
   them is an array of a character and the two have the same SIZE in
   bytes, whatever their types and bounds: `C1 = C2` of two `array[0..3]
@@ -205,7 +224,8 @@ type
   dereferenced before `[` as at the root (10.1.1): `AO[1][0]` and `AO[1, 0]`
   over `AO: array[0..3] of PObjs`, `PObjs = ^TObjs`, are `TObjs`' element
   (dcc32 / dcc64 37.0, 2026-10-12).
-- ⚠️ *A row is its declaration's own unnamed type.* The inner array of
+- ⚠️ *A row is its declaration's own unnamed type* (2.6.1; which of E2008
+  and E2010 a mismatch prints is 2.6.4's rule of the two names). The inner array of
   `array of array of T` or `array[A] of array[B] of T` is declared once, in
   that declaration: two rows of ONE declaration are compatible
   (`J[0] := J[1]`), a row of another declaration with the same text is not -
@@ -289,7 +309,8 @@ end;
 - *Self-reference:* a record may hold a dynamic array of ITSELF (`TR = record
   Kids: array of TR; X: Integer; end` compiles, `SizeOf(TR)` 16 on Win64),
   while an array of itself, `TA = array of TA`, is `E2086 Type 'TA' is not
-  yet completely defined`. dcc64 37.0, 2026-11-29.
+  yet completely defined` (the rule of a type inside its own declaration
+  is 3.3.2's). dcc64 37.0, 2026-11-29.
 - `SetLength`, `Length`, `Copy`, `High`, `Low` are the intrinsics (ch.04 §4.11).
 - ⚠️ *`SetLength` zero-fills the elements it adds* and keeps the existing
   ones: `SetLength(A, 10)` on an untouched `array of Integer` reads `A[9] =
@@ -337,7 +358,9 @@ B := A + [4, 5];       // concatenation (XE7+)
   typed by that operand, parenthesized or not: `A + [X]` and `(A + [X])`
   concatenate alike. An inline `if` passes no target type to its branches
   either (05 §5.4.1).
-- *Each element converts to the element type as a value assigned* (2.6.1):
+- *Each element converts to the element type as a value assigned* - an
+  element of a constructor is a conversion site (2.6.5), with every
+  diagnostic of one:
   `D := [1.5]` for an `array of Integer` is `E2010 Incompatible types:
   'Integer' and 'Double'`, `D := [1, 'a']` `'Integer' and 'Char'`, `S :=
   [1]` for an `array of string` `'string' and 'Integer'`, `D := [I,
@@ -366,9 +389,12 @@ B := A + [4, 5];       // concatenation (XE7+)
     'TIA'`;
   - a static array on either side of `+` is `E2008 Incompatible types`
     (`D + S`, `S + D`, `S + S2`; also from a for-in, 5.5.2);
-  - a scalar operand is E2008 whatever its type - an element is not an
-    array (`D + 1`: write `D + [1]`; `DS + 'a'` over `TArray<string>`,
-    `D + nil`);
+  - a scalar operand is E2008 - an element is not an array (`D + 1`:
+    write `D + [1]`; `DS + 'a'` over `TArray<string>`, where `'a'` is a
+    character; `D + nil`) - but a LONG STRING, which is rule 1 of 4.1.1:
+    `DS + S` and `DS + 'ab'` are `E2010 Incompatible types: 'string' and
+    'TArray<string>'`, `D + S`, `S + D` and `D = S` `'string' and
+    'TArray<Integer>'` (dcc64 37.0, 2026-12-20);
   - the intrinsics alike: `Copy(S, 0, 2)` and `SetLength(S, 2)` of a
     static array are E2008, and so is a static array of no characters as
     `Insert`'s array, `Delete`'s and any of `Concat`'s (`Concat(D, S)`),
@@ -441,8 +467,8 @@ begin
 
 - The qualifier must be the **TYPE**. `A.Create(1, 2)` through a *variable* of
   that type is `E2018 Record, object or class type required` (dcc64 and
-  dcc32 37.0, 2026-12-02, System.SysUtils used or not; not E2671, as an
-  earlier text said) - the same error a **static** array gets:
+  dcc32 37.0, 2026-12-02, System.SysUtils used or not; not E2671) - the
+  same error a **static** array gets:
   `TStat = array[0..1] of Byte; TStat.Create(1, 2)` is rejected.
 - `Create` is no member: the form belongs to the type itself, and its
   result type is the array type, as a constructor's is its class.
@@ -487,7 +513,8 @@ begin
   a dynamic-array-typed parameter - different ABI. The open-array constructor
   `[a, b, c]` at the call site is an open-array value, not a set/dynamic array.
 - An array type is not written in place as a function result or as a
-  static-array parameter: `function F: array of Integer` is `E2029
+  static-array parameter - those positions take a type's NAME (6.2.6):
+  `function F: array of Integer` is `E2029
   Identifier expected but 'ARRAY' found`, and `procedure P(A: array[0..1] of
   Integer)` `E2029 'OF' expected but '[' found` - name the type first (dcc64
   37.0, 2026-11-29).
