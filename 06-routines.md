@@ -3151,6 +3151,33 @@ type
     parameter and an `of object` pair alike (`P := Ps`, `TakeP(Ps)`, `M :=
     O.MS`). dcc64 / dcc32 37.0, 2026-12-20; dcc64 37.0, 2026-12-21.
 
+    *An OVERLOADED name* is the routine of the target's signature (6.3.3).
+    Where no routine of its set has it, the row is the one the FIRST
+    declared routine of the nearest level gives, judged as a lone routine's
+    by the order above: with `A1(I: Integer)` declared before `A1(const S:
+    string)`, `PS := A1` for a `procedure(S: string)` is `E2010 'string' and
+    'Integer'`, and the two declared the other way round (`A2`) `E2009
+    'Parameter lists differ'` - the first one's `const`; `A3(B: Boolean; C:
+    Char)` first gives `'string' and 'Boolean'` (the pair before the
+    count), and for a `procedure` with no parameters 'Parameter lists
+    differ'; a function first (`function A4(I: Integer): string` before
+    `procedure A4(B: Boolean)`) gives the results' row - `PS := A4` is
+    `E2010 'procedure, untyped pointer or untyped parameter' and 'string'`,
+    `FI := A4` for a `function(I: Integer): Integer` `'Integer' and
+    'string'` -, a `stdcall` one first 'Calling conventions differ'. An
+    argument for a procedural parameter and an inline variable's value
+    alike (`Take(A1)`, `var X: TPS := A1`). ⚠️ A METHOD's set is here its
+    class's own: with `M(I: Integer)`, `M(const S: string)` and `M(B:
+    Boolean; C: Char)` overloaded in TC and `M(D: Double); overload;` in
+    TD = class(TC), `MB := D.M` for a `procedure(B: Boolean; C: Char) of
+    object` is `E2010 'Boolean' and 'Double'` - TC's fitting method is not
+    taken - while `MD := D.M` compiles and `MS := C.M` for a `procedure(S:
+    string) of object` is `'string' and 'Integer'`. A set of the other kind
+    gives the kind's row (`MS := A1` is `E2009 'method pointer and regular
+    procedure'`, `PS := C.M` the reverse), and a `reference to` target
+    `E2010 '<target>' and 'Procedure'` (`'Procedure of object'` for a
+    method's set). dcc64 37.0, 2026-12-21.
+
     An INSTANCE
     method named through its TYPE is a plain routine without its `Self`:
     to an `of object` or a `reference to` target of its own parameter
@@ -3258,7 +3285,12 @@ type
       Tw`, `const K: Integer = Tw`, `var V: Variant := Tw`, `var P: Pointer
       := Tw`, `var M := O.M` and `var C := TC.CM` for methods requiring an
       argument are all E2035 (an untyped declaration infers no procedural
-      type from a routine that needs arguments), and so are `var F :=
+      type from a FUNCTION that needs arguments; ⚠️ a PROCEDURE named is
+      taken, and the declaration is of its procedural type - `var H := Pr`
+      for a `Pr(X: Integer)`, after which `H(1)` calls it, `const K = Pr`,
+      `var M := O.MI` for a procedure method and `var N := P0` compile, an
+      overloaded procedure set being the call all the same: `var C :=
+      OvProc` is E2250), and so are `var F :=
       TN.Create`, `var F: TN := TN.Create` and `var D := C.Create` through a
       class reference - `E2250` where the constructor's set says `overload`
       and has nothing parameterless (6.3.3: `Create(AOwner; X); reintroduce;
@@ -3283,29 +3315,90 @@ type
       - *An overloaded callee with a procedural overload* takes the routine
         by it: `Mix(Tw)` over Mix(Integer) / Mix(TFn) and `O.Go(O.MF)` over
         Go(Integer) / Go(TFnM) compile, a `reference to` overload alike.
-        Where no overload takes the name the row is the set's: `TQ.Queue(nil,
-        O.MI)` over two procedural overloads of other signatures and
-        `MixU(Tw)` over MixU(Integer) / MixU(const A; B: Integer) are
-        `E2250`.
+        The rule, by the parameters the set's routines have at the
+        argument's place, whatever their parameter counts:
+        - every one takes a value there - `var` counts - and the name is
+          the call: E2035 (`Ov(Tw)`, `M5(Tw)` over M5(Integer) /
+          M5(Pointer), `M3(Tw)` over M3(var I: Integer) / M3(S: string),
+          `M6(Tw)` over M6(Integer) / M6(S: string; F: TPS));
+        - one of them is procedural or untyped there, and the name stays
+          the routine; a routine of the set takes it when its parameter
+          count fits the call and that parameter is of the name's signature
+          or an untyped `const` (`M4(Tw)` over M4(Integer) / M4(const A),
+          `M8(Tw)` over M8(F: TPS) / M8(F: TFn; S: string = '') compile),
+          and where none does the row is the set's `E2250`: `M1(Tw)` and
+          `M1(Pr)` over M1(Integer) / M1(F: TPS) for a `TPS = procedure(S:
+          string)`, `M1(O.MI)` (a method for a plain type), `M2(Tw)` over
+          M2(F: TFn; I: Integer) / M2(I: Integer) - the fitting signature
+          is in a routine of two parameters -, `M6(1, Tw)`, `TQ.Queue(nil,
+          O.MI)` over two procedural overloads of other signatures and
+          `MixU(Tw)` over MixU(Integer) / MixU(const A; B: Integer).
+        dcc64 37.0, 2026-12-21.
       - *The other argument shapes:* every element of a `[...]` - for an
         open array, a dynamic array, `array of const` and a set (`TakeA([1,
-        Tw])`, `TakeD([Tw])`, `TakeC([Tw])`, `S := [Tw]`: E2035; `array of
-        TFn` takes the routine); an index of an array, a string and an array
-        property, the default one too (`A[Tw]`, `S[Tw]`, `O.Items[Tw]`,
-        `O[Tw]`, `O.ByTwo[Tw, 'a']`: E2035; an index parameter of a
-        procedural type takes the routine); the arguments of `Write` /
-        `Writeln`, `Abs(Tw)`, `Inc(I, Tw)`, `Dec(I, Tw)`.
+        Tw])`, `TakeD([Tw])`, `TakeC([Tw])`: E2035; an `array of TFn`
+        PARAMETER takes the routine); an index of an array, a string and an
+        array property, the default one too (`A[Tw]`, `S[Tw]`,
+        `O.Items[Tw]`, `O[Tw]`, `O.ByTwo[Tw, 'a']`: E2035; an index
+        parameter of a procedural type takes the routine).
+      - *A `[...]` that is no argument reads every element as a value,
+        whatever takes the constructor:* `S := [Tw]`, `S := [1..Tw]`, `S :=
+        S + [Tw]`, `D := [Tw]`, `D := [1, Tw]` and `D := D + [Tw]` for a
+        `TArray<Integer>`, `I in [Tw]`, `for I in [Tw]`, `var X := [Tw]`,
+        `var Y: TArray<Integer> := [Tw]` are E2035 - and so is `FA := [Tw]`
+        for a `TArray<TFn>`, which `TakeFA([Tw])` passes. ⚠️ A FUNCTION's
+        name is so read; a PROCEDURE named there is taken, as in an untyped
+        inline declaration: `PA := [Pr]` for a `TArray<procedure(X:
+        Integer)>`, `PP := [P0]` for a `TArray<TProc>`, `MA := [O.MI]`,
+        `PA := PA + [Pr]`, `var Y := [Pr]` and `for var P in [Pr]` compile
+        (and `FA := [@Tw]` passes the function). dcc64 37.0, 2026-12-21.
       - *A type parameter infers no procedural type from a routine that needs
         arguments:* `G.Put(Tw)` for `Put<T>(const V: T)` is E2035, as
         `G.Put<Integer>(Tw)`, `G.Put(O.MF)` and `G.Put(O.MI)` for a
-        procedure method are; `G.Put(O.F0)` calls the parameterless one. A
+        procedure method are; `G.Put(O.F0)` calls the parameterless one and
+        `G.Put<TFn>(Tw)` passes the routine. A
         CLASS's type parameter is its argument: `B.Add(Tw)` and `B[Tw]` for
         a `TBox<TFn>` take the routine, for a `TBox<Integer>` they are
         E2035.
       - *A procedure CALLED as such an argument* gives no value: `TakeI(Pr(1))`
         and `TakeI(P0)` are `E2010 'Integer' and 'procedure, untyped pointer
-        or untyped parameter'`; into an overloaded callee, `Ov(Pr(1))` is
-        E2250.
+        or untyped parameter'`; into an overloaded callee no routine takes
+        it - `Ov(Pr(1))`, `M1(Pr(1))`, and a parameterless procedure named,
+        `M1(P0)`, `M5(P0)`, are E2250 - but an untyped parameter: `M4(P0)`
+        compiles, and `M4(Pr(1))` is `E2036 Variable required`.
+    - *So is every argument of an intrinsic, a `var` one too:* `Str(Tw,
+      S)`, `Str(I, Tw)`, `Val(Tw, I, C)`, `Val(S, Tw, C)`, `Length(Tw)`,
+      `SetLength(D, Tw)`, `SetLength(Tw, 1)`, `Copy(S, Tw, 1)`, `Delete(S,
+      Tw, 1)`, `Insert(Tw, S, 1)`, `Concat(Tw, S)`, `Include(S, Tw)`,
+      `Exclude(S, Tw)`, `Ord` / `Chr` / `Odd` / `Sqr` / `Succ` / `Pred` /
+      `Round` / `Trunc` / `Hi` / `Lo` / `Swap` / `Abs(Tw)`, `Inc(Tw)`,
+      `Inc(I, Tw)`, `Dec(I, Tw)`, `Halt(Tw)`, `RunError(Tw)`, `Assert(TwB)`,
+      `Ptr(Tw)`, `GetMem(P, Tw)`, `FreeMem(TwP)`, `New(TwP)`,
+      `Dispose(TwP)`, `SetString(S, TwP, 1)`, the `Atomic*` operands,
+      `Write` / `Writeln` / `Read` / `Readln(Tw)`, `Exit(Tw)` in a function,
+      and the ones that read a type alone - `SizeOf(Tw)`, `High(Tw)`,
+      `Low(Tw)`, `TypeInfo(Tw)`, `Default(Tw)` - are E2035. The exceptions
+      are the ones of the list above: `Addr(Tw)` and `NameOf(Tw)` compile,
+      `Assigned(Tw)` is E2036, the untyped source of `Move(Tw, I, 1)` takes
+      the routine, and an untyped `var` is `E2197` (`Move(I, Tw, 1)`,
+      `Initialize(Tw)`, `Finalize(Tw)`). dcc64 37.0, 2026-12-21. (⚠️ After
+      the E2035 of `Include(Tw, 1)` dcc64 37.0 reports no further error of
+      the routine.)
+    - *And a condition, a selector and a unary operator's operand:* `if TwB
+      then`, `while TwB do`, `repeat until TwB`, `if TwB then 1 else 2` as
+      an expression, `case Tw of` and `-Tw` are E2035. dcc64 37.0,
+      2026-12-21.
+    - *A procedure that needs arguments is the same call:* `I := Pr`,
+      `TakeI(Pr)`, `Pr + 1`, `with Pr do`, `for I := Pr to 3` for a `Pr(X:
+      Integer)` are E2035, not the E2010 of a procedure's missing value; so
+      are `Exit(Pr)`, `if Pr then`, `while Pr do`, `case Pr of`, `-Pr`,
+      `A[Pr]`, `BI.Add(Pr)` for a `TBox<Integer>`, `Ov(Pr)` for an
+      `Ov(Integer)` / `Ov(string)` set, and an intrinsic's operand
+      (`Writeln(Pr)`, `Abs(Pr)`, `Inc(I, Pr)`, `Str(Pr, S)`, `SizeOf(Pr)`,
+      `High(Pr)`, `Ord(Pr)`, `SetLength(Pr, 1)`, `Delete(Pr, 1, 1)`). ⚠️ Three
+      string intrinsics weigh the procedure as a value first: `Length(Pr)`
+      and `Copy(Pr, 1, 1)` are `E2008`, `Concat(Pr, S)` is `E2010
+      Incompatible types: 'string' and 'Procedure'`. dcc64 37.0, 2026-12-21.
     - *And a `with` target and a `for` loop's bounds:* `with TN.Create do`
       (any target of the list), `for I := Tw to 3`, `for I := 1 to Tw`, an
       inline counter typed or not - E2035, E2250 as above. dcc64 37.0,
@@ -3343,6 +3436,21 @@ type
     overload callable without arguments, found as for any call. The rule is
     6.3.3's, with the errors of a name that has nothing so callable (`E2035`,
     `E2250`, `E2251`) and the overload a procedural target selects.
+    Every value position alike - with a unit-level `OvI(X: Integer)` /
+    `OvI(S: string)`, functions, `I := OvI`, `OvI + 1`, `if OvI > 0`,
+    `while OvI > 0`, `case OvI of`, `TakeI(OvI)`, `with OvI do`, `for I :=
+    OvI to 3`, `for I := 1 to OvI`, `for I := 3 downto OvI`, an inline
+    counter's bounds, `for I in OvI`, `var A := OvI`, `var B: Integer :=
+    OvI`, `const K = OvI`, `const L: Integer = OvI`, a `Variant` and a
+    `Pointer` inline variable and the qualifier `OvR.FA` are each `E2250
+    There is no overloaded version of 'OvI' that can be called with these
+    arguments`; a set of PROCEDURES alike (`with OvProc do`, `for I :=
+    OvProc to 3`, `var C := OvProc`), and a method's set named bare in its
+    class (`with Fun do`, `for var K := Fun to 3`). A set with a
+    parameterless or an all-defaulted routine compiles (`for I := OvP to 3`,
+    `var D := OvD`), and a procedural target takes the routine of its
+    signature (`F := OvI`, `TakeF(OvI)`, `var G: TFI := OvI`). dcc64 37.0,
+    2026-12-21.
   - *The member after such a qualifier* is looked up in the RESULT's type,
     never among the routine's own parameters or locals: with `function
     Make(Text: Integer = 0): TL;` and `function Current: TL; var Count:
