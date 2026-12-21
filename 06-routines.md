@@ -1245,6 +1245,26 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     parameter does not take, and `E2034` / `E2035` for the count - are
     6.3.1's. A routine that says `overload` is a set even alone: `PO('a')` is
     `E2250`.
+  - *A unit's own routine without `overload` is measured alone,* whatever a
+    used unit declares under the name: with `procedure Foo(X: Integer);` and
+    `procedure Bar(X: Integer);` in the program and `Foo(A, B: Integer);
+    overload;` and `Bar(const S, T: string); overload;` in a used unit,
+    `Foo(1, 2)` is `E2034 Too many actual parameters` and a bare `Bar;` is
+    `E2035` - not the E2250 of a set; the program's `Baz(X: Integer);
+    overload;` beside the unit's `Baz(A, B: Integer); overload;` takes
+    `Baz(1, 2)`. dcc64 37.0, 2026-12-21.
+  - *A name written with no arguments chooses in the same set* (6.6.1): with
+    `TA.Data: TRA`, `TB = class(TA) Data(const S: string = ''): TRB` (no
+    `overload`) and `TC = class(TB) Data(I: Integer): TRC; overload`, the
+    target of `with C.Data do` is TB's `Data` - TA's parameterless one is
+    hidden, and a field of TRA named in the body is `E2003`. An `override`
+    level lets the walk go on: `TW.Data(I: Integer); override` over TV's
+    overloaded `Data: TRA` and `Data(I: Integer)` leaves `with W.Data do`
+    TV's parameterless one. A level the site cannot see hides nothing
+    (3.3.2): a descendant's PRIVATE `Update(ACol, ARow: Integer);
+    reintroduce;` and `Data(I: Integer): TRC` leave `G.Update;` and `with
+    G.Data do` in another unit the ancestor's parameterless ones, and
+    `G.Update(1, 2)` there is `E2034`. dcc64 37.0, 2026-12-21.
 - ⚠️ *An overload declared only in the IMPLEMENTATION section joins the
   interface section's set of the unit.* With a 3-parameter `Conv` in the
   interface and a 4-parameter `Conv` in the implementation, both call shapes
@@ -3137,6 +3157,36 @@ type
     type gives a value as a function does: `R := TR.Create` and `C :=
     TC.Create` for `Create(A: Integer)` are E2035, as `TR.Create;` is. dcc32
     37.0, 2026-12-11; dcc64 37.0, 2026-12-16.
+    - *The value of an inline declaration is such a position*, typed or not,
+      variable or constant: `var A := Tw`, `var B: Integer := Tw`, `const K =
+      Tw`, `const K: Integer = Tw`, `var V: Variant := Tw`, `var P: Pointer
+      := Tw`, `var M := O.M` and `var C := TC.CM` for methods requiring an
+      argument are all E2035 (an untyped declaration infers no procedural
+      type from a routine that needs arguments), and so are `var F :=
+      TN.Create`, `var F: TN := TN.Create` and `var D := C.Create` through a
+      class reference - `E2250` where the constructor's set says `overload`
+      and has nothing parameterless (6.3.3: `Create(AOwner; X); reintroduce;
+      overload` over `Create(AOwner); override` over a plain virtual
+      `Create(AOwner)` never reaches TObject's). A procedural type takes the
+      routine: `var V: TFn := Tw`, `const K: TFn = Tw`, `var V: TMeth :=
+      O.M`, `var V: TRef := Tw` compile. dcc64 37.0, 2026-12-21.
+    - *So is an argument whose parameter takes a value*, by value or `const`:
+      `Take(TN.Create)`, `TakeI(Tw)`, `O.Meth(TN.Create)`, `TakeI(O.M)`,
+      `TakeI((Tw))`, a later argument (`TakeD(1, TN.Create)`), an argument
+      of a nested call (`TakeI(Fi(Tw))`), an element of an open array
+      constructor (`TakeA([Tw])`), an index of an array property
+      (`O.Items[Tw]`), and a `Pointer`, `Variant`, `TObject` or `TMethod`
+      parameter alike are E2035 (E2250 for an overloaded constructor set);
+      the callee being overloaded changes nothing (`Ov(Tw)` over `Ov(I:
+      Integer)` / `Ov(S: string)`: E2035). NOT a value position: a
+      procedural parameter (`TakeFn(Tw)`, an alias of the type, `of object`
+      with `O.M`, `reference to` with either), an untyped `const` parameter
+      (`TakeU(Tw)` compiles) and a `var` one (`E2197`). dcc64 37.0,
+      2026-12-21.
+    - *And a `with` target and a `for` loop's bounds:* `with TN.Create do`
+      (any target of the list), `for I := Tw to 3`, `for I := 1 to Tw`, an
+      inline counter typed or not - E2035, E2250 as above. dcc64 37.0,
+      2026-12-21.
   - *A procedure has no value to give:* named, or as a variable of a procedure
     type, where a value is read it is called and leaves nothing - `E2010
     '<target>' and 'procedure, untyped pointer or untyped parameter'`, naming
