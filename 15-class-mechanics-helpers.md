@@ -18,6 +18,12 @@ ClassProperty  = "class" "property" ... ;          (* as ch.13, class-scoped *)
 ClassRefType   = "class" "of" TypeRef ;
 TypeOfType     = "type" "of" ( TypeRef | "interface" ) ;  (* 15.2.2, type decl RHS only *)
 HelperType     = ClassHelper | RecordHelper ;      (* 15.3.1, 15.3.2 *)
+HelperBody     = { HelperMember } { Visibility { HelperMember } } ;
+                 (* sections as in a class, 11.2.1 *)
+HelperMember   = ClassVarDecl | "type" { TypeDecl } | "const" { ConstDecl }
+               | MethodDecl | PropertyDecl ;       (* ch.11's ClassMember without the
+                                                      instance field, the "var" section
+                                                      and the resolution clause - 11.6 *)
 ```
 
 ---
@@ -47,12 +53,11 @@ type
 **Semantics & parsing notes**
 
 - *No instance behind it:* a class method names no instance member of its
-  class - a field, bare or as `Self.F`, is `E2124 Instance member 'F'
-  inaccessible here`, an instance method `E2076 This form of method call
-  only allowed for class methods or constructor`. It is called on the type
-  (`TShape.Describe`) or through an instance (`Shape.Describe`). In a
-  record a class method must be `static` (E2398, ch.9). dcc64 37.0,
-  2026-11-29.
+  class, bare or through `Self.` - a field is E2124, a property E2233, a
+  method E2076: the first row of 11.3.1's table of instance members
+  reached with no instance. It is called on the type (`TShape.Describe`)
+  or through an instance (`Shape.Describe`). In a record a class method
+  must be `static` (E2398, 11.6). dcc64 37.0, 2026-11-29.
 - ⚠️ *`Self` is a class reference here*, not an instance - class methods may be
   `virtual` and dispatched via the metaclass (15.2). Distinguish from `static`
   class methods (15.1.4) which have no `Self`.
@@ -103,7 +108,7 @@ type
   PB: Integer read B` is E2355, 15.1.3); after a method or a property a
   field needs a new section word (`class var A: Integer; procedure M; B:
   Integer;` is `E2169 Field definition not allowed after methods or
-  properties`). dcc64 37.0, 2026-11-29.
+  properties`, rule 2 of 11.6). dcc64 37.0, 2026-11-29.
 - ⚠️ *`class threadvar`* is the thread-local variant - one copy **per class per
   thread**. Same sub-section behaviour; it can directly follow a visibility
   specifier on one line (`private class threadvar`, `protected class
@@ -114,10 +119,11 @@ type
   `X: Integer = 5` in a class, record or object (dcc64 37.0, 2026-12-11).
 - ⚠️ `class` is what makes it a member: a BARE `threadvar` in a class, record or
   helper body is `E2029 'END' expected but 'THREADVAR' found` (dcc64 37.0,
-  2026-09-30), while a bare `var` opens an ordinary field section. The
-  pair `class threadvar` is accepted wherever `class var` is - in a class, a
-  record, a class helper and a record helper - and runs on the same way,
-  mixing with `class var` sections in one body.
+  2026-09-30; rule 1 of 11.6), while a bare `var` opens an ordinary field
+  section - in a class, a record and an `object`, not in a helper (11.6).
+  The pair `class threadvar` is accepted wherever `class var` is - in a
+  class, a record, a class helper and a record helper - and runs on the
+  same way, mixing with `class var` sections in one body.
 - *AST:* `FieldDecl { isClassVar: true, threadLocal?: true }`.
 
 ### 15.1.3 Class properties
@@ -145,16 +151,16 @@ class property Instance: TFoo read GetInstance;
   an ancestor's class var and static class method serve a descendant's
   class property. A field written after `class var` in the same list IS a
   class var (`class var FV: Integer; FI: Integer;` - so `class property I
-  read FI` compiles, and an instance `property Q read FI` is `E2356
-  Property accessor must be an instance field or method`). That E2356 is
-  the same for a record's, a class helper's and a record helper's instance
-  property over their own class var, and for a descendant's over an
-  ancestor's class var (dcc64 37.0, 2026-12-16). `read FV write
-  FV` over a `class var FV` and a `class function
-  GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21. The other way
-  round, an INSTANCE property reading a `class var` or a `static` class
-  method is E2356 too, at the accessor; a plain (non-static) class method
-  is accepted there. dcc64 37.0, 2026-12-16.
+  read FI` compiles). `read FV write FV` over a `class var FV` and a
+  `class function GetS: Integer; static;` compile. dcc64 37.0, 2026-11-21.
+- ⚠️ *The other way round, an INSTANCE property's accessor is an instance
+  field or any method with a `Self`:* one reading a `class var` or a
+  `static` class method is `E2356 Property accessor must be an instance
+  field or method`, at the accessor - in a class, a record, a class helper
+  and a record helper over their own class var, and in a descendant over
+  an ancestor's; a plain (non-static) class method, a `virtual` one too,
+  is accepted there. `stored` is not asked either way (13.1.1). dcc64
+  37.0, 2026-12-16 and 2026-12-20.
 
 ### 15.1.4 `static` class methods
 
@@ -192,15 +198,17 @@ class function Make: TFoo; static;
 - ⚠️ *Directives beside `static`* stand in the order every method
   declaration's directives follow (11.1.3), where `static` is one of the
   tail words: `overload`, `reintroduce` or a binding word written after it
-  is no directive (`class procedure SP; static; overload;` is E2169; the
-  order that compiles is `overload; static;`), while `inline`, a calling
-  convention and a hint directive follow it freely. What `static` is
-  refused with is 11.1.3's table: `virtual; static;` is E2376, `static;
-  abstract;` E2167, `static; final;` E2351. dcc64 37.0, 2026-10-30.
+  is no directive (`class procedure SP; static; overload;` is E2169, rule
+  2 of 11.6; the order that compiles is `overload; static;`), while
+  `inline`, a calling convention and a hint directive follow it freely.
+  What `static` is refused with is 11.6's table, for every kind of type:
+  `virtual; static;` is E2376, `static; abstract;` E2167, `static;
+  final;` E2351. dcc64 37.0, 2026-10-30.
 - ⚠️ *`static` on what it does not fit:* on an INSTANCE method (`procedure
-  St; static;`) it is E2376 at the word, and beside `virtual`, `dynamic` or
-  `override` E2376 again - `procedure N; virtual; static;` is two E2376 on
-  one line. dcc then takes the instance method for a class method: its
+  St; static;`) it is E2376 at the word (11.6), and beside `virtual`,
+  `dynamic` or `override` E2376 again - `procedure N; virtual; static;`
+  is two E2376 on one line. dcc then takes the instance method for a class
+  method: its
   implementation `procedure TA.St;` is `E2037 Declaration of 'St' differs
   from previous declaration` (+ E2065), `class procedure TA.St;` is not.
   dcc64 37.0, 2026-11-21.
@@ -280,7 +288,11 @@ type
   virtual, dynamic nor message` at the directive (in a record too), and the
   `override` looks for no ancestor's method (no E2137). `message N` on it
   stops dcc64 37.0 with an internal error (F2084). A class destructor takes
-  `virtual` and `dynamic` and compiles. `static` on a constructor - a class
+  `virtual` and `dynamic` and compiles - but in a class helper `class
+  destructor M; virtual;` is `E2291 Missing implementation of interface
+  method $1TX.M@` at the helper's line (`dynamic` there compiles; a record
+  helper's is the E2598 of 11.6; dcc64 37.0, 2026-12-20 and 2026-12-21).
+  `static` on a constructor - a class
   one (in a class or a record) or an instance one - is `E2376 STATIC can
   only be used on non-virtual class methods` at the word; a class
   destructor takes it. dcc64 37.0, 2026-12-02, probed as `type TA = class
@@ -333,10 +345,10 @@ end;
   TM = class of TGI`, `TL = TList<Integer>; class of TL`; written in place,
   `class of TG<Integer>` is `E2029 ';' expected but '<' found`). A word
   (`class of string`) is E2029. A class nested in a generic's own body is
-  a class (`class of TIn` in `TG<T>` compiles). As in `type of` (15.2.2)
-  the name is unit-qualified only: `class of TOu.TN` is `E2029 ';'
-  expected but '.' found`, `class of System.TObject` compiles (dcc64 37.0,
-  2026-12-11).
+  a class (`class of TIn` in `TG<T>` compiles). The name is unit-qualified
+  only: `class of TOu.TN` is `E2029 ';' expected but '.' found`, `class of
+  System.TObject` compiles (dcc64 37.0, 2026-12-11) - and `type of`
+  (15.2.2) takes its name the same way.
 - ⚠️ *Virtual-constructor pattern:* calling a `virtual` constructor through a
   `class of` reference instantiates the **actual** class - the language's
   polymorphic factory. A constructor may be called on a metaclass value.
@@ -389,15 +401,13 @@ end;
   an ordinary (instance) method, valid on an object instance
   (`Inst.ClassType`) but not on the class itself.
 - ⚠️ *An instance member through a class-reference VALUE is found, then
-  refused - each kind with its own code:* with `C: class of TBase`, `C.F` (a
-  field) is `E2124 Instance member 'F' inaccessible here`, `C.P` (a
-  property) `E2233 Property 'P' inaccessible here`, `C.M` and `C.Free`
-  `E2076 This form of method call only allowed for class methods or
-  constructor`; the same through `with C do`. A class var, class method,
-  class property, constructor, constant and TObject's `ClassName` compile,
-  and `C.Create.M` is the instance's M. The member IS found (no
-  `E2003`): the lookup does not pass over instance members. dcc64 37.0,
-  2026-11-13.
+  refused - each kind with its own code* (the first row of 11.3.1's
+  table): with `C: class of TBase`, `C.F` (a field) is E2124, `C.P` (a
+  property) E2233, `C.M` and `C.Free` E2076; the same through `with C
+  do`. A class var, class method, class property, constructor, constant
+  and TObject's `ClassName` compile, and `C.Create.M` is the instance's M.
+  The member IS found (no `E2003`): the lookup does not pass over
+  instance members. dcc64 37.0, 2026-11-13.
 - *AST:* `ClassOf { baseClass }`.
 
 ### 15.2.2 `type of` types (undocumented)
@@ -407,8 +417,6 @@ end;
 | **Introduced** | Delphi 8 for .NET (a relic of the CLR compiler); the native compiler accepts it by XE at the latest, Delphi 7 does not |
 | **Deprecated** | - |
 | **Status** | ⚠️ UNDOCUMENTED - not in the docwiki; dcc64 37.0 |
-
-`packed type of TObject` is `E2006 PACKED not allowed here` (dcc64 37.0, 2026-12-15).
 
 A type whose values reference a TYPE rather than an instance - `class of`'s
 shape, but over any named type and over interfaces, which `class of` refuses
@@ -442,15 +450,16 @@ type
 
 - *Where it may appear:* only after `=` in a type declaration, local and
   nested type sections included. `var V: type of TObject` is
-  `E2029 Type expected but 'TYPE' found`; `packed type of` is `E2006`;
+  `E2029 Type expected but 'TYPE' found`; `packed type of TObject` is
+  `E2006 PACKED not allowed here` (dcc64 37.0, 2026-12-15);
   `type type of` is `E2029`. The declaration takes no hint directive (`T =
   type of TFoo platform;` is `E2029 ';' expected but identifier 'platform'
   found`; dcc64 37.0, 2026-11-29).
 - *The operand is a type NAME:* a class, interface, record, enumeration,
   procedural type, dynamic-array alias (`TBytes`), simple type (`Integer`,
-  `Pointer`) or dotted (`System.TObject`) - unit-qualified only: a nested
-  type's name after `of` (`type of TOuter.TNested`) is `E2029 ';' expected
-  but '.' found` at the dot, and so is `class of TOuter.TNested` (dcc64
+  `Pointer`) or dotted (`System.TObject`) - unit-qualified only, as in
+  `class of` (15.2.1): a nested type's name after `of` (`type of
+  TOuter.TNested`) is `E2029 ';' expected but '.' found` at the dot (dcc64
   37.0, 2026-11-29, 2026-12-18). Like `class of`, the operand may be
   declared LATER in the same type section, with no forward declaration - and
   that holds for a record as well as a class (`TFooType = type of TFoo;`
@@ -488,15 +497,15 @@ type
   ways, and `TypeInfo(X)` is accepted for ANY X, not just the operand.
   Members are not reachable: over a record `V.X` is `E2124 Instance member
   'X' inaccessible here` - the lookup is class-side, as through a class
-  reference.
+  reference (11.3.1).
 - *A class target holds the class (VMT) pointer, NOT its `PTypeInfo`:*
   `C := TComponent; Pointer(C) = Pointer(TComponent)` is `True` and
   `= TypeInfo(TComponent)` is `False` - the same value a `class of` holds.
 - *An interface NAME is never a value:* `V := IA` against `type of
   interface`, `type of IInterface` or `type of IA` is `E2010 Incompatible
   types: 'T' and 'TGUID'` (a GUID-less interface: `E2232 ... no interface
-  identification`) - the name reads as its GUID, the relic of the .NET
-  meaning. Only `TypeInfo(IA)` or `nil` fill such a variable.
+  identification`) - the name reads as its GUID (14.1.1). Only
+  `TypeInfo(IA)` or `nil` fill such a variable.
 - *Compatibility is structural by target:* two `type of Integer` types assign
   to each other; `type of Integer` and `type of string`, or `type of interface`
   and `type of IInterface`, do not (`E2010`).
@@ -528,7 +537,7 @@ A `class helper` injects additional methods/properties into an existing class
 
 ```ebnf
 ClassHelper = "class" "helper" [ "(" Ancestor ")" ] "for" TypeRef
-                { ClassMember }
+                HelperBody                         (* chapter umbrella *)
               "end" ;
 ```
 
@@ -551,36 +560,51 @@ type
   field named Helper is a field: `TR = record Helper: Integer; end`, `TC =
   class Helper: TObject; end` and `TO = object helper: Integer; end` compile
   (dcc64 37.0, 2026-10-13), and an `object` takes no helper at all.
-- ⚠️ *What a helper may declare* (dcc64 37.0, 2026-11-29; this table owns
-  the question for both kinds of helper):
-
-  | member | class helper | record helper |
-  |---|---|---|
-  | instance method, `static` class method | yes | yes |
-  | `class` method with a `Self` | yes | `E2398 Class methods in record types must be static` |
-  | `overload` (15.3.3) | yes | yes |
-  | `virtual`, `dynamic`, `message` | accepted, no report | `E2598 Virtual methods not allowed in record helper types` |
-  | `override` | `E2137 Method 'V' not found in base class` | `E2475 'override' directive not allowed in record helper type` |
-  | `abstract` | E2167 without `virtual`; with it, the method takes no body (E2136) | E2167 |
-  | constructor | yes | yes |
-  | destructor | `E2295 A class helper cannot introduce a destructor` | the same E2295 |
-  | class constructor, class destructor | yes | yes |
-  | `class operator` | E2123 (9.3.1) | yes |
-  | generic method (16.2.1) | yes | yes |
-  | property, class property | yes - an accessor of the helper's own | yes |
-  | `class var`, `class threadvar` | yes | yes |
-  | nested `type` and `const` sections | yes | yes |
-  | visibility sections | yes | yes |
-  | instance field | `E2599 Field definition not allowed in helper type` | the same E2599 |
-  | `var` section | `E2029 'END' expected but 'VAR' found` | the same E2029 |
-
-  - *No instance storage:* a helper adds no field to the type it extends.
-    E2599 is given once per field list, also for a field after a method
-    (no E2169 there).
-  - *A property's accessor is a method of the HELPER or one of its class
-    vars:* naming a field or a method of the extended type (`property PX:
-    Integer read X`, `read GetX`) is `E2168 Field or method identifier
-    expected`.
+- ⚠️ *What a helper may declare* is the two helper columns of 11.6's
+  table, read with its rules 1 - 3: everything a class or a record
+  declares - methods, constructors, class constructors and destructors,
+  properties, `class var` and `class threadvar`, nested `type` and `const`
+  sections, generic methods (16.2.1), visibility sections - but no
+  instance storage, no destructor, and for a record helper nothing
+  virtual. What the table does not hold (dcc64 37.0, 2026-11-29):
+  - *The helper's own messages:* an instance field is `E2599 Field
+    definition not allowed in helper type` at its first name (11.1.2;
+    what follows it is the note below), also for a field after a method
+    (rule 2: no E2169 there) -; a
+    destructor `E2295 A class helper cannot introduce a destructor`, in a
+    record helper too; in a record helper `virtual`, `dynamic` and
+    `message` are `E2598 Virtual methods not allowed in record helper
+    types` and `override` `E2475 'override' directive not allowed in
+    record helper type`, where a class helper accepts the first three
+    with no report and answers `override` with `E2137 Method 'V' not
+    found in base class`.
+  - *`abstract`* is E2167 without `virtual` (rule 3); with it, in a
+    class helper, the method can be neither left out nor written:
+    `procedure M; virtual; abstract;` with no body is `E2065 Unsatisfied
+    forward or external declaration: 'TH.M'` at the declaration, and
+    with a body `E2136 No definition for abstract method 'M' allowed` at
+    the body and the E2065 as well (dcc64 37.0, 2026-12-21).
+  - *What dcc raises for a field.* A helper's body has no field
+    production: EVERY identifier standing where a member starts is an
+    E2599 at that identifier, and each token after it that starts no
+    member - the `,`, the `:`, the `;` - is `E2029 'END' expected but
+    'X' found`, skipped; the type's name is the next "identifier", and the
+    body goes on at the member after the `;` with nothing lost. Which of
+    them print is the 10-column rule's (1.3.6): `F: Integer;` is the
+    E2599 alone, `C1, C2: Integer;` the E2599 at `C1` and `E2029 'END'
+    expected but ';' found`, `LongFieldNameHere: Integer;` the E2599
+    and `E2029 'END' expected but ':' found`, and a declaration written
+    with a name on each line an E2599 on each (`C1,` / `C2:` /
+    `Integer;` is three). The same in a record helper and after a
+    method (dcc64 37.0, 2026-12-21).
+  - *`overload`* is taken by both (15.3.3).
+  - *A property's accessor is a member of the HELPER* or of its ancestor
+    helpers, never of the extended type (E2168; the lookup is 13.1.1's):
+    a method, and for a class property a class var or a static method
+    (15.1.3).
+  - *A method resolution clause* (14.2.2) is `E2003 Undeclared
+    identifier` at the interface name, as in a record (dcc64 37.0,
+    2026-12-21).
   - *A helper is never generic* - `TH<T> = class helper for TFoo` and
     `TH<T> = record helper for Integer` are `E2508 Type parameters not
     allowed on this type` - and cannot be declared inside a generic type:
@@ -603,7 +627,9 @@ type
   up in the helper, then in the helper's own ancestors, and only then in
   the `for` target (dcc32 37.0). An ancestor that is no helper - the
   extended class itself, TObject, a record - is `E2022 Class helper type
-  required`, at the ancestor. A helper ancestor whose type the new
+  required`, at the ancestor: the helper's row of 12.1.1's rule that an
+  ancestor is of the type's own kind, which also has the helper naming
+  itself (E2086). A helper ancestor whose type the new
   helper's class does not descend from is `E2294 A class helper that
   descends from 'TH1' can only help classes that are descendents 'TFoo'`,
   at the token after the `for` target: `class helper(TH1) for TObject`
@@ -635,7 +661,7 @@ work.
 
 ```ebnf
 RecordHelper = "record" "helper" "for" TypeRef
-                 { ClassMember }
+                 HelperBody                        (* chapter umbrella *)
                "end" ;
 ```
 
@@ -675,6 +701,27 @@ type
   on the next line when the target ends one (`record helper for TA`
   NEWLINE `procedure X;` is E2474 at the `procedure` line). dcc64 37.0,
   2026-12-02.
+- ⚠️ *A member that is not found after a dot is `E2003` or `E2018` by the
+  type before the dot, not by the kind of helper* (dcc64 37.0, 2026-12-20
+  and 2026-12-21):
+  - *after a value* it is `E2003 Undeclared identifier: 'Nope'` when the
+    value's type has members of its own - a class, a record, an `object`,
+    an interface, a class reference, a pointer to a record (`PR.Nope`) -
+    OR a helper is active for it (an enumeration, an `Integer`, a named
+    dynamic array with a helper); with neither it is `E2018 Record,
+    object or class type required`: an enumeration, a set, a real, a
+    string, an Integer of another type than the helper's, a
+    `TArray<Byte>`, a static array, a procedural or `reference to` value,
+    a file, `Pointer` and a pointer to no record;
+  - *after a type name* a helper does not count: E2003 for a class, a
+    class reference type, a record, an `object` and an enumeration (with
+    a helper or without one), E2018 for every other type - `Integer.Nope` beside an active
+    `record helper for Integer` too, a set, a real, an interface (below),
+    a `reference to` type, a static array -, and a dynamic array's name
+    is `E2412 CREATE expected` (its `Create` constructor is the one
+    member).
+
+  A Variant takes any name (4.11.3).
 - ⚠️ Method-call syntax on a value of an intrinsic type (`42.ToString`,
   `S.ToUpper`) resolves through the active helper. Syntactically it is an
   ordinary `Designator` member access on a literal/expression.
@@ -986,8 +1033,8 @@ end.
     With UD above and the program's `TVH3` (`A3`), `GetV.A3` compiles and
     `GetV.A2` is `E2003`; without `TVH3`, `GetV.A2` compiles - TVH2 is the
     last helper UD's interface brings. Where no helper is active at the
-    token the member is `E2018` for a record helper's and `E2003` for a
-    class helper's (`GetFoo2.H2`).
+    token the member is not found, E2003 or E2018 by the base's type
+    (15.3.2): `GetFoo2.H2` of a class is E2003.
   - *A `with` target is judged as the same expression before a dot:* `with
     GV do ... A1` compiles and `A2`, `A3` are `E2003`; `with GetV do ...
     A3` compiles.

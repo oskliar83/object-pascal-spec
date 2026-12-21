@@ -77,13 +77,28 @@ end.
   name written as a qualifier is `E2003`. A heading that is written ends in
   `;` (`program P begin` is `E2029 ';' expected but 'BEGIN' found`). A
   unit's heading is required: a file that starts at `interface` is `E2029
-  'UNIT' expected but 'INTERFACE' found`, and `unit;` is `E1038` (1.1.2).
-- *Text before the heading word is one error, and the heading after it is
-  still read* (dcc64 37.0, 2026-12-02): `X program P; begin end.`,
-  `interface program P; begin end.` and `; program P; begin end.` are each
-  one `E2029 Declaration expected but ... found` at the first token - the
-  identifier, the reserved word, the `;` - and nothing more: the rest is
-  the program `P`, read as if the text before it were not there.
+  'UNIT' expected but 'INTERFACE' found`, `X unit U;` is `E2029 'UNIT'
+  expected but identifier 'X' found`, and `unit;` is `E1038` (1.1.2).
+- ⚠️ *A file that starts at an identifier is a program of that name* (dcc64
+  37.0, 2026-12-21): the identifier alone - dotted and `&`-escaped too - is
+  the heading, with no `program`, no parameter list and no `;`. `X begin
+  end.`, `X.Y begin end.` and `X uses System.SysUtils; begin
+  Writeln(IntToStr(1)); end.` compile; `X var V: Integer; begin end.` is
+  `H2164 Variable 'V' is declared but never used in 'X'`, `X var X:
+  Integer;` is `E2004`, and `X.V` names the variable `V`. What follows the
+  name is the program's text: `X;` is `E2029 Declaration expected but ';'
+  found`, `X (A, B);` the same at the `(`.
+- *Text before the heading word hides the heading* (dcc64 37.0, 2026-12-20
+  and 2026-12-21). The file's first token decides what the file is, so a
+  `program` or `library` after another token is no heading but a word where
+  a declaration is expected: `X program P; begin end.` is `E2029
+  Declaration expected but 'PROGRAM' found` at the `program` (`X` is the
+  program's name, above), `interface program P;` the same at `interface`,
+  `; program P;` at the `;`, `1 program P;` at the number. The heading is
+  then part of what the recovery skips (B.12): `X program P; var P:
+  Integer;` is no `E2004`, and a `uses` clause behind such a heading is
+  skipped with it - its units are not loaded, and a name of theirs is
+  `E2003`.
 - ⚠️ The file ends with `end.` - the trailing **`.`** terminates the compilation
   unit; tokens after it are ignored. Not even lexed for errors: a change
   note after `end.` with an apostrophe (`don't`) is no E2052, only `W1011
@@ -98,28 +113,35 @@ end.
   warning is on the line where that FIRST element ends - a comment over
   lines 4 to 6 warns on 6, one left unclosed on the file's last line, a
   word on its own line; what follows it does not matter.
-- ⚠️ *What follows the final `end.` is skipped as a conditional branch not
-  taken is* (dcc64 and dcc32 37.0, 2026-12-01): the conditional directives
-  in it are matched and no other directive is read.
-  - *Matched:* an `{$ENDIF}` or `{$ELSE}` there with nothing open is `E1030
-    Invalid compiler directive: '$ENDIF'` (`'$ELSE'`), printed before the
-    W1011 of the same line, and the skipping goes on; an `{$IFDEF}` or
-    `{$IFOPT}` left open there is W1011 and then `E2280 Unterminated
-    conditional directive`, reported at that directive, as is one opened
-    before the `end.` and never closed (two of them: two rows, the inner
-    first). A balanced `{$IFDEF X} ... {$ELSE} ... {$ENDIF}` there reports
-    nothing, and nothing in either branch is read; neither is a `{$IF}`
-    expression (`{$IF Zork > 1}` there is no error).
-  - *Not read:* `{$MESSAGE 'x'}` prints nothing - the `ERROR` and `FATAL`
-    kinds too, on the line of the `end.` as on a later one; `{$I
-    nosuch.inc}` is no F1026; `{$WARN NOSUCH OFF}` no E1030; `{$L
-    nosuch.obj}` no error; `{$POPOPT}` no W1078; a `{$PUSHOPT}` or
-    `{$POPOPT}` there does not count for W1079 (`{$PUSHOPT} begin end.` and
-    then `{$POPOPT}` is W1079, 1.3.4); a `{$WARN}` there changes no state
-    (after `{$PUSHOPT}`, `end {$WARN MISSING_POPOPT OFF} . {$WARN
-    MISSING_POPOPT ON}` is silent, and `end.` then `{$WARN MISSING_POPOPT
-    OFF}` warns). A directive between the `end` and its `.` is read (`end
-    {$MESSAGE 'x'} .` prints x).
+- ⚠️ *What follows the final `end.` is a conditional branch not taken*
+  (1.3.2) that nothing closes: it is read by the skipper of 1.3.2 and by
+  nothing else (dcc64 and dcc32 37.0, 2026-12-01; dcc64 37.0, 2026-12-20).
+  So the conditional directives there are matched, an `{$IF}` / `{$ELSEIF}`
+  expression is evaluated for its errors, a closer is checked against
+  `{$LEGACYIFEND}`, and no other directive is read, on the line of the
+  `end.` as on a later one - all as 1.3.2 says of a skipped branch. What
+  that gives here:
+  - *The conditionals.* A balanced `{$IFDEF X} ... {$ELSE} ... {$ENDIF}`
+    reports nothing and nothing in either branch is read. `{$IF 1}{$ENDIF}`
+    there is `E2012`, `{$IF System.Nope > 1}` `E2003`, `{$IFDEF}` `E2173`,
+    while `{$IF Zork > 1}` - a bare name that does not resolve - is no
+    error; under `{$LEGACYIFEND ON}` an `{$IF True}{$ENDIF}` there is the
+    `E2029 $IFEND expected` of 1.3.2. An `{$ENDIF}` or `{$ELSE}` with
+    nothing open is `E1030 Invalid compiler directive: '$ENDIF'`
+    (`'$ELSE'`), printed before the W1011 of the same line, and the
+    skipping goes on; an `{$IFDEF}` or `{$IFOPT}` left open there is W1011
+    and then `E2280 Unterminated conditional directive`, reported at that
+    directive, as is one opened before the `end.` and never closed (two of
+    them: two rows, the inner first).
+  - *Every other directive.* `{$MESSAGE 'x'}` prints nothing - the `ERROR`
+    and `FATAL` kinds too; `{$I nosuch.inc}` is no F1026; `{$WARN NOSUCH
+    OFF}` no E1030 and a valid `{$WARN}` changes no state (after
+    `{$PUSHOPT}`, `end {$WARN MISSING_POPOPT OFF} . {$WARN MISSING_POPOPT
+    ON}` is silent, and `end.` then `{$WARN MISSING_POPOPT OFF}` warns);
+    `{$L nosuch.obj}` no error; `{$POPOPT}` no W1078, and neither it nor a
+    `{$PUSHOPT}` counts for W1079 (`{$PUSHOPT} begin end.` and then
+    `{$POPOPT}` is W1079, 1.3.4). A directive between the `end` and its `.`
+    is before the end and is read (`end {$MESSAGE 'x'} .` prints x).
   - *Where the skipping ends:* where the OUTERMOST conditional open at the
     `end.` is closed - at its `{$ENDIF}` / `{$IFEND}`, its `{$ELSE}` and
     `{$ELSEIF}` branches skipped with the rest - or, with none open, at the
@@ -289,6 +311,8 @@ end.
   of the unit's own names (`U.P` in U's initialization; what it reaches:
   1.2.3). dcc64 37.0, 2026-09-27. This is the other side of §1.2.1's hiding
   rule: a declaration may hide a USED unit's name, never its own module's.
+  A dotted module name is hidden like a used unit's, by a declaration of
+  its HEAD: after `var NS` in `unit NS.U`, `NS.U.X` is `E2018` (1.2.3).
 - *Hint directives on the heading* (`unit U deprecated;`) and the warning a
   `uses` entry then gets: 1.2.1.
 - *AST:* `Unit { name, interfaceDecls, implDecls, init?, final? }`.
@@ -321,16 +345,16 @@ ContainsEntry  = QualifiedIdent [ "in" StringLiteral ] ;   (* uses-like paths *)
 
 - `exports` (reserved word) lists routines exposed from a library, with directive
   modifiers `index`/`name` (directives, B.4.2).
-- ⚠️ *`exports` is also legal inside a **unit*** (interface or implementation
-  section) - the entries take effect when the unit is linked into a library:
-  an `ExportsClause` is a declaration in a unit, not only in a library file.
 - *Entry clauses (dcc64 37.0, 2026-10-01):* `index`, `name` and `resident` come in THAT order only, each at most once - `Q name 'a' index 3`, `Q resident name 'a'`, a repeated `name` / `index` / `resident` are all E2029 (", or ; expected"). `name` and `index` take any constant expression (`name 'a' + 'b'`, a named constant); an overload is picked by a parameter list - `P(A: Integer) name 'a'` (parameter NAMES are required: `P(Integer)` is E2067) - and the same routine may be exported twice under two names. An entry may be a bare `Q;`.
 - ⚠️ *A library may omit the main `begin`-block entirely:*
   `library X; ... exports Foo name 'Test'; end.`;
   so may a program (1.1.1).
-- *Where `exports` may stand, and what it names* (dcc64 37.0, 2026-10-30): at the global level of a library, of a unit,
-  and of a PROGRAM too (`program P; procedure Q; ... exports Q; begin end.`
-  compiles); inside a routine it is `E2191 EXPORTS allowed only at global
+- ⚠️ *Where `exports` may stand, and what it names* (dcc64 37.0,
+  2026-10-30): at the global level of a library, of a unit - its interface
+  or its implementation section, the entries taking effect when the unit
+  is linked into a library: an `ExportsClause` is a declaration, not a
+  part of the library file alone - and of a PROGRAM too (`program P;
+  procedure Q; ... exports Q; begin end.` compiles); inside a routine it is `E2191 EXPORTS allowed only at global
   scope`. An entry is a routine's name, unit-qualified if wanted (`exports
   UExp.Q name 'q1';` compiles); a class's static class method is not
   exportable - `exports TK.S` is `E2276 Identifier 'TK' cannot be exported`.
@@ -395,20 +419,29 @@ uses
   UC4, UC4's implementation uses UC3). dcc64 37.0, 2026-10-30. It is reported
   once, at the entry that closes the cycle in compile order - from `program
   Circ; uses UC1;` that is UC2's `uses UC1` (`UC2.pas(3)`), not UC1's `uses
-  UC2`. A unit naming itself is F2092, not this.
+  UC2`. A unit naming itself is F2092 (below), not this.
+- *The compile order.* Units are compiled depth-first, in the order of the
+  `uses` entries as the text gives them - a package's `contains` entries
+  are its `uses` entries here: for each unit its interface `uses`, then its
+  text up to `implementation`, then the implementation's `uses`, then the
+  rest. A unit is compiled when its entry is first reached; one already
+  begun or done is not begun again, so a cycle ends where it closes. What
+  an error (1.3.6) and a `{$MESSAGE FATAL}` (1.3.6) cut off is stated in
+  this order (dcc64 and dcc32 37.0, 2026-12-01).
 - *One clause per section, right after its header:* a second `uses`, and a
   `uses` after a declaration (`program P; const A = 1; uses X;`), is `E2029
-  Declaration expected but 'USES' found` (dcc64 37.0, 2026-10-30).
-  ⚠️ It is the one error the clause gives: dcc skips the clause through its
-  `;`, over as many lines as it takes, and does not use its units - `uses
-  NoSuchUnit;` there is no F1026, and a name of a unit listed only there is
-  `E2003 Undeclared identifier` (`uses System.Classes;` after a constant,
-  then `var L: TList;`). The same in a unit's interface and implementation
-  (dcc64 37.0, 2026-11-20).
+  Declaration expected but 'USES' found` (dcc64 37.0, 2026-10-30) in a
+  program and in a unit's interface and implementation alike (2026-11-20).
+  ⚠️ It is the one error the clause gives: `uses` resumes no declarations,
+  so the recovery of B.12 skips the clause - over as many lines as it
+  takes - and its units are not loaded: `uses NoSuchUnit;` there is no
+  F2613, and a name of a unit listed only there is `E2003 Undeclared
+  identifier` (`uses System.Classes;` after a constant, then `var L:
+  TList;`).
 - *Only ANOTHER unit can be used.* A unit naming itself is `F2092 Program or
   unit 'Unit1' recursively uses itself`; a program file found under the name
   is compiled as a unit and fails (`E2029 'UNIT' expected but 'PROGRAM'
-  found`); `System` and `SysInit` are `E2004` (§1.2.4's implicit units) -
+  found`); `System` and `SysInit` are `E2004`, units named twice (below) -
   dcc64 37.0, 2026-10-13. The name decides, compared without case: a
   unit's `uses` naming it in either section (`uses SysUtils, U` in `unit
   u`, a dotted `a.b` in `unit a.b`), with an `in` path too, and a program
@@ -425,6 +458,16 @@ uses
   (§3.3.2 step 6).
 - A unit named twice - in both clauses, or twice in one - is `E2004
   Identifier redeclared` at the second entry. dcc64 37.0, 2026-10-12.
+  The UNIT decides, not the spelling: under `-NSSystem`, `uses
+  System.SysUtils, SysUtils;` and `uses SysUtils, System.SysUtils;` are both
+  `E2004 Identifier redeclared: 'System.SysUtils'` - the message names the
+  unit as resolved (1.2.2), whichever entry is the second - and `uses
+  System;` / `uses SysInit;` is the same case, the implicit entry of 1.2.4
+  being the first (dcc64 37.0, 2026-12-20). A unit reached a second time
+  through an ALIAS (`-A`, 1.2.2) is no clash: under
+  `-AFoo=System.SysUtils`, `uses System.SysUtils, Foo;` compiles in either
+  order, while `uses Foo, Foo;` is `E2004 Identifier redeclared: 'Foo'`
+  (dcc64 37.0, 2026-12-21).
 - The `in 'file'` form binds a unit name to a source path - in a program's
   or a library's `uses` (`.dpr`) and in a package's `contains` (1.1.3); in a
   unit's `uses` it is `E2029 ',' or ';' expected but 'IN' found` (dcc64
@@ -441,12 +484,11 @@ uses
   not E2004. An undotted entry is an identifier (§1.2.3), and a declaration
   of its name HIDES the bare unit name from that point on (dcc64 37.0:
   `uses B; var B: Integer;` compiles). A dotted entry's last segment is no
-  identifier at all, so a declaration spelled like it hides nothing: `uses
-  System.SysUtils; type SysUtils = Integer;` compiles and
-  `System.SysUtils.TBytes` still works, while `SysUtils.TBytes` without the
-  declaration is `E2003 Undeclared identifier: 'SysUtils'` even under
-  `-NSSystem` (2026-10-12). The module's OWN name is the exception -
-  redeclaring it is E2004 (§1.1.2).
+  identifier at all (1.2.3), so a declaration spelled like it hides nothing:
+  `uses System.SysUtils; type SysUtils = Integer;` compiles and
+  `System.SysUtils.TBytes` still works (2026-10-12); a declaration spelled
+  like its HEAD hides the whole qualifier (1.2.3). The module's OWN name is
+  the exception - redeclaring it is E2004 (§1.1.2).
 - ⚠️ *A unit's heading may carry hint directives, and a `uses` entry
   naming such a unit is their use*: W1006 `Unit '%s' is deprecated`, W1004
   `... is specific to a library`, W1005 `... is specific to a platform`,
@@ -626,6 +668,17 @@ disambiguate.
   - with `uses Winapi.Windows`, a field named `Winapi` makes
   `Winapi.Windows.GetCurrentProcess` in the class's method E2018 (dcc64
   37.0, 2026-10-03).
+  The head of a dotted unit name - a used unit's or the module's own -
+  stands between step 4 and step 6 of that order (dcc64 37.0, 2026-12-20):
+  a declaration of the module itself takes it (`unit NS.U; ... var NS:
+  Integer;` makes `NS.U.X` in that unit `E2018`; a program's `var Ns2`
+  beside `uses Ns2.Uu` makes `Ns2.Uu.X` E2018), an identifier a used unit
+  exports does not, in either order of the entries: with `UHide` declaring
+  `var Ns2`, `uses Ns2.Uu, UHide` and `uses UHide, Ns2.Uu` both compile
+  `Ns2.Uu.X`, and a bare `Ns2` there is the qualifier (`Ns2 := 1` is `E2029
+  '.' expected but ':=' found`). With `System` for a head, `uses
+  System.SysUtils; var System: Integer;` makes
+  `System.SysUtils.IntToStr(1)` `E2003 Undeclared identifier: 'SysUtils'`.
 - ⚠️ *A unit qualifies by the name WRITTEN in the `uses` entry - whole, never
   its last segment.* An undotted entry is an identifier in the outermost scope:
   with `uses Log` (resolved by `-NS Ns` to `Ns.Log`), `Log.Tail` qualifies and
@@ -633,7 +686,8 @@ disambiguate.
   dotted entry declares no single identifier at all: with `uses Ns.Log`,
   `Log('a')` calls the routine and `Log.Tail` is E2035 (the routine, called
   short of its argument); with `uses Ns.Other`, `Other.F` and a bare `Other` are
-  E2003; with `uses System.SysUtils`, `SysUtils.IntToStr` is E2003; in unit
+  E2003; with `uses System.SysUtils`, `SysUtils.IntToStr` is E2003, under
+  `-NSSystem` too; in unit
   `Ns.Own`, `Own.G` is E2003 while `Ns.Own.G` compiles. A namespace-resolved
   entry does not qualify by its resolved name either: `uses B.C` resolved by
   `-NS A` to `A.B.C` takes `B.C.T`, and `A.B.C.T` is E2003 - except under
@@ -695,8 +749,8 @@ Every unit's interface scope is seeded with **two** units it never names in a
   `DllProc`. A unit with an **empty** `uses` clause, or none at all, compiles
   a body that reads `HInstance` or `ModuleIsLib` (dcc-verified).
 - Neither can be named in a `uses` clause: `uses System;` and `uses
-  SysInit;` are each `E2004 Identifier redeclared`. Neither of the two is
-  seeded with itself; `SysInit`, with no `uses` clause of its own, gets
+  SysInit;` are each `E2004 Identifier redeclared` - a unit named twice
+  (1.2.1). Neither of the two is seeded with itself; `SysInit`, with no `uses` clause of its own, gets
   `System` as every unit does.
 - Both are last-resort scopes: a name that no local scope and no `uses`
   entry declares is looked up in `System` first, then in `SysInit`, before
@@ -772,12 +826,13 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
     directive unread - `{$R+ ,Q+}` and `{$R+junk}` set R alone. The LAST
     item may be a long form or a parameter directive: `{$R+,OVERFLOWCHECKS
     ON}` sets both, `{$R-,I file.inc}` includes the file.
-  - *A long form takes one option and needs its word.* What follows the
-    state word is ignored: `{$RANGECHECKS ON,Q+}` and `{$RANGECHECKS OFF,
-    OVERFLOWCHECKS OFF}` change R alone. `{$RANGECHECKS}`, `{$RANGECHECKS
-    +}` and `{$RANGECHECKS+}` are `E1030 Invalid compiler directive:
-    'RANGECHECKS'`, and so is a word the option does not take
-    (`{$MINENUMSIZE ON}`, `{$APPTYPE BOGUS}`).
+  - *A long form takes one option and needs its word.* `{$RANGECHECKS}`,
+    `{$RANGECHECKS +}` and `{$RANGECHECKS+}` are `E1030 Invalid compiler
+    directive: 'RANGECHECKS'`, and so is a word the option does not take
+    (`{$MINENUMSIZE ON}`, `{$APPTYPE BOGUS}`); what each takes is the table
+    of the long directives below. No second option follows in the same
+    braces: `{$RANGECHECKS ON,Q+}` and `{$RANGECHECKS OFF, OVERFLOWCHECKS
+    OFF}` change R alone (nothing is read after the last argument, below).
   - *An unknown directive is an error, not a comment*: `{$FOOBAR}` in live
     text is `E1030 Invalid compiler directive: 'FOOBAR'`; in a skipped
     branch it is not read (1.3.2). The name is the whole identifier
@@ -788,40 +843,50 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
     `{$1}` `'$1'`, `{$+}` `'$+'`, `{$_X}` `'$_'`; in a group, `{$R+,,Q+}`
     is `'$,'`, `{$R+,1}` `'$1'` and `{$R+,Q+,}` `'$}'` (dcc64 37.0,
     2026-12-02).
-  - *What each long form takes* (dcc64 37.0, 2026-12-02; anything else
-    is E1030 naming the directive, and changes nothing):
-    - `ON` / `OFF`, in any case, standing on the directive's first line
-      (`{$RANGECHECKS` with `ON` on the next line is E1030), whatever text
-      follows it (`{$RANGECHECKS ON junk}`, `{$RANGECHECKS ON,R+}` compile);
-      a number, a quoted `'ON'`, a sign, `AUTO` or nothing is E1030: every
-      name of the letter table below - `DEBUGINFO` takes the numbers 0, 1
-      and 2 too, exactly (`{$DEBUGINFO 3}`, `{$DEBUGINFO 1X}` and
-      `{$DEBUGINFO 01}` are E1030) - and `AUTOBOX`, `COMPATIBLELITERALS`, `DYNAMICBASE`,
-      `EXCESSPRECISION`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`,
-      `HIGHCHARUNICODE`, `HIGHENTROPYVA`, `IMPLICITBUILD`,
-      `LARGEADDRESSAWARE`, `LEGACYIFEND`, `NATIVE_CPP_INTERFACES`,
-      `NXCOMPAT`, `OBJEXPORTALL`, `OLDTYPELAYOUT`, `POINTERMATH`,
-      `REALCOMPATIBILITY`, `SCOPEDENUMS`, `STRINGCHECKS`,
-      `STRONGLINKTYPES`, `TSAWARE`, `UNSAFECODE` (W1002 beside it, any
-      form), `ALLOWBIND`, `ALLOWISOLATION`, `WEAKLINKRTTI`,
-      `ZEROBASEDSTRINGS`; `INLINE` takes `AUTO` too, `ALIGN` the numbers
-      1, 2, 4, 8, 16 too, decimal or hexadecimal (`{$ALIGN $10}`), `MINENUMSIZE` the numbers 1, 2, 4 alone. Of a
-      number only its leading digits are read (`{$ALIGN 4X}`, `{$MINENUMSIZE
-      1X}` compile).
-    - one word: `APPTYPE` `CONSOLE` or `GUI`, `TEXTBLOCK` `NATIVE`, `CR`,
-      `LF` or `CRLF` (B.6.3).
-    - the word or nothing: `DENYPACKAGEUNIT`, `DESIGNONLY`, `RUNONLY`,
-      `VARPROPSETTER`, `DUPLICATEENABLE` take `ON`, `OFF`, nothing, or a
-      sign or text that is no word or number (`{$RUNONLY +}`); a word
-      or a number other than `ON` / `OFF` is E1030.
-    - a number: `CODEALIGN`, `IMAGEBASE`, `MAXSTACKSIZE`, `MINSTACKSIZE`,
-      `RESOURCERESERVE`, `OBJPRIORITY`, `MAXPAGESIZE`, `LINE`; a quoted text:
-      `DESCRIPTION`, `SOVERSION`, `SOPREFIX`, `SOSUFFIX`, `LIBVERSION`,
-      `LIBPREFIX`, `LIBSUFFIX`, `HPPEMIT` (the last three quote the word
-      found, `''` for none); an identifier: `EXTERNALSYM`, `NODEFINE`,
-      `NOINCLUDE`, `OBJTYPENAME` (E2003 for one not declared).
-    - anything, never an error: `EXTENSION`, `OLDOBJWARN`, `REGION`,
-      `ENDREGION`, `YD` (what follows `YD` is not read).
+  - ⚠️ *The arguments stand on the directive's first line* (dcc64 37.0,
+    2026-12-20; the directives of 1.3.6: dcc64 and dcc32 37.0, 2026-12-01).
+    What a later line of the same braces holds is no argument, and the
+    directive is judged by its first line alone: `{$DEFINE` NEWLINE `FOO}`
+    and `{$IFDEF` NEWLINE `BAR}` are E2173 (1.3.2), `{$IFOPT` NEWLINE `R-}`
+    is E1030 `'$IFOPT'`, `{$I` NEWLINE `q.inc}` E1030, `{$M 16384,` NEWLINE
+    `1048576}` E1030 `'$M'`, and `{$RANGECHECKS`, `{$APPTYPE`, `{$ALIGN`,
+    `{$IMAGEBASE`, `{$EXTERNALSYM`, `{$DESCRIPTION` and `{$TEXTBLOCK` with
+    their argument on the next line are each E1030 naming the directive;
+    `{$WARN}`, `{$WARNINGS}`, `{$HINTS}` and `{$MESSAGE}` the same (what
+    they quote and leave behind: 1.3.6). A group cut by a line break keeps
+    what its first line set: `{$R+` NEWLINE `,Q+}` sets R alone. A
+    directive with no argument is complete on its first line (`{$PUSHOPT`
+    NEWLINE `}`, `{$ELSE` NEWLINE `x}`, `{$ENDIF` NEWLINE `y}`). The
+    exceptions are the directives that read an EXPRESSION, which goes on
+    over the lines: `{$IF}` / `{$ELSEIF}` (`{$IF` NEWLINE `True}` is taken,
+    `{$IF True and` NEWLINE `False}` is not, `{$IF Defined(` NEWLINE
+    `MSWINDOWS)}` is; 1.3.8) and `{$SETPEFLAGS}` / `{$SETPEOPTFLAGS}`
+    (`{$SETPEFLAGS` NEWLINE `1}` compiles; dcc64 37.0, 2026-12-21).
+  - *Nothing is read after the last argument* (dcc64 37.0, 2026-12-20):
+    the text between a directive's last argument and its closing brace -
+    words, a comma and a further switch - is not read and is no error.
+    `{$RANGECHECKS ON junk}`, `{$APPTYPE CONSOLE junk}`, `{$ALIGN 4 junk}`,
+    `{$MINENUMSIZE 4 junk}`, `{$SCOPEDENUMS ON junk}`, `{$IMAGEBASE $400000
+    junk}`, `{$DESCRIPTION 'x' junk}`, `{$M+ junk}`, `{$TEXTBLOCK LF junk}`,
+    `{$INLINE AUTO junk}`, `{$DEBUGINFO 1 junk}`, `{$EXTERNALSYM X junk}`,
+    `{$HPPEMIT 'x' junk}`, `{$SETPEFLAGS 1 junk}`, `{$LIBSUFFIX 'x' junk}`,
+    `{$E dll junk}` and `{$UNDEF FOO junk}` compile, and `{$POINTERMATH
+    ON,R+}` leaves R as it was. The conditional directives' cases are
+    1.3.2's, `{$WARN}`'s and `{$MESSAGE}`'s 1.3.6's. A number is cut the
+    same way - only its leading digits are read (`{$ALIGN 4X}`,
+    `{$MINENUMSIZE 1X}` compile). Three exceptions:
+    - a switch group is read to its end: a comma with no blank goes on
+      (`{$R+,Q+}`), and what is no item there is E1030 (above); the unread
+      text begins at the first other character after an item (`{$R+ ,Q+}`,
+      `{$R+junk}`);
+    - `{$RTTI}` reads its whole text: `{$RTTI EXPLICIT FIELDS([]) junk}` is
+      `E1030 Invalid compiler directive: 'RTTI'` (19.2.1);
+    - a file name followed by a blank and more text is no name, and the
+      directive does nothing and reports nothing: `{$I q.inc junk}` includes
+      no file (1.3.3), and `{$I nosuch.inc junk}`, `{$L nosuch.obj junk}`
+      and `{$R nosuch.res junk}` - `{$INCLUDE}`, `{$LINK}` and `{$RESOURCE}`
+      alike - are no error, where `{$L nosuch.obj}` and `{$R nosuch.res}`
+      are `E1026 File not found`.
   - *A letter alone or with a blank.* `{$B}`, `{$E}` and `{$Z}` compile;
     every other letter alone is E1030 (`{$C}`: `'$C'`; `{$A}`, `{$D}`,
     `{$Y}` quote the closing brace too: `'$A}'`). With a blank after it a
@@ -871,14 +936,8 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
   | `E`, `F`, `K` | none | off |
   | `N` | none | on |
 
-  Long forms that take `ON` / `OFF` and move no letter: `DENYPACKAGEUNIT`,
-  `EXCESSPRECISION`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`,
-  `HIGHCHARUNICODE`, `HINTS`, `IMPLICITBUILD`, `INLINE`, `LEGACYIFEND`,
-  `OBJEXPORTALL`, `OLDTYPELAYOUT`, `POINTERMATH`, `REALCOMPATIBILITY`,
-  `SCOPEDENUMS`, `STRINGCHECKS`, `STRONGLINKTYPES`, `VARPROPSETTER`,
-  `WARNINGS`, `WEAKLINKRTTI`, `ZEROBASEDSTRINGS`. `DESIGNONLY` and `RUNONLY`
-  are `E2224 $DESIGNONLY and $RUNONLY only allowed in package unit`
-  elsewhere.
+  A long form outside this table moves no letter - the per-directive check
+  is under the table of the long directives, below.
 - ⚠️ *Where each switch is read.* A switch that changes a name or a type is
   read at one position of the construct it governs, not at its
   declaration's in general (dcc64 37.0, 2026-11-13):
@@ -898,14 +957,14 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
   before that token counts, one after it does not. A declaration-time
   switch (`$J`, `$P`) is part of what the declaration means, so a unit that
   uses it sees the state its declaration was read in, never its own.
-- ⚠️ *Every long form moves the letter `{$IFOPT}` reads*, the ones without a
-  letter of their own in the docs' table too: `{$TYPEINFO ON}` is `M+`,
+- ⚠️ *A long form of the letter table moves the letter `{$IFOPT}` reads*,
+  the ones without a letter of their own in the docs' table too:
+  `{$TYPEINFO ON}` is `M+`,
   `{$DEFINITIONINFO ON}` is `{$YD}` and reads as `Y+` (its `OFF` as `Y-`),
   `{$STACKCHECKS ON}` is `S+`. The forms with a digit or a letter: `{$D0}`
   is `D-`, `{$D1}` and `{$D2}` are `D+`, `{$YD}` is `Y+`; `{$A4}` is `A+`,
   `{$A1}` `A-`, `{$Z2}` `Z+`. A group goes on after `{$D1,R+}` (R+), but
-  not after `{$YD,R+}` - the R+ is dropped. `{$RUNONLY ON}` moves no letter
-  (dcc64 37.0, 2026-10-15).
+  not after `{$YD,R+}` - the R+ is dropped (dcc64 37.0, 2026-10-15).
 - ⚠️ *Option state is linear in preprocessing order and unit-local.* A
   switch set in an include holds after the include ends (`{$I x.inc}` with
   `{$R+}` inside, then `{$IFOPT R+}` in the includer: taken); a `{$PUSHOPT}`
@@ -930,23 +989,41 @@ Value           = ?the directive's own argument: ALIGN 8, MINENUMSIZE 4, APPTYPE
   `DCC_Alignment=4` `-$A4` - so a Release configuration takes the `{$IFOPT
   D-}` branches (dcc64 37.0 and msbuild, 2026-10-15).
 
-**Directive families** - the ones with no effect on the token stream are
+**The long directives** - every directive with a name, by family, with the
+argument each takes (dcc64 37.0, 2026-12-02; the rows that say so
+2026-12-20 and 2026-12-21). The ones with no effect on the token stream are
 still directives the compiler knows; a name it does not know is E1030 (the
-forms, above):
+forms, above). An argument of another class than the directive's is E1030
+naming the directive, and changes nothing; where the argument stands and
+what may follow it are the two rules of the forms. The classes:
 
-| Family | Directives | Effect |
+- *switch* - `ON` or `OFF`, in any case; a number, a quoted `'ON'`, a
+  sign, `AUTO` or nothing is E1030;
+- *optional switch* - `ON`, `OFF`, nothing, or a sign or text that is no
+  word or number (`{$RUNONLY +}`); a word or a number other than `ON` /
+  `OFF` is E1030;
+- *number*, *quoted text*, *identifier* (`E2003` for one not declared),
+  *one word* of those listed, *anything* (never an error).
+
+| Family | Directives, by argument | Effect |
 |---|---|---|
-| Switches | `{$X+}`/`{$X-}`, long `{$OPTIMIZATION ON}` | the option state of this section; saved and restored by `{$PUSHOPT}` / `{$POPOPT}` (1.3.4) |
-| Language switches with no letter | `{$SCOPEDENUMS}` (ch.02), `{$POINTERMATH}` (ch.04, ch.10), `{$ZEROBASEDSTRINGS}` (7.2.1: the index base and `Low` / `High` of `string`, `AnsiString`, `WideString`; read at the indexing expression; default OFF), `{$HIGHCHARUNICODE}`, `{$INLINE}`, `{$TEXTBLOCK NATIVE\|CR\|LF\|CRLF}` (B.6.3) | part of the option state |
-| Conditionals | `{$IFDEF}` `{$IF}` `{$IFOPT}` `{$ELSE(IF)}` `{$ENDIF}` `{$IFEND}` `{$DEFINE}` `{$UNDEF}`, `{$LEGACYIFEND}` | include/exclude token ranges (1.3.2, 1.3.7 - 1.3.9) |
-| Inclusion & linking | `{$I file}` / `{$INCLUDE}`, `{$L file.obj}` / `{$LINK}`, `{$R res}` / `{$RESOURCE}` | splice source / link object files / bind resources |
-| Warnings & messages | `{$WARN ident ON\|OFF\|ERROR\|DEFAULT}`, `{$WARNINGS ON\|OFF\|ERROR}`, `{$HINTS ON\|OFF}`, `{$MESSAGE HINT\|WARN\|ERROR\|FATAL 'txt'}` | diagnostics control (1.3.6) |
-| Packaging | `{$WEAKPACKAGEUNIT}`, `{$DENYPACKAGEUNIT}`, `{$IMPLICITBUILD}`, `{$DESIGNONLY}`, `{$RUNONLY}`, `{$LIBPREFIX}` / `{$LIBSUFFIX}` / `{$LIBVERSION}`, `{$DESCRIPTION}` | package/BPL behaviour |
-| C++Builder interop | `{$HPPEMIT}`, `{$EXTERNALSYM}`, `{$NODEFINE}`, `{$OBJTYPENAME}` | .hpp header generation only - safe to skip |
-| IDE-only | `{$REGION 'x'}` / `{$ENDREGION}` | code folding; no compile effect |
-| RTTI & layout | `{$RTTI}` (ch.19), `{$M}`, `{$METHODINFO}`, `{$ALIGN}`, `{$MINENUMSIZE}` | metadata & memory layout |
-| Output/binary | `{$APPTYPE CONSOLE\|GUI}`, `{$SETPEFLAGS}`, `{$SETPEOPTFLAGS}`, `{$SETPEOSVERSION}`, `{$SETPESUBSYSVERSION}`, `{$IMAGEBASE}`, `{$MINSTACKSIZE}` / `{$MAXSTACKSIZE}`, `{$SONAME}`/`{$SOPREFIX}`/`{$SOSUFFIX}`/`{$SOVERSION}` (Linux), `{$E ext}` / `{$EXTENSION}` | executable/library output shaping |
-| Codegen misc | `{$EXCESSPRECISION}` (x64 floats), `{$VARPROPSETTER}` (COM Variant setters), `{$STRONGLINKTYPES}`, `{$WEAKLINKRTTI}`, `{$OBJEXPORTALL}`, `{$NOINCLUDE}` | target-specific codegen |
+| Switches with a letter | *switch:* the long forms of the letter table; `DEBUGINFO` takes the numbers 0, 1 and 2 too, exactly (`{$DEBUGINFO 3}`, `{$DEBUGINFO 1X}` and `{$DEBUGINFO 01}` are E1030), `ALIGN` the numbers 1, 2, 4, 8, 16 too, decimal or hexadecimal (`{$ALIGN $10}`), `METHODINFO` reads as `M` (the letter table). *number:* `MINENUMSIZE`, 1, 2 or 4 alone | the option state of this section, each moving its letter (`{$X+}` / `{$X-}`, long `{$OPTIMIZATION ON}`); saved and restored by `{$PUSHOPT}` / `{$POPOPT}` (1.3.4) |
+| Language switches with no letter | *switch:* `SCOPEDENUMS` (ch.02), `POINTERMATH` (ch.04, ch.10), `ZEROBASEDSTRINGS` (7.2.1: the index base and `Low` / `High` of `string`, `AnsiString`, `WideString`; read at the indexing expression; default OFF), `HIGHCHARUNICODE`, `LEGACYIFEND` (1.3.2); `INLINE` takes `AUTO` too. *one word:* `TEXTBLOCK` `NATIVE`, `CR`, `LF` or `CRLF` (B.6.3) | part of the option state |
+| Conditionals | `{$IFDEF}` `{$IFNDEF}` `{$IF}` `{$IFOPT}` `{$ELSE}` `{$ELSEIF}` `{$ENDIF}` `{$IFEND}` `{$DEFINE}` `{$UNDEF}` - their forms: 1.3.2 | include/exclude token ranges (1.3.2, 1.3.7 - 1.3.9) |
+| Inclusion & linking | a file name (1.3.3): `{$I file}` / `{$INCLUDE}`, `{$L file.obj}` / `{$LINK}`, `{$R res}` / `{$RESOURCE}` | splice source / link object files / bind resources |
+| Warnings & messages | `{$WARN ident ON\|OFF\|ERROR\|DEFAULT}`, `{$WARNINGS ON\|OFF\|ERROR}`, `{$HINTS ON\|OFF}`, `{$MESSAGE HINT\|WARN\|ERROR\|FATAL 'txt'}` - their forms: 1.3.6 | diagnostics control (1.3.6) |
+| Packaging | *optional switch:* `WEAKPACKAGEUNIT` (2026-12-20), `DENYPACKAGEUNIT`, `DESIGNONLY`, `RUNONLY`. *switch:* `IMPLICITBUILD`. *quoted text:* `LIBPREFIX`, `LIBSUFFIX`, `LIBVERSION`, `DESCRIPTION` (an E1030 of `LIBPREFIX` and `LIBSUFFIX` quotes the word found, `''` for none) | package/BPL behaviour. `DESIGNONLY` and `RUNONLY` are `E2224 $DESIGNONLY and $RUNONLY only allowed in package unit` elsewhere; `{$WEAKPACKAGEUNIT ON}` in a program `P` is `E2221 $WEAKPACKAGEUNIT 'P' cannot have initialization or finalization code` (2026-12-21) |
+| C++Builder interop | *quoted text:* `HPPEMIT` (its E1030 quotes the word found, `''` for none). *identifier:* `EXTERNALSYM`, `NODEFINE`, `OBJTYPENAME` - of a name that is no type, `{$OBJTYPENAME P}` for the program `P`, `E2560 $OBJTYPENAME not allowed for 'P'; only global and non-alias type symbol` (2026-12-20) | .hpp header generation only - safe to skip |
+| IDE-only | *anything:* `REGION`, `ENDREGION` (`{$REGION 'x'}`) | code folding; no compile effect |
+| RTTI & layout | `{$RTTI}` (ch.19; its whole text is read), and of the first row `{$M}` / `TYPEINFO`, `METHODINFO`, `ALIGN`, `MINENUMSIZE` | metadata & memory layout |
+| Output/binary | *one word:* `APPTYPE` `CONSOLE` or `GUI`. *number:* `IMAGEBASE`, `MINSTACKSIZE`, `MAXSTACKSIZE`. *an integer constant expression* (2026-12-20): `SETPEFLAGS`, `SETPEOPTFLAGS` - `{$SETPEFLAGS K + 1}` with a constant `K` compiles, `{$SETPEFLAGS Zork}` is `E2003`, `{$SETPEFLAGS}` `E2003 Undeclared identifier: '}'`, `{$SETPEFLAGS 'a'}` and `{$SETPEFLAGS 1.5}` `E2013 Type of expression must be INTEGER`. *anything but nothing* (2026-12-21): `SETPEOSVERSION`, `SETPESUBSYSVERSION` - `6.0`, `6`, a word and a quoted text compile, none is E1030. *quoted text:* `SOPREFIX`, `SOSUFFIX`, `SOVERSION`, and `SONAME`, which on Windows is `W1002 Symbol 'SONAME' is specific to a platform` whatever follows it (2026-12-20). *anything:* `{$E ext}` / `EXTENSION` | executable/library output shaping (the `SO` four: Linux) |
+| Codegen misc | *switch:* `EXCESSPRECISION` (x64 floats), `STRONGLINKTYPES`, `WEAKLINKRTTI`, `OBJEXPORTALL`. *optional switch:* `VARPROPSETTER` (COM Variant setters). *identifier:* `NOINCLUDE` | target-specific codegen |
+| Others the compiler accepts | *switch:* `AUTOBOX`, `COMPATIBLELITERALS`, `DYNAMICBASE`, `EXTENDEDCOMPATIBILITY`, `FINITEFLOAT`, `HIGHENTROPYVA`, `LARGEADDRESSAWARE`, `NATIVE_CPP_INTERFACES`, `NXCOMPAT`, `OLDTYPELAYOUT`, `REALCOMPATIBILITY`, `STRINGCHECKS`, `TSAWARE`, `ALLOWBIND`, `ALLOWISOLATION`, and `UNSAFECODE` (W1002 beside it, any form). *optional switch:* `DUPLICATEENABLE`. *number:* `CODEALIGN`, `RESOURCERESERVE`, `OBJPRIORITY`, `MAXPAGESIZE`, `LINE`. *anything:* `OLDOBJWARN`, `YD` (what follows `YD` is not read) | no rule in this reference |
+
+Only the first row's directives move a letter `{$IFOPT}` reads: each
+*switch* and *optional switch* directive of the other rows, `ON` and `OFF`,
+leaves all 26 letters as they were (`HINTS` and `WARNINGS` too; dcc64 37.0,
+2026-12-21).
 
 ### 1.3.2 Conditional compilation
 
@@ -969,12 +1046,10 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
             | "{$IFOPT" SwitchLetter ( "+" | "-" ) "}"      (* test a switch state *)
             | "{$ELSE}" | "{$ENDIF}" | "{$IFEND}"
             | "{$DEFINE" Ident "}" | "{$UNDEF" Ident "}" ;
-(* Both spellings of B.2.2, names case-insensitive (1.3.1). Before the
-   closing brace each directive takes text that is not read: after the
-   Ident, after the SwitchLetter's sign, after the first complete ConstExpr,
-   after ELSE, ENDIF and IFEND (notes below). In the ConstExpr, Defined "(" Ident ")" tests a
-   conditional symbol (1.3.7) and Declared "(" Designator ")" a declaration
-   (1.3.9). *)
+(* Both spellings of B.2.2, names case-insensitive (1.3.1). Text between
+   the last argument and the closing brace is not read (1.3.1; notes
+   below). In the ConstExpr, Defined "(" Ident ")" tests a conditional
+   symbol (1.3.7) and Declared "(" Designator ")" a declaration (1.3.9). *)
 ```
 
 **Example**
@@ -1007,7 +1082,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   blank before the sign, a digit the letter table does not give (below) and
   a missing sign are each `E1030 Invalid
   compiler directive: '$IFOPT'` (dcc64 37.0, 2026-11-29). What follows the
-  sign is not read, as after the symbol of `{$IFDEF}`: `{$IFOPT R-,Q+}` and
+  sign is not read (1.3.1): `{$IFOPT R-,Q+}` and
   `{$IFOPT R-xyz}` test `R-` alone, and `{$IFOPT R+,Q-}` is no error - not
   a group (dcc64 37.0, 2026-12-01 and 2026-12-02, probes `ifopt-group`,
   `ifopt-trailing`). The digits of the letter table compile in place of the
@@ -1033,17 +1108,15 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
   is on and was not set by `{$Y+}` / `{$REFERENCEINFO ON}`: at the start and
   under `{$YD}` / `{$DEFINITIONINFO ON}` it is taken, under `{$Y+}` it is
   not (dcc32 / dcc64 37.0, 2026-12-11, the full matrix of every form under
-  every value; the earlier probe `ifopt-digit-forms` of 2026-12-02 read its
-  own branches wrongly).
-- *Text that is not read* (dcc 35.0 and 37.0):
-  - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}` read the **leading
-    identifier** of their argument and nothing after it: `{$ifdef CPU386)}`
-    tests `CPU386`, `{$DEFINE FOO BAR}` defines only `FOO`, `{$UNDEF FOO)}`
-    undefines `FOO`.
-  - `{$IFOPT}` reads its letter and sign and nothing after them (above).
-  - `{$IF}` and `{$ELSEIF}` read the first complete expression (1.3.8).
-  - Text after `{$ELSE`, `{$ENDIF` and `{$IFEND` is a comment: `{$ENDIF
-    OTHERCPU}`, `{$ELSE !CPUX86}`.
+  every value).
+- *What the last argument is* - the text after it is not read (1.3.1; dcc
+  35.0 and 37.0): of `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` and `{$UNDEF}`
+  the **leading identifier** (`{$ifdef CPU386)}` tests `CPU386`, `{$DEFINE
+  FOO BAR}` defines only `FOO`, `{$UNDEF FOO)}` undefines `FOO`); of
+  `{$IFOPT}` its letter and sign (above); of `{$IF}` and `{$ELSEIF}` the
+  first complete expression (1.3.8). `{$ELSE}`, `{$ENDIF}` and `{$IFEND}`
+  have none, so their text is a comment: `{$ENDIF OTHERCPU}`, `{$ELSE
+  !CPUX86}`.
 - ⚠️ *The closers and `{$LEGACYIFEND}`* (dcc64 37.0, 2026-11-13). In the
   default mode `{$ENDIF}` and `{$IFEND}` are interchangeable both ways:
   either closes an `{$IF}`, and `{$IFDEF}` / `{$IFNDEF}` closed by `{$IFEND}`
@@ -1084,6 +1157,7 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     reports nothing; `{$IFDEF}` with no symbol is E2173. Every other
     directive, known or unknown, is not read: a skipped `{$FOOBAR}`, `{$I
     nosuch.inc}`, `{$MESSAGE FATAL 'x'}` or `{$DEFINE}` reports nothing.
+    The text behind a module's final `end.` is read this way too (1.1.1).
 - *Errors of the structure* (dcc64 37.0, 2026-11-29):
   - a conditional still open at the end of the unit, or of an include:
     `E2280 Unterminated conditional directive`, fatal, reported at the
@@ -1096,7 +1170,9 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     crosses an include's boundary, in either direction (1.3.3);
   - `{$ELSE}`, `{$ELSEIF}`, `{$ENDIF}` or `{$IFEND}` with no conditional
     open: `E1030 Invalid compiler directive: '$ELSE'` (`'$ELSEIF'`,
-    `'$ENDIF'`, `'$IFEND'`);
+    `'$ENDIF'`, `'$IFEND'`). An `{$ELSEIF}`'s expression is judged first:
+    `{$ELSEIF 1}` with none open is `E2012` alone, `{$ELSEIF True}` the
+    E1030 (dcc64 37.0, 2026-12-20);
   - `{$ELSEIF}` after the `{$ELSE}` of its chain: `E2029 $IFEND expected but
     $ELSEIF found` for an `{$IFDEF}`, `{$IFNDEF}` or `{$IFOPT}` chain,
     `E2029 $ENDIF expected but $ELSEIF found` for an `{$IF}` chain - one
@@ -1105,9 +1181,10 @@ CondCompile = "{$IFDEF" Ident "}"  | "{$IFNDEF" Ident "}"
     `{$LEGACYIFEND ON}` both say `$IFEND`. A second `{$ELSE}` is accepted
     (dcc64 37.0, 2026-12-01 and 2026-12-02, probes `elseif-after-else-if`,
     `elseif-after-else-ifdef`);
-  - `{$IFDEF}`, `{$DEFINE}` or `{$UNDEF}` with no symbol: `E2173 Missing or
-    invalid conditional symbol in '$IFDEF' directive` (`'$DEFINE'`,
-    `'$UNDEF'`);
+  - `{$IFDEF}`, `{$IFNDEF}`, `{$DEFINE}` or `{$UNDEF}` with no symbol on
+    its first line (1.3.1): `E2173 Missing or invalid conditional symbol in
+    '$IFDEF' directive` (`'$IFNDEF'`, `'$DEFINE'`, `'$UNDEF'`; dcc64 37.0,
+    2026-12-21 for `{$IFNDEF}`);
   - the 33rd conditional nested in 32 open ones, of any kind and in live or
     skipped text: `E2279 Too many nested conditional directives`;
   - a directive's name ends at a blank or at a character no name holds:
@@ -1208,7 +1285,7 @@ a stack.
 
 ```ebnf
 PushOptDirective = "{$PUSHOPT}" ;
-PopOptDirective  = "{$POPOPT}" ;      (* text after either word is not read *)
+PopOptDirective  = "{$POPOPT}" ;      (* text after either word is not read, 1.3.1 *)
 ```
 
 **Example**
@@ -1244,11 +1321,10 @@ PopOptDirective  = "{$POPOPT}" ;      (* text after either word is not read *)
   naming the line of the innermost one - an include file that pushed more
   than it popped gets a row of its own at its end, though its includer may
   pop right after, and the unit a row naming the line of the directive
-  wherever it is written (in the include: that file's line number). A
-  `{$PUSHOPT}` after the final `end.` is not read, and neither is a
-  `{$POPOPT}` there: `{$PUSHOPT} begin end.` then `{$POPOPT}` is W1079
-  (1.1.1). The row stands one line past the file's last line (two past, for
-  the unit's main file), and the setting is the one in effect at the file's
+  wherever it is written (in the include: that file's line number).
+  Neither directive is read behind the final `end.` (1.1.1). The row
+  stands one line past the file's last line (two past, for the unit's main
+  file), and the setting is the one in effect at the file's
   end, of the directives that are read: `{$WARN MISSING_POPOPT OFF}`
   anywhere before the final `.` silences, the same directive after it does
   not, `ERROR` makes it `E1079`. No W1079 after a `{$MESSAGE FATAL}`
@@ -1337,7 +1413,8 @@ them goes through.
 WarnDirective     = "{$WARN" WarnId ( "ON" | "OFF" | "ERROR" | "DEFAULT" ) "}" ;
 WarningsDirective = "{$WARNINGS" ( "ON" | "OFF" | "ERROR" ) "}" ;
 HintsDirective    = "{$HINTS" ( "ON" | "OFF" ) "}" ;
-MessageDirective  = "{$MESSAGE" [ "HINT" | "WARN" | "ERROR" | "FATAL" ] StringLiteral "}" ;
+MessageDirective  = "{$MESSAGE" [ "HINT" | "WARN" | "ERROR" | "FATAL" ] QuotedString "}" ;
+                    (* one quoted string of B.6.1 - no "#n" or "^X" element, notes *)
 WarnId            = ?a warning identifier of Appendix C: SYMBOL_DEPRECATED, ...? ;
 ```
 
@@ -1376,16 +1453,15 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   which switches the hints OFF when it is refused: after `{$HINTS}`,
   `{$HINTS ERROR}`, `{$HINTS +}`, `{$HINTS DEFAULT}` or `{$HINTS MAYBE}` a
   `{$MESSAGE 'h'}` prints nothing and an unused variable gives no H2164
-  (`{$HINTS ON}` brings them back; `{$HINTS ON junk}` is `{$HINTS ON}`), while a refused `{$WARNINGS}` leaves the warnings and a
-  refused `{$WARN}` its identifier as they were (dcc64 and dcc32 37.0,
-  2026-12-01). Text after the state
-  word is ignored, a comma included: `{$WARN A OFF,B OFF}` switches A alone,
+  (`{$HINTS ON}` brings them back), while a refused `{$WARNINGS}` leaves
+  the warnings and a refused `{$WARN}` its identifier as they were (dcc64
+  and dcc32 37.0, 2026-12-01). Text after the state word is not read
+  (1.3.1), a comma included: `{$WARN A OFF,B OFF}` switches A alone,
   `{$HINTS OFF,WARNINGS OFF}` the hints alone, `{$WARNINGS OFF junk}` is
-  `{$WARNINGS OFF}`.
-- ⚠️ *The argument ends with the directive's first line* (dcc64 and dcc32
-  37.0, 2026-12-01): the identifier, the state word, the kind word and the
-  text are read on the line the directive begins on, and what a later line
-  of the same braces holds is not read. `{$WARN` NEWLINE `SYMBOL_DEPRECATED
+  `{$WARNINGS OFF}` and `{$HINTS ON junk}` `{$HINTS ON}`.
+- ⚠️ *The first-line rule (1.3.1) here* (dcc64 and dcc32 37.0, 2026-12-01):
+  the identifier, the state word, the kind word and the text are read on
+  the line the directive begins on. `{$WARN` NEWLINE `SYMBOL_DEPRECATED
   OFF}` is E1030 `''` and `{$WARN SYMBOL_DEPRECATED` NEWLINE `OFF}` E1030
   `'WARN'`, the warning still reported; `{$WARNINGS` NEWLINE `OFF}` is E1030
   `'WARNINGS'`; `{$HINTS` NEWLINE `OFF}` and `{$HINTS` NEWLINE `ON}` are
@@ -1402,9 +1478,7 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   start on; the ones off by default are listed in C.1 ("Defaults") - W1047
   is reported only after `{$WARN UNSAFE_CODE ON}` or `-W+UNSAFE_CODE`.
 - *Scope: the unit, linearly* - the three states are part of the option
-  state of 1.3.1 and are scoped as it is: a directive holds from where it
-  is written to the end of the unit, an include's in the includer after
-  it, and no unit's state reaches another - `{$WARN SYMBOL_DEPRECATED
+  state of 1.3.1 and are scoped as it is: `{$WARN SYMBOL_DEPRECATED
   OFF}{$HINTS OFF}` at the top of the program file, before or after its
   `uses`, silence the program file's own messages only, and after a unit
   ending in `{$WARNINGS OFF}{$HINTS OFF}` the next unit compiled reports.
@@ -1461,48 +1535,51 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   The row stands where it would without this - at the name, or at the
   token after the right operand - on that token's line.
 
-  What the construct is, per message, with the line each is reported at:
+  What the construct is, per message. A message about a construct is
+  REPORTED at the token after the construct as well - that default is
+  C.1's, and Appendix C's items give a position only where it is another
+  one. So the *Reported at* column is filled where the position is not
+  that token, and a `-` stands for the default:
 
   | Message | Reported at | State read at |
   |---|---|---|
   | W1000 - W1003 (deprecated, library, platform, experimental symbol; the rule of the use is 2.5.3) | the name | the token AFTER the name: `{OFF} Old {ON};` and `{OFF}Old2{ON}(1)` warn, `Old {OFF}; {ON}`, `Old2{OFF}(1){ON}`, `X := Old {OFF} + 1 {ON}` and `V: TOld; {ON}` do not. A member named after a `.` on a VALUE - an instance, a record, a pointer (dereferenced or not), a class reference, an interface, a call's result, a cast, an indexed element: `C.M`, `R.F`, `P^.F`, `CR.CM`, `MakeC.M`, `TC(G).M`, `Arr[0].M`, a field, a method, a class variable, a constant, a helper's method alike - is read AT its own name: `C . {OFF} V {ON} ;` is silent, `C . V {OFF} ; {ON}` and `C . VF {OFF} + {ON} 1` warn. A member named through a type or a unit (`TC.CM`, `TC.OldCreate`, `TR.S`, `U.OldP`, `U.TQ.CV`) and a bare name - inside a `with` too - at the token after. Before a `<`: above |
   | the same four, for a dispatched call's second message and a property's virtual accessor (2.5.3) | the `end` closing the routine | the token after that `end`: `C.V; {OFF} end {ON};` reports, `C.V; end {OFF};` does not, and an `{OFF} C.V; {ON}` around the call does not silence it |
   | the same four, for a class's method bound to an interface's (2.5.3) | the class's line, and the token ending the type section - for a class nested in a class or a record, at any depth, the OUTERMOST section (the token after the outer type's `;`, or after the last type declared beside it). A generic class, a class nested in a generic type and a generic class nested in a plain one: the class's line alone | that token, for both - of the outermost section for a nested class, and for the single row of a generic one |
-  | the same four, for a class operator an expression applies and for a conversion operator (2.5.3) | the token AFTER the expression: an operator's after its right operand (a conversion of one of its operands there too), an assignment's value's, an argument's, a condition's; a cast's and `Inc` / `Dec` / `Round` / `Trunc`'s after the `)` | that token: `A {OFF} + {ON} B;` and `A + {OFF} B {ON};` warn, `A + B {OFF}; {ON}` does not; `{OFF} A := {ON} 5;` warns, `A := 5 {OFF}; {ON}` does not. An operator before `>`, or before `<` after a name: one token further, above (`A + B > {OFF} A {ON} then` and `A + B < A {OFF} then {ON}` are silent) |
-  | the same four, for the methods a `for ... in` loop calls (2.5.3) | the token after the collection - the `do`; a virtual one once more at the `end` closing the routine | that token: `for I in {OFF} C {ON} do` warns, `for I in C {OFF} do {ON}` does not |
+  | the same four, for a class operator an expression applies and for a conversion operator (2.5.3) | - | the token AFTER the expression - an operator's after its right operand (a conversion of one of its operands there too), an assignment's value's, an argument's, a condition's; a cast's and `Inc` / `Dec` / `Round` / `Trunc`'s after the `)`: `A {OFF} + {ON} B;` and `A + {OFF} B {ON};` warn, `A + B {OFF}; {ON}` does not; `{OFF} A := {ON} 5;` warns, `A := 5 {OFF}; {ON}` does not. An operator before `>`, or before `<` after a name: one token further, above (`A + B > {OFF} A {ON} then` and `A + B < A {OFF} then {ON}` are silent) |
+  | the same four, for the methods a `for ... in` loop calls (2.5.3) | -; a virtual one once more at the `end` closing the routine | the token after the collection - the `do`: `for I in {OFF} C {ON} do` warns, `for I in C {OFF} do {ON}` does not |
   | the same four, for a name in a `{$IF}` / `{$ELSEIF}` expression (2.5.3) | the name, inside the directive | the directive: `{OFF}` on the line above silences it, `{$IF OldK = 5} {OFF}` does not |
-  | the same four, for an abstract method of a class constructed (2.5.3) | the token after the call, before the method's W1020 | that token: `TA.Create {OFF}; {ON}` is silent, `TA {OFF} .Create {ON};` warns |
-  | W1004 - W1007 (a `uses` entry of a unit with a hint directive, 1.2.1) | the token after the unit's name | the unit's name: `{OFF} U {ON},` is silent, `U {OFF}, {ON}` reports |
+  | the same four, for an abstract method of a class constructed (2.5.3) | - (before the method's W1020) | the token after the call: `TA.Create {OFF}; {ON}` is silent, `TA {OFF} .Create {ON};` warns |
+  | W1004 - W1007 (a `uses` entry of a unit with a hint directive, 1.2.1) | - (the token after the unit's name) | the unit's name: `{OFF} U {ON},` is silent, `U {OFF}, {ON}` reports |
   | W1010 (a method hiding a virtual one, 12.2.3) | the method's name | the first token after the heading's `;` that is not `reintroduce`, `overload`, `virtual`, `dynamic`, `override`, `message`: `V5; {OFF} inline; {ON}` and `V; virtual; {OFF} abstract; {ON}` are silent, `V1; {OFF} virtual; {ON}` warns |
   | H2365, H2269 (an override's letter case, its visibility, 12.2.1) | the method's name; H2269 at the token after the binding directives when H2365 is said of the method too | the same token: `override; {OFF} final; {ON}` is silent, `{OFF} override {ON};` hints |
   | W1009 (a property hiding an inherited member, 13.1.1) | the `:` before the property's type | there: `property M3 {OFF} : {ON} Integer` is silent |
   | W1055 (`published` without RTTI, 13.2.1) | the first `published` of the class | AT that word: `public A: Integer; {OFF} published {ON} F: TObject` is silent, `published {OFF} F {ON}` warns - after a member, a visibility word (an empty section too), the heritage's `)`, an attribute. Only when the word stands directly after `class` is it the token after the word (`class published {OFF} F {ON}` is silent, `class {OFF} published {ON} F` warns; an empty section's `end`, a `public` that follows) |
-  | W1020 (constructing a class with an abstract method, 12.2.4) | the token after the call | that token: `TA.Create {OFF}; {ON}` is silent |
+  | W1020 (constructing a class with an abstract method, 12.2.4) | - | the token after the call: `TA.Create {OFF}; {ON}` is silent |
   | H2509 (a type parameter named like a container's, 16.2.1) | the inner type parameter | there |
   | W1029 (duplicate constructor, 11.3.1) | the line after the one the file ends on | the unit's final `.`: `end {OFF} . {ON}` and `end {OFF} .` are silent, `{OFF} end {ON} .` reports - with an initialization part too. A directive after the `.` is not read: `end . {OFF}` reports, `{OFF} end . {ON}` is silent |
-  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | the token after the operator's right operand | the token after the right operand - the `;`, the `)`, the next operator (`J := I + C {OFF} + {ON} 1` is silent; `=`, `>=`, `<=`, `<>`, `in`, `of`, `do`, `,`, `]` alike): `I + {ON} C` warns, `I > C {ON} then` warns, `I > C then {ON}` does not. A sum before `>`, or before `<` after a name, answers one token further, above: `I + C {ON} > 0` and `I + C > {ON} 0` warn, `I + C > 0 {ON} then` does not |
-  | W1012, W1013, W1018, W1071, W1072 (a constant outside its target, a literal 0 for a pointer, a case label, a value its target does not hold; 2.6.2, 10.1.2, 5.3.2, 2.6.3) | the token AFTER the constant or the value - the `;`, `,`, `)`, `:` or `do` that follows it | that token: `{OFF} I := 3000000000 {ON};` and `I := {OFF} 3000000000 {ON};` warn, `I := 3000000000 {OFF}; {ON}` does not; `P := 0 {OFF}; {ON}` does not; `if B > 255 {OFF} then {ON}` does not |
-  | W1057, W1058 (an implicit string cast, 7.3.2), W1014, W1061, W1062, W1063, W1064 (a constant truncated or narrowed, 7.1.3, 2.2.3) | the token AFTER the converted expression - the source of an assignment, an argument, an element - so the line of the `;`, `,` or `)` that follows it; for the operands of `+` or a comparison (4.7) the token after the RIGHT operand, for both | that token: `{OFF} U := A {ON};` and `U := {OFF} A {ON};` warn, `U := A {OFF}; {ON}` does not; `P(A {OFF}, {ON} A2)` does not; `U := A {OFF} + {ON} U2;` warns, `U := A + U2 {OFF}; {ON}` does not; `if A = U {OFF} then {ON}` does not. A `+` before `>`, or before `<` after a name, answers one token further, above: `if A + U {ON} > U2` and `if A + U > {ON} U2` warn, `if A + U > U2 {ON} then` does not (dcc64 and dcc32 37.0, 2026-12-01) |
-  | W1059, W1060, W1044 (a string cast, 4.10) | the token after the cast's `)` | that token: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not |
-  | W1050 (a WideChar in a set expression, 2.4.1) | the token after the right operand of `in`; a set type's after the type | that token: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not |
+  | W1024 / W1073, W1023, W1021 / W1022 (combining, comparing signed and unsigned, a comparison a constant decides; 4.2.1, 4.5) | - | the token after the right operand - the `;`, the `)`, the next operator (`J := I + C {OFF} + {ON} 1` is silent; `=`, `>=`, `<=`, `<>`, `in`, `of`, `do`, `,`, `]` alike): `I + {ON} C` warns, `I > C {ON} then` warns, `I > C then {ON}` does not. A sum before `>`, or before `<` after a name, answers one token further, above: `I + C {ON} > 0` and `I + C > {ON} 0` warn, `I + C > 0 {ON} then` does not |
+  | W1012, W1013, W1018, W1071, W1072 (a constant outside its target, a literal 0 for a pointer, a case label, a value its target does not hold; 2.6.2, 10.1.2, 5.3.2, 2.6.3) | - | the token AFTER the constant or the value - the `;`, `,`, `)`, `:` or `do` that follows it: `{OFF} I := 3000000000 {ON};` and `I := {OFF} 3000000000 {ON};` warn, `I := 3000000000 {OFF}; {ON}` does not; `P := 0 {OFF}; {ON}` does not; `if B > 255 {OFF} then {ON}` does not |
+  | W1057, W1058 (an implicit string cast, 7.3.2), W1014, W1061, W1062, W1063, W1064 (a constant truncated or narrowed, 7.1.3, 2.2.3) | - | the token AFTER the converted expression - the source of an assignment, an argument, an element - so the line of the `;`, `,` or `)` that follows it; for the operands of `+` or a comparison (4.7) the token after the RIGHT operand, for both: `{OFF} U := A {ON};` and `U := {OFF} A {ON};` warn, `U := A {OFF}; {ON}` does not; `P(A {OFF}, {ON} A2)` does not; `U := A {OFF} + {ON} U2;` warns, `U := A + U2 {OFF}; {ON}` does not; `if A = U {OFF} then {ON}` does not. A `+` before `>`, or before `<` after a name, answers one token further, above: `if A + U {ON} > U2` and `if A + U > {ON} U2` warn, `if A + U > U2 {ON} then` does not (dcc64 and dcc32 37.0, 2026-12-01) |
+  | W1059, W1060, W1044 (a string cast, 4.10) | - | the token after the cast's `)`: `string(A {OFF} ) {ON};` warns, `string(A) {OFF}; {ON}` does not |
+  | W1050 (a WideChar in a set expression, 2.4.1) | - | the token after the right operand of `in`; a set type's after the type: `C in ['a' {OFF} ] {ON} then` warns, `C in ['a'] {OFF} then {ON}` does not |
   | W1068 (a string's element written, 7.2.1) | the token after `:=` | that token: `U[1] {OFF} := {ON} 'a'` warns, `U[1] := {OFF} 'a' {ON};` does not, `U[1] := 'a' {OFF}; {ON}` warns |
   | W1074 (unknown custom attribute) | the attribute | the attribute's own name token: `{OFF} [ {ON} Zork]` warns, `[ {OFF} Zork {ON}]` does not; an expression's first token (`[ {OFF} 1 {ON} + 2]` and `[ {OFF} Zork {ON} + 1]` do not warn, `[1 {OFF} + {ON} 2]` and `[1 + 2 {OFF} ] {ON}` do); past a target word, the token after its `:` (`[ {OFF} assembly {ON} : Zork]` and `[assembly {OFF} : {ON} Zork]` warn, `[assembly: {OFF} Zork {ON} ]` does not) |
   | W1035, W1036, W1037 (return value undefined, variable not initialized, `for` counter after its loop), H2077 (value never used) - the flow analysis of a body, 5.8 | W1035 at the first place Result is found unassigned (5.8.5): an `Exit`, a read, or the token after the function's own `end`; W1036 / W1037 at the line the reading statement begins on (a `case` at its selector, `Exit(V)` at the argument) - or at the routine's `end` line for the second reading of a complete `case` (5.8.2); H2077 at the line the store begins on | the token after the final `end` of the OUTERMOST routine, as H2164: `{$HINTS OFF}` around the assignment alone changes nothing, `{OFF} end; {ON}` silences, `{OFF} end {ON};` does not, and a nested routine's rows answer at the outer routine's end |
   | H2164 (variable never used, 3.3.3) | the variable's name; an inline variable's at the token ending its body | the token after the final `end` of the OUTERMOST routine: a nested routine's and an anonymous method's rows answer there too (`end {OFF} ; {ON}` after the nested routine alone does not silence its rows, after the outer one silences both); a unit's or program's own variables and its initialization / finalization parts at its closing `end`, a unit with no such part at the `.` after it (`{OFF} end {ON} .` reports for that unit and is silent for a program) |
   | H2219 (private symbol never used, 11.2.2) | the member's name | twice: at the NAME token (`{OFF} F6 {ON} : Integer` and `procedure {OFF} M1 {ON};` are silent; off around the type or the word `procedure` alone is not), and at the unit's final `.` - `end {OFF} .` silences all of them, `{OFF} end {ON} .` none |
-  | W1019 (a unit's variable as a `for` counter, 5.5.1) | the token after the counter - the `:=` or `in` | there: `for G {OFF} := {ON} 1 to 3` is silent |
-  | W1015 (a `for` counter for a `var` parameter, 5.5.1) | the token after the argument - the `,` or `)` | there, per argument: `P2(I {OFF} , {ON} J)` reports J alone |
-  | H2135 (a loop that runs zero times): the `for` (5.5.1) | the `do` | there: `for I := 1 to 0 {OFF} do {ON}` is silent |
+  | W1019 (a unit's variable as a `for` counter, 5.5.1) | - | the token after the counter - the `:=` or `in`: `for G {OFF} := {ON} 1 to 3` is silent |
+  | W1015 (a `for` counter for a `var` parameter, 5.5.1) | - | the token after the argument - the `,` or `)`, per argument: `P2(I {OFF} , {ON} J)` reports J alone |
+  | H2135 (a loop that runs zero times): the `for` (5.5.1) | - | the `do`: `for I := 1 to 0 {OFF} do {ON}` is silent |
   | H2135: the `while` (5.5.3) | the `while` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows |
-  | H2243, H2244 (`Initialize` / `Finalize` with nothing to do, 20.3.4) | the token after the call's `)` | there: `Finalize(I) {OFF} ; {ON}` is silent |
+  | H2243, H2244 (`Initialize` / `Finalize` with nothing to do, 20.3.4) | - | the token after the call's `)`: `Finalize(I) {OFF} ; {ON}` is silent |
   | H2443, H2445 (a call of an inline routine that is not expanded, 6.4.1) | H2443 on the line of the call's statement - its first, but for the first statement of a list and the statement a `with` takes (6.4.1) -, H2445 on the line of the calling routine's final `end`, or on the statement's line for a call under a short-circuit `and` / `or` | the token after the final `end` of the OUTERMOST routine, as the flow analysis's rows - and `{$INLINE OFF}` is read at that same token |
-  | W1075 (an array property over an inherited one, 13.1.4) | the token after the property's declaration | there: `default; {OFF} end {ON};` is silent |
-  | W1076, W1077, W1048 (pointer / whole-number casts, 4.10) | the token after the cast | there |
+  | W1075 (an array property over an inherited one, 13.1.4) | - | the token after the property's declaration: `default; {OFF} end {ON};` is silent |
+  | W1076, W1077, W1048 (pointer / whole-number casts, 4.10) | - | the token after the cast |
   | W1046 (a variant record, 9.1.3) | the `case` | that token |
   | W1079 (a `{$PUSHOPT}` left open, 1.3.4) | past the file's last line | the state at the file's end, of the directives read: the unit's at its final `.` (`end {OFF} . {ON}` is silent) |
   | W1011, W1078, W1079, `{$MESSAGE}` | the text, the directive, the end of the unit | there, with every directive before it applied - a directive that IS the text after the final `end.` is not read (1.1.1): `{$WARN GARBAGE ERROR} end.` then `{$WARN GARBAGE OFF} text` is E1011, `end.` then `{$WARNINGS OFF}` and `text` W1011. A W1078 that restores its includer's snapshot (1.3.4): the state before the restore |
 
-  Appendix C gives the position in the items that have one.
 - *A row printed twice is one message unless each copy counts something.*
   dcc prints some rows - the same file, line, number and text - more than
   once. Where each copy stands for a thing of its own - another place, or
@@ -1532,10 +1609,26 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     F1 and nothing for F2 - its other rows are still said (`E1036`, then
     W1035 and H2164 of the same function), and every body after it is
     silent: the nested routines after a nested one, the routine around
-    it, the unit's variables.
-  - *No anonymous method literal's conversion* (17.2.1): its `E2010
-    Incompatible types: '<target>' and 'Procedure'` is said only while no
-    error is counted (dcc64 / dcc32 37.0, 2026-12-15).
+    it, the unit's variables. One ERROR is of this kind: `E2126 Cannot
+    BREAK, CONTINUE or EXIT out of a FINALLY clause` (18.2.1) is found as
+    a body's code is made, so two of one body are both said and the E2126
+    of a body that ends after the first error is not - `procedure A1`
+    and `procedure A2`, each with a `finally Exit; end`, are one E2126,
+    A1's; the errors found where the text is read (E2097, E2145, E2074,
+    E2081) are said in every body (dcc64 37.0, 2026-12-20).
+  - *No anonymous method literal's conversion, and no capture error*: the
+    literal's `E2010 Incompatible types: '<target>' and 'Procedure'`
+    (17.2.1) is said only while no error is counted (dcc64 / dcc32 37.0,
+    2026-12-15), and so is `E2555 Cannot capture symbol` (17.3.1) - which
+    is an error itself, so a compile says one: of two literals of one body
+    that capture a `var` parameter the first is reported, after an `E2003`
+    above it none, and an `E2003` behind it in the same body is still said
+    (dcc64 37.0, 2026-12-20 and 2026-12-21, for a parameter passed by
+    reference). E2555 is no routine-end message, but for the captures
+    that write no refused name - a nested routine used as a value, an
+    implicit `Self` - which 17.3.1 places at the top-level routine's
+    `end`: there an `E2003` later in the same body silences it too (`P :=
+    Inner; Zork;` is the E2003 alone; dcc64 37.0, 2026-12-21).
   - *No message of a pass at the end of a section or of the unit*: the
     second W1008 (14.2.1, said where the type section ends) and W1029
     (11.3.1, said at the unit's end) are not said once an error is
@@ -1544,48 +1637,71 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
     W1012, W1015, W1019, W1023, the first W1008 (at the class), the `for`
     half of H2135, H2243, `{$MESSAGE}`; and so does H2219 (decided where
     names are bound, 11.2.2).
-  - *A message beside the last one is not said.* A message of the kind
+  - ⚠️ *A message beside the last one is not said* - the rule of 10
+    columns, one rule for every kind of message. A message of the kind
     (error, warning, hint) of the message said last, on its line and at
-    most 10 columns from it, is dropped: with W1000 raised `Old; Old;` is
-    one `E1000`, and two when the second `Old` stands 11 columns after the
-    first; `A := U1; A := 'x';` is `E2003` alone; after an error anywhere
-    above `B:=I<C; B:=I<C;` is one W1023, where a compile with no error
-    says two. A message of another kind between the two brings the second
-    back (`E1023`, W1000, `E1023` on one line are three rows). The column
-    is the compiler's own for the message - mostly the token its state is
-    read at (the table above): W1000 at the name's first character,
-    W1023 at the `;` after the comparison (`B:=I<C;` + 9 spaces + `Old1;`
-    is W1023 alone, with 10 spaces both rows - the W1000 stands 10, then
-    11 columns past the `;`). Not every message has such a column: W1009
-    and W1010 of one `type` section are one message however far apart
-    their text stands (a W1010 after a W1009 of the same line is dropped
-    at 40 columns), and a W1010 is also dropped after a W1000 at column 8
-    of its line (`var V: OldT; type TB = class(TA) procedure V1; end;`,
-    the class up to 8 spaces further right) yet said after one at column
-    20 (`procedure Z; begin Old1; end; type ...`) - no position of the
-    text accounts for both, so a column cannot be stated for W1010
-    (dcc64 / dcc32 37.0, `type TB = class(TA)
-    property N1: Integer read F; procedure V1; end;` with `TA` declaring
-    `N1` and a virtual `V1`: W1009 alone). The rows about a variable have none: two
-    `E1036` of one line are one row however far apart the reads, two
-    H2164 of one line after an error are one, while W1035 stands at its
-    `end` (`E1036` and `E1035` of a one-line function are both said). A
-    body's rows come in this order: H2077, W1037 from the last variable to
-    the first, W1036, W1035, H2164. So under `-W^` a case label out of
-    range is `E1012` alone - its `E1018` stands at the same place -, and
-    under `-W^BOUNDS_ERROR` it is `E1012` and W1018.
-  - *The next unit to compile ends the compile.* Units are compiled
-    depth-first, in the order of the `uses` entries as the text gives them
-    (the interface's, then the implementation's), a unit being compiled
-    when its entry is first reached. A `uses` entry reached after an error
-    that names a unit not compiled yet - not one compiled already, not one
-    still being compiled (a circular implementation `uses` goes on), not
-    one found as a `.dcu` - is `F2063 Could not compile used unit` at that
-    entry, and nothing of the importer follows. A package's `contains`
-    entries are its `uses` entries here: of `package P; requires rtl;
-    contains U1, U2;` with an `E2003` in U1, U2 is never compiled and
-    F2063 stands at the package's entry, as for a program (dcc64 and dcc32
-    37.0, 2026-12-02). That unit is compiled
+    most 10 columns after it, is dropped. For errors it holds from the
+    first one - an error always has an error before it to stand beside -
+    and for warnings and hints once an error is counted: `X := Y + Z;`
+    with all three names undeclared is one `E2003`, at `X`; `X1 := Y1 +
+    Z1;` with `Z1` 17 columns after `X1` prints the errors of `X1` and
+    `Z1` and not the one of `Y1`; `P(Q, R);` prints `P` alone; `A := U1; A
+    := 'x';` is `E2003` alone; with W1000 raised `Old; Old;` is one
+    `E1000`, and two when the second `Old` stands 11 columns after the
+    first; after an error anywhere above `B:=I<C; B:=I<C;` is one W1023,
+    where a compile with no error says two. The errors a section lists for
+    one line are the ones the compiler RAISES; which of them it prints
+    follows from their columns (dcc64 37.0, 2026-11-25).
+    - *Any error is one of them, a lexical or a syntax error too*: `I :=
+      Zb;I:=1   1;` prints the E2003 of `Zb` alone (the `E2066 Missing
+      operator or semicolon` at the second `1` is 10 columns after it), `I
+      := Zd;I:=1    1;` prints both (11 columns); `N := 1 ? 2;` is the
+      `E2038` of the `?` alone and `N := 1 ?` + 20 blanks + `2;` the E2038
+      and the E2066 (dcc64 37.0, 2026-12-20). Nothing else about a line is
+      remembered: a further error of that line more than 10 columns on is
+      said, and an error on the next line is said however close its
+      column.
+    - *A message of another kind between the two brings the second back*,
+      for errors as for warnings: `Z1;Old;Z2;` with `Z1` and `Z2`
+      undeclared and `Old` deprecated is `E2003`, W1000, `E2003`, where
+      `Z3;Z4;` is one E2003 (dcc64 37.0, 2026-12-20); `E1023`, W1000,
+      `E1023` on one line are three rows.
+    - *The column is the compiler's own for the message* - mostly the token
+      its state is read at (the table above): W1000 at the name's first
+      character, W1023 at the `;` after the comparison (`B:=I<C;` + 9
+      spaces + `Old1;` is W1023 alone, with 10 spaces both rows - the
+      W1000 stands 10, then 11 columns past the `;`). Not every message
+      has such a column: W1009 and W1010 of one `type` section are one
+      message however far apart their text stands (a W1010 after a W1009
+      of the same line is dropped at 40 columns), and a W1010 is also
+      dropped after a W1000 at column 8 of its line (`var V: OldT; type TB
+      = class(TA) procedure V1; end;`, the class up to 8 spaces further
+      right) yet said after one at column 20 (`procedure Z; begin Old1;
+      end; type ...`) - no position of the text accounts for both, so a
+      column cannot be stated for W1010 (dcc64 / dcc32 37.0, `type TB =
+      class(TA) property N1: Integer read F; procedure V1; end;` with `TA`
+      declaring `N1` and a virtual `V1`: W1009 alone). The rows about a
+      variable have none: two `E1036` of one line are one row however far
+      apart the reads, two H2164 of one line after an error are one, while
+      W1035 stands at its `end` (`E1036` and `E1035` of a one-line function
+      are both said); two `E2126` of one line are one row too (18.2.1). A
+      body's rows come in this order: H2077, W1037 from the last variable
+      to the first, W1036, W1035, H2164. So under `-W^` a case label out
+      of range is `E1012` alone - its `E1018` stands at the same place -,
+      and under `-W^BOUNDS_ERROR` it is `E1012` and W1018.
+    - *Where an error is raised decides whether it is beside another*:
+      the cases that turn on the order in which dcc reads a declaration -
+      a name checked after its declaration is read, a type looked up as it
+      is read - are C.5's.
+  - *The next unit to compile ends the compile.* In the compile order of
+    1.2.1, a `uses` entry reached after an error that names a unit not
+    compiled yet - not one compiled already, not one still being compiled
+    (a circular implementation `uses` goes on), not one found as a
+    `.dcu` - is `F2063 Could not compile used unit` at that entry, and
+    nothing of the importer follows; of `package P; requires rtl; contains U1, U2;`
+    with an `E2003` in U1, U2 is never compiled and F2063 stands at the
+    package's entry, as for a program (dcc64 and dcc32 37.0, 2026-12-02).
+    That unit is compiled
     first and its own messages are said, with the three rules above
     applying to it from its first line (no routine-end message, no end
     pass, no message beside the last one); its own first entry of a unit
@@ -1645,10 +1761,15 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   with `WARN` `W1054 <text>`, with `ERROR` `E1054 <text>` (the compile goes
   on), with `FATAL` `F1054 <text>` (it stops). The kind word is
   case-insensitive and needs no blank before the quote (`{$MESSAGE
-  WARN'x'}`); `WARNING` is `E1030 Invalid compiler directive: 'WARNING'`, a
-  missing or unquoted text E1030 `'MESSAGE'`. The text is one string
-  literal (`'it''s'` prints `it's`); what follows it is ignored (`'a' 'b'`
-  and `'a' + 'b'` print `a`). Its identifier is `MESSAGE_DIRECTIVE`, which
+  WARN'x'}`); where the kind word or the quote is due, another word is E1030 quoting it
+  (`{$MESSAGE WARNING 'x'}`: `'WARNING'`, `{$MESSAGE abc}`: `'abc'`,
+  `{$MESSAGE 123}`: `'123'`) and anything else, or nothing, E1030 `''`
+  (`{$MESSAGE}`, `{$MESSAGE #65'b'}`, `{$MESSAGE ^M}`); after a kind word a
+  missing or unquoted text is E1030 `'MESSAGE'` (`{$MESSAGE HINT}`,
+  `{$MESSAGE HINT abc}`, `{$MESSAGE WARN #65}`; dcc64 37.0, 2026-12-20 and
+  2026-12-21). The text is ONE quoted string (`'it''s'` prints `it's`),
+  not a literal of several elements, and what follows it is not read
+  (1.3.1): `'a' 'b'`, `'a' + 'b'` and `'a'#66` print `a`. Its identifier is `MESSAGE_DIRECTIVE`, which
   governs BOTH letters when off - `{$WARN MESSAGE_DIRECTIVE OFF}` silences
   the hint form too - while `ERROR` (and `{$WARNINGS ERROR}`) raises the
   `WARN` form alone to E1054 and leaves the hint a hint. The hint form
@@ -1666,12 +1787,9 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   H2164 of a routine complete before it. One in a branch not taken or
   behind the final `end.` (1.1.1) is not read and ends nothing.
 - ⚠️ *A `{$MESSAGE FATAL}` in a used unit ends the whole compilation* (dcc64
-  and dcc32 37.0, 2026-12-01). The compiler goes depth first: the program's
-  `uses` entries (a package's `contains` entries) in turn and, for each unit, its interface `uses`, then the
-  text up to `implementation`, then the implementation's `uses`, then the
-  rest - a unit already begun (or done) is not begun again, so a cycle ends
-  where it closes. The fatal ends all of it where it is met, and of every
-  unit:
+  and dcc32 37.0, 2026-12-01). In the compile order of 1.2.1 - depth first,
+  each unit's interface `uses`, its interface, its implementation's `uses`,
+  the rest - the fatal ends all of it where it is met, and of every unit:
   - *not begun yet* says nothing at all - not a `{$MESSAGE}`, not an H2164:
     with `uses A, B, C` and the fatal in B, C is silent, and so is the
     program's text behind its `uses`;
@@ -1695,8 +1813,9 @@ Everything below: dcc64 37.0 (dcc32 37.0 where said), 2026-11-27.
   the second line does not replace it (`'abc` NEWLINE `'def'}` prints
   `abc`). The E2052 is said whatever the settings (`MESSAGE_DIRECTIVE`
   off, hints off: the E2052 alone). With the `ERROR` kind, or a `WARN` one
-  raised to an error, the line shows the E2052 alone - one error a line;
-  with `FATAL` both the E2052 and the F1054. A literal that the directive's
+  raised to an error, the line shows the E2052 alone - the E1054 is an
+  error beside the last one (above); with `FATAL` both the E2052 and the
+  F1054. A literal that the directive's
   own closing brace cuts short on the same line is no error: `{$MESSAGE
   'abc}` and `(*$MESSAGE 'abc*)` print `abc`, `{$MESSAGE 'ab}c'}` prints
   `ab` and leaves `c'}` as source text.
@@ -1880,18 +1999,29 @@ resolve, and two values a declaration does not give.
 
   | shape | verdict |
   |---|---|
-  | arithmetic (`X+1=1`, `1 shl X = 2`, `-X = 0`, `+X = 1`, `X div 2 = 0`) | **True** |
-  | relational vs a numeric literal/const, either side (`X>1`, `1=X`, `X>KnownConst`, `X=$10`) | **True** |
-  | `X in [1,2]`, `1 in [X]` | **True** |
+  | arithmetic or a bitwise operator with a number, the result compared with a number (`X+1=1`, `X * 2 = 4`, `X + 1.5 = 1`, `X mod 2 = 0`, `X / 2 = 1`, `1 shl X = 2`, `X shl 1 = 2`, `-X = 0`, `+X = 1`, `X div 2 = 0`, `X and 1 = 1`, `X or 1 = 1`, `X xor 1 = 0`, `not X = 1`, `(X) + 1 = 1`) | **True** |
+  | relational vs a numeric literal or constant, integer or real, either side (`X>1`, `1=X`, `X>KnownConst`, `X=$10`, `X = 1.5`, `X = 1 + 1`, `X = (1)`, `(X) = 1`; `X = -1` too, beside a `W1021 Comparison always evaluates to False`) | **True** |
+  | `X in [1,2]`, `X in [1..3]`, `X in ['a']`, `1 in [X]` | **True** |
   | a cast or an intrinsic over it (`Byte(X) = 1`, `Integer(X) <> 0`, `Ord(X) = 1`, `Odd(X)`, `Abs(X) = 1`, `High(X) > 1`) | **True** |
-  | unresolvable vs unresolvable (`X > Y`) | **True** |
+  | unresolvable vs unresolvable (`X > Y`, `X <> X`, `X + Y = 1`) | **True** |
   | bare boolean (`X`, `(X)`) | **False** |
   | `not X`, `not not X`, `not (X >= '1.0')`, `(not X) = False` | **False** |
-  | vs a string literal (`X >= '1.0'`, `'1.0' <= X`) | **False** |
-  | vs a char literal (`X = 'a'`, `X = #65`) | **False** |
-  | vs a Boolean literal (`X = True`, `X = False`, `not (X = True)`) | **False** |
+  | vs a string literal or constant (`X >= '1.0'`, `'1.0' <= X`, `X = KS`, `KS = X`, `X = 'a' + 'b'`), and string arithmetic (`X + 'a' = 'b'`, `'a' + X = 'b'`, `X + KS = 'b'`) | **False** |
+  | vs a char literal or constant (`X = 'a'`, `X = #65`, `X = KC`) | **False** |
+  | vs a Boolean literal, or a Boolean constant on the right (`X = True`, `X = False`, `not (X = True)`, `X = KB`) | **False** |
+  | vs an enumeration value (`X = ea`), vs a set (`X = [1]`), `X in []` | **False** |
+  | vs the result of an intrinsic (`X = SizeOf(Integer)`, `X = Ord('a')`, `X = High(Boolean)`, `X < Chr(65)`; `X = Low(Integer)` beside a W1021) | **False** |
   | any **dotted** name whose prefix is unknown, in EVERY shape - arithmetic and `not` included (`A.B`, `A.B > 1`, `A.B < 5`, `A.B = 0`, `A.B + 1 = 1`, `not A.B`, `A.B in [1]`, `A.B.C > 1`) | **False** |
 
+  So the name aborts to True where a NUMBER written or named stands on
+  the other side - of the comparison, or of an arithmetic operator whose
+  result is compared with one - and is the error token of the False cases
+  beside anything else; the rows are what was compiled, and the row of an
+  intrinsic's result is not explained by that sentence (dcc64 37.0,
+  2026-12-20 and 2026-12-21). Some shapes are errors as well as a verdict: `X = nil`
+  is `E2015` and False; `KB = X`, a Boolean constant on the LEFT, `X + 1 =
+  'a'` and `Ord(X) = 'a'` are `E2008` and False; `X - KS = 1` is E2015 and
+  True; a bare `-X` and `X and X` are `E2012` and False.
   "Unresolvable" covers more than a name declared nowhere: a `var` and a
   typed constant are the same to `{$IF}` - `V > 1`, `TC <> 7` and `TC = 7`
   (with `const TC: Integer = 7`) all abort True, while the untyped `UC <> 7`
@@ -1930,13 +2060,17 @@ resolve, and two values a declaration does not give.
   still protects, because the expression is evaluated strictly left to
   right and the name is never reached: `{$IF False and (X > 1)}`, `{$IF
   Defined(NOPE) and (X > 1)}` and `{$IF Declared(X) and (X > 1)}` are all
-  False.
+  False, and `{$IF True or (X > 1)}` is True.
 
   The False cases are not a value either: they are an error token, which
   stays one under `not` (the inner False is not inverted), is silently
   dropped at the top of the directive and is a hard **E2015 Operator not
   applicable** the moment it has to feed `and` / `or`: `{$IF X >= '1.0'}`
   compiles and is False, `{$IF (X >= '1.0') and True}` does not compile.
+  The bare name is such a token as it is read, and no short circuit skips
+  it: `{$IF X and True}`, `{$IF X or True}`, `{$IF True or X}` and `{$IF
+  False and X}` are each E2015, the branch not taken (dcc64 37.0,
+  2026-12-20).
 - ⚠️ *`SizeOf` of an unresolvable type is `4`* - a real value, not an abort,
   so `{$IF SizeOf(TNoSuchType) <> 32}` is True while `{$IF
   SizeOf(TNoSuchType) = 32}` is False. `Declared(X)` and `Defined(X)`
@@ -1955,126 +2089,44 @@ resolve, and two values a declaration does not give.
     and `-$FFFFFFFFFFFFFFFF = 1` are True, `High(Integer) + 1 > 0` (an
     Integer overflow) and `High(Cardinal) + 1 = 4294967296` False, each
     with the E2099.
-- *The fold's values a directive shows beyond the examples of 3.2.1 and
-  4.2.1* (dcc64 37.0, 2026-11-13; the rules are theirs):
-  - A string against a number is E2008 (`SizeOf(Integer) + 'a' = 'x'`); a
-    `#` character is part of the string (`'a'#66'c' = 'aBc'`); `Abs` of a
-    real is a real (`Abs(-3.5) = 3.5`).
-  - *`High` / `Low`* are their argument's type's: of a builtin ordinal type
-    (`High(Char) = #65535`, `High(AnsiChar) = #255`, `High(NativeInt) >
-    2147483647` on Win64), of an enumeration (`High(TE) = e3`), of a
-    subrange - characters for a character one (`High(TSub) = 9`; `High(TC)
-    = 'z'`, `Low(TC) = 'a'` with `TC = 'a'..'z'`), of a static array type
-    its FIRST
-    index's (`High(TA) = 7`, `Low(TA) = 2` with `TA = array[2..7] of Byte`;
-    `array[TE]` gives `e3`, `array['c'..'f']` `'f'`, `array[1..3, 5..8]`
-    3), of a short string type its length and 0 (`string[10]`: 10;
-    `High(ShortString) = 255`), a type named qualified the same
-    (`High(UQX.TC) = 'e'`). Of a VALUE they are its type's, although the
-    value itself does not resolve: `High(VB) = 255` for `VB: Byte`,
-    `High(VE) = e3`, `High(VS) = 9` for a `TSub` variable, `High(VA) = 20`
-    for `VA: array[10..20] of Byte` (a typed constant array the same),
-    `High(VShort) = 10`; a typed `Integer` constant's `High(CT) > 0` is True
-    with `W1022 Comparison always evaluates to True`; a TRUE constant's are
-    its own narrow type's (`High(CI) = 127` with `const CI = 5`).
-    `High(string)` is `E2198 High cannot be applied to a long string`.
-  - *`Length`* of a static array is a constant although the array is not:
-    of a `var V: array[0..7] of Byte` and of a typed constant array, a
-    named array type's constant too (`A3: TArr` with `TArr = array[1..4] of
-    Byte`: 4); the index of any ordinal type, written qualified or not
-    (`array[TE]` of a three-value enumeration 3, `array['a'..'e']` 5,
-    `array[Boolean]` 2, `array[Byte]` 256, `array[UQX.TE]` 3, `array[UQX.TC]`
-    over `TC = 'a'..'e'` 5, `array[System.Byte]` 256); of `array[TE, 0..9]`
-    the first dimension, 3. The bounds are constant expressions of their
-    own, evaluated in full: `var VS: array[0..SizeOf(TR) - 1] of Byte` with
-    `TR = record A, B: Integer; end` makes `{$IF Length(VS) = 8}` True, and
-    `var VL: array[0..Length(VS) - 1] of Byte` makes `Length(VL)` 8 too. A
-    name in a bound resolves by position like any other: `uses U2; var A:
-    array[0..N] of Byte; const N = Length(A);`, with U2 declaring `N = 3`,
-    binds the bound to U2's `N` (the own one is below it), so the own `N`
-    is 4 and `{$IF N > 3}` is True. Of an untyped string constant and of a
-    literal: `const S = 'abc'` gives `Length(S) = 3`, `Length('xy')` is 2.
-    `Length(TArr)`, a type name, is E2029.
-  - *`SizeOf`* of a generic instantiation: `SizeOf(TPair<Byte, Int64>) =
-    16` with `TPair<K, V> = record Key: K; Value: V; end`, and a constant
-    `C4 = SizeOf(TPair<Byte, Byte>)` reads 2 (the layout is 9.1.2's).
-  - *64-bit integers* fold EXACTLY, not through a real (`9007199254740993 =
-    9007199254740992` is False, `9223372036854775807 = 9223372036854775806
-    + 1` True). A hex, binary or decimal literal above `High(Int64)` is a
-    UInt64 (`$FFFFFFFFFFFFFFFF > 0` and `$8000000000000000 >
-    $7FFFFFFFFFFFFFFF` are True, `$FFFFFFFFFFFFFFFF = -1` False, a 64-digit
-    `%1000...` the same, `18446744073709551615 = $FFFFFFFFFFFFFFFF`); `&1 =
-    1` (B.3). An operation is UNSIGNED when an operand is a UInt64 and the
-    other no negative signed value (`$FFFFFFFFFFFFFFFF mod 10 = 5`,
-    `High(UInt64) div 2 = High(Int64)`); a negative signed operand makes it
-    signed over the UInt64's bits, with `W1073 Combining signed type and
-    unsigned 64-bit type - treated as an unsigned type` all the same (`-1 +
-    $FFFFFFFFFFFFFFFF = -2`, `$8000000000000000 * -1 < 0`); `and` / `or` /
-    `xor` with a UInt64 give a UInt64 (`(-1 and $FFFFFFFFFFFFFFFF) =
-    $FFFFFFFFFFFFFFFF`, W1024). A comparison is by value whatever the types
-    (`$FFFFFFFFFFFFFFFF > -1`). Unary minus of a UInt64 up to 2^63 is signed
-    (`-9223372036854775808 = Low(Int64)`, no diagnostic). `shl` wraps with
-    no E2099 (`High(Int64) shl 1 = -2`), `Abs(Low(Int64))` is `Low(Int64)`
-    with none, and `UInt64(-1) = $FFFFFFFFFFFFFFFF`.
-  - *32-bit integers fold in 32 bits.* A value is typed by its value -
-    Integer, else Cardinal, else Int64, else UInt64 - and an operation over
-    two 32-bit operands computes in 32 bits, with `E2099` and the wrapped
-    value on overflow: `MaxInt + 1 > MaxInt` is E2099 and False,
-    `High(Cardinal) + 1 = 0` E2099 and True. A Cardinal with a negative
-    Integer goes to Int64 (`High(Cardinal) + -1 = 4294967294`, with W1024
-    and no E2099). A cast or an intrinsic fixes its result's type
-    (`Byte(255) + 1 = 256`: a Byte operand still computes in 32 bits,
-    `Integer(MaxInt) + 1` E2099); parentheses retype an operator's result by
-    its value (`(MaxInt + 1)` stays the wrapped Integer). Unary minus of a
-    Cardinal is an Int64 (`-High(Cardinal) = -4294967295`), of an Integer an
-    Integer; `not` works in its operand's type (`not 0 = -1`, `not
-    $FFFFFFFF = 0`). `shl` / `shr` work in the left operand's width with the
-    count masked (`1 shl 32 = 1`, `1 shl 33 = 2`; an Int64 left operand
-    masks with 63). `Succ` / `Pred` past their type's bounds are E2099;
-    `Abs(Low(Integer))` stays `Low(Integer)` with no error, while
-    `Low(Integer) div -1` and `mod -1` are E2099 and fold to 0
-    (`Low(Integer) div -1 = 0` and `Low(Integer) div -1 - 1 = -1` are
-    True), `Low(Int64) div -1` the same. `div` / `mod` by zero is `E2098
-    Division by zero` and folds to 0; a real `/` by zero is an infinity (`1
-    / 0 > 1E300` is True).
-  - *Casts.* A value cast to an enumeration gives that value (`TSmall(2) =
-    smC`); to a character type a character (`Char(65) = 'A'`, `AnsiChar(66)
-    = 'B'`); a one-character string cast to an ordinal type gives its
-    ordinal (`Byte('A') = 65`); the sized aliases (`Int8`, `UInt16`,
-    `FixedInt`, `UInt32`, ...) cast as their types do. A real cast to an
-    integer type is `E2089 Invalid typecast`, and the directive still takes
-    the branch it would without the error.
-  - *More intrinsics.* `Trunc` and `Round` give an Int64 (`Trunc(1.5) = 1`,
-    `Round(2.5) = 2` - banker's rounding, `Round(3.5) = 4`), `Hi` and `Lo` a
-    Byte (`Hi($1234) = $12`, `Lo($1234) = $34`; `Hi` of an Int64 its byte 1),
-    `Swap` a Word (`Swap($1234) = $3412`), `Sqr` of an integer its square in
-    the integer rules above (`Sqr(3) = 9`), `Pi` an Extended (`Pi > 3`;
-    `System.Pi` alike), `Concat` the joined strings. `Sqr` of a real, `Int`,
-    `Frac`, `Sqrt`, `UpCase` and a user function do not fold: they read as an
-    unresolved name - an abort to True against a number (`Int(1.5) = 1`,
-    `Int(1.5) = 7`, `Sqrt(4) = 2` all taken), False against a string. A
-    unit-qualified intrinsic is the intrinsic (`System.SizeOf(Integer) = 4`).
-  - *`SizeOf` of a constant* follows its value: a typed constant or a
-    variable is its declared type's size (`SizeOf(CArr) = 12` for `CArr:
-    array[0..2] of Integer`); a true constant's integer the smallest type
-    holding the value (`SizeOf(5) = 1`, `SizeOf(-300) = 2`, `SizeOf(40000)
-    = 2`, `SizeOf(3000000000) = 4`, `SizeOf(5000000000) = 8`); a string of
-    one character a Char (2), a longer one a pointer (`SizeOf(CStr) = 4` on
-    Win32, 8 on Win64); a true real constant written as a Currency value
-    would be 8, a real literal an Extended (`SizeOf(1.5)` is 10 on Win32 and
-    8 on Win64); `SizeOf(True)` is 1 and `SizeOf(Pi)` an Extended's.
-  - *Sets.* A set constant (`const CSet = [1, 3]`) reads as a set: `3 in
-    CSet` is True, and `=`, `<>`, `<=`, `>=`, `+`, `-` and `*` take set
-    operands (`CSet + [5] = [1, 3, 5]`, `[1] <= CSet`).
-  - *A Boolean constant under `not`* is its value inverted: with `const
-    CFlag = True; CNo = False`, `not CFlag`, `not (CFlag)` and `CNo or not
-    CFlag` are False, `CNo = not CFlag` True.
+- *The fold itself is 3.2.1's and 4.2.1's*: which intrinsics fold and what
+  `High`, `Low`, `Length` and `SizeOf` answer, a set constant's operators
+  (3.2.1), the integer types a fold computes in, its overflow, the casts
+  and the intrinsics' values (4.2.1). A directive shows the values a
+  `const` declaration of the same expression has (dcc64 37.0, 2026-11-13
+  and 2026-12-20). What differs here:
+  - *What does not fold is an unresolved name, not an error.* `Sqr` of a
+    real, `Int`, `Frac`, `Sqrt`, `UpCase` and a user function are `E2026
+    Constant expression expected` in a declaration (`const A = Int(1.5)`;
+    dcc64 37.0, 2026-12-21); here they read as an unresolved name - an
+    abort to True against a number (`Int(1.5) = 1`, `Int(1.5) = 7`,
+    `Sqrt(4) = 2` all taken), False against a string (`Int(1.5) = 'x'`,
+    with an `E2008`).
+  - *An intrinsic that answers from its argument's type takes a name that
+    does not resolve here* - a variable, a typed constant: `High(VB) = 255`
+    for `VB: Byte`, `High(VE) = e3`, `High(VS) = 9` for a variable of a
+    subrange `TSub`, `High(VA) = 20` for `VA: array[10..20] of Byte` (a
+    typed constant array the same), `High(VShort) = 10`, `Length(V)` of a
+    static array variable or typed constant, `SizeOf(CArr) = 12` for
+    `CArr: array[0..2] of Integer`; a typed `Integer` constant's `High(CT)
+    > 0` is True with `W1022 Comparison always evaluates to True`.
   - *An indexed string constant is no value*: `CStr[1] = 'a'` reads False in
     every shape (`<>`, `not (...)`; against a number it is E2008), where a
     typed constant array's element aborts like the array.
-  - *`Declared` of a unit name* is True: `Declared(System)`,
-    `Declared(SysInit)`, a unit in the `uses` clause and the module's own
-    name (1.3.9).
+  - *A Boolean constant under `not`* is its value inverted, unlike an
+    unresolved name's: with `const CFlag = True; CNo = False`, `not CFlag`,
+    `not (CFlag)` and `CNo or not CFlag` are False, `CNo = not CFlag` True.
+  - *An error of the fold does not stop the directive* - it is reported
+    and a branch is still taken: by the wrapped value after `E2099` (the
+    bullet above; `MaxInt + 1 > MaxInt` is False, `(MaxInt + 1) < 0` and
+    `High(Cardinal) + 1 = 0` True), by 0 after `E2098 Division by zero`
+    (`1 div 0 = 0` is True) and after the E2099 of a `div` or `mod` by
+    -1 (`Low(Integer) div -1 = 0`, `Low(Integer) div -1 - 1 = -1`,
+    `Low(Integer) mod -1 = 0` and `Low(Int64) div -1 = 0` are True), and
+    the THEN branch whatever the condition after the `E2089 Invalid
+    typecast` of a real cast to an integer type (`Integer(1.5) = 1`,
+    `Integer(1.5) = 2`, `Integer(1.5) > 100` and `not (Integer(1.5) =
+    1)` are all taken; dcc64 37.0, 2026-12-21).
   - (dcc32 / dcc64 37.0, 2026-12-11, probes `expr-bool-const-not` to
     `expr-real-div-zero`, `expr-div-minus-one-e2099` and
     `expr-sizeof-int-literals`.)

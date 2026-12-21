@@ -66,9 +66,9 @@ end;
   compiles and runs S for any exception - the catch-all again, written as an
   `else` with no handler before it (`except else end` too). A catch-all
   statement list cannot take an `else`: `except S; else T end` is `E2153 ';'
-  not allowed before 'ELSE'`, also when S is an `if` without `else`, and
-  `except S else T end` is `E2029 'END' expected but 'ELSE' found` (dcc64
-  37.0, 2026-10-10).
+  not allowed before 'ELSE'`, also when S is an `if` without `else` - the
+  list is a statement list of 5.3.1's rule -, and `except S else T end`
+  is `E2029 'END' expected but 'ELSE' found` (dcc64 37.0, 2026-10-10).
 - *A `try` with neither part* - `try S end` - is `E2125 EXCEPT or FINALLY
   expected` at the `end` (dcc64 37.0, 2026-12-01, probed as `try G := 1;
   end` in a routine body).
@@ -167,14 +167,14 @@ end;
   bare `raise` after it still re-raises the original exception (dcc64 37.0,
   2026-10-30).
 - `else` (no type) catches anything unmatched.
-- ⚠️ *except-`else` vs `if`-`else`:* an `else` right after a handler whose
-  statement is an `if` without `else` is that `if`'s (5.3.1) -
-  `on E: EAbort do if A then B else C` runs C for an EAbort when A is False
-  and lets any other exception propagate; the except part gets the `else` only
-  after a `;` or after the `if`'s own `else` branch (dcc64 37.0,
-  2026-09-26). After any other statement no `;` is needed: `on E: Exception
-  do G := 1 else G := 2; end` is a handler and the except part's `else`
-  (dcc64 37.0, 2026-10-30).
+- ⚠️ *except-`else` vs `if`-`else`:* the rule is 5.3.1's, a handler being
+  a branch as a `case`'s is - `on E: EAbort do if A then B else C` runs C
+  for an EAbort when A is False and lets any other exception propagate;
+  the except part gets the `else` after a `;` or after the `if`'s own
+  `else` branch (dcc64 37.0, 2026-09-26). After a statement that leaves
+  no `if` open no `;` is needed: `on E: Exception do G := 1 else G := 2;
+  end` is a handler and the except part's `else` (dcc64 37.0,
+  2026-10-30).
 - *AST:* `ExceptOn { varName?, excType, body }`.
 
 ---
@@ -230,16 +230,32 @@ end;
   try Exit; except end; end`). Allowed: a `Break` of a loop that lies wholly
   inside the `finally` part, an `Exit` in an anonymous method written there
   or in a nested routine called from there, and all three in an `except`
-  part. ⚠️ A `try` whose
-  guarded part is empty (`try finally Exit; end`, `try ; finally ...`, `try
-  begin end; finally ...`) is NOT reported - dcc discards a `try` with
-  nothing to guard before the check and compiles it clean. That is the
-  compiler's behaviour; the rule itself has no such exception. dcc stops at the first E2126 in a
-  compilation (one is reported however many there are). dcc64 37.0,
-  2026-10-30.
+  part. dcc64 37.0, 2026-10-30.
+  ⚠️ *When the row is said* (dcc64 37.0, 2026-12-20, 2026-12-21). E2126
+  is found on the code a body makes, where the body ends - one of the
+  routine-end messages of 1.3.6:
+  - *not once the compile has counted an error.* An error earlier in the
+    text - in a routine above (`Zork;`), or in the same body, after the
+    `try` too (`try .. finally Exit; end; G := 'x';` is the E2010 alone)
+    - silences it, and of two bodies that each hold one the second says
+    none. The errors found as the text is read - E2097, E2145, E2127,
+    E2074, E2081 - are said after it all the same;
+  - *in the one body that reports, a row for each LINE.* The row stands
+    on the line of the `Exit` / `Break` / `Continue` and has no column:
+    two on one line are one row however far apart they stand - in two
+    `try` statements or in one `finally` part -, two on two lines of the
+    body are two rows, of one `finally` part too;
+  - *not in code the compiler removes.* `if False then try .. finally
+    Exit; end`, the body of a `while False` or of a `for` over an empty
+    constant range, and a `try` whose guarded part is empty or folds to
+    nothing - `try finally Exit; end`, `try ; finally ...`, `try begin
+    end; finally ...`, `try if False then G := 1; finally Exit; end` -
+    compile clean. The statements after an `Exit` are not removed
+    (`Exit; try G := 1; finally Exit; end;` is E2126). That is the
+    compiler's behaviour; the rule itself has no such exception.
   "Leaving" is lexical: the search for the loop (Break, Continue) or the
-  routine (Exit) passes the `finally` part; it ends at a routine or an
-  anonymous method. Without a loop at all a `Break` there is E2097 instead
+  routine (Exit) passes the `finally` part; it ends at a routine - an
+  anonymous method is one (17.2.1). Without a loop at all a `Break` there is E2097 instead
   (5.6). dcc64 37.0, 2026-11-21.
 - `goto` into or out of a `try` statement is E2127, reported at the label
   (see 5.6.4; dcc64 37.0, 2026-10-30): `E2127 'GOTO

@@ -15,21 +15,21 @@ compiler* milestones - not RTL/VCL/IDE.
 | Delphi 3 | - | 1997 | **Interfaces** (`IInterface`/reference counting); packages; method resolution clauses |
 | Delphi 4 | - | 1998 | **Dynamic arrays**; **method overloading**; **default parameters**; `Int64` |
 | Delphi 5 | - | 1999 | (minor language changes) |
-| Delphi 6 | - | 2001 | `Variant` improvements; cross-platform (Kylix) groundwork |
-| Delphi 7 | - | 2002 | Compiler warnings/hints maturity; `deprecated`/`platform`/`library` hint directives |
+| Delphi 6 | - | 2001 | `Variant` improvements; cross-platform (Kylix) groundwork; `{$IF}` / `{$ELSEIF}` expressions with `Defined` and `Declared`, `CompilerVersion` / `RTLVersion` (1.3.2, 1.3.5, 1.3.8, 1.3.9); `{$WARN}`, `{$MESSAGE}` (1.3.6) |
+| Delphi 7 | - | 2002 | Compiler warnings/hints maturity; `deprecated`/`platform`/`library` hint directives `[7]` |
 | Delphi 8 | - | 2003 | .NET compiler (language extensions for .NET; later dropped) |
 | Delphi 2005 | - | 2004 | **Inline functions** (`inline`); **`for-in` loop**; nested types/constants; multi-unit namespaces groundwork |
 | Delphi 2006 | (BDS) | 2005 | **Records with methods**; **operator overloading** (on records) `[1]`; **class helpers**; **strict private/protected**; **`sealed`/`final`/`abstract`** classes; class `var` |
 | Delphi 2007 | - | 2007 | (minor; Unicode prep) |
-| Delphi 2009 | - | 2008 | **Generics** (Win32 native); **anonymous methods**; **Unicode `string` = `UnicodeString`**; `AnsiString` with codepage |
+| Delphi 2009 | - | 2008 | **Generics** (Win32 native); **anonymous methods**; **Unicode `string` = `UnicodeString`**; `AnsiString` with codepage; `Default(T)` (4.11); `{$POINTERMATH}` (4.8, 10.1.4) |
 | Delphi 2010 | - | 2009 | **Extended RTTI**; **custom attributes**; **class constructors/destructors**; `delayed` external |
 | Delphi XE | - | 2010 | Regular-expressions RTL (lib); language stable |
-| Delphi XE2 | - | 2011 | **64-bit Windows compiler**; FireMonkey; `PByte`-style pointer math contexts; initial macOS compiler `[6]` |
+| Delphi XE2 | - | 2011 | **64-bit Windows compiler**; FireMonkey; `PByte`-style pointer math contexts; initial macOS compiler `[6]`; `const [Ref]` parameters `[8]` |
 | Delphi XE3 | - | 2012 | **Record helpers for intrinsic types** (string, Integer, Double, …) `[2]` |
 | Delphi XE4 | - | 2013 | **Mobile (iOS) ARM compiler**; **ARC** (automatic reference counting) for objects on mobile 🧪 `[4]`; `String` immutability rules on mobile |
 | Delphi XE5 | - | 2013 | Android ARM compiler |
 | Delphi XE6 | - | 2014 | (minor) |
-| Delphi XE7 | - | 2014 | **Dynamic array** `+` concatenation & literal init for managed types |
+| Delphi XE7 | - | 2014 | **Dynamic array** `+` concatenation & literal init for managed types; the compile-time intrinsics `GetTypeKind`, `IsManagedType`, `HasWeakRef`, `IsConstValue` (4.11) |
 | Delphi XE8 | - | 2015 | `FixedInt`/`FixedUInt`; extended type helpers reach; first ARM 64-bit compiler, targeting iOS `[6]` |
 | Delphi 10.0 | Seattle | 2015 | (minor) |
 | Delphi 10.1 | Berlin | 2016 | **`[weak]`/`[unsafe]`/`[volatile]` attributes on ALL compilers** (previously mobile/ARC-only) `[3]`; `UTF8String`/`RawByteString` restored on mobile |
@@ -59,6 +59,16 @@ compiler* milestones - not RTL/VCL/IDE.
    first ARM 64-bit compiler (iOS) XE8, and the macOS ARM64 compiler
    Delphi 11. These three versions are not confirmed. The 37.0 toolchain has
    the ARM64 iOS and ARM64 macOS targets.
+7. **Tags the chapters give with a span.** Three tags are a span of two
+   releases in the chapters, and the table's row is one end of it; which
+   release it was is not confirmed for any of them: the hint directives
+   (2.5.2, 2.5.3: "Delphi 6/7" - the `{$WARN}` directive that governs
+   their warnings is dated Delphi 6 in 1.3.6; the row here is Delphi 7),
+   nested types and constants (11.4.1: "Delphi 2005/2006"; the row here
+   is Delphi 2005) and class helpers (15.3.1: "Delphi 2005/2006"; the row
+   here is Delphi 2006).
+8. **`const [Ref]`**: dated "about XE2" in 6.2.3 and 19.3.3; the version
+   is not confirmed.
 
 Not Delphi: `constref` is FreePascal's equivalent of Delphi's `const
 [Ref]`; dcc does not know the word (6.2.3). The `unmanaged` constraint of
