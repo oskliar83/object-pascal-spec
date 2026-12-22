@@ -1402,6 +1402,13 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     join, and QA's beyond it is never reached; the same three units with a
     routine G marked `overload` in each give `G(1)` QA's and `G(1.5)` QB's.
     dcc64 37.0, 2026-10-12.
+  - *So does a declaration of another kind:* a variable, a type or a constant
+    of the name in a unit on the way ends the search like a plain routine.
+    With QA (`F(X: Integer); overload;`), QB (`var F: function(X: Integer):
+    Integer;`, or `type F = record end;`, or `const F = 5;`) and QC (`F(X:
+    Integer); overload;` and `F(const S: string); overload;`), a program
+    using QC, QB, QA has QA's F alone: `F(1)` compiles - no tie with QC's
+    `F(X: Integer)` (6.3.8) - and `F('s')` is E2250. dcc64 37.0, 2026-12-22.
 - ⚠️ *An overload set does not cross an enclosing ROUTINE or CLASS scope.* The
   search-on of the note above runs over unit-level sets only. A method of the
   class the body belongs to, or a routine nested in the caller's routine,
@@ -2741,6 +2748,174 @@ is ranked by its worst element.
   WideString, ShortString over AnsiChar, Char over AnsiString and ShortString,
   while Char ties string and AnsiChar ties AnsiString - no order of the
   element types reproduces the characters. dcc64 37.0, 2026-11-07.
+
+### 6.3.8 Ambiguous calls: E2251
+
+| | |
+|---|---|
+| **Introduced** | Delphi 4 |
+| **Deprecated** | - |
+| **Status** | ✅ Current |
+
+A call whose ranking (6.3.5 - 6.3.7) leaves two or more candidates best alike
+is an error, never a silent choice by the declaration order; the few ties
+that ARE broken silently are broken by the level a candidate comes from.
+
+**Example**
+
+```pascal
+procedure S(A: Integer; B: Double); overload;
+procedure S(A: Double; B: Integer); overload;
+procedure D(X: Integer); overload;
+procedure D(X: Integer; Y: Integer = 0); overload;
+type
+  TA = class
+    procedure Q(X: Integer); overload;
+    procedure N(X: Integer; Y: Double); overload;
+  end;
+  TB = class(TA)
+    procedure Q(X: Integer; Y: Integer = 0); overload;
+    procedure N(X: Double; Y: Integer); overload;
+  end;
+...
+S(1, 1);     // E2251 Ambiguous overloaded call to 'S'
+D(1);        // E2251: the default takes no part in the ranking
+B.Q(1);      // TB.Q: the nearer level, the same parameter type
+B.N(1, 1);   // E2251: the levels do not order a crisscross
+```
+
+**Semantics & parsing notes**
+
+- ⚠️ *The rule.* After the candidates that are not viable are removed (6.3.4)
+  each pair of the rest is compared argument by argument (6.3.5). A candidate
+  that no other one beats, beside another such one, makes the call `E2251
+  Ambiguous overloaded call to '%s'`. Two candidates tie when
+  - *they convert every written argument alike* - the same parameter types
+    with different defaults behind them (`D(1)` above; `D3(1)` over `D3(A:
+    Integer; B: Integer = 0)` / `D3(A: Integer; B: string = '')`; `D6(1)` and
+    `D6(1, 2)` over `D6(X: Integer; Y: Integer = 0; Z: Integer = 0)` / `D6(X:
+    Integer; Y: Integer = 0)`, where `D6(1, 2, 3)` has one candidate), or two
+    targets a row of 6.3.6 / 6.3.7 joins with `=`: an Integer for Single /
+    Currency and for Double / Currency, `1.5` for Single / Currency, `True`
+    for Boolean / LongBool, `nil` for two classes that are no ancestor of one
+    another, two interfaces, two dynamic arrays, a plain and an `of object`
+    procedural type, PChar / PAnsiChar, an instance for two unrelated
+    interfaces its class implements (the value of `TA.Create` alike), `'abc'`
+    or a string for AnsiString / RawByteString and for AnsiString /
+    UTF8String, `'x'` for AnsiChar / PChar, `[]` for two sets, a set and a
+    dynamic or an open array, two dynamic arrays (`[1, 2]` for `array of
+    Integer` / `array of Byte` types too), an open array of Integer
+    and one of string, `array of const` and any other array (`[1]` too), a
+    Variant for a number and a string, a string and an enumeration, a Boolean
+    and an Integer, Double and Currency or TDateTime, a dynamic array and an
+    Integer, `1` or `'a'` for Variant / OleVariant;
+  - *the arguments of the largest difference favour both* (the crisscross of
+    6.3.5): `S(1, 1)`; `X(I, I)` over `X(A: Integer; B: Int64)` / `X(A: Int64;
+    B: Integer)`; `Z4(I, I)` over `Z4(A: Integer; B: Double)` / `Z4(A: Int64;
+    B: Integer)`; `X5(C, C)` for a `TC < TB < TA` over `X5(A: TB; B: TA)` /
+    `X5(A: TA; B: TB)` and `Z1(C, C)` over `Z1(A: TB; B: TObject)` / `Z1(A:
+    TA; B: TB)` (the depth of an ancestor step is not counted across
+    arguments); `X6(I, I, I)` over `X6(A: Integer; B, C: Double)` / `X6(A:
+    Double; B, C: Integer)` (one argument against two: the count is not
+    counted either); `X2(1, 1)` over `X2(A: TRi; B: Integer)` / `X2(A:
+    Integer; B: TRi)` with `Implicit(A: Integer): TRi`.
+
+  No tie: one candidate better on some argument and worse on none - `X8(I,
+  I)` with a third `X8(A, B: Integer)` beside the crossing pair, `Y2(I, C)`
+  over `Y2(A: Integer; B: string)` / `Y2(A: Int64; B: Char)` (class 3 against
+  class 1), `I6(1)` over Int64 / UInt64, `BS(I)` over Byte / ShortInt: every
+  row of 6.3.6 that separates two targets by `;` separates them here. dcc64
+  37.0, 2026-12-22.
+- *Three candidates.* A third candidate better than both ends the tie (`X8`
+  above); one that ties with them joins it: `T3(I, I, I)` over `T3(A:
+  Integer; B, C: Int64)`, `T3(A: Int64; B: Integer; C: Int64)`, `T3(A, B:
+  Int64; C: Integer)`, and `E3(1)` over `E3(X: Integer)`, `E3(X: Integer; Y:
+  Integer = 0)`, `E3(X: Integer; const S: string = '')`, name all three; a
+  third one worse than the pair is not named (`N3(I, I)` with `N3(A, B:
+  Byte)` beside the crossing pair names two).
+- ⚠️ *No written argument is a tie of everything callable so.* `D4;` and
+  `D4()` over `D4` / `D4(X: Integer = 0)`, `D5` over `D5(X: Integer = 0)` /
+  `D5(X: string = '')`, a function's `I := D7`, `I := D7()` and `I := D7 +
+  1` over `D7` / `D7(X: Integer = 0)` are each E2251.
+- ⚠️ *The levels of one type's joined set (6.3.3) break one tie alone: the
+  same parameter types.* Where two candidates of DIFFERENT levels - a
+  descendant's and an ancestor's, a helper's and its type's - take every
+  written argument by the same parameter type, the nearer level's is called
+  and the farther one is hidden, as a method of the same whole parameter
+  list would be: `B.Q(1)` in the example runs `TB.Q`, and so does `B.Q2(1)`
+  for TB's `Q2(X: Integer)` over TA's `Q2(X: Integer; Y: Integer = 0)`,
+  `B.Q3(1)` for TB's `Q3(X: Integer; const S: string = '')` over TA's
+  `Q3(X: Integer; Y: Integer = 0)`, `B.Q6(1, 1.5)` for TB's `Q6(X: Integer;
+  Y: Double; Z: Integer = 0)` over TA's `Q6(X: Integer; Y: Double)`,
+  `C.Q9(1)` for a grandchild's `Q9(X: Integer; const S: string = '')` over
+  TA's `Q9(X: Integer)` and `Q9(X: Integer; Y: Integer = 0)`, and `A.Q1(1)`
+  runs a class helper's `Q1(X: Integer; const S: string = '')` over the
+  class's `Q1(X: Integer)` (each run, dcc64 37.0, 2026-12-22). A call that
+  writes no argument is the same case, no parameter type being apart:
+  `TB.Create` and `TB.Create()` over TB's `Create(X: Integer = 0)` and TA's
+  `Create` construct through TB's, `B.Foo` over TB's `Foo(X: Integer = 0)`
+  and TA's `Foo` runs TB's, `B.Bar` over TB's `Bar` and TA's `Bar(X: Integer
+  = 0)` TB's - where one level holding both is E2251 (the note above). Two
+  candidates of ONE level tie as ever, whatever the other levels hold:
+  `B.R6(1)` over TB's `R6(X: Integer; const S: string = '')` and `R6(X:
+  Integer; D: Double = 0)` is E2251, `A.R3(1)` over TA's `R3(X: Integer)` /
+  `R3(X: Integer; Y: Integer = 0)` too, though `B.R3(1)` with TB's `R3(X:
+  Integer; const S: string = '')` in front of them compiles. And a tie of
+  DIFFERENT parameter types is a tie across levels as within one: `B.N(1,
+  1)` in the example, `B.R1(1)` over TB's `R1(X: Currency)` and TA's `R1(X:
+  Single)`, a helper's `N(X: Double; Y: Integer)` against its class's `N(X:
+  Integer; Y: Double)`, `TB.Make(1, 1)` over a constructor of each level,
+  `K.K(1)` over an interface's `K(X: Currency)` and its ancestor's `K(X:
+  Single)`. The other tie the levels break is 6.3.5's: two candidates
+  apart by class 6 conversions alone.
+- ⚠️ *Units are no levels.* The unit-level sets that join (6.3.3) tie like
+  one set, the same parameter types included: `UF(1)` over the program's
+  `UF(X: Integer); overload;` and a used unit's `UF(X: Integer);
+  overload;` is E2251, as are `U3(I)` over two used units' `U3(X: Integer)`,
+  `W1(1)` over the program's `W1(X: Integer; Y: Integer = 0)` and a used
+  unit's `W1(X: Integer)`, and `UN(1, 1)` over a crisscross of two units. A
+  call through the unit's name ties within that unit's set (`U.U4(I)` over
+  its `U4(X: Integer)` / `U4(X: Integer; Y: Integer = 0)`).
+- *Where it is reported.* Every kind of routine alike - a unit-level
+  routine, a method, a class method (through the type, a class reference or
+  an instance), a constructor (`TA.Create(1)`, `A.Create(1)`), a record's
+  method and its helper's, an interface's method, a call in a `with`, through
+  `Self`, bare in a method, and `inherited V(1, 1)`. Beyond a call statement:
+  - a PROPERTY whose accessor names an overloaded method two overloads of
+    which fit the accessor's shape is E2251 at the property's declaration,
+    naming the accessor: `property I[X: Integer]: Integer read GetI;` over
+    `GetI(X: Integer)` / `GetI(X: Integer; Y: Integer = 0)`. An accessor
+    whose overloads differ by a parameter type is picked by the property's
+    index type and never ties (`property D[X: Single]` over `GetD(X: Single)`
+    / `GetD(X: Currency)`);
+  - an overloaded routine passed for a procedural parameter of an overloaded
+    callee is E2251 at the call when it has an overload for each: `T(F)` over
+    `T(P: TP1)` / `T(P: TP2)` with `F(X: Integer)` and `F(X: Double)` (6.3.6,
+    *Procedural values*), as `T(nil)` is.
+    An assignment never ties: `P1 := G` over `G(X: Integer)` / `G(X: Integer;
+    Y: Integer = 0)` takes the overload of the target's exact signature;
+  - a generic method: `TG.B(I)` over `B<T>(X: T)` / `B<T>(X: T; Y: Integer =
+    0)`, `TG.C(I, I)` over `C<T>(X: T; Y: Integer)` / `C<T>(X: Integer; Y:
+    T)`, `TG.G(O)` over `G<T: class>(X: T)` / `G<T>(X: T; Y: Integer = 0)`,
+    and each with the type argument written. A plain method beside a generic
+    one of the same instantiated parameters does not tie - the plain one is
+    called (`TG.A(I)` over `A(X: Integer)` / `A<T>(X: T)`; 16.5.1).
+- *The message.* `%s` is the routine's bare name - `'S'`, `'Create'`, `'N'`
+  for a method, no type in front - except for a call with written type
+  arguments, named as its E2250 is: `'TG.B<System.Integer>'`. dcc32 / dcc64
+  print the tied candidates under it, one `Related method:` row each with
+  the declaration's file and line - two rows, or all of a wider tie -, a
+  method qualified by its type (`procedure TH.N(Double; Integer);`,
+  `constructor TA.Create(Integer);`, `class procedure TG.B<T>(T; Integer);`),
+  the nearer level's first (of two units' the used unit's before the
+  program's own; three in no declared order); they are no errors of their
+  own. The command-line
+  compilers give the call's line and no column.
+- *What can never tie.* Two declarations whose parameter lists differ by the
+  parameters' modes alone (`X: Integer` beside `var X: Integer`, `const X`,
+  `out X`; an untyped `var X` beside an untyped `const X`) are the second
+  one's `E2004 Identifier redeclared` (6.3.2), and no call of the name is
+  reported after it.
 
 ---
 
