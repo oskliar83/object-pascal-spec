@@ -203,8 +203,18 @@ end;
     of that ancestor in front of the type's own declarations (15.3.3) -,
     joined by the levels above while each says `overload`; an `override`
     says what it overrides says, a level without the directive joins and ends
-    the walk, and a level the method's class cannot see (a `private` method
-    of another unit's ancestor) hides nothing and joins nothing. With
+    the walk. The level the set STARTS at is the nearest with a routine of
+    the name the method's class can see - a wholly hidden level before it is
+    passed over (the `inherited` of `TC.Same(X: Integer)` over another
+    unit's `TB` with a private plain `Same(X: Integer)` runs TA's). Past
+    that level no visibility is asked at all (6.3.3): a hidden level without
+    `overload` ends the walk (`E2250` where TA's method of the signature
+    lies behind it), and a hidden method of the SAME signature at a joined
+    level is the one that is run - a private method of another unit's
+    ancestor, called with no row (by the program's output; the access check
+    a named call makes is not made here - a gap of the compiler, and what
+    the program does). A field or a property of the name at a joined level
+    is climbed through. With
     `TA.F(X: Integer): TRA; overload`, `TB = class(TA) F(S: string): TRB;
     overload` and `TC = class(TB)`, the `inherited` of `TC.F(X: Integer)`
     runs TA.F - TB's overload of the same parameter count is not it; with a

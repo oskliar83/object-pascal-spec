@@ -1281,6 +1281,38 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `Take(I: Integer)` is passed over in its own unit outside the class:
     `L.Take(1)` is `E2010`. Never `E2361` while a visible set exists. dcc64
     37.0, 2026-12-21.
+  - ⚠️ *Passing a level over is the lookup's rule, for the level the set
+    STARTS at* (3.3.2) - the nearest level with a member of the name the site
+    can see. *Past that level every level joins and its directive counts,
+    seen or not;* what the site cannot see is only no candidate. Over
+    `TA.Take(D: Double): TRD; overload`, another unit's `TB = class(TA)`
+    with a PRIVATE `Take(I: Integer): TRI` and `TC = class(TB) Take(const S:
+    string): TRS; overload`:
+    - TB's `Take` WITHOUT `overload` ends the walk though no call there can
+      name it: `C.Take(1.5)` is `E2250`, TA's never reached. The same for a
+      `strict private` level in the site's own unit, for a `protected` one
+      reached through an instance in a foreign unit, for the name written
+      with no arguments (`C.Par` over a hidden plain `Par(I: Integer)` and
+      TA's parameterless `Par; overload` is `E2250`) and for a bare
+      `inherited` (12.1.2).
+    - TB's `Take` WITH `overload` joins and lets the walk go on, and is no
+      candidate: `C.Take(1)` calls TA's `Double` one (the result is TRD) -
+      silently. A level holding both a visible and a hidden overload is
+      judged member by member: `Mix(I: Integer)` private beside a public
+      `Mix(const S: string)` leaves `M.Mix(1)` to the ancestor's `Double`.
+      A protected overload is a candidate in a descendant's method and
+      through an instance of a class this unit declares, and none elsewhere.
+    - Where NO visible candidate takes the arguments and a hidden one
+      would, the rows are `E2625 Private member 'TB.Take' is inaccessible
+      here` - said of a protected member too - and after it `E2010
+      Incompatible types` measured against the set's first routine; with
+      the count wrong as well, `E2034`, `E2494 Related method` and the
+      E2010.
+    - A member of the name that is NOT a routine - a field, a property -
+      at a level past the first is climbed through, seen or hidden: under
+      `TC.Fld(const S: string); overload`, TB's `Fld: Integer` leaves
+      `C.Fld(1.5)` calling TA's `Fld(D: Double)`; a property `Prp` alike.
+    dcc64 37.0, 2026-12-21.
 - ⚠️ *An overload declared only in the IMPLEMENTATION section joins the
   interface section's set of the unit.* With a 3-parameter `Conv` in the
   interface and a 4-parameter `Conv` in the implementation, both call shapes
