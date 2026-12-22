@@ -640,28 +640,30 @@ type
     every private `M` of the descendant reported, and a call that takes a
     helper's or a used unit's overload uses none of the class's;
   - the name alone where a value is read or as a statement: the overload
-    a call with no argument takes (6.6.1). That is `O.M;`, `X := O.F` for
-    a target of any type that is not procedural - an ordinal, a string, a
-    record, an interface, a pointer, a Variant, a dynamic array, a class
-    reference (`Q := R.Z`, `I := O.GI`, `P := O.GP`) -, a typed inline
-    variable (`var Y: Integer := O.E`), a condition, an index, an operand
-    (a comparison with `nil` too: `if O.F = nil`), a `for .. in`
-    collection, an element of a set constructor (`[O.D]`, `[O.C..O.D]`), a
-    name in parentheses (`X := (O.W)`; `PI := (O.N)` is `E2010`, the
-    parentheses make it a call), a value cast (`Byte(O.C)`), an argument
-    whose parameter takes a value - of a routine, overloaded or not
-    (`TakeV(O.F)` with `TakeV(X: Integer)` and `TakeV(const S: string)`),
-    and of a call through a procedural variable (`PV(O.K)`) -, an argument
-    of an intrinsic (`Writeln(O.F)`, `Writeln(O.Y:5)`, `Str(O.W, S)`,
-    `SetLength(A, O.V)`, `Length(O.S)`, `Ord(O.L)`, `Abs(O.N)`,
-    `SizeOf(O.U)`, and `Exit(M)` whatever the result's type - in a
-    function that returns a method pointer `Exit(M)` is `E2010` for a
-    procedure `M`, where `Result := M` assigns it), a `with` target, the
-    qualifier of `O.E.Free`, `inherited K;`;
+    a call with no argument takes. That is the statement `O.M;`,
+    `inherited K;` and every value position of 6.6.1's list - `X := O.F`
+    for a target of any type that is not procedural (`Q := R.Z` for a
+    class reference, `P := O.GP` for a pointer), a typed inline variable,
+    a condition, an index, an operand, a `for .. in` collection, a `[...]`
+    element, an argument whose parameter takes a value, an intrinsic's
+    argument, a `with` target, a qualifier (`O.E.Free`). Positions that
+    list does not name, each a call as well: a comparison with `nil` (`if
+    O.F = nil`), a name in parentheses (`X := (O.W)`; `PI := (O.N)` is
+    `E2010`, the parentheses make it a call), a value cast (`Byte(O.C)`),
+    an argument of a call through a procedural variable (`PV(O.K)`), a
+    formatted `Writeln(O.Y:5)`, and `Exit(M)` whatever the result's type -
+    in a function that returns a method pointer `Exit(M)` is `E2010` for a
+    procedure `M`, where `Result := M` assigns it;
   - the name where a method pointer or a plain procedural value is due:
-    the one whose signature is the type's, looked for in the name's OWN
-    scope - with only an ancestor's overload fitting, `PI := O.M` is
-    `E2009 Incompatible types: 'Parameter lists differ'`. The positions
+    the one whose signature is the type's, looked for in the set 6.3.3
+    gives a procedural target - the name's own level alone where it
+    declares one statically bound method of the name, the call's joined
+    set otherwise. So with one `M(S: string); overload` in the class and
+    only the ancestor's `M(X: Integer)` fitting, `PI := O.M` is the row
+    6.6.1 gives for the level's first declared method (`E2010 Incompatible
+    types: 'Integer' and 'string'`; `E2009 'Parameter lists differ'` over
+    a parameterless one), and with two overloads in the class the
+    ancestor's is the one taken (dcc64 37.0, 2026-12-22). The positions
     are an assignment (`PI := O.M`), a typed inline variable (`var P: TPI
     := O.N`), a function's result (`Result := O.N`), an argument
     (`Take(O.M)`), and an element of an open array constructor passed to
@@ -695,13 +697,12 @@ type
     from the class's method of its own name: a private `RM` of the class,
     or of an ancestor that lists no interface of its own with it, is
     reported, overloaded or not. Where the INTERFACE overloads `RM`, the
-    clause binds the FIRST `RM` the interface declares and no other: with
-    `OM(X: Integer)` declared before `OM(const S: string)`, `procedure
-    I.OM = Impl` uses `Impl(X: Integer)`, leaves `Impl(const S: string)`
-    reported, leaves the class's own `OM(X: Integer)` reported and keeps
-    `OM(const S: string)` in use for the second; the order of `Impl`'s
-    declarations changes nothing, and a class with no `Impl` of the first
-    one's parameters is `E2003 Undeclared identifier: 'Impl'`. A clause
+    clause binds the FIRST `RM` the interface declares and no other
+    (14.2.2): with `OM(X: Integer)` declared before `OM(const S: string)`,
+    `procedure I.OM = Impl` uses `Impl(X: Integer)`, leaves `Impl(const S:
+    string)` and the class's own `OM(X: Integer)` reported and keeps
+    `OM(const S: string)` in use for the second, whatever the order of
+    `Impl`'s declarations. A clause
     written for a derived interface (`procedure IDer.BM = Impl`, `BM`
     declared in `IBase`) binds the inherited method for `IDer`; the same
     class listing `IBase` too still answers `IBase.BM` with its own `BM`.

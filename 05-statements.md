@@ -1471,17 +1471,12 @@ end;
     captures it.
   - *What follows a target's member after a dot is looked up as anywhere* -
     in the member's own type, and a name that type lacks is `E2003
-    Undeclared identifier`, whatever the target is. With `Data: TRA` (a
-    record with a field `FA` and no `FB`) a member of the target, `with O do
-    I := Data.FB` is E2003 for a class instance `O`, a descendant's and an
-    RTL class's descendant's instance, a record, an interface (`Data` a
-    property), a function's result (`with MakeO do`), an array's element
-    (`with A[0] do`), a constructor's call (`with TDer.Create do`), for the
-    last of two targets (`with O, R do`), in a nested `with` and in a
-    `begin`-`end` body; `Data.FB := 1` as a target, `PD.FB` through a
-    property, `GetD.FB` through a method called with no arguments and
-    `Data.FA.Nope` after a field of a simple type alike. dcc64 37.0,
-    2026-12-21.
+    Undeclared identifier`, whatever the target is (an instance, a record,
+    an interface, a call's result, an array's element, one of several
+    targets) and however the member is reached (a field, a property, a
+    method called with no arguments): with `Data: TRA` a member of the
+    target and TRA a record with no `FB`, `with O do I := Data.FB` is
+    E2003. dcc64 37.0, 2026-12-21.
   - *A name NO target has resolves as it would outside the `with`* - in a
     method body that means Self's members, inherited ones included, before
     a unit-level declaration of the method's unit, a predefined name or a
