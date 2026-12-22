@@ -1450,14 +1450,33 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     reference to function(const S: string): Integer` takes `G(const S:
     string)`), a method's set for an `of object` target too (`M := O.M`);
     for a method's set and a `reference to` target only the first overload
-    is reached (6.3.6, *Procedural values*). ⚠️ *A method's set is its
-    class's own for a procedural target:* the ancestors' overloads do not
-    join it, though `overload` is said all the way. With `TBase.M(X:
-    Integer); overload` and `TDer = class(TBase) M(S: string); overload`,
-    `MI := D.M` for `MI: procedure(X: Integer) of object` is `E2010
-    'Integer' and 'string'`, `TakeMI(D.M)` the same, and an overloaded
-    callee finds nothing (`OvM(D.M)` over OvM(TMI) / OvM(string): E2250) -
-    while a call `D.M(1)` reaches TBase's. The name with no arguments
+    is reached (6.3.6, *Procedural values*). ⚠️ *A level that declares ONE
+    method of the name, bound statically, is the whole set for a
+    procedural target:* the ancestors' overloads do not join it, though
+    `overload` is said all the way. With `TBase.M(X: Integer); overload`
+    and `TDer = class(TBase) M(S: string); overload`, `MI := D.M` for
+    `MI: procedure(X: Integer) of object` is `E2010 'Integer' and
+    'string'`, `TakeMI(D.M)` the same, and an overloaded callee finds
+    nothing (`OvM(D.M)` over OvM(TMI) / OvM(string): E2250) - while a
+    call `D.M(1)` reaches TBase's. A class's static method (`PI := TD.C`)
+    and a helper's lone method in front of the class's own (`MI := B.V`
+    over a helper's `V(S: string); overload` and TB's virtual `V(X:
+    Integer)`) alike. Any other level is the call's set (6.3.3): with a
+    SECOND overload in TDer (`P3(X: Integer)` and `P3(D: Double)`, both
+    static), or TDer's one method `virtual` or `dynamic`, `MB := B.P3`
+    takes TBase's `P3(B: Boolean); overload`; and an `override` is in the
+    set it overrides in - `TD.Q(X: Integer); override` alone in TD gives
+    `MD := D.Q`, `MS := D.Q` and `MB := D.Q` the overloads of TB, TC and
+    TA. Where no method of the set has the target's signature the row is
+    the one the FIRST declared gives alone: over `R(S: string)` and `R(D:
+    Double)` E2010 `'Integer' and 'string'`, over `C(X: Integer): string`
+    for a function target `'Integer' and 'string'` of the results, a
+    procedure for a function `'Integer' and 'procedure, untyped pointer
+    or untyped parameter'`, `D(X: Integer)` for a `var X` target or a
+    `stdcall` one E2009; with `A(S, T: string)` first it is E2010
+    `'Integer' and 'string'` though the counts differ, with `E(X, Y:
+    Integer)` or a parameterless `H` first E2009. dcc64 37.0, 2026-12-21.
+    The name with no arguments
     follows the method, not the value: `I := D.F` and `TakeI(D.F)` call an
     ancestor's parameterless `F` past TDer's `F(S: string); overload`, but
     as an argument of an OVERLOADED callee the same `D.F` is measured by
@@ -3198,8 +3217,11 @@ type
     `FI := A4` for a `function(I: Integer): Integer` `'Integer' and
     'string'` -, a `stdcall` one first 'Calling conventions differ'. An
     argument for a procedural parameter and an inline variable's value
-    alike (`Take(A1)`, `var X: TPS := A1`). ⚠️ A METHOD's set is here its
-    class's own: with `M(I: Integer)`, `M(const S: string)` and `M(B:
+    alike (`Take(A1)`, `var X: TPS := A1`). ⚠️ A METHOD's set is here the
+    one 6.3.3 gives a procedural target - its class's own where that level
+    declares one statically bound method of the name, the call's joined
+    set otherwise; the row is the nearest level's first declared one's
+    either way. With `M(I: Integer)`, `M(const S: string)` and `M(B:
     Boolean; C: Char)` overloaded in TC and `M(D: Double); overload;` in
     TD = class(TC), `MB := D.M` for a `procedure(B: Boolean; C: Char) of
     object` is `E2010 'Boolean' and 'Double'` - TC's fitting method is not

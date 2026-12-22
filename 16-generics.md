@@ -1205,7 +1205,21 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
      `TA.Get<T>(X: Integer); overload` is `E2250`; over `TB.Get<T, U>(X:
      Integer)` without `overload` and `TA.Get<T>(X: Integer)` it is E2551
      (with `overload` on both it calls TA's); an `override` of a plain
-     overload in between hides nothing. dcc64 37.0, 2026-12-21. It has to be
+     overload in between hides nothing. The E2551 is the same over an
+     overloaded set: `TB.Hid<T, U>(X: Integer); overload`, a plain
+     `TM.Hid(S: string)` and `TA.Hid<T>(X: Integer)` behind it, and a
+     written count no method of a set joined all the way has
+     (`Tre<Integer, Integer, Integer>(1)`). The E2250 is the name called
+     alone and compared (step 2) in a set that says `overload` and has no
+     routine callable with no arguments; it stands in every position -
+     `B.Get<Integer>(1);`, `if B.Get<Integer>(1) then`,
+     `Take(B.Get<Integer>(1))`, the bare `Get<Integer>(1)` in a
+     descendant's method and under `with B do` - and what the comparisons
+     add after it (an E2010 of the Boolean they give, E2014 for the
+     statement) is not one rule. A set that ends at a level without
+     `overload` still JOINS that level: `B.Pl<Integer>(1)` over `TB.Pl(X:
+     Integer); overload` and a plain `TA.Pl<T>(X: Integer)` calls TA's.
+     dcc64 37.0, 2026-12-21. It has to be
      written where the parameters mention `T` nowhere at all:
 
      ```pascal

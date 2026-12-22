@@ -226,6 +226,13 @@ end;
     class(TA)`; the helper's `F(X: Integer); overload` beside TA's own
     `F(S: string); overload` alike; a helper's plain `F(S: string)` hides
     TA's own `F(X: Integer)` (`E2008`).
+    *A set whose head is a helper's is `E2008` whatever it says:* with `TH
+    = class helper for TA` declaring `K(S: string); overload` - or two
+    overloads - beside TA's `K(X: Integer); overload`, the `inherited` of
+    `TC.K(D: Double)` is E2008, where without the helper it is E2250; a
+    helper of a level ABOVE the head (`TA.R(X: Integer); overload` over
+    T0's `R` and T0's helper's `R(S: string); overload`) leaves it E2250.
+    dcc64 37.0, 2026-12-21.
   - *The signature* is the one an `override` repeats (12.2.1): procedure or
     function, class or instance, the parameter count, each parameter's mode
     and type, the result type. Parameter names do not count and an alias is
@@ -241,7 +248,17 @@ end;
     `F(S: string); overload` - the Double one is not chosen as a call
     `F(X)` would choose it). A generic ancestor's method is compared as
     instantiated: `TC = class(TG<Integer>)` with `F(X: Integer)` calls
-    `TG<T>.F(X: T)`, and under `TG<string>` it is E2250.
+    `TG<T>.F(X: T)`, and under `TG<string>` it is E2008 - E2250 where
+    TG's `F` says `overload`. Every part of the signature is read in the
+    instance: the result (`R(X: Integer): T`), a `var X: T`, a `const X:
+    TArray<T>` against `TArray<Integer>`, and the arguments an ancestor
+    in between passes on (`TP<K, V> = class(TG<V>)`, `TE =
+    class(TP<string, Integer>)`: `Q(A: string; B: Integer)` is `TP.Q(A:
+    K; B: V)`). A type parameter is the type it names and no other: in
+    `TM<U> = class(TG<U>)` the `inherited` of `F(X: U)` calls
+    `TG<T>.F(X: T)` and that of `G(X: Integer)` over `G(X: T);
+    overload` is E2250; in `TN<U> = class(TG<Integer>)`, `F(X: U)` is
+    E2008. dcc64 37.0, 2026-12-21.
     A constructor is a method here like any other: `Create(X: Integer)`
     over `TObject` or `Exception` with a bare `inherited` is E2008, over
     `TThread` or `TList<Integer>`, whose constructors say `overload`,
@@ -252,13 +269,20 @@ end;
     statement `inherited;` compiles to nothing (a run prints the
     descendant's lines alone), and as a value it is the `E2010 ... and
     'procedure, untyped pointer or untyped parameter'` of a method that is
-    not there.
+    not there. The value's rows are a procedure's in each position: E2010
+    naming the target's type where it is assigned or passed (`Result :=
+    inherited`, `D := inherited` for a Double, a Variant, a Pointer;
+    `Take(inherited)`), `E2008` as an operand (`inherited + 1`,
+    `inherited = 1`), `E2089 Invalid typecast` in `Integer(inherited)`
+    and `E2018 Record, object or class type required` before a selector
+    (`inherited.X`, `inherited.Free`). dcc64 37.0, 2026-12-21.
   - A NAMED `inherited F(1)` is a call: its arguments choose in the same
     set by the ranking of 6.3.5 (`inherited F(1)` reaches TA's `F(X:
     Integer)` over TB's `F(S: string); overload`, and with TB's plain it is
     `E2010 'string' and 'Integer'`).
-- ⚠️ *In a helper's method* (15.3.1) no helper is ever what `inherited`
-  means - neither the helper itself nor its ancestor helpers. A named
+- ⚠️ *In a helper's method* (15.3.1) no helper of the extended type is ever
+  what `inherited` means - neither the helper itself nor its ancestor
+  helpers. A named
   `inherited X` is the **extended type's own** X, declared there or
   inherited; a bare `inherited` is the method of the method's name in the
   extended type's **ancestor**. With `TH0 = class helper for TMid` declaring
@@ -268,12 +292,35 @@ end;
   Since a helper's method hides the
   extended type's method of the same name for every caller (15.3.3), this is
   how a helper "patches" a method and still calls the original.
+  - *The bare form's set there is ONE level's* (dcc64 37.0, 2026-12-21):
+    the nearest level above the extended type that declares the name - a
+    helper of that ancestor in front of the ancestor's own methods, and
+    then alone - with nothing joined from above, whatever says
+    `overload`. With `THB = class helper for TBase` declaring `A(X:
+    Integer)`, `TMid = class(TBase)` and `TH = class helper for TMid`,
+    the `inherited` of `TH.A(X: Integer)` runs THB.A, not TBase.A (a run
+    prints it); over THB's `G(S: string); overload` and TBase's `G(X:
+    Integer)` the `inherited` of `TH.G(X: Integer)` is `E2008` - a
+    class `TD = class(TBase)` reaches TBase's there; over `TBase.S(B:
+    Boolean); overload` and `T0.S(X: Integer); overload` the
+    `inherited` of `TH.S(X: Integer)` is `E2250`. The rows are the
+    class's: E2008 over a plain set or a helper's, E2250 over the level's
+    own overloaded one, nothing over an abstract method or where no
+    level declares the name - and `Result := inherited` then is the E2010
+    of a procedure, in a record helper too.
 - ⚠️ *In a `message` method* (12.3.1) a bare `inherited` calls the ancestor's
   handler for the **same message id**, whatever its name, and DefaultHandler
   when there is none - the name rule above does not apply there. The id is
   compared by VALUE: with `message MBase + 1` in TBase.WMFoo and in
   TMid.MyFoo, MyFoo's bare `inherited` runs WMFoo, and TMid.MyBar's (`MBase +
   2`, no ancestor handler) runs TBase.DefaultHandler (dcc64 37.0, 2026-10-30).
+  No signature is compared: over an ancestor's method of the name with
+  other parameters (`WM2(var M: TMsg; X: Integer)`, a function `WM5`), a
+  handler of the id under another name and another parameter type, the
+  bare `inherited` of a `message` method compiles; a method that is not
+  one (`Nm6(var M: TMsg; X: Integer)` over the ancestor's `Nm6(var M:
+  TMsg); message 6`) follows the name rule - `E2008` (dcc64 37.0,
+  2026-12-21).
 - *Evidence:* dcc64 37.0, 2026-10-12, for the value, declared-arity, helper
   and nested-routine rules.
 - `inherited` is a **reserved word** (§B.4.1) and may appear as the head of a
