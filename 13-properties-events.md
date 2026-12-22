@@ -436,7 +436,9 @@ property Top:    Integer index 1 read GetCoord write SetCoord;
   compile. An overloaded accessor: `E2271 Property getters and setters
   cannot be overloaded` beside an `index` (`GetC(Index: Integer)` +
   `GetC(const S: string)`), while an array property's overloaded getter
-  compiles - dcc picks by signature there. dcc64 37.0, 2026-11-13. An
+  compiles - dcc picks by signature there, and two overloads that both
+  fit the accessor's shape are `E2251` at the property (6.3.8). dcc64
+  37.0, 2026-11-13 and 2026-12-22. An
   array property WITH an `index` and an overloaded accessor is `E2271`
   too (dcc64 37.0, 2026-12-17).
 
