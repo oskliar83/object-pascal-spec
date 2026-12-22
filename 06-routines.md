@@ -1253,7 +1253,9 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     `E2035` - not the E2250 of a set; the program's `Baz(X: Integer);
     overload;` beside the unit's `Baz(A, B: Integer); overload;` takes
     `Baz(1, 2)`. dcc64 37.0, 2026-12-21.
-  - *A name written with no arguments chooses in the same set* (6.6.1): with
+  - *A name written with no arguments chooses in the same set* (6.6.1; the
+    level it starts at is the nearest one the site can see - the rule and
+    its limit are the last item of this group): with
     `TA.Data: TRA`, `TB = class(TA) Data(const S: string = ''): TRB` (no
     `overload`) and `TC = class(TB) Data(I: Integer): TRC; overload`, the
     target of `with C.Data do` is TB's `Data` - TA's parameterless one is
@@ -1475,15 +1477,8 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     set it overrides in - `TD.Q(X: Integer); override` alone in TD gives
     `MD := D.Q`, `MS := D.Q` and `MB := D.Q` the overloads of TB, TC and
     TA. Where no method of the set has the target's signature the row is
-    the one the FIRST declared gives alone: over `R(S: string)` and `R(D:
-    Double)` E2010 `'Integer' and 'string'`, over `C(X: Integer): string`
-    for a function target `'Integer' and 'string'` of the results, a
-    procedure for a function `'Integer' and 'procedure, untyped pointer
-    or untyped parameter'`, `D(X: Integer)` for a `var X` target or a
-    `stdcall` one E2009; with `A(S, T: string)` first it is E2010
-    `'Integer' and 'string'` though the counts differ, with `E(X, Y:
-    Integer)` or a parameterless `H` first E2009. dcc64 37.0, 2026-12-21.
-    The name with no arguments
+    the one the level's FIRST declared method gives alone (6.6.1, *An
+    OVERLOADED name*). dcc64 37.0, 2026-12-21. The name with no arguments
     follows the method, not the value: `I := D.F` and `TakeI(D.F)` call an
     ancestor's parameterless `F` past TDer's `F(S: string); overload`, but
     as an argument of an OVERLOADED callee the same `D.F` is measured by
@@ -1542,11 +1537,12 @@ C0.Take(1.5);   // E2250: TA0's Take is never reached
     nested in the method is its own scope's set: beside a nested `Data(I:
     Integer)`, `Data.FA` is `E2035` though the class declares a parameterless
     `Data`. dcc64 37.0, 2026-12-21.
-  - *A helper's set is the first level* (15.3.3): a class helper's `function
-    Data(I: Integer): TRB; overload;` merges with the helped class's `Data:
-    TRA`, so `Data.FA` in the helper's method and `C.Data.FA` outside both
-    read TRA's field; the same helper routine without `overload` is the whole
-    set - `Data.FA` and `D.Data.FA` are `E2035`. dcc64 37.0, 2026-12-21.
+  - *A helper in front of the type is the first level* (the three positions
+    of a helper, above), for a bare name in the helper's own method as for
+    a call from outside: with the helper's `Data(I: Integer): TRB;
+    overload;` over the helped class's `Data: TRA`, `Data.FA` in the
+    helper's method and `C.Data.FA` both read TRA's field; without the
+    `overload` both are `E2035`. dcc64 37.0, 2026-12-21.
   - *A constructor named through its class with no arguments* takes the
     set of THAT class, walked up as above: with `TN = class constructor
     Create(AValue: Integer); end`, `TN.Create;`, `N := TN.Create`, and through
@@ -3386,8 +3382,12 @@ type
     'Parameter lists differ'` - the first one's `const`; `A3(B: Boolean; C:
     Char)` first gives `'string' and 'Boolean'` (the pair before the
     count), and for a `procedure` with no parameters 'Parameter lists
-    differ'; a function first (`function A4(I: Integer): string` before
-    `procedure A4(B: Boolean)`) gives the results' row - `PS := A4` is
+    differ', as a first one that differs by the count alone gives (`E(X,
+    Y: Integer)` or a parameterless `H` for a `procedure(X: Integer)`); a
+    procedure first for a function target is `E2010 'Integer' and
+    'procedure, untyped pointer or untyped parameter'`; a function first
+    (`function A4(I: Integer): string` before `procedure A4(B: Boolean)`)
+    gives the results' row - `PS := A4` is
     `E2010 'procedure, untyped pointer or untyped parameter' and 'string'`,
     `FI := A4` for a `function(I: Integer): Integer` `'Integer' and
     'string'` -, a `stdcall` one first 'Calling conventions differ'. An
@@ -3513,30 +3513,29 @@ type
       variable or constant: `var A := Tw`, `var B: Integer := Tw`, `const K =
       Tw`, `const K: Integer = Tw`, `var V: Variant := Tw`, `var P: Pointer
       := Tw`, `var M := O.M` and `var C := TC.CM` for methods requiring an
-      argument are all E2035 (an untyped declaration infers no procedural
-      type from a FUNCTION that needs arguments; ⚠️ a PROCEDURE named is
-      taken, and the declaration is of its procedural type - `var H := Pr`
-      for a `Pr(X: Integer)`, after which `H(1)` calls it, `const K = Pr`,
-      `var M := O.MI` for a procedure method and `var N := P0` compile, an
-      overloaded procedure set being the call all the same: `var C :=
-      OvProc` is E2250), and so are `var F :=
+      argument are all E2035 - an untyped declaration infers no procedural
+      type from a FUNCTION that needs arguments. So are `var F :=
       TN.Create`, `var F: TN := TN.Create` and `var D := C.Create` through a
       class reference - `E2250` where the constructor's set says `overload`
       and has nothing parameterless (6.3.3: `Create(AOwner; X); reintroduce;
       overload` over `Create(AOwner); override` over a plain virtual
       `Create(AOwner)` never reaches TObject's). A procedural type takes the
       routine: `var V: TFn := Tw`, `const K: TFn = Tw`, `var V: TMeth :=
-      O.M`, `var V: TRef := Tw` compile. dcc64 37.0, 2026-12-21.
+      O.M`, `var V: TRef := Tw` compile. ⚠️ A PROCEDURE named in an untyped
+      declaration is taken, and the declaration is of its procedural type:
+      `var H := Pr` for a `Pr(X: Integer)`, after which `H(1)` calls it,
+      `const K = Pr`, `var M := O.MI` for a procedure method and `var N :=
+      P0` compile - an overloaded procedure set being the call all the same
+      (`var C := OvProc` is E2250). dcc64 37.0, 2026-12-21.
     - *So is an argument whose parameter takes a value*, by value or `const`:
       `Take(TN.Create)`, `TakeI(Tw)`, `O.Meth(TN.Create)`, `TakeI(O.M)`,
       `TakeI((Tw))`, a later argument (`TakeD(1, TN.Create)`), an argument
-      of a nested call (`TakeI(Fi(Tw))`), an element of an open array
-      constructor (`TakeA([Tw])`), an index of an array property
-      (`O.Items[Tw]`), and a `Pointer`, `Variant`, `TObject` or `TMethod`
-      parameter alike are E2035 (E2250 for an overloaded constructor set);
-      the callee being overloaded changes nothing (`Ov(Tw)` over `Ov(I:
-      Integer)` / `Ov(S: string)`: E2035; a method's set through its
-      ancestors alike). NOT a value position: a
+      of a nested call (`TakeI(Fi(Tw))`), and a `Pointer`, `Variant`,
+      `TObject` or `TMethod` parameter alike are E2035 (E2250 for an
+      overloaded constructor set); an overloaded callee whose routines all
+      take a value there changes nothing, a method's set through its
+      ancestors included (the rule is the first item below). NOT a value
+      position: a
       procedural parameter (`TakeFn(Tw)`, an alias of the type, `of object`
       with `O.M`, `reference to` with either), an untyped `const` parameter
       (`TakeU(Tw)` compiles) and a `var` one (`E2197`). dcc64 37.0,
@@ -3617,14 +3616,12 @@ type
       then`, `while TwB do`, `repeat until TwB`, `if TwB then 1 else 2` as
       an expression, `case Tw of` and `-Tw` are E2035. dcc64 37.0,
       2026-12-21.
-    - *A procedure that needs arguments is the same call:* `I := Pr`,
-      `TakeI(Pr)`, `Pr + 1`, `with Pr do`, `for I := Pr to 3` for a `Pr(X:
-      Integer)` are E2035, not the E2010 of a procedure's missing value; so
-      are `Exit(Pr)`, `if Pr then`, `while Pr do`, `case Pr of`, `-Pr`,
-      `A[Pr]`, `BI.Add(Pr)` for a `TBox<Integer>`, `Ov(Pr)` for an
-      `Ov(Integer)` / `Ov(string)` set, and an intrinsic's operand
-      (`Writeln(Pr)`, `Abs(Pr)`, `Inc(I, Pr)`, `Str(Pr, S)`, `SizeOf(Pr)`,
-      `High(Pr)`, `Ord(Pr)`, `SetLength(Pr, 1)`, `Delete(Pr, 1, 1)`). ⚠️ Three
+    - *A procedure that needs arguments is the same call* in every position
+      of this list - an assignment, an argument, an operand, a condition, a
+      selector, an index, a `with` target, a `for` bound, a type
+      parameter's argument, an intrinsic's operand: `I := Pr`, `TakeI(Pr)`,
+      `Pr + 1`, `with Pr do`, `Writeln(Pr)`, `SizeOf(Pr)` for a `Pr(X:
+      Integer)` are E2035, not the E2010 of a procedure's missing value. ⚠️ Three
       string intrinsics weigh the procedure as a value first: `Length(Pr)`
       and `Copy(Pr, 1, 1)` are `E2008`, `Concat(Pr, S)` is `E2010
       Incompatible types: 'string' and 'Procedure'`. dcc64 37.0, 2026-12-21.
@@ -3665,15 +3662,13 @@ type
     overload callable without arguments, found as for any call. The rule is
     6.3.3's, with the errors of a name that has nothing so callable (`E2035`,
     `E2250`, `E2251`) and the overload a procedural target selects.
-    Every value position alike - with a unit-level `OvI(X: Integer)` /
-    `OvI(S: string)`, functions, `I := OvI`, `OvI + 1`, `if OvI > 0`,
-    `while OvI > 0`, `case OvI of`, `TakeI(OvI)`, `with OvI do`, `for I :=
-    OvI to 3`, `for I := 1 to OvI`, `for I := 3 downto OvI`, an inline
-    counter's bounds, `for I in OvI`, `var A := OvI`, `var B: Integer :=
-    OvI`, `const K = OvI`, `const L: Integer = OvI`, a `Variant` and a
-    `Pointer` inline variable and the qualifier `OvR.FA` are each `E2250
-    There is no overloaded version of 'OvI' that can be called with these
-    arguments`; a set of PROCEDURES alike (`with OvProc do`, `for I :=
+    Every value position of the list above alike, and a `for .. in`
+    collection: with a unit-level `OvI(X: Integer)` / `OvI(S: string)`,
+    functions, `I := OvI`, `OvI + 1`, `case OvI of`, `TakeI(OvI)`, `with
+    OvI do`, `for I := 1 to OvI`, `for I in OvI`, `var A := OvI`, `const L:
+    Integer = OvI` and the qualifier `OvR.FA` are each `E2250 There is no
+    overloaded version of 'OvI' that can be called with these arguments`;
+    a set of PROCEDURES alike (`with OvProc do`, `for I :=
     OvProc to 3`, `var C := OvProc`), and a method's set named bare in its
     class (`with Fun do`, `for var K := Fun to 3`). A set with a
     parameterless or an all-defaulted routine compiles (`for I := OvP to 3`,

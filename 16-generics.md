@@ -1214,9 +1214,9 @@ var X := TMath.Max(3, 7);    // T inferred from the arguments, X from the result
      routine callable with no arguments; it stands in every position -
      `B.Get<Integer>(1);`, `if B.Get<Integer>(1) then`,
      `Take(B.Get<Integer>(1))`, the bare `Get<Integer>(1)` in a
-     descendant's method and under `with B do` - and what the comparisons
-     add after it (an E2010 of the Boolean they give, E2014 for the
-     statement) is not one rule. A set that ends at a level without
+     descendant's method and under `with B do`; a row of the comparisons
+     themselves may follow it (an E2010 of the Boolean they give, E2014
+     for the statement). A set that ends at a level without
      `overload` still JOINS that level: `B.Pl<Integer>(1)` over `TB.Pl(X:
      Integer); overload` and a plain `TA.Pl<T>(X: Integer)` calls TA's.
      dcc64 37.0, 2026-12-21. It has to be
