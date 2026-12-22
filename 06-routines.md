@@ -1964,7 +1964,9 @@ R3(A, 'abc', 'x'); // the string one
   Integer)`; a helper's `M(X: Integer)` is taken over its class's `M(const
   S: string)`; `O.M(1)` over the descendant's `M(const R: TR2)` and the
   ancestor's `M(const R: TR1)`, each record converting the Integer by its
-  own `Implicit`, is the descendant's. Only class 6 ties so: an argument
+  own `Implicit`, is the descendant's. Of the ties between conversions
+  only class 6 is broken so (candidates of two levels with the SAME
+  parameter types: 6.3.8): an argument
   ranked above the line still decides (`(V, N)` for an Integer `N` takes
   the ancestor's `M(const S: string; X: Integer)` over the descendant's
   `M(X: Integer; Y: Int64)`), `(1, 1)` over `M(A: Integer; B: Double)` and
@@ -2790,30 +2792,30 @@ B.N(1, 1);   // E2251: the levels do not order a crisscross
     with different defaults behind them (`D(1)` above; `D3(1)` over `D3(A:
     Integer; B: Integer = 0)` / `D3(A: Integer; B: string = '')`; `D6(1)` and
     `D6(1, 2)` over `D6(X: Integer; Y: Integer = 0; Z: Integer = 0)` / `D6(X:
-    Integer; Y: Integer = 0)`, where `D6(1, 2, 3)` has one candidate), or two
-    targets a row of 6.3.6 / 6.3.7 joins with `=`: an Integer for Single /
-    Currency and for Double / Currency, `1.5` for Single / Currency, `True`
-    for Boolean / LongBool, `nil` for two classes that are no ancestor of one
-    another, two interfaces, two dynamic arrays, a plain and an `of object`
-    procedural type, PChar / PAnsiChar, an instance for two unrelated
-    interfaces its class implements (the value of `TA.Create` alike), `'abc'`
-    or a string for AnsiString / RawByteString and for AnsiString /
-    UTF8String, `'x'` for AnsiChar / PChar, `[]` for two sets, a set and a
-    dynamic or an open array, two dynamic arrays (`[1, 2]` for `array of
-    Integer` / `array of Byte` types too), an open array of Integer
-    and one of string, `array of const` and any other array (`[1]` too), a
-    Variant for a number and a string, a string and an enumeration, a Boolean
-    and an Integer, Double and Currency or TDateTime, a dynamic array and an
-    Integer, `1` or `'a'` for Variant / OleVariant;
+    Integer; Y: Integer = 0)`, where `D6(1, 2, 3)` has one candidate; the
+    default's part is 6.3.5's), or two targets a row of 6.3.6 / 6.3.7 joins
+    with `=` - every such row is a tie here (an Integer for Single /
+    Currency, `True` for Boolean / LongBool, an instance for two unrelated
+    interfaces, `[]` for two sets or for `array of const` beside another
+    array, a Variant for a number and a string). Ties probed here beside
+    those rows: `1.5` for Single / Currency; `nil` for two classes that
+    are no ancestor of one another, two interfaces, two dynamic arrays, a
+    plain and an `of object` procedural type, PChar / PAnsiChar; the value
+    of `TA.Create` for two unrelated interfaces its class implements;
+    `'abc'` or a string for AnsiString / RawByteString and for AnsiString /
+    UTF8String; `'x'` for AnsiChar / PChar; `[1, 2]` for two dynamic array
+    types of Integer and of Byte, `[1]` for `array of const` and any other
+    array; a Variant for a string and an enumeration, a Boolean and an
+    Integer, Double and Currency or TDateTime; `1` or `'a'` for Variant /
+    OleVariant;
   - *the arguments of the largest difference favour both* (the crisscross of
-    6.3.5): `S(1, 1)`; `X(I, I)` over `X(A: Integer; B: Int64)` / `X(A: Int64;
-    B: Integer)`; `Z4(I, I)` over `Z4(A: Integer; B: Double)` / `Z4(A: Int64;
+    6.3.5, which holds the rule and what it does not count - the depth of
+    an ancestor step, the number of arguments on a side): `S(1, 1)`; `Z4(I,
+    I)` over `Z4(A: Integer; B: Double)` / `Z4(A: Int64;
     B: Integer)`; `X5(C, C)` for a `TC < TB < TA` over `X5(A: TB; B: TA)` /
     `X5(A: TA; B: TB)` and `Z1(C, C)` over `Z1(A: TB; B: TObject)` / `Z1(A:
-    TA; B: TB)` (the depth of an ancestor step is not counted across
-    arguments); `X6(I, I, I)` over `X6(A: Integer; B, C: Double)` / `X6(A:
-    Double; B, C: Integer)` (one argument against two: the count is not
-    counted either); `X2(1, 1)` over `X2(A: TRi; B: Integer)` / `X2(A:
+    TA; B: TB)`; `X6(I, I, I)` over `X6(A: Integer; B, C: Double)` / `X6(A:
+    Double; B, C: Integer)` (one argument against two); `X2(1, 1)` over `X2(A: TRi; B: Integer)` / `X2(A:
     Integer; B: TRi)` with `Implicit(A: Integer): TRi`.
 
   No tie: one candidate better on some argument and worse on none - `X8(I,
@@ -2829,7 +2831,8 @@ B.N(1, 1);   // E2251: the levels do not order a crisscross
   Integer = 0)`, `E3(X: Integer; const S: string = '')`, name all three; a
   third one worse than the pair is not named (`N3(I, I)` with `N3(A, B:
   Byte)` beside the crossing pair names two).
-- ⚠️ *No written argument is a tie of everything callable so.* `D4;` and
+- ⚠️ *No written argument is a tie of everything callable so* (the bare
+  name's set: 6.3.3). `D4;` and
   `D4()` over `D4` / `D4(X: Integer = 0)`, `D5` over `D5(X: Integer = 0)` /
   `D5(X: string = '')`, a function's `I := D7`, `I := D7()` and `I := D7 +
   1` over `D7` / `D7(X: Integer = 0)` are each E2251.
@@ -2864,8 +2867,9 @@ B.N(1, 1);   // E2251: the levels do not order a crisscross
   `K.K(1)` over an interface's `K(X: Currency)` and its ancestor's `K(X:
   Single)`. The other tie the levels break is 6.3.5's: two candidates
   apart by class 6 conversions alone.
-- ⚠️ *Units are no levels.* The unit-level sets that join (6.3.3) tie like
-  one set, the same parameter types included: `UF(1)` over the program's
+- ⚠️ *Units are no levels* (for class 6 conversions: 6.3.5). The unit-level
+  sets that join (6.3.3) tie like one set, the same parameter types
+  included: `UF(1)` over the program's
   `UF(X: Integer); overload;` and a used unit's `UF(X: Integer);
   overload;` is E2251, as are `U3(I)` over two used units' `U3(X: Integer)`,
   `W1(1)` over the program's `W1(X: Integer; Y: Integer = 0)` and a used
